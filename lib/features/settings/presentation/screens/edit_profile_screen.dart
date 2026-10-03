@@ -63,12 +63,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_profilePictures[0] == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please upload at least a primary profile picture.')),
-      );
-      return;
-    }
+    // We now allow empty profile pictures; the default avatar will be used.
 
     setState(() => _isSaving = true);
 
@@ -192,41 +187,64 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     final double itemWidth = (totalWidth - (2 * gap)) / 3;
                     
                     Widget buildBox(int index, double w, double h) {
+                      final hasImage = _profilePictures[index] != null;
                       return GestureDetector(
                         onTap: () => _pickImage(index),
-                        child: Container(
-                          width: w,
-                          height: h,
-                          decoration: BoxDecoration(
-                            color: cardBg,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: _profilePictures[index] != null
-                                  ? theme.colorScheme.primary
-                                  : borderBg,
-                              width: 1.5,
+                        child: Stack(
+                          children: [
+                            Container(
+                              width: w,
+                              height: h,
+                              decoration: BoxDecoration(
+                                color: cardBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: hasImage ? theme.colorScheme.primary : borderBg,
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(11),
+                                child: hasImage
+                                    ? _buildImageWidget(_profilePictures[index]!)
+                                    : Center(
+                                        child: index == 0
+                                            ? Column(
+                                                mainAxisAlignment: MainAxisAlignment.center,
+                                                children: [
+                                                  Icon(Icons.add_a_photo_outlined, color: isDark ? Colors.white70 : Colors.black54, size: 28),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    'Primary',
+                                                    style: TextStyle(color: subTextColor, fontSize: 11, fontWeight: FontWeight.bold),
+                                                  ),
+                                                ],
+                                              )
+                                            : Icon(Icons.add_photo_alternate_outlined, color: iconColor, size: 24),
+                                      ),
+                              ),
                             ),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(11),
-                            child: _profilePictures[index] != null
-                                ? _buildImageWidget(_profilePictures[index]!)
-                                : Center(
-                                    child: index == 0
-                                        ? Column(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: [
-                                              Icon(Icons.add_a_photo_outlined, color: isDark ? Colors.white70 : Colors.black54, size: 28),
-                                              const SizedBox(height: 4),
-                                              Text(
-                                                'Primary',
-                                                style: TextStyle(color: subTextColor, fontSize: 11, fontWeight: FontWeight.bold),
-                                              ),
-                                            ],
-                                          )
-                                        : Icon(Icons.add_photo_alternate_outlined, color: iconColor, size: 24),
+                            if (hasImage)
+                              Positioned(
+                                top: 6,
+                                right: 6,
+                                child: GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _profilePictures[index] = null;
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.black54,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(Icons.close, color: Colors.white, size: 16),
                                   ),
-                          ),
+                                ),
+                              ),
+                          ],
                         ),
                       );
                     }

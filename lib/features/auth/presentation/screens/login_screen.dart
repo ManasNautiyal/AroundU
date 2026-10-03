@@ -245,14 +245,35 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
           _emailController.text.trim(),
           _passwordController.text.trim(),
         );
+        
+        final user = authRepo.currentUser;
+        if (user != null && !user.emailVerified) {
+          await user.sendEmailVerification();
+          await authRepo.signOut();
+          _showSnack('Registration successful! A verification link has been sent to your email. Please verify before signing in.');
+          setState(() {
+            _authMode = AuthMode.signIn;
+            _passwordController.clear();
+            _confirmPasswordController.clear();
+          });
+          return; // Stop here, do not proceed to onboarding yet
+        }
       } else {
         await authRepo.signIn(
           _emailController.text.trim(),
           _passwordController.text.trim(),
         );
+        
+        final user = authRepo.currentUser;
+        if (user != null && !user.emailVerified) {
+          await user.sendEmailVerification();
+          await authRepo.signOut();
+          _showSnack('Please verify your email address to sign in. A new link has been sent to your email.', isError: true);
+          return;
+        }
       }
 
-      _showSnack(_authMode == AuthMode.signUp ? 'Registration successful!' : 'Welcome back!');
+      _showSnack('Welcome back!');
       ref.read(onboardingStepProvider.notifier).setStep(1);
     } catch (e) {
       _shakeForm();

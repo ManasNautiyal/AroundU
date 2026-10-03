@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 ImageProvider getUserImageProvider(String url) {
   final cleanUrl = url.trim();
   if (cleanUrl.isEmpty) {
-    return const NetworkImage('https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200');
+    return const AssetImage('assets/images/default_avatar.png');
   }
 
   if (cleanUrl.startsWith('data:image/') && cleanUrl.contains('base64,')) {
@@ -54,8 +54,8 @@ Widget getUserImageWidget(
 }) {
   final cleanUrl = url.trim();
   if (cleanUrl.isEmpty) {
-    return Image.network(
-      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=500',
+    return Image.asset(
+      'assets/images/default_avatar.png',
       fit: fit,
       width: width,
       height: height,

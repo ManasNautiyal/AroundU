@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'package:geolocator/geolocator.dart';
+import '../../../../core/services/notification_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../discovery/presentation/controllers/discovery_providers.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
@@ -9,130 +11,12 @@ import '../../../discovery/data/repositories/user_repository.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
 import '../../../../core/widgets/image_helper.dart';
 import 'edit_profile_screen.dart';
+import 'legal_screens.dart';
 import '../../../../main.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-  void _showDeleteAccountDialog(BuildContext parentContext, WidgetRef ref) {
-    showDialog(
-      context: parentContext,
-      builder: (dialogContext) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.warning_amber_rounded, color: Color(0xFFFF6B6B)),
-            const SizedBox(width: 8),
-            Text(
-              'Delete Account',
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          'Are you absolutely sure you want to delete your account? This action is permanent and will completely erase your profile details, connections, messages, and uploaded photos.',
-          style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 14, height: 1.5),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFFF6B6B),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              final navigator = Navigator.of(dialogContext);
-              navigator.pop();
-              _showDeleteAccountFinalConfirmationDialog(navigator.context, ref);
-            },
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showDeleteAccountFinalConfirmationDialog(
-    BuildContext parentContext,
-    WidgetRef ref,
-  ) {
-    showDialog(
-      context: parentContext,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Final Warning',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white),
-        ),
-        content: Text(
-          'This is your last warning. Once clicked, your profile will be completely wiped from the database and there is no way to recover it. Proceed?',
-          style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 14, height: 1.5),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFFF6B6B),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              final navigator = Navigator.of(dialogContext);
-              navigator.pop();
-              _performDelete(navigator.context, ref);
-            },
-            child: const Text('PERMANENTLY DELETE'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _performDelete(BuildContext parentContext, WidgetRef ref) async {
-    showDialog(
-      context: parentContext,
-      barrierDismissible: false,
-      builder: (dialogContext) => const Center(
-        child: CircularProgressIndicator(),
-      ),
-    );
-
-    try {
-      final authRepo = ref.read(authRepositoryProvider);
-      final user = authRepo.currentUser;
-      if (user != null) {
-        // Scrub profile information in Firestore first (since delete is disallowed by rules)
-        await FirebaseFirestore.instance.collection('users').doc(user.uid).update({
-          'name': '[Deleted Account]',
-          'bio': 'This account has been deleted.',
-          'profilePictures': FieldValue.delete(),
-          'location': FieldValue.delete(),
-          'isGhostMode': true,
-        });
-        await user.delete();
-      }
-    } catch (_) {}
-
-    await ref.read(authRepositoryProvider).signOut();
-
-    if (!parentContext.mounted) return;
-
-    Navigator.of(parentContext).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (context) => const OnboardingRouter()),
-      (route) => false,
-    );
-    ScaffoldMessenger.of(parentContext).showSnackBar(
-      const SnackBar(
-        content: Text('Account successfully deleted. All data has been wiped.'),
-      ),
-    );
-  }
 
   void _showSettingsBottomSheet(BuildContext context, WidgetRef ref) {
     showModalBottomSheet(
@@ -231,13 +115,20 @@ class SettingsScreen extends ConsumerWidget {
                     },
                   ),
                   _SettingsMenuItem(
+                    icon: Icons.location_on_outlined,
+                    label: 'Location Settings',
+                    onTap: () async {
+                      Navigator.pop(modalContext);
+                      await Geolocator.openAppSettings();
+                    },
+                  ),
+                  _SettingsMenuItem(
                     icon: Icons.notifications_none_rounded,
                     label: 'Notifications',
-                    onTap: () {
+                    onTap: () async {
                       Navigator.pop(modalContext);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Notification settings coming soon!')),
-                      );
+                      // Directly open app settings to manage notifications
+                      await Geolocator.openAppSettings();
                     },
                   ),
                   _SettingsMenuItem(
@@ -245,8 +136,9 @@ class SettingsScreen extends ConsumerWidget {
                     label: 'Privacy Policy',
                     onTap: () {
                       Navigator.pop(modalContext);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Privacy Policy will be available soon.')),
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const PrivacyPolicyScreen()),
                       );
                     },
                   ),
@@ -255,8 +147,9 @@ class SettingsScreen extends ConsumerWidget {
                     label: 'Terms of Service',
                     onTap: () {
                       Navigator.pop(modalContext);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Terms of Service will be available soon.')),
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const TermsOfServiceScreen()),
                       );
                     },
                   ),
@@ -310,25 +203,7 @@ class SettingsScreen extends ConsumerWidget {
                       style: GoogleFonts.inter(fontWeight: FontWeight.w600),
                     ),
                   ),
-                  const SizedBox(height: 12),
 
-                  // Delete Account Button
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.textSecondary,
-                      side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-                    ),
-                    onPressed: () {
-                      final navigator = Navigator.of(modalContext);
-                      navigator.pop();
-                      _showDeleteAccountDialog(navigator.context, ref);
-                    },
-                    icon: const Icon(Icons.delete_forever_rounded, size: 18),
-                    label: Text(
-                      'Delete Account',
-                      style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-                    ),
-                  ),
                 ],
               ),
             );

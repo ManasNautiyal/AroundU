@@ -56,12 +56,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         return;
       }
     } else if (state.currentPage == 1) {
-      if (!state.isPicturesValid) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please upload at least a primary profile picture.')),
-        );
-        return;
-      }
+      // Pictures are now optional; default avatar will be used if empty.
     }
 
     _pageController.nextPage(
@@ -195,7 +190,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                     padding: const EdgeInsets.all(24.0),
                     child: FilledButton(
                       onPressed: state.currentPage == 1
-                          ? (state.isPicturesValid ? _submitProfile : null)
+                          ? _submitProfile
                           : _nextPage,
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -376,41 +371,64 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               final double itemWidth = (totalWidth - (2 * gap)) / 3;
               
               Widget buildBox(int index, double w, double h) {
+                final hasImage = state.profilePictures[index] != null;
                 return GestureDetector(
                   onTap: () => _pickImage(index),
-                  child: Container(
-                    width: w,
-                    height: h,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: state.profilePictures[index] != null
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.outline,
-                        width: 1.5,
+                  child: Stack(
+                    children: [
+                      Container(
+                        width: w,
+                        height: h,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: hasImage
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.outline,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(11),
+                          child: hasImage
+                              ? _buildImageWidget(state.profilePictures[index]!)
+                              : Center(
+                                  child: index == 0
+                                      ? Column(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(Icons.add_a_photo_outlined, color: theme.colorScheme.primary, size: 28),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              'Primary',
+                                              style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 11, fontWeight: FontWeight.bold),
+                                            ),
+                                          ],
+                                        )
+                                      : Icon(Icons.add_photo_alternate_outlined, color: theme.colorScheme.onSurface.withValues(alpha: 0.3), size: 24),
+                                ),
+                        ),
                       ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(11),
-                      child: state.profilePictures[index] != null
-                          ? _buildImageWidget(state.profilePictures[index]!)
-                          : Center(
-                              child: index == 0
-                                  ? Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Icon(Icons.add_a_photo_outlined, color: theme.colorScheme.primary, size: 28),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          'Primary',
-                                          style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 11, fontWeight: FontWeight.bold),
-                                        ),
-                                      ],
-                                    )
-                                  : Icon(Icons.add_photo_alternate_outlined, color: theme.colorScheme.onSurface.withValues(alpha: 0.3), size: 24),
+                      if (hasImage)
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: GestureDetector(
+                            onTap: () {
+                              ref.read(onboardingControllerProvider.notifier).removePicture(index);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: const BoxDecoration(
+                                color: Colors.black54,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.close, color: Colors.white, size: 16),
                             ),
-                    ),
+                          ),
+                        ),
+                    ],
                   ),
                 );
               }
