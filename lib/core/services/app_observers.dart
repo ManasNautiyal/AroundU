@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../features/auth/data/repositories/auth_repository.dart';
@@ -62,5 +63,24 @@ final interactionObserverProvider = Provider.family<void, String>((ref, uid) {
         );
       }
     }
+  });
+});
+
+/// Global provider for tracking app lifecycle state to update lastActive
+final lifecycleObserverProvider = Provider.family<void, String>((ref, uid) {
+  final repository = ref.read(discoveryRepositoryProvider);
+
+  // Update immediately when first starting tracking
+  repository.updateLastActive(uid);
+
+  // Create a listener that updates last active when the app resumes
+  final listener = AppLifecycleListener(
+    onResume: () {
+      repository.updateLastActive(uid);
+    },
+  );
+
+  ref.onDispose(() {
+    listener.dispose();
   });
 });

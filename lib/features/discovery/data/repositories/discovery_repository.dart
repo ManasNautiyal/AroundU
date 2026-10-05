@@ -35,13 +35,25 @@ class DiscoveryRepository {
       final geoFirePoint = GeoFirePoint(GeoPoint(latitude, longitude));
       await _firestore.collection('users').doc(uid).set({
         'location': geoFirePoint.data,
-        'lastActive': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
       // Location updated successfully
     } catch (e) {
       // ignore: avoid_print
       print('DEBUG: Failed to update user location: $e');
+    }
+  }
+
+  /// Updates the user's lastActive timestamp.
+  Future<void> updateLastActive(String uid) async {
+    if (!_isFirebaseInitialized) return;
+    try {
+      await _firestore.collection('users').doc(uid).set({
+        'lastActive': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      // ignore: avoid_print
+      print('DEBUG: Failed to update lastActive: $e');
     }
   }
 
@@ -82,6 +94,9 @@ class DiscoveryRepository {
           
           final data = doc.data();
           if (data == null) continue;
+          
+          // Skip deleted/scrubbed accounts or empty names
+          if (data['name'] == null || data['name'].toString().trim().isEmpty || data['name'] == '[Deleted Account]') continue;
           
           final user = UserModel.fromMap(data, doc.id);
           
@@ -126,37 +141,15 @@ DiscoveryRepository discoveryRepository(DiscoveryRepositoryRef ref) {
 @riverpod
 Stream<List<NearbyUser>> rawNearbyUsers(RawNearbyUsersRef ref, {required String currentUserId}) {
   final repository = ref.watch(discoveryRepositoryProvider);
-  final positionAsync = ref.watch(userPositionProvider);
-  final isGhostMode = ref.watch(ghostModeControllerProvider);
+  final queryCenter = ref.watch(geoQueryCenterProvider);
   
-  return positionAsync.when(
-    data: (position) {
-      // ignore: avoid_print
-      print('DEBUG MY CURRENT POSITION: lat=${position.latitude}, lng=${position.longitude}');
-      if (!isGhostMode) {
-        // Update own location in Firestore only when NOT in Ghost Mode
-        repository.updateUserLocation(
-          uid: currentUserId,
-          latitude: position.latitude,
-          longitude: position.longitude,
-        );
-      }
-      
-      return repository.getRawNearbyUsersStream(
-        currentUserId: currentUserId,
-        currentPosition: position,
-      );
-    },
-    error: (err, stack) {
-      // ignore: avoid_print
-      print('DEBUG POSITION ERROR: $err');
-      return Stream.value([]);
-    },
-    loading: () {
-      // ignore: avoid_print
-      print('DEBUG POSITION LOADING');
-      return Stream.value([]);
-    },
+  if (queryCenter == null) {
+    return Stream.value([]);
+  }
+  
+  return repository.getRawNearbyUsersStream(
+    currentUserId: currentUserId,
+    currentPosition: queryCenter,
   );
 }
 
@@ -165,9 +158,23 @@ Stream<List<NearbyUser>> rawNearbyUsers(RawNearbyUsersRef ref, {required String 
 /// re-subscribe to Firestore — only the client-side list is re-filtered.
 @riverpod
 AsyncValue<List<NearbyUser>> nearbyUsers(NearbyUsersRef ref, {required String currentUserId}) {
+  // Update own location in Firestore when precise position changes
+  ref.listen(userPositionProvider, (previous, next) {
+    final pos = next.valueOrNull;
+    final isGhostMode = ref.read(ghostModeControllerProvider);
+    if (pos != null && !isGhostMode) {
+      ref.read(discoveryRepositoryProvider).updateUserLocation(
+        uid: currentUserId,
+        latitude: pos.latitude,
+        longitude: pos.longitude,
+      );
+    }
+  }, fireImmediately: true);
+
   final rawAsync = ref.watch(rawNearbyUsersProvider(currentUserId: currentUserId));
   final blockedUsersAsync = ref.watch(blockedUsersStreamProvider(currentUserId: currentUserId));
   final rangeInMeters = ref.watch(discoveryRangeFilterProvider);
+  final currentPositionAsync = ref.watch(userPositionProvider);
   
   if (rawAsync.isLoading || blockedUsersAsync.isLoading) {
     // Preserve old data while refreshing if available
@@ -184,13 +191,30 @@ AsyncValue<List<NearbyUser>> nearbyUsers(NearbyUsersRef ref, {required String cu
   
   final blockedUserIds = blockedUsersAsync.valueOrNull ?? const [];
   final rawList = rawAsync.valueOrNull ?? const [];
+  final currentPos = currentPositionAsync.valueOrNull;
   
-  final filteredList = rawList.where((nearby) {
+  final filteredList = rawList.map((nearby) {
+    // Recalculate distance using precise current position
+    double preciseDistance = nearby.distanceInMeters;
+    if (currentPos != null) {
+      final loc = nearby.user.location;
+      if (loc != null && loc['geopoint'] is GeoPoint) {
+        final gp = loc['geopoint'] as GeoPoint;
+        preciseDistance = Geolocator.distanceBetween(
+          currentPos.latitude, currentPos.longitude,
+          gp.latitude, gp.longitude,
+        );
+      }
+    }
+    return NearbyUser(user: nearby.user, distanceInMeters: preciseDistance);
+  }).where((nearby) {
     // Exclude users in Ghost Mode
     if (nearby.user.isGhostMode) return false;
+    // Exclude deleted/scrubbed accounts or empty names
+    if (nearby.user.name.trim().isEmpty || nearby.user.name == '[Deleted Account]') return false;
     // Exclude blocked users
     if (blockedUserIds.contains(nearby.user.uid)) return false;
-    // Enforce the user's chosen discovery range
+    // Enforce the user's chosen discovery range against precisely calculated distance
     if (nearby.distanceInMeters > rangeInMeters) return false;
     return true;
   }).toList()

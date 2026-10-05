@@ -85,13 +85,16 @@ class OnboardingRouter extends ConsumerWidget {
 
     return authState.when(
       data: (user) {
-        if (user == null) {
+        // If no user, or user is email/password but not verified, show login screen.
+        // This prevents the router from tearing down the LoginScreen while it's trying to push the EmailVerificationScreen.
+        if (user == null || (!user.emailVerified && user.providerData.any((p) => p.providerId == 'password'))) {
           return const LoginScreen();
         }
 
         // Start tracking and observing if logged in
         ref.watch(locationTrackerProvider);
         ref.watch(interactionObserverProvider(user.uid));
+        ref.watch(lifecycleObserverProvider(user.uid));
 
         WidgetsBinding.instance.addPostFrameCallback((_) {
           NotificationService.requestPermissions();
@@ -103,8 +106,27 @@ class OnboardingRouter extends ConsumerWidget {
 
         return userModelAsync.when(
           data: (userModel) {
+            // Check if this account was previously deleted/scrubbed.
+            // Covers: name set to '[Deleted Account]', empty name, or ghost mode with deleted bio.
+            final isScrubbed = userModel != null &&
+                (userModel.name.trim().isEmpty ||
+                 userModel.name == '[Deleted Account]' ||
+                 (userModel.isGhostMode && userModel.bio == 'This account has been deleted.'));
+
             final step = ref.watch(onboardingStepProvider);
-            final isEnteringMainApp = userModel != null || step == 3;
+            
+            // Treat scrubbed accounts as if they have no profile yet
+            final hasValidProfile = userModel != null && !isScrubbed;
+            final isEnteringMainApp = hasValidProfile || step == 3;
+
+            // If entering the main app but the profile is empty/missing/scrubbed,
+            // redirect to profile setup instead of showing a blank profile.
+            if (isEnteringMainApp && !hasValidProfile) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                ref.read(onboardingStepProvider.notifier).setStep(2);
+              });
+              return const ProfileSetupScreen();
+            }
 
             if (isEnteringMainApp) {
               return locationStatusAsync.when(

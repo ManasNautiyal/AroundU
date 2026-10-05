@@ -415,7 +415,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     final formattedTime = DateFormat('h:mm a').format(message.timestamp);
     final avatarUrl = (sender != null && sender.profilePictures.isNotEmpty)
         ? sender.profilePictures[0]
-        : 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100';
+        : '';
 
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,

@@ -333,7 +333,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                   color: Colors.white,
                   backgroundColor: AppTheme.darkGray,
                   onRefresh: () async {
-                    ref.invalidate(nearbyUsersProvider(currentUserId: currentUserId));
+                    ref.invalidate(userPositionProvider);
+                    ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
                     await Future.delayed(const Duration(milliseconds: 500));
                   },
                   child: nearbyUsersAsync.when(
@@ -460,7 +461,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
     String primaryBtnLabel = 'Retry';
     VoidCallback primaryBtnAction = () {
       final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid ?? '';
-      ref.invalidate(nearbyUsersProvider(currentUserId: currentUserId));
+      ref.invalidate(userPositionProvider);
+      ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
     };
     Widget? secondaryBtn;
 
@@ -477,7 +479,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
             await Geolocator.openAppSettings();
           } else {
             final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid ?? '';
-            ref.invalidate(nearbyUsersProvider(currentUserId: currentUserId));
+            ref.invalidate(userPositionProvider);
+            ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
           }
         } catch (_) {
           await Geolocator.openAppSettings();

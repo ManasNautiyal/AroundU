@@ -103,9 +103,17 @@ class OnboardingController extends _$OnboardingController {
     }
   }
 
+  void removePicture(int index) {
+    final currentPics = List<String?>.from(state.profilePictures);
+    if (index >= 0 && index < 6) {
+      currentPics[index] = null;
+      state = state.copyWith(profilePictures: currentPics);
+    }
+  }
+
   /// Real Firebase profile completion upload.
   Future<void> finishProfile() async {
-    if (!state.isBasicInfoValid || !state.isPicturesValid) {
+    if (!state.isBasicInfoValid) {
       throw UserProfileValidationException('Please complete all steps before finishing.');
     }
 

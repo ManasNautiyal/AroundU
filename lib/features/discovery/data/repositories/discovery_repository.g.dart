@@ -25,7 +25,7 @@ final discoveryRepositoryProvider =
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef DiscoveryRepositoryRef = AutoDisposeProviderRef<DiscoveryRepository>;
-String _$rawNearbyUsersHash() => r'1b07a3af86edb1f76cfb38c51034272ae068af12';
+String _$rawNearbyUsersHash() => r'e54d5d50d97a400ad3ce6189595078600c9592db';
 
 /// Copied from Dart SDK
 class _SystemHash {
@@ -195,7 +195,7 @@ class _RawNearbyUsersProviderElement
   String get currentUserId => (origin as RawNearbyUsersProvider).currentUserId;
 }
 
-String _$nearbyUsersHash() => r'4459e9e9f5a998911f6f2a6db11d1a1f51e9a381';
+String _$nearbyUsersHash() => r'bfda31ad5e697e0d6486ba7d0b85c30c82b871de';
 
 /// Filtered provider that applies range, ghost mode, and blocked user filters
 /// on top of the stable raw geo-stream. Changing these filters does NOT

@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../../onboarding/presentation/controllers/onboarding_providers.dart';
+import 'email_verification_screen.dart';
 
 enum AuthMode { signIn, signUp }
 
@@ -249,14 +250,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
         final user = authRepo.currentUser;
         if (user != null && !user.emailVerified) {
           await user.sendEmailVerification();
-          await authRepo.signOut();
-          _showSnack('Registration successful! A verification link has been sent to your email. Please verify before signing in.');
-          setState(() {
-            _authMode = AuthMode.signIn;
-            _passwordController.clear();
-            _confirmPasswordController.clear();
-          });
-          return; // Stop here, do not proceed to onboarding yet
+          if (!mounted) return;
+          // Navigate to the dedicated verification waiting screen
+          final verified = await Navigator.push<bool>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => EmailVerificationScreen(
+                email: _emailController.text.trim(),
+              ),
+            ),
+          );
+          if (mounted) {
+            if (verified == true) {
+              _showSnack('Email verified successfully! You can now sign in.');
+            }
+            setState(() {
+              _authMode = AuthMode.signIn;
+              _passwordController.clear();
+              _confirmPasswordController.clear();
+            });
+          }
+          return;
         }
       } else {
         await authRepo.signIn(
@@ -267,8 +281,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
         final user = authRepo.currentUser;
         if (user != null && !user.emailVerified) {
           await user.sendEmailVerification();
-          await authRepo.signOut();
-          _showSnack('Please verify your email address to sign in. A new link has been sent to your email.', isError: true);
+          if (!mounted) return;
+          // Navigate to the verification screen for unverified sign-in attempts too
+          final verified = await Navigator.push<bool>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => EmailVerificationScreen(
+                email: _emailController.text.trim(),
+              ),
+            ),
+          );
+          if (mounted && verified == true) {
+            _showSnack('Email verified! Please sign in again.');
+          }
           return;
         }
       }

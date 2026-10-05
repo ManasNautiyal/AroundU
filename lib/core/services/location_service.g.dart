@@ -40,5 +40,21 @@ final userPositionProvider = AutoDisposeStreamProvider<Position>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef UserPositionRef = AutoDisposeStreamProviderRef<Position>;
+String _$geoQueryCenterHash() => r'b0a064a2ca29858c837b0aeff8a8f76848824592';
+
+/// See also [GeoQueryCenter].
+@ProviderFor(GeoQueryCenter)
+final geoQueryCenterProvider =
+    NotifierProvider<GeoQueryCenter, Position?>.internal(
+      GeoQueryCenter.new,
+      name: r'geoQueryCenterProvider',
+      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+          ? null
+          : _$geoQueryCenterHash,
+      dependencies: null,
+      allTransitiveDependencies: null,
+    );
+
+typedef _$GeoQueryCenter = Notifier<Position?>;
 // ignore_for_file: type=lint
 // ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package

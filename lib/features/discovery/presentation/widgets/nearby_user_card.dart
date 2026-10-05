@@ -26,10 +26,10 @@ class NearbyUserCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final user = nearbyUser.user;
 
-    // Use primary photo (index 0) or fallback to placeholder
+    // Use primary photo (index 0) or fallback to default avatar asset
     final imageUrl = user.profilePictures.isNotEmpty
         ? user.profilePictures[0]
-        : 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=500';
+        : '';
 
     return GestureDetector(
       onTap: () => _showProfileDetail(context),

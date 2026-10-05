@@ -93,11 +93,11 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> with TickerProvider
     final currentUser = currentUserAsync.valueOrNull;
     final currentUserImageUrl = currentUser?.profilePictures.isNotEmpty == true
         ? currentUser!.profilePictures[0]
-        : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300';
+        : '';
 
     final matchedUserImageUrl = matchedUser.profilePictures.isNotEmpty
         ? matchedUser.profilePictures[0]
-        : 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=300';
+        : '';
 
     return Scaffold(
       backgroundColor: Colors.transparent,

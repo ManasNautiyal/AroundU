@@ -157,9 +157,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
     );
 
     final images = user.profilePictures.where((p) => p.isNotEmpty).toList();
-    if (images.isEmpty) {
-      images.add('https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=500');
-    }
+    final primaryImage = images.isNotEmpty ? images[0] : '';
 
     return DraggableScrollableSheet(
       initialChildSize: 0.9,
@@ -178,21 +176,24 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                   AppDecorations.dragHandle(),
 
                   // First large photo with overlay
-                  if (images.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
-                        child: Stack(
-                          alignment: Alignment.bottomLeft,
-                          children: [
-                            AspectRatio(
-                              aspectRatio: 4 / 5,
-                              child: GestureDetector(
-                                onTap: () => _openPhotoViewer(images, 0),
-                                child: getUserImageWidget(images[0], fit: BoxFit.cover),
-                              ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: Stack(
+                        alignment: Alignment.bottomLeft,
+                        children: [
+                          AspectRatio(
+                            aspectRatio: 4 / 5,
+                            child: GestureDetector(
+                              onTap: () {
+                                if (images.isNotEmpty) {
+                                  _openPhotoViewer(images, 0);
+                                }
+                              },
+                              child: getUserImageWidget(primaryImage, fit: BoxFit.cover),
                             ),
+                          ),
                             // Overlay gradient
                             Positioned(
                               bottom: 0, left: 0, right: 0,

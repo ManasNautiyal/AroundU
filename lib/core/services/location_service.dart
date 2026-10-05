@@ -143,3 +143,30 @@ final locationPermissionAndServiceStatusProvider = FutureProvider<bool>((ref) as
   return true;
 });
 
+@Riverpod(keepAlive: true)
+class GeoQueryCenter extends _$GeoQueryCenter {
+  @override
+  Position? build() {
+    ref.listen(userPositionProvider, (previous, next) {
+      final newPos = next.valueOrNull;
+      if (newPos != null) {
+        final currentPos = state;
+        if (currentPos == null) {
+          state = newPos;
+        } else {
+          final distance = Geolocator.distanceBetween(
+            currentPos.latitude,
+            currentPos.longitude,
+            newPos.latitude,
+            newPos.longitude,
+          );
+          if (distance > 1000) {
+            // 1 km update threshold for query
+            state = newPos;
+          }
+        }
+      }
+    });
+    return ref.read(userPositionProvider).valueOrNull;
+  }
+}

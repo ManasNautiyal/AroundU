@@ -133,7 +133,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           ],
         ),
         content: Text(
-          'Your AroundU profile is now set up. Prepare to discover people around U!',
+          'Your profile is now set up. Prepare to discover people AroundU!',
           style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5),
         ),
         actions: [
@@ -281,7 +281,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'This is the first thing people within 100 meters will see when you cross paths.',
+            'This is the first thing people in range will see when you cross paths.',
             style: GoogleFonts.inter(
               color: AppTheme.textSecondary,
               fontSize: 14,
@@ -356,7 +356,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Upload at least one primary photo. Clear faces help build real connections.',
+            'Clear faces help build real connections.',
             style: GoogleFonts.inter(
               color: AppTheme.textSecondary,
               fontSize: 14,
