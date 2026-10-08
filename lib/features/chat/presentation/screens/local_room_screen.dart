@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../data/models/message_model.dart';
@@ -31,8 +30,6 @@ class LocalRoomScreen extends ConsumerStatefulWidget {
 class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
-  final _imagePicker = ImagePicker();
-
   ReplyToModel? _replyTo;
 
   void _sendMessage({
@@ -70,27 +67,6 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
         );
       }
     });
-  }
-
-  Future<void> _pickImage(ImageSource source) async {
-    try {
-      final file = await _imagePicker.pickImage(
-        source: source,
-        imageQuality: 80,
-      );
-      if (file != null) {
-        _sendMessage(
-          type: MessageType.image,
-          mediaUrl: file.path,
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to pick image: $e')),
-        );
-      }
-    }
   }
 
   @override
@@ -576,18 +552,6 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Row(
                   children: [
-                    IconButton(
-                      icon: const Icon(Icons.camera_alt_outlined, color: AppTheme.textSecondary, size: 20),
-                      onPressed: () => _pickImage(ImageSource.camera),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.photo_outlined, color: AppTheme.textSecondary, size: 20),
-                      onPressed: () => _pickImage(ImageSource.gallery),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    const SizedBox(width: 2),
-
                     Expanded(
                       child: TextField(
                         controller: _messageController,

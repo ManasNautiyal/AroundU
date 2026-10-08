@@ -1,9 +1,7 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../discovery/data/models/nearby_user.dart';
@@ -31,11 +29,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
-  final _imagePicker = ImagePicker();
-
   ReplyToModel? _replyTo;
-  Timer? _typingTimer;
-  bool _isLocalTyping = false;
 
   @override
   void initState() {
@@ -48,10 +42,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   void dispose() {
-    _onStopTyping();
     _messageController.dispose();
     _scrollController.dispose();
-    _typingTimer?.cancel();
     super.dispose();
   }
 
@@ -65,36 +57,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
-  void _onTextChanged(String val) {
-    final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid ?? '';
-    if (currentUserId.isEmpty) return;
-
-    if (val.trim().isNotEmpty && !_isLocalTyping) {
-      _isLocalTyping = true;
-      ref.read(chatRepositoryProvider).setTypingStatus(
-            matchId: widget.matchId,
-            userId: currentUserId,
-            isTyping: true,
-          );
-    }
-
-    _typingTimer?.cancel();
-    _typingTimer = Timer(const Duration(seconds: 2), _onStopTyping);
-  }
-
-  void _onStopTyping() {
-    if (!_isLocalTyping) return;
-    _isLocalTyping = false;
-    final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid ?? '';
-    if (currentUserId.isNotEmpty) {
-      ref.read(chatRepositoryProvider).setTypingStatus(
-            matchId: widget.matchId,
-            userId: currentUserId,
-            isTyping: false,
-          );
-    }
-  }
-
   void _sendMessage({
     MessageType type = MessageType.text,
     String? mediaUrl,
@@ -103,7 +65,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final text = _messageController.text.trim();
     if (text.isEmpty && type == MessageType.text && mediaUrl == null) return;
 
-    _onStopTyping();
     _messageController.clear();
     final replyPayload = _replyTo;
     setState(() {
@@ -126,27 +87,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not send message: $e')),
-        );
-      }
-    }
-  }
-
-  Future<void> _pickImage(ImageSource source) async {
-    try {
-      final file = await _imagePicker.pickImage(
-        source: source,
-        imageQuality: 80,
-      );
-      if (file != null) {
-        _sendMessage(
-          type: MessageType.image,
-          mediaUrl: file.path,
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to pick image: $e')),
         );
       }
     }
@@ -494,24 +434,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Row(
                   children: [
-                    // Camera / Gallery Image Attachment
-                    IconButton(
-                      icon: const Icon(Icons.camera_alt_outlined, color: AppTheme.textSecondary, size: 20),
-                      onPressed: () => _pickImage(ImageSource.camera),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.photo_outlined, color: AppTheme.textSecondary, size: 20),
-                      onPressed: () => _pickImage(ImageSource.gallery),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    const SizedBox(width: 2),
-
-                    // Text Input field
                     Expanded(
                       child: TextField(
                         controller: _messageController,
-                        onChanged: _onTextChanged,
                         textCapitalization: TextCapitalization.sentences,
                         maxLines: 4,
                         minLines: 1,

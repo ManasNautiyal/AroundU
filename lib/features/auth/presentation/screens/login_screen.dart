@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/repositories/auth_repository.dart';
-import '../../../onboarding/presentation/controllers/onboarding_providers.dart';
 import 'email_verification_screen.dart';
 
 enum AuthMode { signIn, signUp }
@@ -299,7 +298,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
       }
 
       _showSnack('Welcome back!');
-      ref.read(onboardingStepProvider.notifier).setStep(1);
     } catch (e) {
       _shakeForm();
       String errorMsg = e.toString();
@@ -321,7 +319,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
       await authRepo.signInWithGoogle();
       
       _showSnack('Google Login successful!');
-      ref.read(onboardingStepProvider.notifier).setStep(1);
     } catch (e) {
       _shakeForm();
       String errorMsg = e.toString();

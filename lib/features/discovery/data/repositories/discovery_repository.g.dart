@@ -195,7 +195,7 @@ class _RawNearbyUsersProviderElement
   String get currentUserId => (origin as RawNearbyUsersProvider).currentUserId;
 }
 
-String _$nearbyUsersHash() => r'bfda31ad5e697e0d6486ba7d0b85c30c82b871de';
+String _$nearbyUsersHash() => r'86bbf3b7b210a9f238f6712dd68420833cddc7cf';
 
 /// Filtered provider that applies range, ghost mode, and blocked user filters
 /// on top of the stable raw geo-stream. Changing these filters does NOT

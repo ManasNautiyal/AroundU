@@ -158,18 +158,7 @@ Stream<List<NearbyUser>> rawNearbyUsers(RawNearbyUsersRef ref, {required String 
 /// re-subscribe to Firestore — only the client-side list is re-filtered.
 @riverpod
 AsyncValue<List<NearbyUser>> nearbyUsers(NearbyUsersRef ref, {required String currentUserId}) {
-  // Update own location in Firestore when precise position changes
-  ref.listen(userPositionProvider, (previous, next) {
-    final pos = next.valueOrNull;
-    final isGhostMode = ref.read(ghostModeControllerProvider);
-    if (pos != null && !isGhostMode) {
-      ref.read(discoveryRepositoryProvider).updateUserLocation(
-        uid: currentUserId,
-        latitude: pos.latitude,
-        longitude: pos.longitude,
-      );
-    }
-  }, fireImmediately: true);
+  // Location updates are handled by locationTrackerProvider in app_observers.dart
 
   final rawAsync = ref.watch(rawNearbyUsersProvider(currentUserId: currentUserId));
   final blockedUsersAsync = ref.watch(blockedUsersStreamProvider(currentUserId: currentUserId));

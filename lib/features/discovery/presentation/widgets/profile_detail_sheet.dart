@@ -7,7 +7,6 @@ import '../../data/models/nearby_user.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
-import '../../../connections/presentation/widgets/match_overlay.dart';
 import '../../../connections/data/models/message_request_model.dart';
 
 // ─────────────────────────────────────────────
@@ -312,25 +311,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                               );
                               if (context.mounted) {
                                 if (mutual) {
-                                  MatchOverlay.show(
-                                    context: context,
-                                    matchedUser: user,
-                                    onSendMessage: () {
-                                      final matchId = currentUserId.compareTo(user.uid) < 0
-                                          ? '${currentUserId}_${user.uid}'
-                                          : '${user.uid}_$currentUserId';
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => ChatScreen(
-                                            matchId: matchId,
-                                            targetUser: user,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    onKeepLooking: () {},
-                                  );
+                                  // Global listener in MainLayout will show the MatchOverlay.
+                                  // We can pop the detail sheet here so the overlay displays cleanly on the main screen.
+                                  Navigator.of(context).pop();
                                 } else {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(content: Text('Liked ${user.name}! ❤️')),

@@ -132,8 +132,11 @@ UserRepository userRepository(UserRepositoryRef ref) {
 
 @riverpod
 Future<UserModel?> currentUserModel(CurrentUserModelRef ref) async {
-  final authRepo = ref.watch(authRepositoryProvider);
-  final uid = authRepo.currentUser?.uid;
+  // Prevent auto-disposal during navigation transitions to avoid
+  // momentary null states that could redirect to the login screen.
+  ref.keepAlive();
+  final authState = ref.watch(authStateChangesProvider);
+  final uid = authState.valueOrNull?.uid;
   if (uid == null) return null;
   return ref.watch(userRepositoryProvider).getUserProfile(uid);
 }

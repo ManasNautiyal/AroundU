@@ -76,7 +76,13 @@ class _LocationPermissionScreenState extends ConsumerState<LocationPermissionScr
   void _onPermissionGranted() {
     _pollingTimer?.cancel();
     ref.invalidate(locationPermissionAndServiceStatusProvider);
-    final userModel = ref.read(currentUserModelProvider).valueOrNull;
+    final userModelAsync = ref.read(currentUserModelProvider);
+
+    // If the profile provider is still loading, don't make premature routing
+    // decisions — let the OnboardingRouter handle it once the data resolves.
+    if (userModelAsync.isLoading) return;
+
+    final userModel = userModelAsync.valueOrNull;
     final currentStep = ref.read(onboardingStepProvider);
 
     if (userModel == null && currentStep <= 1) {

@@ -11,19 +11,34 @@ import '../../features/connections/data/models/interaction_model.dart';
 import '../../features/connections/data/models/message_request_model.dart';
 
 /// Global provider for tracking user location in Firestore dynamically.
+/// Only writes to Firestore when the user has moved more than 50 meters.
 final locationTrackerProvider = Provider<void>((ref) {
+  Position? lastWrittenPosition;
+
   ref.listen<AsyncValue<Position>>(userPositionProvider, (previous, next) async {
     final position = next.valueOrNull;
     final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid;
     final isGhostMode = ref.read(ghostModeControllerProvider);
 
     if (position != null && currentUserId != null && !isGhostMode) {
+      // Only write if moved more than 50 meters from last written position
+      if (lastWrittenPosition != null) {
+        final distance = Geolocator.distanceBetween(
+          lastWrittenPosition!.latitude,
+          lastWrittenPosition!.longitude,
+          position.latitude,
+          position.longitude,
+        );
+        if (distance < 50) return; // Skip write — not enough movement
+      }
+
       try {
         await ref.read(discoveryRepositoryProvider).updateUserLocation(
           uid: currentUserId,
           latitude: position.latitude,
           longitude: position.longitude,
         );
+        lastWrittenPosition = position;
       } catch (_) {
         // Fail silently in background
       }

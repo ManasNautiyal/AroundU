@@ -18,7 +18,6 @@ import '../../../chat/data/repositories/chat_repository.dart';
 import '../../../chat/data/models/message_model.dart';
 import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
 import '../../../chat/presentation/widgets/create_room_sheet.dart';
-import '../widgets/match_overlay.dart';
 
 class InboxScreen extends ConsumerStatefulWidget {
   final int? selectedTabOverride;
@@ -1284,25 +1283,7 @@ class ReceivedLikeTile extends ConsumerWidget {
                       );
                       if (context.mounted) {
                         if (mutual) {
-                          MatchOverlay.show(
-                            context: context,
-                            matchedUser: sender,
-                            onSendMessage: () {
-                              final matchId = currentUserId.compareTo(sender.uid) < 0
-                                  ? '${currentUserId}_${sender.uid}'
-                                  : '${sender.uid}_$currentUserId';
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => ChatScreen(
-                                    matchId: matchId,
-                                    targetUser: sender,
-                                  ),
-                                ),
-                              );
-                            },
-                            onKeepLooking: () {},
-                          );
+                          // The global match listener in MainLayout will handle showing the MatchOverlay
                         } else {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(content: Text('Liked ${sender.name} back!')),

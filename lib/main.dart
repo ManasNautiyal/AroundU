@@ -85,9 +85,7 @@ class OnboardingRouter extends ConsumerWidget {
 
     return authState.when(
       data: (user) {
-        // If no user, or user is email/password but not verified, show login screen.
-        // This prevents the router from tearing down the LoginScreen while it's trying to push the EmailVerificationScreen.
-        if (user == null || (!user.emailVerified && user.providerData.any((p) => p.providerId == 'password'))) {
+        if (user == null) {
           return const LoginScreen();
         }
 
@@ -113,22 +111,13 @@ class OnboardingRouter extends ConsumerWidget {
                  userModel.name == '[Deleted Account]' ||
                  (userModel.isGhostMode && userModel.bio == 'This account has been deleted.'));
 
-            final step = ref.watch(onboardingStepProvider);
-            
             // Treat scrubbed accounts as if they have no profile yet
             final hasValidProfile = userModel != null && !isScrubbed;
-            final isEnteringMainApp = hasValidProfile || step == 3;
 
-            // If entering the main app but the profile is empty/missing/scrubbed,
-            // redirect to profile setup instead of showing a blank profile.
-            if (isEnteringMainApp && !hasValidProfile) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                ref.read(onboardingStepProvider.notifier).setStep(2);
-              });
-              return const ProfileSetupScreen();
-            }
-
-            if (isEnteringMainApp) {
+            if (hasValidProfile) {
+              // ── Returning user with a valid profile ──
+              // Route directly to the main app; bypass onboarding step state
+              // to avoid race conditions with stale step values.
               return locationStatusAsync.when(
                 data: (locationOk) {
                   if (locationOk) {
@@ -140,23 +129,40 @@ class OnboardingRouter extends ConsumerWidget {
                 loading: () => const LoadingScreen(),
                 error: (error, stack) => const LocationPermissionScreen(),
               );
-            } else {
-              // Profile doesn't exist yet: run the onboarding steps.
-              switch (step) {
-                case 1:
-                  return const LocationPermissionScreen();
-                case 2:
-                  return const ProfileSetupScreen();
-                case 0:
-                default:
-                  // For a logged-in user starting onboarding, route to location permission (Step 1)
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (ref.read(onboardingStepProvider) == 0) {
-                      ref.read(onboardingStepProvider.notifier).setStep(1);
-                    }
-                  });
-                  return const LocationPermissionScreen();
-              }
+            }
+
+            // ── New user or scrubbed account: run onboarding ──
+            final step = ref.watch(onboardingStepProvider);
+
+            if (step == 3) {
+              // Profile was just created in this session; enter the main app.
+              return locationStatusAsync.when(
+                data: (locationOk) {
+                  if (locationOk) {
+                    return const MainLayout();
+                  } else {
+                    return const LocationPermissionScreen();
+                  }
+                },
+                loading: () => const LoadingScreen(),
+                error: (error, stack) => const LocationPermissionScreen(),
+              );
+            }
+
+            switch (step) {
+              case 2:
+                return const ProfileSetupScreen();
+              case 1:
+                return const LocationPermissionScreen();
+              case 0:
+              default:
+                // For a logged-in user starting onboarding, route to location permission (Step 1)
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (ref.read(onboardingStepProvider) == 0) {
+                    ref.read(onboardingStepProvider.notifier).setStep(1);
+                  }
+                });
+                return const LocationPermissionScreen();
             }
           },
           loading: () => const LoadingScreen(),
