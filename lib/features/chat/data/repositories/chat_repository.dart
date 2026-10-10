@@ -40,11 +40,20 @@ class ChatRepository {
       'isStarred': false,
     };
 
-    await _firestore
+    final batch = _firestore.batch();
+
+    final messageRef = _firestore
         .collection('chats')
         .doc(matchId)
         .collection('messages')
-        .add(messageData);
+        .doc();
+
+    batch.set(messageRef, messageData);
+
+    final matchRef = _firestore.collection('matches').doc(matchId);
+    batch.update(matchRef, {'timestamp': FieldValue.serverTimestamp()});
+
+    await batch.commit();
   }
 
   /// Mark all unread messages from the other user as read.
@@ -81,13 +90,23 @@ class ChatRepository {
     bool isProximityRoom = false,
   }) async {
     final docRef = isProximityRoom
-        ? _firestore.collection('proximity_rooms').doc(matchId).collection('messages').doc(messageId)
-        : _firestore.collection('chats').doc(matchId).collection('messages').doc(messageId);
+        ? _firestore
+              .collection('proximity_rooms')
+              .doc(matchId)
+              .collection('messages')
+              .doc(messageId)
+        : _firestore
+              .collection('chats')
+              .doc(matchId)
+              .collection('messages')
+              .doc(messageId);
 
     final snap = await docRef.get();
     if (!snap.exists) return;
 
-    Map<String, dynamic> reactions = Map<String, dynamic>.from(snap.data()?['reactions'] ?? {});
+    Map<String, dynamic> reactions = Map<String, dynamic>.from(
+      snap.data()?['reactions'] ?? {},
+    );
     if (reactions[userId] == emoji) {
       reactions.remove(userId);
     } else {
@@ -104,8 +123,16 @@ class ChatRepository {
     bool isProximityRoom = false,
   }) async {
     final docRef = isProximityRoom
-        ? _firestore.collection('proximity_rooms').doc(matchId).collection('messages').doc(messageId)
-        : _firestore.collection('chats').doc(matchId).collection('messages').doc(messageId);
+        ? _firestore
+              .collection('proximity_rooms')
+              .doc(matchId)
+              .collection('messages')
+              .doc(messageId)
+        : _firestore
+              .collection('chats')
+              .doc(matchId)
+              .collection('messages')
+              .doc(messageId);
 
     await docRef.update({
       'text': 'This message was deleted',
@@ -120,21 +147,28 @@ class ChatRepository {
     required String userId,
     required bool isTyping,
   }) async {
-    await _firestore.collection('chats').doc(matchId).collection('typing').doc(userId).set({
-      'isTyping': isTyping,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    await _firestore
+        .collection('chats')
+        .doc(matchId)
+        .collection('typing')
+        .doc(userId)
+        .set({'isTyping': isTyping, 'updatedAt': FieldValue.serverTimestamp()});
   }
 
   /// Get live typing status stream for a match chat.
   Stream<Map<String, bool>> getTypingStatusStream(String matchId) {
-    return _firestore.collection('chats').doc(matchId).collection('typing').snapshots().map((snap) {
-      Map<String, bool> map = {};
-      for (var doc in snap.docs) {
-        map[doc.id] = doc.data()['isTyping'] ?? false;
-      }
-      return map;
-    });
+    return _firestore
+        .collection('chats')
+        .doc(matchId)
+        .collection('typing')
+        .snapshots()
+        .map((snap) {
+          Map<String, bool> map = {};
+          for (var doc in snap.docs) {
+            map[doc.id] = doc.data()['isTyping'] ?? false;
+          }
+          return map;
+        });
   }
 
   /// Streams messages for a given match, ordered by timestamp descending.
@@ -147,8 +181,11 @@ class ChatRepository {
         .orderBy('timestamp', descending: true)
         .limit(50)
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((doc) => MessageModel.fromMap(doc.data(), doc.id)).toList());
+        .map(
+          (snap) => snap.docs
+              .map((doc) => MessageModel.fromMap(doc.data(), doc.id))
+              .toList(),
+        );
   }
 
   /// Streams messages for a given proximity room.
@@ -161,8 +198,11 @@ class ChatRepository {
         .orderBy('timestamp', descending: true)
         .limit(50)
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((doc) => MessageModel.fromMap(doc.data(), doc.id)).toList());
+        .map(
+          (snap) => snap.docs
+              .map((doc) => MessageModel.fromMap(doc.data(), doc.id))
+              .toList(),
+        );
   }
 
   /// Sends a message to a proximity room.
@@ -238,44 +278,48 @@ class ChatRepository {
     final geoRef = GeoCollectionReference(collectionRef);
     final center = GeoFirePoint(GeoPoint(latitude, longitude));
 
-    return geoRef.subscribeWithin(
-      center: center,
-      radiusInKm: 10.0,
-      field: 'location',
-      geopointFrom: (data) {
-        final locationMap = data['location'] as Map<String, dynamic>?;
-        return locationMap?['geopoint'] as GeoPoint;
-      },
-      strictMode: true,
-    ).map((snapshots) {
-      final List<ProximityRoomModel> rooms = [];
-      for (final doc in snapshots) {
-        final data = doc.data();
-        if (data == null) continue;
-        final room = ProximityRoomModel.fromMap(data, doc.id);
-        
-        final geopoint = room.location['geopoint'] as GeoPoint?;
-        if (geopoint == null) continue;
+    return geoRef
+        .subscribeWithin(
+          center: center,
+          radiusInKm: 10.0,
+          field: 'location',
+          geopointFrom: (data) {
+            final locationMap = data['location'] as Map<String, dynamic>?;
+            return locationMap?['geopoint'] as GeoPoint;
+          },
+          strictMode: true,
+        )
+        .map((snapshots) {
+          final List<ProximityRoomModel> rooms = [];
+          for (final doc in snapshots) {
+            final data = doc.data();
+            if (data == null) continue;
+            final room = ProximityRoomModel.fromMap(data, doc.id);
 
-        final distance = Geolocator.distanceBetween(
-          latitude,
-          longitude,
-          geopoint.latitude,
-          geopoint.longitude,
-        );
+            final geopoint = room.location['geopoint'] as GeoPoint?;
+            if (geopoint == null) continue;
 
-        // Auto-delete room if creator moved out of the room's range
-        if (currentUserId != null && room.creatorId == currentUserId && distance > room.radiusInMeters) {
-          deleteProximityRoom(doc.id);
-          continue;
-        }
+            final distance = Geolocator.distanceBetween(
+              latitude,
+              longitude,
+              geopoint.latitude,
+              geopoint.longitude,
+            );
 
-        if (distance <= room.radiusInMeters) {
-          rooms.add(room);
-        }
-      }
-      return rooms;
-    });
+            // Auto-delete room if creator moved out of the room's range
+            if (currentUserId != null &&
+                room.creatorId == currentUserId &&
+                distance > room.radiusInMeters) {
+              deleteProximityRoom(doc.id);
+              continue;
+            }
+
+            if (distance <= room.radiusInMeters) {
+              rooms.add(room);
+            }
+          }
+          return rooms;
+        });
   }
 }
 
@@ -285,13 +329,19 @@ ChatRepository chatRepository(ChatRepositoryRef ref) {
 }
 
 @riverpod
-Stream<List<MessageModel>> messagesStream(MessagesStreamRef ref, {required String matchId}) {
+Stream<List<MessageModel>> messagesStream(
+  MessagesStreamRef ref, {
+  required String matchId,
+}) {
   final repo = ref.watch(chatRepositoryProvider);
   return repo.getMessagesStream(matchId);
 }
 
 @riverpod
-Stream<Map<String, bool>> typingStatusStream(TypingStatusStreamRef ref, {required String matchId}) {
+Stream<Map<String, bool>> typingStatusStream(
+  TypingStatusStreamRef ref, {
+  required String matchId,
+}) {
   final repo = ref.watch(chatRepositoryProvider);
   return repo.getTypingStatusStream(matchId);
 }

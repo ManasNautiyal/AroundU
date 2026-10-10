@@ -53,10 +53,7 @@ class NearbyUser {
   final UserModel user;
   final double distanceInMeters;
 
-  NearbyUser({
-    required this.user,
-    required this.distanceInMeters,
-  });
+  NearbyUser({required this.user, required this.distanceInMeters});
 
   /// Fuzzed distance string for privacy and safety to prevent stalking.
   String get fuzzedDistance {

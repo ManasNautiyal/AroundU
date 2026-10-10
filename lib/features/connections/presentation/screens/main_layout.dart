@@ -41,7 +41,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
             _knownMatchIds = matches.map((e) => e.id).toSet();
             _isFirstMatchesLoad = false;
           } else {
-            final newMatches = matches.where((m) => !_knownMatchIds.contains(m.id)).toList();
+            final newMatches = matches
+                .where((m) => !_knownMatchIds.contains(m.id))
+                .toList();
             for (final m in newMatches) {
               _knownMatchIds.add(m.id);
               _handleNewMatch(m, currentUser.uid);
@@ -52,18 +54,12 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     }
 
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _tabs,
-      ),
+      body: IndexedStack(index: _currentIndex, children: _tabs),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // Subtle top divider for premium separation
-          Container(
-            height: 0.5,
-            color: Colors.white.withValues(alpha: 0.08),
-          ),
+          Container(height: 0.5, color: Colors.white.withValues(alpha: 0.08)),
           NavigationBar(
             selectedIndex: _currentIndex,
             onDestinationSelected: (index) {
@@ -103,7 +99,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     final otherUserId = match.userIds.firstWhere((id) => id != currentUserId);
     final userRepo = ref.read(userRepositoryProvider);
     final matchedUser = await userRepo.getUserProfile(otherUserId);
-    
+
     if (matchedUser != null && mounted) {
       MatchOverlay.show(
         context: context,
@@ -112,10 +108,8 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => ChatScreen(
-                matchId: match.id,
-                targetUser: matchedUser,
-              ),
+              builder: (_) =>
+                  ChatScreen(matchId: match.id, targetUser: matchedUser),
             ),
           );
         },

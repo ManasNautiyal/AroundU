@@ -38,21 +38,91 @@ class AppTheme {
   static TextTheme get _textTheme {
     return GoogleFonts.interTextTheme(
       const TextTheme(
-        displayLarge: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -1.2, color: white),
-        displayMedium: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.8, color: white),
-        displaySmall: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: white),
-        headlineLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: white),
-        headlineMedium: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: white),
-        headlineSmall: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: white),
-        titleLarge: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: white),
-        titleMedium: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: white),
-        titleSmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: white),
-        bodyLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, height: 1.5, color: white),
-        bodyMedium: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.45, color: white),
-        bodySmall: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.4, color: textSecondary),
-        labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0.3, color: white),
-        labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.2, color: textSecondary),
-        labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, letterSpacing: 0.2, color: textSecondary),
+        displayLarge: TextStyle(
+          fontSize: 32,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -1.2,
+          color: white,
+        ),
+        displayMedium: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.8,
+          color: white,
+        ),
+        displaySmall: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.5,
+          color: white,
+        ),
+        headlineLarge: TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+          color: white,
+        ),
+        headlineMedium: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          color: white,
+        ),
+        headlineSmall: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: white,
+        ),
+        titleLarge: TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          color: white,
+        ),
+        titleMedium: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: white,
+        ),
+        titleSmall: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: white,
+        ),
+        bodyLarge: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w400,
+          height: 1.5,
+          color: white,
+        ),
+        bodyMedium: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w400,
+          height: 1.45,
+          color: white,
+        ),
+        bodySmall: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w400,
+          height: 1.4,
+          color: textSecondary,
+        ),
+        labelLarge: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.3,
+          color: white,
+        ),
+        labelMedium: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0.2,
+          color: textSecondary,
+        ),
+        labelSmall: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0.2,
+          color: textSecondary,
+        ),
       ),
     );
   }
@@ -194,7 +264,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: darkGray,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 16,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: borderGray, width: 0.8),
@@ -205,7 +278,10 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: white.withValues(alpha: 0.6), width: 1.2),
+          borderSide: BorderSide(
+            color: white.withValues(alpha: 0.6),
+            width: 1.2,
+          ),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
@@ -231,9 +307,7 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: darkGray,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         titleTextStyle: GoogleFonts.inter(
           color: white,
           fontSize: 18,
@@ -255,9 +329,7 @@ class AppTheme {
           fontWeight: FontWeight.w500,
         ),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         elevation: 6,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       ),
@@ -267,8 +339,15 @@ class AppTheme {
         backgroundColor: darkGray,
         selectedColor: white,
         disabledColor: darkGray,
-        labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
-        secondaryLabelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: black),
+        labelStyle: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: black,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: const BorderSide(color: borderGray, width: 0.8),
@@ -290,7 +369,8 @@ class AppTheme {
           return textSecondary;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return white.withValues(alpha: 0.3);
+          if (states.contains(WidgetState.selected))
+            return white.withValues(alpha: 0.3);
           return borderGray;
         }),
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
@@ -308,17 +388,21 @@ class AppTheme {
       ),
 
       // ── Progress Indicator ────────────────────────────────────
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: white,
-      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: white),
 
       // ── Tab Bar ───────────────────────────────────────────────
       tabBarTheme: TabBarThemeData(
         labelColor: white,
         unselectedLabelColor: textSecondary,
         indicatorColor: white,
-        labelStyle: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
-        unselectedLabelStyle: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500),
+        labelStyle: GoogleFonts.inter(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+        unselectedLabelStyle: GoogleFonts.inter(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }
@@ -339,10 +423,7 @@ class AppDecorations {
   static BoxDecoration glass({double opacity = 0.06}) => BoxDecoration(
     color: Colors.white.withValues(alpha: opacity),
     borderRadius: BorderRadius.circular(20),
-    border: Border.all(
-      color: Colors.white.withValues(alpha: 0.08),
-      width: 0.8,
-    ),
+    border: Border.all(color: Colors.white.withValues(alpha: 0.08), width: 0.8),
   );
 
   /// Standard drag handle for bottom sheets
@@ -362,8 +443,6 @@ class AppDecorations {
   static BoxDecoration bottomSheet() => const BoxDecoration(
     color: AppTheme.offBlack,
     borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    border: Border(
-      top: BorderSide(color: AppTheme.borderGray, width: 0.8),
-    ),
+    border: Border(top: BorderSide(color: AppTheme.borderGray, width: 0.8)),
   );
 }

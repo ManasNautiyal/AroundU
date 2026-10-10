@@ -20,7 +20,14 @@ class MessageReactionBar extends StatelessWidget {
     this.onStar,
   });
 
-  static const List<String> defaultEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+  static const List<String> defaultEmojis = [
+    '👍',
+    '❤️',
+    '😂',
+    '😮',
+    '😢',
+    '🙏',
+  ];
 
   static void show({
     required BuildContext context,
@@ -83,15 +90,17 @@ class MessageReactionBar extends StatelessWidget {
                     },
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: isSelected ? theme.colorScheme.primary.withValues(alpha: 0.2) : Colors.transparent,
+                        color: isSelected
+                            ? theme.colorScheme.primary.withValues(alpha: 0.2)
+                            : Colors.transparent,
                         shape: BoxShape.circle,
                       ),
-                      child: Text(
-                        emoji,
-                        style: const TextStyle(fontSize: 26),
-                      ),
+                      child: Text(emoji, style: const TextStyle(fontSize: 26)),
                     ),
                   );
                 }).toList(),
@@ -140,10 +149,14 @@ class MessageReactionBar extends StatelessWidget {
                   if (onStar != null)
                     ListTile(
                       leading: Icon(
-                        message.isStarred ? Icons.star_rounded : Icons.star_outline_rounded,
+                        message.isStarred
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
                         color: message.isStarred ? Colors.amber : null,
                       ),
-                      title: Text(message.isStarred ? 'Unstar Message' : 'Star Message'),
+                      title: Text(
+                        message.isStarred ? 'Unstar Message' : 'Star Message',
+                      ),
                       onTap: () {
                         Navigator.pop(context);
                         onStar!();
@@ -151,8 +164,14 @@ class MessageReactionBar extends StatelessWidget {
                     ),
                   if (isMe && !message.isDeleted)
                     ListTile(
-                      leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
-                      title: const Text('Delete Message', style: TextStyle(color: Colors.redAccent)),
+                      leading: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: Colors.redAccent,
+                      ),
+                      title: const Text(
+                        'Delete Message',
+                        style: TextStyle(color: Colors.redAccent),
+                      ),
                       onTap: () {
                         Navigator.pop(context);
                         onDelete();
@@ -203,10 +222,7 @@ class MessageReactionDisplay extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            uniqueEmojis.join(' '),
-            style: const TextStyle(fontSize: 12),
-          ),
+          Text(uniqueEmojis.join(' '), style: const TextStyle(fontSize: 12)),
           if (reactions.length > 1) ...[
             const SizedBox(width: 4),
             Text(

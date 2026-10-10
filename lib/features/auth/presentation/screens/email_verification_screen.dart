@@ -10,10 +10,7 @@ import '../../../../core/theme/app_theme.dart';
 class EmailVerificationScreen extends StatefulWidget {
   final String email;
 
-  const EmailVerificationScreen({
-    super.key,
-    required this.email,
-  });
+  const EmailVerificationScreen({super.key, required this.email});
 
   @override
   State<EmailVerificationScreen> createState() =>
@@ -107,12 +104,15 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
               content: Text(
                 'Verification email resent to ${widget.email}',
                 style: const TextStyle(
-                    color: Colors.black, fontWeight: FontWeight.w500),
+                  color: Colors.black,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
               backgroundColor: Colors.white,
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
+                borderRadius: BorderRadius.circular(14),
+              ),
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             ),
           );
@@ -126,12 +126,15 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
             content: Text(
               'Failed to resend: ${e.toString()}',
               style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w500),
+                color: Colors.white,
+                fontWeight: FontWeight.w500,
+              ),
             ),
             backgroundColor: const Color(0xFFFF6B6B),
             behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           ),
         );
@@ -261,21 +264,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    onPressed:
-                        (_resendCooldown > 0 || _isResending) ? null : _resendVerification,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                        color: (_resendCooldown > 0 || _isResending)
-                            ? AppTheme.borderGray
-                            : Colors.white.withValues(alpha: 0.5),
-                        width: 1,
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
+                    onPressed: (_resendCooldown > 0 || _isResending)
+                        ? null
+                        : _resendVerification,
                     icon: _isResending
                         ? const SizedBox(
                             width: 18,

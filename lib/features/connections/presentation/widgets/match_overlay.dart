@@ -39,18 +39,17 @@ class MatchOverlay extends ConsumerStatefulWidget {
         );
       },
       transitionBuilder: (context, anim1, anim2, child) {
-        final scale = Tween<double>(begin: 0.8, end: 1.0).animate(
-          CurvedAnimation(parent: anim1, curve: Curves.easeOutBack),
-        );
-        final opacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-          CurvedAnimation(parent: anim1, curve: Curves.easeOut),
-        );
+        final scale = Tween<double>(
+          begin: 0.8,
+          end: 1.0,
+        ).animate(CurvedAnimation(parent: anim1, curve: Curves.easeOutBack));
+        final opacity = Tween<double>(
+          begin: 0.0,
+          end: 1.0,
+        ).animate(CurvedAnimation(parent: anim1, curve: Curves.easeOut));
         return Opacity(
           opacity: opacity.value,
-          child: Transform.scale(
-            scale: scale.value,
-            child: child,
-          ),
+          child: Transform.scale(scale: scale.value, child: child),
         );
       },
     );
@@ -60,7 +59,8 @@ class MatchOverlay extends ConsumerStatefulWidget {
   ConsumerState<MatchOverlay> createState() => _MatchOverlayState();
 }
 
-class _MatchOverlayState extends ConsumerState<MatchOverlay> with TickerProviderStateMixin {
+class _MatchOverlayState extends ConsumerState<MatchOverlay>
+    with TickerProviderStateMixin {
   late AnimationController _pulseController;
   late AnimationController _particleController;
 
@@ -108,9 +108,7 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> with TickerProvider
           Positioned.fill(
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: Container(
-                color: Colors.black.withAlpha(180),
-              ),
+              child: Container(color: Colors.black.withAlpha(180)),
             ),
           ),
 
@@ -188,11 +186,16 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> with TickerProvider
                             child: Container(
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 3),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 3,
+                                ),
                               ),
                               child: CircleAvatar(
                                 radius: 58,
-                                backgroundImage: getUserImageProvider(currentUserImageUrl),
+                                backgroundImage: getUserImageProvider(
+                                  currentUserImageUrl,
+                                ),
                               ),
                             ),
                           ),
@@ -210,7 +213,8 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> with TickerProvider
                                   boxShadow: [
                                     BoxShadow(
                                       color: Colors.white.withAlpha(
-                                        (40 * (1 - _pulseController.value)).toInt(),
+                                        (40 * (1 - _pulseController.value))
+                                            .toInt(),
                                       ),
                                       blurRadius: 30,
                                       spreadRadius: 4,
@@ -223,11 +227,16 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> with TickerProvider
                             child: Container(
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 3),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 3,
+                                ),
                               ),
                               child: CircleAvatar(
                                 radius: 58,
-                                backgroundImage: getUserImageProvider(matchedUserImageUrl),
+                                backgroundImage: getUserImageProvider(
+                                  matchedUserImageUrl,
+                                ),
                               ),
                             ),
                           ),
@@ -244,15 +253,6 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> with TickerProvider
                       Navigator.pop(context);
                       widget.onSendMessage();
                     },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 18),
-                      minimumSize: const Size(double.infinity, 56),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                    ),
                     icon: const Icon(Icons.chat_bubble_rounded, size: 20),
                     label: Text(
                       'Send a Message',
@@ -271,13 +271,6 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> with TickerProvider
                       Navigator.pop(context);
                       widget.onKeepLooking();
                     },
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: Colors.white.withAlpha(120), width: 1.2),
-                      minimumSize: const Size(double.infinity, 56),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                    ),
                     child: Text(
                       'Keep Looking',
                       style: GoogleFonts.inter(
@@ -301,13 +294,16 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> with TickerProvider
 class _ParticlePainter extends CustomPainter {
   final double progress;
   static final Random _random = Random(42);
-  static final List<_Particle> _particles = List.generate(20, (i) => _Particle(
-    x: _random.nextDouble(),
-    y: _random.nextDouble(),
-    size: _random.nextDouble() * 3 + 1,
-    speed: _random.nextDouble() * 0.5 + 0.3,
-    opacity: _random.nextDouble() * 0.4 + 0.1,
-  ));
+  static final List<_Particle> _particles = List.generate(
+    20,
+    (i) => _Particle(
+      x: _random.nextDouble(),
+      y: _random.nextDouble(),
+      size: _random.nextDouble() * 3 + 1,
+      speed: _random.nextDouble() * 0.5 + 0.3,
+      opacity: _random.nextDouble() * 0.4 + 0.1,
+    ),
+  );
 
   _ParticlePainter({required this.progress});
 

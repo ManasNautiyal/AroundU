@@ -13,10 +13,12 @@ class LocationPermissionScreen extends ConsumerStatefulWidget {
   const LocationPermissionScreen({super.key});
 
   @override
-  ConsumerState<LocationPermissionScreen> createState() => _LocationPermissionScreenState();
+  ConsumerState<LocationPermissionScreen> createState() =>
+      _LocationPermissionScreenState();
 }
 
-class _LocationPermissionScreenState extends ConsumerState<LocationPermissionScreen>
+class _LocationPermissionScreenState
+    extends ConsumerState<LocationPermissionScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late AnimationController _pulseController;
   bool _isRequesting = false;
@@ -67,7 +69,8 @@ class _LocationPermissionScreenState extends ConsumerState<LocationPermissionScr
       if (!serviceEnabled) return;
 
       final permission = await locService.checkPermission();
-      if (permission == LocationPermission.always || permission == LocationPermission.whileInUse) {
+      if (permission == LocationPermission.always ||
+          permission == LocationPermission.whileInUse) {
         _onPermissionGranted();
       }
     } catch (_) {}
@@ -97,7 +100,7 @@ class _LocationPermissionScreenState extends ConsumerState<LocationPermissionScr
 
     try {
       final locService = ref.read(locationServiceProvider);
-      
+
       final serviceEnabled = await locService.isLocationServiceEnabled();
       if (!serviceEnabled) {
         if (mounted) {
@@ -128,9 +131,9 @@ class _LocationPermissionScreenState extends ConsumerState<LocationPermissionScr
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${e.toString()}')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
       }
     } finally {
       if (mounted) {
@@ -145,7 +148,10 @@ class _LocationPermissionScreenState extends ConsumerState<LocationPermissionScr
       builder: (dialogContext) => AlertDialog(
         title: Text(
           'Location Services Disabled',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white),
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
         ),
         content: Text(
           'Your device GPS / Location Services are turned off. Please turn on Location in your device settings to continue.',
@@ -174,7 +180,10 @@ class _LocationPermissionScreenState extends ConsumerState<LocationPermissionScr
       builder: (dialogContext) => AlertDialog(
         title: Text(
           'Permission Permanently Denied',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white),
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
         ),
         content: Text(
           'Location permission has been permanently denied for AroundU. Please enable Location in App Settings to proceed.',
@@ -204,7 +213,10 @@ class _LocationPermissionScreenState extends ConsumerState<LocationPermissionScr
       builder: (dialogContext) => AlertDialog(
         title: Text(
           'Always-On Location Recommended',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white),
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
         ),
         content: Text(
           'To ensure you never miss any nearby connections or local chat zones (even when the app runs in the background), please set location permission to "Always Allow" in your system settings.',
@@ -237,7 +249,10 @@ class _LocationPermissionScreenState extends ConsumerState<LocationPermissionScr
       builder: (dialogContext) => AlertDialog(
         title: Text(
           'Location Access Required',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white),
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
         ),
         content: Text(
           'AroundU requires precise location permissions to calculate relative distances between you and other users. Please enable location services.',
@@ -292,8 +307,9 @@ class _LocationPermissionScreenState extends ConsumerState<LocationPermissionScr
                             width: 180 * _pulseController.value,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: Colors.white
-                                  .withAlpha((30 * (1 - _pulseController.value)).toInt()),
+                              color: Colors.white.withAlpha(
+                                (30 * (1 - _pulseController.value)).toInt(),
+                              ),
                             ),
                           );
                         },
@@ -308,8 +324,9 @@ class _LocationPermissionScreenState extends ConsumerState<LocationPermissionScr
                             width: 180 * val,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: Colors.white
-                                  .withAlpha((50 * (1 - val)).toInt()),
+                              color: Colors.white.withAlpha(
+                                (50 * (1 - val)).toInt(),
+                              ),
                             ),
                           );
                         },
@@ -405,7 +422,11 @@ class _LocationPermissionScreenState extends ConsumerState<LocationPermissionScr
                 onPressed: () async {
                   await ref.read(authRepositoryProvider).signOut();
                 },
-                icon: const Icon(Icons.logout_rounded, color: Color(0xFFFF6B6B), size: 18),
+                icon: const Icon(
+                  Icons.logout_rounded,
+                  color: Color(0xFFFF6B6B),
+                  size: 18,
+                ),
                 label: Text(
                   'Sign Out / Go to Login',
                   style: GoogleFonts.inter(

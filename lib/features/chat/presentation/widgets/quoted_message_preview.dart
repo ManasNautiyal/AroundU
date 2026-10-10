@@ -23,7 +23,10 @@ class QuotedMessageInputPreview extends StatelessWidget {
       decoration: BoxDecoration(
         color: cardBg,
         border: Border(
-          top: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.3), width: 1.0),
+          top: BorderSide(
+            color: theme.colorScheme.outline.withValues(alpha: 0.3),
+            width: 1.0,
+          ),
         ),
       ),
       child: Row(
@@ -94,8 +97,12 @@ class QuotedMessageBubbleCard extends StatelessWidget {
         : theme.colorScheme.primary;
 
     final containerBg = isMe
-        ? (isDark ? Colors.black.withValues(alpha: 0.2) : Colors.black.withValues(alpha: 0.08))
-        : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05));
+        ? (isDark
+              ? Colors.black.withValues(alpha: 0.2)
+              : Colors.black.withValues(alpha: 0.08))
+        : (isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.05));
 
     final textColor = isMe
         ? theme.colorScheme.onPrimary.withValues(alpha: 0.85)
@@ -107,9 +114,7 @@ class QuotedMessageBubbleCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: containerBg,
         borderRadius: BorderRadius.circular(8),
-        border: Border(
-          left: BorderSide(color: accentColor, width: 3.5),
-        ),
+        border: Border(left: BorderSide(color: accentColor, width: 3.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,11 +131,7 @@ class QuotedMessageBubbleCard extends StatelessWidget {
             replyTo.text,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: textColor,
-              height: 1.2,
-            ),
+            style: TextStyle(fontSize: 12.5, color: textColor, height: 1.2),
           ),
         ],
       ),

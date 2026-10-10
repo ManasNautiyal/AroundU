@@ -46,14 +46,18 @@ class _VoiceNoteBubblePlayerState extends State<VoiceNoteBubblePlayer> {
       }
     });
 
-    final totalSeconds = widget.durationSeconds > 0 ? widget.durationSeconds : 10;
+    final totalSeconds = widget.durationSeconds > 0
+        ? widget.durationSeconds
+        : 10;
 
     _playbackTimer?.cancel();
     _playbackTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
       if (!mounted) return;
       setState(() {
         _progress += 0.1 / totalSeconds;
-        _currentSecond = (_progress * totalSeconds).clamp(0, totalSeconds).toInt();
+        _currentSecond = (_progress * totalSeconds)
+            .clamp(0, totalSeconds)
+            .toInt();
 
         if (_progress >= 1.0) {
           _progress = 1.0;
@@ -80,7 +84,9 @@ class _VoiceNoteBubblePlayerState extends State<VoiceNoteBubblePlayer> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final primaryColor = widget.isMe ? theme.colorScheme.onPrimary : theme.colorScheme.primary;
+    final primaryColor = widget.isMe
+        ? theme.colorScheme.onPrimary
+        : theme.colorScheme.primary;
     final subTextColor = widget.isMe
         ? theme.colorScheme.onPrimary.withValues(alpha: 0.7)
         : theme.colorScheme.onSurface.withValues(alpha: 0.6);
@@ -101,7 +107,9 @@ class _VoiceNoteBubblePlayerState extends State<VoiceNoteBubblePlayer> {
               backgroundColor: primaryColor,
               child: Icon(
                 _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                color: widget.isMe ? theme.colorScheme.primary : theme.colorScheme.onPrimary,
+                color: widget.isMe
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.onPrimary,
                 size: 26,
               ),
             ),
@@ -120,10 +128,32 @@ class _VoiceNoteBubblePlayerState extends State<VoiceNoteBubblePlayer> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       const barCount = 20;
-                      final barWidth = (constraints.maxWidth - (barCount * 2)) / barCount;
-                      
+                      final barWidth =
+                          (constraints.maxWidth - (barCount * 2)) / barCount;
+
                       // Mock heights for static waveform visualization
-                      final heights = [12, 18, 8, 22, 14, 20, 10, 16, 24, 12, 19, 9, 21, 15, 11, 17, 23, 13, 8, 14];
+                      final heights = [
+                        12,
+                        18,
+                        8,
+                        22,
+                        14,
+                        20,
+                        10,
+                        16,
+                        24,
+                        12,
+                        19,
+                        9,
+                        21,
+                        15,
+                        11,
+                        17,
+                        23,
+                        13,
+                        8,
+                        14,
+                      ];
 
                       return Row(
                         children: List.generate(barCount, (index) {
@@ -131,11 +161,14 @@ class _VoiceNoteBubblePlayerState extends State<VoiceNoteBubblePlayer> {
                           final isPlayed = _progress >= barProgress;
 
                           return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 1.0),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 1.0,
+                            ),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 100),
                               width: barWidth.clamp(2.0, 6.0),
-                              height: (heights[index % heights.length]).toDouble(),
+                              height: (heights[index % heights.length])
+                                  .toDouble(),
                               decoration: BoxDecoration(
                                 color: isPlayed
                                     ? primaryColor
@@ -183,13 +216,11 @@ class _VoiceNoteBubblePlayerState extends State<VoiceNoteBubblePlayer> {
 class VoiceNoteRecorderButton extends StatefulWidget {
   final Function(int durationSeconds) onVoiceNoteRecorded;
 
-  const VoiceNoteRecorderButton({
-    super.key,
-    required this.onVoiceNoteRecorded,
-  });
+  const VoiceNoteRecorderButton({super.key, required this.onVoiceNoteRecorded});
 
   @override
-  State<VoiceNoteRecorderButton> createState() => _VoiceNoteRecorderButtonState();
+  State<VoiceNoteRecorderButton> createState() =>
+      _VoiceNoteRecorderButtonState();
 }
 
 class _VoiceNoteRecorderButtonState extends State<VoiceNoteRecorderButton> {
@@ -253,7 +284,10 @@ class _VoiceNoteRecorderButtonState extends State<VoiceNoteRecorderButton> {
         decoration: BoxDecoration(
           color: theme.colorScheme.errorContainer.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4), width: 1.0),
+          border: Border.all(
+            color: Colors.redAccent.withValues(alpha: 0.4),
+            width: 1.0,
+          ),
         ),
         child: Row(
           children: [
@@ -279,7 +313,10 @@ class _VoiceNoteRecorderButtonState extends State<VoiceNoteRecorderButton> {
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.delete_outline_rounded, color: Colors.grey),
+              icon: const Icon(
+                Icons.delete_outline_rounded,
+                color: Colors.grey,
+              ),
               onPressed: _cancelRecording,
               tooltip: 'Cancel',
             ),
@@ -294,7 +331,11 @@ class _VoiceNoteRecorderButtonState extends State<VoiceNoteRecorderButton> {
     }
 
     return IconButton(
-      icon: Icon(Icons.mic_none_rounded, color: theme.colorScheme.onSurface.withValues(alpha: 0.7), size: 24),
+      icon: Icon(
+        Icons.mic_none_rounded,
+        color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+        size: 24,
+      ),
       onPressed: _startRecording,
       tooltip: 'Record Voice Note',
     );

@@ -15,26 +15,70 @@ import '../../../connections/data/models/message_request_model.dart';
 class ProfileDetailSheet extends ConsumerStatefulWidget {
   final UserModel userModel;
 
-  const ProfileDetailSheet({
-    super.key,
-    required this.userModel,
-  });
+  const ProfileDetailSheet({super.key, required this.userModel});
 
   @override
   ConsumerState<ProfileDetailSheet> createState() => _ProfileDetailSheetState();
 }
 
 class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
-
   void _openPhotoViewer(List<String> images, int index) {
     showFullScreenPhotoViewer(context, images, initialIndex: index);
   }
 
-
+  Widget _buildFunStatCard(
+    String label,
+    int value,
+    IconData icon,
+    Color iconColor,
+  ) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          color: AppTheme.darkGray,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: AppTheme.borderGray, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: iconColor.withValues(alpha: 0.15),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: iconColor, size: 28),
+            const SizedBox(height: 12),
+            Text(
+              '$value',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w800,
+                fontSize: 22,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   void _showConnectDialog() {
     final textController = TextEditingController();
-    final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+    final currentUserId =
+        ref.read(authRepositoryProvider).currentUser?.uid ?? '';
     final user = widget.userModel;
 
     showModalBottomSheet(
@@ -43,7 +87,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
       backgroundColor: Colors.transparent,
       builder: (modalContext) {
         return Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(modalContext).viewInsets.bottom),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(modalContext).viewInsets.bottom,
+          ),
           child: SingleChildScrollView(
             child: Container(
               decoration: AppDecorations.bottomSheet(),
@@ -61,7 +107,11 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                           color: AppTheme.darkGray,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.chat_bubble_outline_rounded, color: Colors.white, size: 20),
+                        child: const Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -107,7 +157,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                       final message = textController.text.trim();
                       if (message.isEmpty) {
                         ScaffoldMessenger.of(modalContext).showSnackBar(
-                          const SnackBar(content: Text('Please type a message to connect.')),
+                          const SnackBar(
+                            content: Text('Please type a message to connect.'),
+                          ),
                         );
                         return;
                       }
@@ -120,7 +172,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                       );
                       if (!mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Text request sent to ${user.name}!')),
+                        SnackBar(
+                          content: Text('Text request sent to ${user.name}!'),
+                        ),
                       );
                       Navigator.pop(context);
                     },
@@ -139,21 +193,37 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
   Widget build(BuildContext context) {
     final user = widget.userModel;
 
-    final currentUserId = ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
-    final sentLikesAsync = ref.watch(sentLikesStreamProvider(currentUserId: currentUserId));
-    final hasLiked = sentLikesAsync.valueOrNull?.any((like) => like.receiverId == user.uid) ?? false;
-
-    final matchesAsync = ref.watch(matchesStreamProvider(currentUserId: currentUserId));
-    final matches = matchesAsync.valueOrNull ?? [];
-    final isMatched = matches.any((m) => m.user1Id == user.uid || m.user2Id == user.uid);
-
-    final requestsAsync = ref.watch(connectionRequestsStreamProvider(currentUserId: currentUserId));
-    final pendingRequests = requestsAsync.valueOrNull ?? [];
-    final pendingRequest = pendingRequests.cast<MessageRequestModel?>().firstWhere(
-      (r) => (r?.senderId == user.uid && r?.receiverId == currentUserId) ||
-             (r?.senderId == currentUserId && r?.receiverId == user.uid),
-      orElse: () => null,
+    final currentUserId =
+        ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
+    final sentLikesAsync = ref.watch(
+      sentLikesStreamProvider(currentUserId: currentUserId),
     );
+    final hasLiked =
+        sentLikesAsync.valueOrNull?.any(
+          (like) => like.receiverId == user.uid,
+        ) ??
+        false;
+
+    final matchesAsync = ref.watch(
+      matchesStreamProvider(currentUserId: currentUserId),
+    );
+    final matches = matchesAsync.valueOrNull ?? [];
+    final isMatched = matches.any(
+      (m) => m.user1Id == user.uid || m.user2Id == user.uid,
+    );
+
+    final requestsAsync = ref.watch(
+      connectionRequestsStreamProvider(currentUserId: currentUserId),
+    );
+    final pendingRequests = requestsAsync.valueOrNull ?? [];
+    final pendingRequest = pendingRequests
+        .cast<MessageRequestModel?>()
+        .firstWhere(
+          (r) =>
+              (r?.senderId == user.uid && r?.receiverId == currentUserId) ||
+              (r?.senderId == currentUserId && r?.receiverId == user.uid),
+          orElse: () => null,
+        );
 
     final images = user.profilePictures.where((p) => p.isNotEmpty).toList();
     final primaryImage = images.isNotEmpty ? images[0] : '';
@@ -174,97 +244,137 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                 children: [
                   AppDecorations.dragHandle(),
 
-                  // First large photo with overlay
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: Stack(
-                        alignment: Alignment.bottomLeft,
-                        children: [
-                          AspectRatio(
-                            aspectRatio: 4 / 5,
-                            child: GestureDetector(
-                              onTap: () {
-                                if (images.isNotEmpty) {
-                                  _openPhotoViewer(images, 0);
-                                }
-                              },
-                              child: getUserImageWidget(primaryImage, fit: BoxFit.cover),
+                  // Primary Photo with Gradient Overlay
+                  Stack(
+                    alignment: Alignment.bottomLeft,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 4 / 5,
+                        child: GestureDetector(
+                          onTap: () {
+                            if (images.isNotEmpty) {
+                              _openPhotoViewer(images, 0);
+                            }
+                          },
+                          child: getUserImageWidget(
+                            images.isNotEmpty ? images[0] : '',
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                      // Gradient Overlay for Text
+                      Positioned(
+                        bottom: 0,
+                        left: 0,
+                        right: 0,
+                        height: 200,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: 0.8),
+                                Colors.black,
+                              ],
                             ),
                           ),
-                            // Overlay gradient
-                            Positioned(
-                              bottom: 0, left: 0, right: 0,
-                              child: Container(
-                                padding: const EdgeInsets.all(24),
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.bottomCenter,
-                                    end: Alignment.topCenter,
-                                    colors: [Colors.black.withValues(alpha: 0.8), Colors.transparent],
+                        ),
+                      ),
+                      // User Info
+                      Positioned(
+                        bottom: 24,
+                        left: 20,
+                        right: 20,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  user.name,
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 32,
+                                    color: Colors.white,
+                                    height: 1.1,
+                                    shadows: [
+                                      Shadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.5,
+                                        ),
+                                        blurRadius: 10,
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      user.name,
-                                      style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 32, color: Colors.white, height: 1.1),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Row(
-                                      children: [
-                                        _StatChip(label: 'Photos', value: images.length.toString()),
-                                        const SizedBox(width: 8),
-                                        _StatChip(label: 'Likes', value: user.likesCount.toString()),
-                                      ],
-                                    ),
-                                  ],
-                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              user.bio,
+                              style: GoogleFonts.inter(
+                                fontSize: 15,
+                                color: Colors.white.withValues(alpha: 0.9),
+                                height: 1.4,
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
+                    ],
+                  ),
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 32),
 
-                  // ── Bio ──
+                  // Stats Section
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: AppDecorations.card(borderRadius: 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('About me', style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 13, fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 12),
-                          Text(user.bio, style: GoogleFonts.inter(color: Colors.white, fontSize: 16, height: 1.5)),
-                        ],
-                      ),
+                    padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                    child: Row(
+                      children: [
+                        _buildFunStatCard(
+                          'Photos',
+                          images.length,
+                          Icons.photo_library_rounded,
+                          const Color(0xFFC77DFF),
+                        ),
+                        const SizedBox(width: 12),
+                        _buildFunStatCard(
+                          'Likes',
+                          user.likesCount,
+                          Icons.favorite_rounded,
+                          const Color(0xFFFF6B6B),
+                        ),
+                      ],
                     ),
                   ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 32),
 
-                  // ── Remaining photos ──
-                  for (int i = 1; i < images.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
-                        child: AspectRatio(
-                          aspectRatio: 4 / 5,
-                          child: GestureDetector(
-                            onTap: () => _openPhotoViewer(images, i),
-                            child: getUserImageWidget(images[i], fit: BoxFit.cover),
+                  // Remaining photos as posts
+                  if (images.length > 1)
+                    for (int i = 1; i < images.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: 24,
+                          left: 16,
+                          right: 16,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: AspectRatio(
+                            aspectRatio: 4 / 5,
+                            child: GestureDetector(
+                              onTap: () => _openPhotoViewer(images, i),
+                              child: getUserImageWidget(
+                                images[i],
+                                fit: BoxFit.cover,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
                 ],
               ),
 
@@ -293,7 +403,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final repo = ref.read(interactionRepositoryProvider);
+                            final repo = ref.read(
+                              interactionRepositoryProvider,
+                            );
                             if (hasLiked) {
                               await repo.unlikeUser(
                                 currentUserId: currentUserId,
@@ -301,7 +413,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                               );
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Unliked ${user.name}')),
+                                  SnackBar(
+                                    content: Text('Unliked ${user.name}'),
+                                  ),
                                 );
                               }
                             } else {
@@ -316,29 +430,29 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                                   Navigator.of(context).pop();
                                 } else {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Liked ${user.name}! ❤️')),
+                                    SnackBar(
+                                      content: Text('Liked ${user.name}! ❤️'),
+                                    ),
                                   );
                                 }
                               }
                             }
                           },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: hasLiked ? const Color(0xFFFF6B6B) : Colors.white,
-                            side: BorderSide(
-                              color: hasLiked ? const Color(0xFFFF6B6B) : AppTheme.borderGray,
-                              width: 1.2,
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          ),
                           icon: Icon(
-                            hasLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                            color: hasLiked ? const Color(0xFFFF6B6B) : Colors.white,
+                            hasLiked
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            color: hasLiked
+                                ? const Color(0xFFFF6B6B)
+                                : Colors.white,
                             size: 20,
                           ),
                           label: Text(
                             hasLiked ? 'Liked' : 'Like',
-                            style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
                           ),
                         ),
                       ),
@@ -348,7 +462,8 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                         child: FilledButton.icon(
                           onPressed: () {
                             if (isMatched) {
-                              final matchId = currentUserId.compareTo(user.uid) < 0
+                              final matchId =
+                                  currentUserId.compareTo(user.uid) < 0
                                   ? '${currentUserId}_${user.uid}'
                                   : '${user.uid}_$currentUserId';
                               Navigator.pop(context);
@@ -364,7 +479,11 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                             } else if (pendingRequest != null) {
                               if (pendingRequest.senderId == currentUserId) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Text request sent to ${user.name}. Waiting for response.')),
+                                  SnackBar(
+                                    content: Text(
+                                      'Text request sent to ${user.name}. Waiting for response.',
+                                    ),
+                                  ),
                                 );
                               } else {
                                 _showConnectDialog();
@@ -373,25 +492,28 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                               _showConnectDialog();
                             }
                           },
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          ),
                           icon: Icon(
                             isMatched
                                 ? Icons.chat_rounded
-                                : (pendingRequest != null && pendingRequest.senderId == currentUserId
-                                    ? Icons.mark_chat_read_rounded
-                                    : Icons.send_rounded),
+                                : (pendingRequest != null &&
+                                          pendingRequest.senderId ==
+                                              currentUserId
+                                      ? Icons.mark_chat_read_rounded
+                                      : Icons.send_rounded),
                             size: 20,
                           ),
                           label: Text(
                             isMatched
                                 ? 'Chat'
-                                : (pendingRequest != null && pendingRequest.senderId == currentUserId
-                                    ? 'Pending'
-                                    : 'Text'),
-                            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+                                : (pendingRequest != null &&
+                                          pendingRequest.senderId ==
+                                              currentUserId
+                                      ? 'Pending'
+                                      : 'Text'),
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
@@ -403,53 +525,6 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
           ),
         );
       },
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-// Stat chip widget
-// ─────────────────────────────────────────────
-class _StatChip extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _StatChip({
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppTheme.darkGray,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.borderGray, width: 0.5),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            value,
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(height: 1),
-          Text(
-            label,
-            style: GoogleFonts.inter(
-              color: AppTheme.textSecondary,
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

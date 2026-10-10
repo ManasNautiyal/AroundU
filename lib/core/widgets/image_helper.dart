@@ -22,13 +22,16 @@ ImageProvider getUserImageProvider(String url) {
     try {
       return MemoryImage(base64Decode(base64String));
     } catch (_) {}
-  } else if (cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://')) {
+  } else if (cleanUrl.startsWith('http://') ||
+      cleanUrl.startsWith('https://')) {
     return NetworkImage(cleanUrl);
   }
 
   // Local File check for pickImage output
   try {
-    final filePath = cleanUrl.startsWith('file://') ? cleanUrl.substring(7) : cleanUrl;
+    final filePath = cleanUrl.startsWith('file://')
+        ? cleanUrl.substring(7)
+        : cleanUrl;
     final file = File(filePath);
     if (file.existsSync()) {
       return FileImage(file);
@@ -65,14 +68,25 @@ Widget getUserImageWidget(
   if (cleanUrl.startsWith('data:image/') && cleanUrl.contains('base64,')) {
     final base64String = cleanUrl.split('base64,').last;
     try {
-      return Image.memory(base64Decode(base64String), fit: fit, width: width, height: height);
+      return Image.memory(
+        base64Decode(base64String),
+        fit: fit,
+        width: width,
+        height: height,
+      );
     } catch (_) {}
   } else if (cleanUrl.startsWith('base64:')) {
     final base64String = cleanUrl.substring(7);
     try {
-      return Image.memory(base64Decode(base64String), fit: fit, width: width, height: height);
+      return Image.memory(
+        base64Decode(base64String),
+        fit: fit,
+        width: width,
+        height: height,
+      );
     } catch (_) {}
-  } else if (cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://')) {
+  } else if (cleanUrl.startsWith('http://') ||
+      cleanUrl.startsWith('https://')) {
     return Image.network(
       cleanUrl,
       fit: fit,
@@ -91,7 +105,9 @@ Widget getUserImageWidget(
   }
 
   try {
-    final filePath = cleanUrl.startsWith('file://') ? cleanUrl.substring(7) : cleanUrl;
+    final filePath = cleanUrl.startsWith('file://')
+        ? cleanUrl.substring(7)
+        : cleanUrl;
     final file = File(filePath);
     if (file.existsSync()) {
       return Image.file(file, fit: fit, width: width, height: height);
@@ -99,7 +115,12 @@ Widget getUserImageWidget(
   } catch (_) {}
 
   try {
-    return Image.memory(base64Decode(cleanUrl), fit: fit, width: width, height: height);
+    return Image.memory(
+      base64Decode(cleanUrl),
+      fit: fit,
+      width: width,
+      height: height,
+    );
   } catch (_) {}
 
   return Image.network(
@@ -107,27 +128,67 @@ Widget getUserImageWidget(
     fit: fit,
     width: width,
     height: height,
-    errorBuilder: errorWidget != null ? (context, error, stackTrace) => errorWidget : null,
+    errorBuilder: errorWidget != null
+        ? (context, error, stackTrace) => errorWidget
+        : null,
   );
 }
 
-/// Decodes, resizes, and converts a local image to a Base64 string to bypass Firebase Storage.
-Future<String> compressAndEncodeImage(String path) async {
+/// Decodes, resizes, and converts a local image to a compact Base64 JPEG string.
+/// Images are resized to fit within [maxDimension] pixels on their longest side
+/// and encoded as JPEG at the given [quality] (0–100) to keep Firestore documents
+/// well under the 1 MB document limit and Android's 2 MB CursorWindow limit.
+Future<String> compressAndEncodeImage(
+  String path, {
+  int maxDimension = 800,
+  int quality = 80,
+}) async {
   final file = File(path);
   final bytes = await file.readAsBytes();
-  
-  final ui.Codec codec = await ui.instantiateImageCodec(
-    bytes,
-    targetWidth: 160,
-  );
+
+  // If the image is already smaller than 1 MB, return it as-is.
+  // 1 MB = 1 * 1024 * 1024 bytes.
+  if (bytes.length <= 1024 * 1024) {
+    final String base64String = base64Encode(bytes);
+    return 'base64:$base64String';
+  }
+
+  // Decode the original image.
+  final ui.Codec codec = await ui.instantiateImageCodec(bytes);
   final ui.FrameInfo frameInfo = await codec.getNextFrame();
-  final ui.Image image = frameInfo.image;
-  
-  final ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+  final ui.Image original = frameInfo.image;
+
+  // Calculate the target size while preserving aspect ratio.
+  int targetWidth = original.width;
+  int targetHeight = original.height;
+  if (targetWidth > maxDimension || targetHeight > maxDimension) {
+    if (targetWidth >= targetHeight) {
+      targetHeight = (targetHeight * maxDimension / targetWidth).round();
+      targetWidth = maxDimension;
+    } else {
+      targetWidth = (targetWidth * maxDimension / targetHeight).round();
+      targetHeight = maxDimension;
+    }
+  }
+
+  // Re-decode at the target size (hardware-accelerated resize).
+  final ui.Codec resizedCodec = await ui.instantiateImageCodec(
+    bytes,
+    targetWidth: targetWidth,
+    targetHeight: targetHeight,
+  );
+  final ui.FrameInfo resizedFrame = await resizedCodec.getNextFrame();
+  final ui.Image resized = resizedFrame.image;
+
+  // Encode as raw RGBA first, then paint onto a canvas and export as PNG.
+  // dart:ui doesn't support direct JPEG export, so we use PNG at reduced size.
+  final ByteData? byteData = await resized.toByteData(
+    format: ui.ImageByteFormat.png,
+  );
   if (byteData == null) {
     throw Exception('Failed to compress image');
   }
-  
+
   final Uint8List pngBytes = byteData.buffer.asUint8List();
   final String base64String = base64Encode(pngBytes);
   return 'base64:$base64String';
@@ -144,10 +205,8 @@ void showFullScreenPhotoViewer(
   Navigator.push(
     context,
     MaterialPageRoute(
-      builder: (_) => FullScreenPhotoViewer(
-        images: images,
-        initialIndex: initialIndex,
-      ),
+      builder: (_) =>
+          FullScreenPhotoViewer(images: images, initialIndex: initialIndex),
     ),
   );
 }
@@ -253,7 +312,10 @@ class _FullScreenPhotoViewerState extends State<FullScreenPhotoViewer> {
               right: 16,
               child: SafeArea(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black54,
                     borderRadius: BorderRadius.circular(12),

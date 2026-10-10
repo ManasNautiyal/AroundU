@@ -20,8 +20,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   final _nameController = TextEditingController();
   final _bioController = TextEditingController();
 
-
-
   @override
   void initState() {
     super.initState();
@@ -51,7 +49,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     if (state.currentPage == 0) {
       if (!state.isBasicInfoValid) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please fill in your name and a short bio.')),
+          const SnackBar(
+            content: Text('Please fill in your name and a short bio.'),
+          ),
         );
         return;
       }
@@ -80,13 +80,15 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         imageQuality: 70,
       );
       if (image != null) {
-        ref.read(onboardingControllerProvider.notifier).updatePicture(index, image.path);
+        ref
+            .read(onboardingControllerProvider.notifier)
+            .updatePicture(index, image.path);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not access gallery: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not access gallery: $e')));
       }
     }
   }
@@ -128,7 +130,10 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             const SizedBox(width: 8),
             Text(
               'Profile Created!',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white),
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
           ],
         ),
@@ -188,21 +193,21 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   // Bottom Action Buttons
                   Padding(
                     padding: const EdgeInsets.all(24.0),
-                    child: FilledButton(
+                    child: FilledButton.icon(
                       onPressed: state.currentPage == 1
                           ? _submitProfile
                           : _nextPage,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
+                      icon: Icon(
+                        state.currentPage == 1
+                            ? Icons.check_rounded
+                            : Icons.arrow_forward_rounded,
+                        size: 22,
                       ),
-                      child: Text(
+                      label: Text(
                         state.currentPage == 1 ? 'Finish Profile' : 'Next Step',
-                        style: const TextStyle(
+                        style: GoogleFonts.inter(
                           fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -230,9 +235,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 ),
               ),
               Text(
-                currentPage == 0
-                    ? 'Basic Info'
-                    : 'Profile Pictures',
+                currentPage == 0 ? 'Basic Info' : 'Profile Pictures',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -246,9 +249,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               return Expanded(
                 child: Container(
                   height: 6,
-                  margin: EdgeInsets.only(
-                    right: index < 1 ? 8.0 : 0.0,
-                  ),
+                  margin: EdgeInsets.only(right: index < 1 ? 8.0 : 0.0),
                   decoration: BoxDecoration(
                     color: active
                         ? theme.colorScheme.primary
@@ -264,6 +265,45 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     );
   }
 
+  InputDecoration funInputDecoration(String label, String hint, IconData icon) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      labelStyle: GoogleFonts.inter(
+        color: AppTheme.textSecondary,
+        fontSize: 14,
+      ),
+      hintStyle: GoogleFonts.inter(
+        color: AppTheme.textSecondary.withValues(alpha: 0.5),
+        fontSize: 14,
+      ),
+      prefixIcon: Icon(icon, color: AppTheme.textSecondary, size: 22),
+      filled: true,
+      fillColor: AppTheme.darkGray,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(20),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(20),
+        borderSide: const BorderSide(color: Colors.transparent),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(20),
+        borderSide: const BorderSide(color: Colors.white, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(20),
+        borderSide: const BorderSide(color: Color(0xFFFF6B6B), width: 1.5),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(20),
+        borderSide: const BorderSide(color: Color(0xFFFF6B6B), width: 1.5),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+    );
+  }
+
   Widget _buildStep1BasicInfo(ThemeData theme, OnboardingState state) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -273,48 +313,47 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           Text(
             'Tell us about yourself',
             style: GoogleFonts.inter(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
               color: Colors.white,
-              fontSize: 22,
+              fontSize: 26,
               letterSpacing: -0.5,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
             'This is the first thing people in range will see when you cross paths.',
             style: GoogleFonts.inter(
               color: AppTheme.textSecondary,
-              fontSize: 14,
+              fontSize: 15,
               height: 1.5,
             ),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 40),
           TextFormField(
             controller: _nameController,
-            decoration: InputDecoration(
-              labelText: 'First Name',
-              hintText: 'What should we call you?',
-              prefixIcon: const Icon(Icons.person_outline),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
+            style: GoogleFonts.inter(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
+            decoration: funInputDecoration(
+              'Name',
+              'What should we call you?',
+              Icons.person_rounded,
             ),
             onChanged: (val) =>
                 ref.read(onboardingControllerProvider.notifier).updateName(val),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           TextFormField(
             controller: _bioController,
             maxLines: 4,
             maxLength: 150,
-            decoration: InputDecoration(
-              labelText: 'Short Bio',
-              hintText: 'Share a little about yourself (e.g. coffee enthusiast, vinyl collector...)',
-              alignLabelWithHint: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
+            style: GoogleFonts.inter(color: Colors.white, height: 1.4),
+            decoration: funInputDecoration(
+              'Bio',
+              'Share a little about yourself (e.g. coffee enthusiast, vinyl collector...)',
+              Icons.edit_note_rounded,
+            ).copyWith(alignLabelWithHint: true),
             onChanged: (val) =>
                 ref.read(onboardingControllerProvider.notifier).updateBio(val),
           ),
@@ -348,28 +387,28 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           Text(
             'Add your best photos',
             style: GoogleFonts.inter(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
               color: Colors.white,
-              fontSize: 22,
+              fontSize: 26,
               letterSpacing: -0.5,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
             'Clear faces help build real connections.',
             style: GoogleFonts.inter(
               color: AppTheme.textSecondary,
-              fontSize: 14,
+              fontSize: 15,
               height: 1.5,
             ),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 40),
           LayoutBuilder(
             builder: (context, constraints) {
               final double totalWidth = constraints.maxWidth;
               final double gap = 12.0;
               final double itemWidth = (totalWidth - (2 * gap)) / 3;
-              
+
               Widget buildBox(int index, double w, double h) {
                 final hasImage = state.profilePictures[index] != null;
                 return GestureDetector(
@@ -380,51 +419,80 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                         width: w,
                         height: h,
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(12),
+                          color: AppTheme.darkGray,
+                          borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: hasImage
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.outline,
+                                ? Colors.transparent
+                                : AppTheme.borderGray,
                             width: 1.5,
                           ),
+                          boxShadow: hasImage
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.white.withValues(alpha: 0.1),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ]
+                              : [],
                         ),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(11),
+                          borderRadius: BorderRadius.circular(19),
                           child: hasImage
                               ? _buildImageWidget(state.profilePictures[index]!)
-                              : Center(
-                                  child: index == 0
-                                      ? Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Icon(Icons.add_a_photo_outlined, color: theme.colorScheme.primary, size: 28),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              'Primary',
-                                              style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 11, fontWeight: FontWeight.bold),
+                              : (index == 0
+                                    ? Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          getUserImageWidget(
+                                            '',
+                                            fit: BoxFit.cover,
+                                          ),
+                                          Container(
+                                            color: Colors.black.withValues(
+                                              alpha: 0.3,
                                             ),
-                                          ],
-                                        )
-                                      : Icon(Icons.add_photo_alternate_outlined, color: theme.colorScheme.onSurface.withValues(alpha: 0.3), size: 24),
-                                ),
+                                            child: const Center(
+                                              child: Icon(
+                                                Icons.add_a_photo_rounded,
+                                                color: Colors.white,
+                                                size: 28,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : Center(
+                                        child: Icon(
+                                          Icons.add_rounded,
+                                          color: AppTheme.textTertiary,
+                                          size: 32,
+                                        ),
+                                      )),
                         ),
                       ),
                       if (hasImage)
                         Positioned(
-                          top: 6,
-                          right: 6,
+                          top: 8,
+                          right: 8,
                           child: GestureDetector(
                             onTap: () {
-                              ref.read(onboardingControllerProvider.notifier).removePicture(index);
+                              ref
+                                  .read(onboardingControllerProvider.notifier)
+                                  .removePicture(index);
                             },
                             child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: const BoxDecoration(
-                                color: Colors.black54,
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.6),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.close, color: Colors.white, size: 16),
+                              child: const Icon(
+                                Icons.close_rounded,
+                                color: Colors.white,
+                                size: 16,
+                              ),
                             ),
                           ),
                         ),
@@ -468,8 +536,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       ),
     );
   }
-
-
 }
 
 /// Custom painter to draw dashed borders for image uploads.
@@ -492,14 +558,16 @@ class DashedRectPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
 
     final Path path = Path();
-    path.addRRect(RRect.fromRectAndRadius(
-      Rect.fromLTWH(0, 0, size.width, size.height),
-      const Radius.circular(16),
-    ));
+    path.addRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, size.width, size.height),
+        const Radius.circular(16),
+      ),
+    );
 
     final Path dashPath = Path();
     double distance = 0.0;
-    
+
     for (final PathMetric metric in path.computeMetrics()) {
       while (distance < metric.length) {
         final double len = gap;

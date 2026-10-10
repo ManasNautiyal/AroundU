@@ -23,8 +23,6 @@ class GhostModeController extends _$GhostModeController {
   }
 }
 
-
-
 /// Holds the user's chosen discovery range in meters (50 – 300 m).
 /// Defaults to 300 m so all nearby users are visible initially.
 @riverpod
@@ -36,10 +34,3 @@ class DiscoveryRangeFilter extends _$DiscoveryRangeFilter {
     state = meters.clamp(50.0, 300.0);
   }
 }
-
-
-
-
-
-
-

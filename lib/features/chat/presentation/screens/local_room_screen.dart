@@ -46,16 +46,21 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       _replyTo = null;
     });
 
-    final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid ?? 'me';
-    ref.read(chatRepositoryProvider).sendProximityRoomMessage(
-      roomId: widget.room.id,
-      senderId: currentUserId,
-      text: type == MessageType.text ? text : (type == MessageType.image ? '📷 Photo' : '🎤 Voice Note'),
-      type: type,
-      mediaUrl: mediaUrl,
-      durationSeconds: durationSeconds,
-      replyTo: replyPayload,
-    );
+    final currentUserId =
+        ref.read(authRepositoryProvider).currentUser?.uid ?? 'me';
+    ref
+        .read(chatRepositoryProvider)
+        .sendProximityRoomMessage(
+          roomId: widget.room.id,
+          senderId: currentUserId,
+          text: type == MessageType.text
+              ? text
+              : (type == MessageType.image ? '📷 Photo' : '🎤 Voice Note'),
+          type: type,
+          mediaUrl: mediaUrl,
+          durationSeconds: durationSeconds,
+          replyTo: replyPayload,
+        );
 
     // Scroll to bottom after new message is sent
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -81,17 +86,15 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Proximity Room?'),
-        content: Text('Are you sure you want to delete "${widget.room.name}"? This action will permanently remove the room for everyone.'),
+        content: Text(
+          'Are you sure you want to delete "${widget.room.name}"? This action will permanently remove the room for everyone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
           ),
@@ -100,7 +103,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     );
 
     if (confirm == true && mounted) {
-      await ref.read(chatRepositoryProvider).deleteProximityRoom(widget.room.id);
+      await ref
+          .read(chatRepositoryProvider)
+          .deleteProximityRoom(widget.room.id);
       ref.invalidate(proximityRoomsProvider);
       if (mounted) {
         Navigator.pop(context);
@@ -115,7 +120,8 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final currentUserId = ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
+    final currentUserId =
+        ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
     final isCreator = widget.room.creatorId == currentUserId;
 
     final positionAsync = ref.watch(userPositionProvider);
@@ -135,12 +141,16 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
           final navigator = Navigator.of(context);
           final messenger = ScaffoldMessenger.of(context);
           WidgetsBinding.instance.addPostFrameCallback((_) async {
-            await ref.read(chatRepositoryProvider).deleteProximityRoom(widget.room.id);
+            await ref
+                .read(chatRepositoryProvider)
+                .deleteProximityRoom(widget.room.id);
             ref.invalidate(proximityRoomsProvider);
             if (!mounted) return;
             navigator.pop();
             messenger.showSnackBar(
-              const SnackBar(content: Text('Room deleted because you moved out of range.')),
+              const SnackBar(
+                content: Text('Room deleted because you moved out of range.'),
+              ),
             );
           });
         }
@@ -151,7 +161,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     );
 
     final isInRoom = isInRange;
-    final messagesAsync = ref.watch(proximityRoomMessagesProvider(roomId: widget.room.id));
+    final messagesAsync = ref.watch(
+      proximityRoomMessagesProvider(roomId: widget.room.id),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -173,7 +185,10 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
         actions: [
           if (isCreator)
             IconButton(
-              icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+              icon: const Icon(
+                Icons.delete_outline_rounded,
+                color: Colors.redAccent,
+              ),
               tooltip: 'Delete Room',
               onPressed: _confirmDeleteRoom,
             ),
@@ -181,9 +196,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
         ],
       ),
       body: Container(
-        decoration: BoxDecoration(
-          color: theme.scaffoldBackgroundColor,
-        ),
+        decoration: BoxDecoration(color: theme.scaffoldBackgroundColor),
         child: Column(
           children: [
             AnimatedContainer(
@@ -199,8 +212,10 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16.0),
                       child: Row(
                         children: [
-                          Icon(Icons.warning_amber_rounded,
-                              color: theme.colorScheme.onSurfaceVariant),
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
@@ -234,18 +249,33 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                         return ListView.builder(
                           controller: _scrollController,
                           reverse: true,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 16,
+                          ),
                           itemCount: roomMessages.length,
                           itemBuilder: (context, index) {
                             final message = roomMessages[index];
-                            final currentUserId = ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
+                            final currentUserId =
+                                ref
+                                    .watch(authRepositoryProvider)
+                                    .currentUser
+                                    ?.uid ??
+                                '';
                             final isMe = message.senderId == currentUserId;
-                            return _buildGroupMessageItem(message, isMe, message.senderId, theme);
+                            return _buildGroupMessageItem(
+                              message,
+                              isMe,
+                              message.senderId,
+                              theme,
+                            );
                           },
                         );
                       },
-                      loading: () => const Center(child: CircularProgressIndicator()),
-                      error: (err, _) => Center(child: Text('Error loading messages: $err')),
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (err, _) =>
+                          Center(child: Text('Error loading messages: $err')),
                     ),
             ),
 
@@ -285,7 +315,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
               child: Icon(
                 Icons.location_off_rounded,
                 size: 64,
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                color: theme.colorScheme.onSurfaceVariant.withValues(
+                  alpha: 0.5,
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -309,7 +341,12 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     );
   }
 
-  Widget _buildGroupMessageItem(MessageModel message, bool isMe, String senderId, ThemeData theme) {
+  Widget _buildGroupMessageItem(
+    MessageModel message,
+    bool isMe,
+    String senderId,
+    ThemeData theme,
+  ) {
     return Consumer(
       builder: (context, ref, child) {
         final senderAsync = ref.watch(userProfileProvider(senderId));
@@ -341,8 +378,11 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                 message: message,
                 isMe: isMe,
                 onReactionSelected: (emoji) {
-                  final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid ?? '';
-                  ref.read(chatRepositoryProvider).toggleReaction(
+                  final currentUserId =
+                      ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+                  ref
+                      .read(chatRepositoryProvider)
+                      .toggleReaction(
                         matchId: widget.room.id,
                         messageId: message.id,
                         userId: currentUserId,
@@ -360,7 +400,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                   });
                 },
                 onDelete: () {
-                  ref.read(chatRepositoryProvider).deleteMessage(
+                  ref
+                      .read(chatRepositoryProvider)
+                      .deleteMessage(
                         matchId: widget.room.id,
                         messageId: message.id,
                         isProximityRoom: true,
@@ -368,20 +410,28 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                 },
               );
             },
-            child: _buildGroupMessageBubble(message, isMe, senderId, sender, theme),
+            child: _buildGroupMessageBubble(
+              message,
+              isMe,
+              senderId,
+              sender,
+              theme,
+            ),
           ),
         );
       },
     );
   }
 
-  Widget _buildGroupMessageBubble(MessageModel message, bool isMe, String senderId, UserModel? sender, ThemeData theme) {
-    final bubbleColor = isMe
-        ? Colors.white
-        : AppTheme.darkGray;
-    final textColor = isMe
-        ? Colors.black
-        : Colors.white;
+  Widget _buildGroupMessageBubble(
+    MessageModel message,
+    bool isMe,
+    String senderId,
+    UserModel? sender,
+    ThemeData theme,
+  ) {
+    final bubbleColor = isMe ? Colors.white : AppTheme.darkGray;
+    final textColor = isMe ? Colors.black : Colors.white;
 
     final align = isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start;
     final margin = isMe
@@ -431,7 +481,10 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
                           color: message.isDeleted
                               ? AppTheme.subtleGray
@@ -442,14 +495,22 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                             bottomLeft: Radius.circular(isMe ? 20 : 6),
                             bottomRight: Radius.circular(isMe ? 6 : 20),
                           ),
-                          border: isMe ? null : Border.all(color: AppTheme.borderGray, width: 0.5),
+                          border: isMe
+                              ? null
+                              : Border.all(
+                                  color: AppTheme.borderGray,
+                                  width: 0.5,
+                                ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (message.replyTo != null)
-                              QuotedMessageBubbleCard(replyTo: message.replyTo!, isMe: isMe),
+                              QuotedMessageBubbleCard(
+                                replyTo: message.replyTo!,
+                                isMe: isMe,
+                              ),
 
                             if (message.isDeleted)
                               Text(
@@ -460,16 +521,22 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                   fontSize: 14,
                                 ),
                               )
-                            else if (message.type == MessageType.image && message.mediaUrl != null)
+                            else if (message.type == MessageType.image &&
+                                message.mediaUrl != null)
                               GestureDetector(
-                                onTap: () => showFullScreenPhotoViewer(context, [message.mediaUrl!]),
+                                onTap: () => showFullScreenPhotoViewer(
+                                  context,
+                                  [message.mediaUrl!],
+                                ),
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(12),
                                   child: SizedBox(
                                     width: 200,
                                     height: 200,
                                     child: Image(
-                                      image: getUserImageProvider(message.mediaUrl!),
+                                      image: getUserImageProvider(
+                                        message.mediaUrl!,
+                                      ),
                                       fit: BoxFit.cover,
                                     ),
                                   ),
@@ -528,12 +595,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: Colors.black,
-        border: Border(
-          top: BorderSide(
-            color: AppTheme.borderGray,
-            width: 0.5,
-          ),
-        ),
+        border: Border(top: BorderSide(color: AppTheme.borderGray, width: 0.5)),
       ),
       child: SafeArea(
         child: Row(
@@ -544,10 +606,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                 decoration: BoxDecoration(
                   color: AppTheme.darkGray,
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: AppTheme.borderGray,
-                    width: 0.5,
-                  ),
+                  border: Border.all(color: AppTheme.borderGray, width: 0.5),
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Row(
@@ -558,16 +617,24 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                         textCapitalization: TextCapitalization.sentences,
                         maxLines: 4,
                         minLines: 1,
-                        style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
                         decoration: InputDecoration(
                           hintText: 'Share something with the zone...',
-                          hintStyle: GoogleFonts.inter(color: AppTheme.textTertiary, fontSize: 14),
+                          hintStyle: GoogleFonts.inter(
+                            color: AppTheme.textTertiary,
+                            fontSize: 14,
+                          ),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
                           errorBorder: InputBorder.none,
                           disabledBorder: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 10,
+                          ),
                           filled: false,
                         ),
                         onSubmitted: (_) => _sendMessage(),
@@ -582,9 +649,16 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                       ),
                       child: IconButton(
                         onPressed: () => _sendMessage(),
-                        icon: const Icon(Icons.arrow_upward_rounded, color: Colors.black, size: 18),
+                        icon: const Icon(
+                          Icons.arrow_upward_rounded,
+                          color: Colors.black,
+                          size: 18,
+                        ),
                         visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints(minHeight: 32, minWidth: 32),
+                        constraints: const BoxConstraints(
+                          minHeight: 32,
+                          minWidth: 32,
+                        ),
                         padding: const EdgeInsets.all(6),
                       ),
                     ),

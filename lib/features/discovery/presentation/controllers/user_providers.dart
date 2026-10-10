@@ -14,8 +14,9 @@ Future<UserModel?> userProfile(UserProfileRef ref, String uid) async {
   if (user != null) {
     final geopoint = user.location?['geopoint'] as GeoPoint?;
     // ignore: avoid_print
-    print('DEBUG USER PROFILE FETCHED: uid=${user.uid}, name=${user.name}, lat=${geopoint?.latitude}, lng=${geopoint?.longitude}, isGhostMode=${user.isGhostMode}');
+    print(
+      'DEBUG USER PROFILE FETCHED: uid=${user.uid}, name=${user.name}, lat=${geopoint?.latitude}, lng=${geopoint?.longitude}, isGhostMode=${user.isGhostMode}',
+    );
   }
   return user;
 }
-

@@ -14,16 +14,17 @@ class LoginScreen extends ConsumerStatefulWidget {
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProviderStateMixin {
+class _LoginScreenState extends ConsumerState<LoginScreen>
+    with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  
+
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
-  
+
   AuthMode _authMode = AuthMode.signIn;
 
   late AnimationController _shakeController;
@@ -36,16 +37,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
-    _shakeAnimation = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 0.0, end: -10.0), weight: 1),
-      TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
-      TweenSequenceItem(tween: Tween(begin: 10.0, end: -10.0), weight: 2),
-      TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
-      TweenSequenceItem(tween: Tween(begin: 10.0, end: 0.0), weight: 1),
-    ]).animate(CurvedAnimation(
-      parent: _shakeController,
-      curve: Curves.easeInOut,
-    ));
+    _shakeAnimation =
+        TweenSequence<double>([
+          TweenSequenceItem(tween: Tween(begin: 0.0, end: -10.0), weight: 1),
+          TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
+          TweenSequenceItem(tween: Tween(begin: 10.0, end: -10.0), weight: 2),
+          TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
+          TweenSequenceItem(tween: Tween(begin: 10.0, end: 0.0), weight: 1),
+        ]).animate(
+          CurvedAnimation(parent: _shakeController, curve: Curves.easeInOut),
+        );
   }
 
   @override
@@ -65,21 +66,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     final pass = _passwordController.text;
     if (pass.isEmpty) return 0.0;
     double strength = 0.0;
-    
+
     // Length check
     if (pass.length >= 6) strength += 0.3;
     if (pass.length >= 10) strength += 0.2;
-    
+
     // Contain numbers
     if (RegExp(r'[0-9]').hasMatch(pass)) strength += 0.25;
-    
+
     // Contain special characters / uppercase
     if (RegExp(r'[A-Z]').hasMatch(pass)) strength += 0.15;
     if (RegExp(r'[!@#\$&*~]').hasMatch(pass)) strength += 0.1;
-    
+
     return strength.clamp(0.0, 1.0);
   }
-  
+
   Color _getStrengthColor(double strength) {
     if (strength <= 0.3) return const Color(0xFFFF6B6B);
     if (strength <= 0.6) return const Color(0xFFFFD93D);
@@ -100,7 +101,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
         content: Row(
           children: [
             Icon(
-              isError ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+              isError
+                  ? Icons.error_outline_rounded
+                  : Icons.check_circle_outline_rounded,
               color: isError ? Colors.white : Colors.black,
               size: 20,
             ),
@@ -179,7 +182,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                         if (value == null || value.isEmpty) {
                           return 'Please enter your email';
                         }
-                        if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+                        if (!RegExp(
+                          r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
+                        ).hasMatch(value)) {
                           return 'Please enter a valid email';
                         }
                         return null;
@@ -190,19 +195,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                       onPressed: isResetLoading
                           ? null
                           : () async {
-                              if (!sheetFormKey.currentState!.validate()) return;
+                              if (!sheetFormKey.currentState!.validate())
+                                return;
                               setModalState(() => isResetLoading = true);
                               try {
-                                await ref.read(authRepositoryProvider).sendPasswordResetEmail(
+                                await ref
+                                    .read(authRepositoryProvider)
+                                    .sendPasswordResetEmail(
                                       emailResetController.text.trim(),
                                     );
                                 if (statefulContext.mounted) {
                                   Navigator.pop(statefulContext);
                                 }
-                                _showSnack('Password reset link sent to ${emailResetController.text.trim()}!');
+                                _showSnack(
+                                  'Password reset link sent to ${emailResetController.text.trim()}!',
+                                );
                               } catch (e) {
                                 if (statefulContext.mounted) {
-                                  _showSnack('Failed: ${e.toString()}', isError: true);
+                                  _showSnack(
+                                    'Failed: ${e.toString()}',
+                                    isError: true,
+                                  );
                                 }
                               } finally {
                                 setModalState(() => isResetLoading = false);
@@ -214,7 +227,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                               width: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.5,
-                                valueColor: AlwaysStoppedAnimation(Colors.black),
+                                valueColor: AlwaysStoppedAnimation(
+                                  Colors.black,
+                                ),
                               ),
                             )
                           : const Text('Send Reset Link'),
@@ -245,7 +260,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
           _emailController.text.trim(),
           _passwordController.text.trim(),
         );
-        
+
         final user = authRepo.currentUser;
         if (user != null && !user.emailVerified) {
           await user.sendEmailVerification();
@@ -254,9 +269,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
           final verified = await Navigator.push<bool>(
             context,
             MaterialPageRoute(
-              builder: (_) => EmailVerificationScreen(
-                email: _emailController.text.trim(),
-              ),
+              builder: (_) =>
+                  EmailVerificationScreen(email: _emailController.text.trim()),
             ),
           );
           if (mounted) {
@@ -276,7 +290,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
           _emailController.text.trim(),
           _passwordController.text.trim(),
         );
-        
+
         final user = authRepo.currentUser;
         if (user != null && !user.emailVerified) {
           await user.sendEmailVerification();
@@ -285,9 +299,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
           final verified = await Navigator.push<bool>(
             context,
             MaterialPageRoute(
-              builder: (_) => EmailVerificationScreen(
-                email: _emailController.text.trim(),
-              ),
+              builder: (_) =>
+                  EmailVerificationScreen(email: _emailController.text.trim()),
             ),
           );
           if (mounted && verified == true) {
@@ -317,7 +330,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     try {
       final authRepo = ref.read(authRepositoryProvider);
       await authRepo.signInWithGoogle();
-      
+
       _showSnack('Google Login successful!');
     } catch (e) {
       _shakeForm();
@@ -349,7 +362,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
         color: Colors.black,
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 16.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 28.0,
+              vertical: 16.0,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -443,11 +459,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                 // Social Auth Buttons
                 OutlinedButton.icon(
                   onPressed: _isLoading ? null : _handleGoogleSignIn,
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  ),
                   icon: Image.network(
                     'https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg',
                     height: 20,
@@ -465,13 +476,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: _isLoading ? null : () => _handleSocialLogin('Apple'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  ),
+                  onPressed: _isLoading
+                      ? null
+                      : () => _handleSocialLogin('Apple'),
                   icon: const Icon(Icons.apple, size: 22, color: Colors.black),
                   label: Text(
                     'Continue with Apple',
@@ -517,10 +524,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
         const SizedBox(height: 6),
         Text(
           'Sign in to continue',
-          style: GoogleFonts.inter(
-            color: AppTheme.textSecondary,
-            fontSize: 14,
-          ),
+          style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 14),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 28),
@@ -556,7 +560,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
             prefixIcon: const Icon(Icons.lock_outline_rounded),
             suffixIcon: IconButton(
               icon: Icon(
-                _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                _obscurePassword
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
                 size: 20,
               ),
               onPressed: () {
@@ -579,9 +585,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
           alignment: Alignment.centerRight,
           child: TextButton(
             onPressed: _showForgotPasswordSheet,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-            ),
             child: Text(
               'Forgot Password?',
               style: GoogleFonts.inter(
@@ -621,7 +624,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
             },
             child: RichText(
               text: TextSpan(
-                style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary),
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  color: AppTheme.textSecondary,
+                ),
                 children: [
                   const TextSpan(text: "Don't have an account? "),
                   TextSpan(
@@ -657,10 +663,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
         const SizedBox(height: 6),
         Text(
           'Join the community',
-          style: GoogleFonts.inter(
-            color: AppTheme.textSecondary,
-            fontSize: 14,
-          ),
+          style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 14),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 28),
@@ -696,7 +699,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
             prefixIcon: const Icon(Icons.lock_outline_rounded),
             suffixIcon: IconButton(
               icon: Icon(
-                _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                _obscurePassword
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
                 size: 20,
               ),
               onPressed: () {
@@ -756,11 +761,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
             prefixIcon: const Icon(Icons.lock_reset_rounded),
             suffixIcon: IconButton(
               icon: Icon(
-                _obscureConfirmPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                _obscureConfirmPassword
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
                 size: 20,
               ),
               onPressed: () {
-                setState(() => _obscureConfirmPassword = !_obscureConfirmPassword);
+                setState(
+                  () => _obscureConfirmPassword = !_obscureConfirmPassword,
+                );
               },
             ),
           ),
@@ -801,7 +810,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
             },
             child: RichText(
               text: TextSpan(
-                style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary),
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  color: AppTheme.textSecondary,
+                ),
                 children: [
                   const TextSpan(text: 'Already have an account? '),
                   TextSpan(

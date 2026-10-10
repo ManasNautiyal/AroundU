@@ -7,10 +7,7 @@ import 'profile_detail_sheet.dart';
 class NearbyUserCard extends ConsumerWidget {
   final NearbyUser nearbyUser;
 
-  const NearbyUserCard({
-    super.key,
-    required this.nearbyUser,
-  });
+  const NearbyUserCard({super.key, required this.nearbyUser});
 
   void _showProfileDetail(BuildContext context) {
     showModalBottomSheet(
@@ -55,9 +52,7 @@ class NearbyUserCard extends ConsumerWidget {
                 fit: BoxFit.cover,
                 placeholder: Container(
                   color: theme.colorScheme.surfaceContainerHighest,
-                  child: const Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  child: const Center(child: CircularProgressIndicator()),
                 ),
                 errorWidget: Container(
                   color: theme.colorScheme.surfaceContainerHighest,
@@ -73,15 +68,11 @@ class NearbyUserCard extends ConsumerWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       stops: const [0.6, 1.0],
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withAlpha(180),
-                      ],
+                      colors: [Colors.transparent, Colors.black.withAlpha(180)],
                     ),
                   ),
                 ),
               ),
-
 
               // User Info Details Overlay
               Positioned(
@@ -101,7 +92,6 @@ class NearbyUserCard extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-
                   ],
                 ),
               ),
@@ -112,4 +102,3 @@ class NearbyUserCard extends ConsumerWidget {
     );
   }
 }
-

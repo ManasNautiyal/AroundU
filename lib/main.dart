@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/onboarding/presentation/screens/location_permission_screen.dart';
@@ -27,21 +28,36 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
-    // Enable offline persistence with unlimited cache to reduce network reads.
-    // Firestore will serve data from local cache first, only fetching from
-    // the server when the cache is stale or missing.
+
+    // One-time cache purge: clear the local Firestore persistence cache
+    // to remove oversized base64 documents that cause
+    // SQLiteBlobTooBigException crashes. This runs once, then the flag
+    // prevents it from running again on subsequent launches.
+    final prefs = await SharedPreferences.getInstance();
+    final cacheCleared = prefs.getBool('firestore_cache_cleared_v1') ?? false;
+    if (!cacheCleared) {
+      try {
+        await FirebaseFirestore.instance.clearPersistence();
+        await prefs.setBool('firestore_cache_cleared_v1', true);
+        debugPrint('Firestore local cache cleared successfully.');
+      } catch (e) {
+        debugPrint('Could not clear Firestore cache: $e');
+      }
+    }
+
+    // Enable offline persistence with a bounded cache size.
+    // A capped cache ensures that oversized documents are eventually evicted,
+    // preventing SQLiteBlobTooBigException crashes on Android.
     FirebaseFirestore.instance.settings = const Settings(
       persistenceEnabled: true,
-      cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+      cacheSizeBytes: 50 * 1024 * 1024, // 50 MB
     );
   } catch (e) {
-    debugPrint('Firebase initialization failed or unsupported on this platform: $e');
+    debugPrint(
+      'Firebase initialization failed or unsupported on this platform: $e',
+    );
   }
-  runApp(
-    const ProviderScope(
-      child: MyApp(),
-    ),
-  );
+  runApp(const ProviderScope(child: MyApp()));
 }
 
 class MyApp extends ConsumerWidget {
@@ -100,16 +116,20 @@ class OnboardingRouter extends ConsumerWidget {
 
         // 2. If authenticated, fetch and check their Firestore user profile status.
         final userModelAsync = ref.watch(currentUserModelProvider);
-        final locationStatusAsync = ref.watch(locationPermissionAndServiceStatusProvider);
+        final locationStatusAsync = ref.watch(
+          locationPermissionAndServiceStatusProvider,
+        );
 
         return userModelAsync.when(
           data: (userModel) {
             // Check if this account was previously deleted/scrubbed.
             // Covers: name set to '[Deleted Account]', empty name, or ghost mode with deleted bio.
-            final isScrubbed = userModel != null &&
+            final isScrubbed =
+                userModel != null &&
                 (userModel.name.trim().isEmpty ||
-                 userModel.name == '[Deleted Account]' ||
-                 (userModel.isGhostMode && userModel.bio == 'This account has been deleted.'));
+                    userModel.name == '[Deleted Account]' ||
+                    (userModel.isGhostMode &&
+                        userModel.bio == 'This account has been deleted.'));
 
             // Treat scrubbed accounts as if they have no profile yet
             final hasValidProfile = userModel != null && !isScrubbed;
@@ -184,11 +204,8 @@ class OnboardingRouter extends ConsumerWidget {
         );
       },
       loading: () => const LoadingScreen(),
-      error: (error, stack) => Scaffold(
-        body: Center(
-          child: Text('Authentication error: $error'),
-        ),
-      ),
+      error: (error, stack) =>
+          Scaffold(body: Center(child: Text('Authentication error: $error'))),
     );
   }
 }

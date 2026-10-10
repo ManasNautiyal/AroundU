@@ -68,7 +68,11 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
-              Icon(Icons.search_rounded, color: AppTheme.textTertiary, size: 20),
+              Icon(
+                Icons.search_rounded,
+                color: AppTheme.textTertiary,
+                size: 20,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(
@@ -76,7 +80,10 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                   style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
                   decoration: InputDecoration(
                     hintText: 'Search people nearby...',
-                    hintStyle: GoogleFonts.inter(color: AppTheme.textTertiary, fontSize: 14),
+                    hintStyle: GoogleFonts.inter(
+                      color: AppTheme.textTertiary,
+                      fontSize: 14,
+                    ),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
@@ -106,7 +113,11 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                       color: AppTheme.subtleGray,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.close_rounded, color: Colors.white, size: 14),
+                    child: const Icon(
+                      Icons.close_rounded,
+                      color: Colors.white,
+                      size: 14,
+                    ),
                   ),
                 ),
             ],
@@ -157,7 +168,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
 
   Widget _buildProfileCard(NearbyUser nearbyUser) {
     final user = nearbyUser.user;
-    final primaryPhoto = user.profilePictures.isNotEmpty ? user.profilePictures[0] : '';
+    final primaryPhoto = user.profilePictures.isNotEmpty
+        ? user.profilePictures[0]
+        : '';
 
     return GestureDetector(
       onTap: () => _handleConnect(user),
@@ -178,7 +191,11 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                 fit: BoxFit.cover,
                 errorWidget: Container(
                   color: AppTheme.darkGray,
-                  child: const Icon(Icons.person_rounded, size: 40, color: AppTheme.subtleGray),
+                  child: const Icon(
+                    Icons.person_rounded,
+                    size: 40,
+                    color: AppTheme.subtleGray,
+                  ),
                 ),
                 placeholder: Container(
                   color: AppTheme.darkGray,
@@ -186,7 +203,10 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                     child: SizedBox(
                       width: 24,
                       height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.subtleGray),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppTheme.subtleGray,
+                      ),
                     ),
                   ),
                 ),
@@ -228,7 +248,6 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-
                   ],
                 ),
               ),
@@ -243,9 +262,12 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final currentUserId = ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
+    final currentUserId =
+        ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
     final isGhostMode = ref.watch(ghostModeControllerProvider);
-    final nearbyUsersAsync = ref.watch(nearbyUsersProvider(currentUserId: currentUserId));
+    final nearbyUsersAsync = ref.watch(
+      nearbyUsersProvider(currentUserId: currentUserId),
+    );
     final rangeInMeters = ref.watch(discoveryRangeFilterProvider);
 
     return Scaffold(
@@ -260,7 +282,10 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
               const SizedBox(height: 12),
               // Ghost mode toggle row
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: AppTheme.darkGray,
                   borderRadius: BorderRadius.circular(14),
@@ -269,8 +294,12 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                 child: Row(
                   children: [
                     Icon(
-                      isGhostMode ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                      color: isGhostMode ? AppTheme.textSecondary : Colors.white,
+                      isGhostMode
+                          ? Icons.visibility_off_rounded
+                          : Icons.visibility_rounded,
+                      color: isGhostMode
+                          ? AppTheme.textSecondary
+                          : Colors.white,
                       size: 18,
                     ),
                     const SizedBox(width: 10),
@@ -286,7 +315,6 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          
                         ],
                       ),
                     ),
@@ -295,7 +323,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                       child: Switch(
                         value: isGhostMode,
                         onChanged: (val) {
-                          ref.read(ghostModeControllerProvider.notifier).toggle();
+                          ref
+                              .read(ghostModeControllerProvider.notifier)
+                              .toggle();
                         },
                       ),
                     ),
@@ -311,21 +341,31 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                   backgroundColor: AppTheme.darkGray,
                   onRefresh: () async {
                     ref.invalidate(userPositionProvider);
-                    ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
+                    ref.invalidate(
+                      rawNearbyUsersProvider(currentUserId: currentUserId),
+                    );
                     await Future.delayed(const Duration(milliseconds: 500));
                   },
                   child: nearbyUsersAsync.when(
                     data: (nearbyUsers) {
                       final filteredUsers = nearbyUsers.where((nearby) {
                         final user = nearby.user;
-                        final nameMatch = user.name.toLowerCase().contains(_searchQuery.toLowerCase());
-                        final bioMatch = user.bio.toLowerCase().contains(_searchQuery.toLowerCase());
-                        final withinRange = nearby.distanceInMeters <= rangeInMeters;
+                        final nameMatch = user.name.toLowerCase().contains(
+                          _searchQuery.toLowerCase(),
+                        );
+                        final bioMatch = user.bio.toLowerCase().contains(
+                          _searchQuery.toLowerCase(),
+                        );
+                        final withinRange =
+                            nearby.distanceInMeters <= rangeInMeters;
                         return (nameMatch || bioMatch) && withinRange;
                       }).toList();
 
                       // Sort filtered users by likesCount in descending order
-                      filteredUsers.sort((a, b) => b.user.likesCount.compareTo(a.user.likesCount));
+                      filteredUsers.sort(
+                        (a, b) =>
+                            b.user.likesCount.compareTo(a.user.likesCount),
+                      );
 
                       if (filteredUsers.isEmpty) {
                         final allWithinRange = nearbyUsers
@@ -339,52 +379,59 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                         final emptyMsg = rangeIsTheCause
                             ? 'No one within ${_formatRange(rangeInMeters)} right now.\nTry widening your range.'
                             : searchIsTheCause
-                                ? 'No matching profiles found nearby.'
-                                : 'No one is nearby right now.';
+                            ? 'No matching profiles found nearby.'
+                            : 'No one is nearby right now.';
 
                         return LayoutBuilder(
-                          builder: (context, constraints) => SingleChildScrollView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            child: SizedBox(
-                              height: constraints.maxHeight,
-                              child: Center(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(20),
-                                      decoration: BoxDecoration(
-                                        color: AppTheme.darkGray,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(Icons.people_outline_rounded, size: 40, color: AppTheme.textTertiary),
+                          builder: (context, constraints) =>
+                              SingleChildScrollView(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                child: SizedBox(
+                                  height: constraints.maxHeight,
+                                  child: Center(
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(20),
+                                          decoration: BoxDecoration(
+                                            color: AppTheme.darkGray,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.people_outline_rounded,
+                                            size: 40,
+                                            color: AppTheme.textTertiary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 20),
+                                        Text(
+                                          emptyMsg,
+                                          textAlign: TextAlign.center,
+                                          style: GoogleFonts.inter(
+                                            color: AppTheme.textSecondary,
+                                            fontSize: 14,
+                                            height: 1.5,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(height: 20),
-                                    Text(
-                                      emptyMsg,
-                                      textAlign: TextAlign.center,
-                                      style: GoogleFonts.inter(
-                                        color: AppTheme.textSecondary,
-                                        fontSize: 14,
-                                        height: 1.5,
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
                         );
                       }
 
                       return GridView.builder(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          childAspectRatio: 0.72,
-                        ),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                              childAspectRatio: 0.72,
+                            ),
                         itemCount: filteredUsers.length,
                         itemBuilder: (context, index) {
                           final nearbyUser = filteredUsers[index];
@@ -392,9 +439,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                         },
                       );
                     },
-                    loading: () => const Center(
-                      child: CircularProgressIndicator(),
-                    ),
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
                     error: (err, stack) => SingleChildScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       child: SizedBox(
@@ -429,15 +475,19 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
 
   Widget _buildLocationErrorWidget(dynamic err, ThemeData theme) {
     final errStr = err.toString();
-    final isPermissionDenied = errStr.contains('permission') || errStr.contains('Permission');
-    final isServiceDisabled = errStr.contains('disabled') || errStr.contains('Disabled');
+    final isPermissionDenied =
+        errStr.contains('permission') || errStr.contains('Permission');
+    final isServiceDisabled =
+        errStr.contains('disabled') || errStr.contains('Disabled');
 
     IconData iconData = Icons.location_off_rounded;
     String title = 'Location Error';
-    String description = 'Failed to load nearby profiles. Please ensure location is enabled and permissions are granted.';
+    String description =
+        'Failed to load nearby profiles. Please ensure location is enabled and permissions are granted.';
     String primaryBtnLabel = 'Retry';
     VoidCallback primaryBtnAction = () {
-      final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+      final currentUserId =
+          ref.read(authRepositoryProvider).currentUser?.uid ?? '';
       ref.invalidate(userPositionProvider);
       ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
     };
@@ -446,18 +496,23 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
     if (isPermissionDenied) {
       iconData = Icons.security_rounded;
       title = 'Location Access Required';
-      description = 'AroundU uses precise location to discover people and chat zones in your area.';
+      description =
+          'AroundU uses precise location to discover people and chat zones in your area.';
       primaryBtnLabel = 'Grant Permission';
       primaryBtnAction = () async {
         try {
           final locService = ref.read(locationServiceProvider);
           final permission = await locService.requestPermission();
-          if (permission == LocationPermission.deniedForever || permission == LocationPermission.denied) {
+          if (permission == LocationPermission.deniedForever ||
+              permission == LocationPermission.denied) {
             await Geolocator.openAppSettings();
           } else {
-            final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+            final currentUserId =
+                ref.read(authRepositoryProvider).currentUser?.uid ?? '';
             ref.invalidate(userPositionProvider);
-            ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
+            ref.invalidate(
+              rawNearbyUsersProvider(currentUserId: currentUserId),
+            );
           }
         } catch (_) {
           await Geolocator.openAppSettings();
@@ -469,13 +524,17 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
         },
         child: Text(
           'Open App Settings',
-          style: GoogleFonts.inter(color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
+          style: GoogleFonts.inter(
+            color: AppTheme.textSecondary,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       );
     } else if (isServiceDisabled) {
       iconData = Icons.gps_off_rounded;
       title = 'Location Services Disabled';
-      description = 'Your device\'s GPS or location services are turned off. Please enable them to start scanning.';
+      description =
+          'Your device\'s GPS or location services are turned off. Please enable them to start scanning.';
       primaryBtnLabel = 'Open Location Settings';
       primaryBtnAction = () async {
         await Geolocator.openLocationSettings();

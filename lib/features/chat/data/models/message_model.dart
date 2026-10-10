@@ -22,11 +22,7 @@ class ReplyToModel {
   }
 
   Map<String, dynamic> toMap() {
-    return {
-      'messageId': messageId,
-      'senderName': senderName,
-      'text': text,
-    };
+    return {'messageId': messageId, 'senderName': senderName, 'text': text};
   }
 }
 
@@ -71,7 +67,9 @@ class MessageModel {
 
     ReplyToModel? replyToData;
     if (map['replyTo'] != null && map['replyTo'] is Map<String, dynamic>) {
-      replyToData = ReplyToModel.fromMap(Map<String, dynamic>.from(map['replyTo']));
+      replyToData = ReplyToModel.fromMap(
+        Map<String, dynamic>.from(map['replyTo']),
+      );
     }
 
     Map<String, String> reactionsMap = {};

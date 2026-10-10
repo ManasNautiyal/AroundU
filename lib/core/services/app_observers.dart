@@ -15,7 +15,10 @@ import '../../features/connections/data/models/message_request_model.dart';
 final locationTrackerProvider = Provider<void>((ref) {
   Position? lastWrittenPosition;
 
-  ref.listen<AsyncValue<Position>>(userPositionProvider, (previous, next) async {
+  ref.listen<AsyncValue<Position>>(userPositionProvider, (
+    previous,
+    next,
+  ) async {
     final position = next.valueOrNull;
     final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid;
     final isGhostMode = ref.read(ghostModeControllerProvider);
@@ -33,11 +36,13 @@ final locationTrackerProvider = Provider<void>((ref) {
       }
 
       try {
-        await ref.read(discoveryRepositoryProvider).updateUserLocation(
-          uid: currentUserId,
-          latitude: position.latitude,
-          longitude: position.longitude,
-        );
+        await ref
+            .read(discoveryRepositoryProvider)
+            .updateUserLocation(
+              uid: currentUserId,
+              latitude: position.latitude,
+              longitude: position.longitude,
+            );
         lastWrittenPosition = position;
       } catch (_) {
         // Fail silently in background
@@ -51,30 +56,34 @@ final interactionObserverProvider = Provider.family<void, String>((ref, uid) {
   final startTime = DateTime.now();
 
   // 1. Listen to incoming Likes
-  ref.listen<AsyncValue<List<InteractionModel>>>(receivedLikesStreamProvider(currentUserId: uid), (previous, next) {
-    final likes = next.valueOrNull ?? [];
-    for (final like in likes) {
-      if (like.timestamp.isAfter(startTime)) {
-        NotificationService.showNotification(
-          id: like.id.hashCode,
-          title: 'New Like! ❤️',
-          body: 'Someone liked your profile.',
-        );
+  ref.listen<AsyncValue<List<InteractionModel>>>(
+    receivedLikesStreamProvider(currentUserId: uid),
+    (previous, next) {
+      final likes = next.valueOrNull ?? [];
+      for (final like in likes) {
+        if (like.timestamp.isAfter(startTime)) {
+          NotificationService.showNotification(
+            id: like.id.hashCode,
+            title: 'New Like! ❤️',
+            body: 'Someone liked your profile.',
+          );
+        }
       }
-    }
-  });
-
-
+    },
+  );
 
   // 3. Listen to incoming Connection Requests
-  ref.listen<AsyncValue<List<MessageRequestModel>>>(connectionRequestsStreamProvider(currentUserId: uid), (previous, next) {
+  ref.listen<
+    AsyncValue<List<MessageRequestModel>>
+  >(connectionRequestsStreamProvider(currentUserId: uid), (previous, next) {
     final requests = next.valueOrNull ?? [];
     for (final request in requests) {
       if (request.timestamp.isAfter(startTime)) {
         NotificationService.showNotification(
           id: request.id.hashCode,
           title: 'Connection Request! 📩',
-          body: 'You received a new connection request: "${request.introMessage}"',
+          body:
+              'You received a new connection request: "${request.introMessage}"',
         );
       }
     }

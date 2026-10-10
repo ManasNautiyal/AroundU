@@ -31,10 +31,14 @@ class UserRepository {
     final sanitizedBio = bio.trim();
 
     if (sanitizedName.isEmpty) {
-      throw UserProfileValidationException('Name cannot be empty. Please enter your first name.');
+      throw UserProfileValidationException(
+        'Name cannot be empty. Please enter your first name.',
+      );
     }
     if (sanitizedBio.isEmpty) {
-      throw UserProfileValidationException('Bio cannot be empty. Please share a little about yourself.');
+      throw UserProfileValidationException(
+        'Bio cannot be empty. Please share a little about yourself.',
+      );
     }
     if (sanitizedBio.length > 150) {
       throw UserProfileValidationException('Bio cannot exceed 150 characters.');
@@ -61,10 +65,14 @@ class UserRepository {
     final sanitizedBio = bio.trim();
 
     if (sanitizedName.isEmpty) {
-      throw UserProfileValidationException('Name cannot be empty. Please enter your name.');
+      throw UserProfileValidationException(
+        'Name cannot be empty. Please enter your name.',
+      );
     }
     if (sanitizedBio.isEmpty) {
-      throw UserProfileValidationException('Bio cannot be empty. Please share a little about yourself.');
+      throw UserProfileValidationException(
+        'Bio cannot be empty. Please share a little about yourself.',
+      );
     }
     if (sanitizedBio.length > 150) {
       throw UserProfileValidationException('Bio cannot exceed 150 characters.');
@@ -108,12 +116,16 @@ class UserRepository {
     required String localPath,
     required String slot,
   }) async {
-    final ref = _storage.ref().child('users').child(uid).child('profile_pics').child('$slot.jpg');
+    final ref = _storage
+        .ref()
+        .child('users')
+        .child(uid)
+        .child('profile_pics')
+        .child('$slot.jpg');
     final file = File(localPath);
     final uploadTask = await ref.putFile(file);
     return await uploadTask.ref.getDownloadURL();
   }
-
 
   /// Updates the ghost mode status. If enabled, deletes the user location from the database.
   Future<void> updateGhostMode(String uid, bool isGhostMode) async {
@@ -140,4 +152,3 @@ Future<UserModel?> currentUserModel(CurrentUserModelRef ref) async {
   if (uid == null) return null;
   return ref.watch(userRepositoryProvider).getUserProfile(uid);
 }
-

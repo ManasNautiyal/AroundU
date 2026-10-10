@@ -21,7 +21,7 @@ import '../../../chat/presentation/widgets/create_room_sheet.dart';
 
 class InboxScreen extends ConsumerStatefulWidget {
   final int? selectedTabOverride;
-  
+
   const InboxScreen({super.key, this.selectedTabOverride});
 
   @override
@@ -44,13 +44,16 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final currentUserId = ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
-    final activeConnectionsAsync = ref.watch(matchesStreamProvider(currentUserId: currentUserId));
-    final pendingRequestsAsync = ref.watch(connectionRequestsStreamProvider(currentUserId: currentUserId));
-
-    final decoration = BoxDecoration(
-      color: theme.scaffoldBackgroundColor,
+    final currentUserId =
+        ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
+    final activeConnectionsAsync = ref.watch(
+      matchesStreamProvider(currentUserId: currentUserId),
     );
+    final pendingRequestsAsync = ref.watch(
+      connectionRequestsStreamProvider(currentUserId: currentUserId),
+    );
+
+    final decoration = BoxDecoration(color: theme.scaffoldBackgroundColor);
 
     // If split navigation overrides the view, render only the specific tab list
     if (widget.selectedTabOverride != null) {
@@ -58,7 +61,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         final requests = pendingRequestsAsync.valueOrNull ?? [];
         final connections = activeConnectionsAsync.valueOrNull ?? [];
         final proximityRoomsAsync = ref.watch(proximityRoomsProvider);
-        final List<ProximityRoomModel> proximityRooms = proximityRoomsAsync.valueOrNull ?? [];
+        final List<ProximityRoomModel> proximityRooms =
+            proximityRoomsAsync.valueOrNull ?? [];
         final isDark = theme.brightness == Brightness.dark;
 
         return Scaffold(
@@ -89,7 +93,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               children: [
                 // Choice Chips filter
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 12.0,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -97,18 +104,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           label: Center(
                             child: Text(
                               'Primary (${connections.length})',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
-                                color: _chatsSubTab == 0 ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           selected: _chatsSubTab == 0,
-                          selectedColor: theme.colorScheme.primary,
-                          backgroundColor: theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.1 : 0.05),
-                          checkmarkColor: theme.colorScheme.onPrimary,
                           onSelected: (selected) {
                             if (selected) {
                               setState(() {
@@ -124,23 +127,21 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           avatar: Icon(
                             Icons.forum_rounded,
                             size: 16,
-                            color: _chatsSubTab == 1 ? theme.colorScheme.onPrimary : theme.colorScheme.primary,
+                            color: _chatsSubTab == 1
+                                ? theme.colorScheme.onPrimary
+                                : theme.colorScheme.primary,
                           ),
                           label: Center(
                             child: Text(
                               'Chatrooms (${proximityRooms.length})',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
-                                color: _chatsSubTab == 1 ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           selected: _chatsSubTab == 1,
-                          selectedColor: theme.colorScheme.primary,
-                          backgroundColor: theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.1 : 0.05),
-                          checkmarkColor: theme.colorScheme.onPrimary,
                           onSelected: (selected) {
                             if (selected) {
                               setState(() {
@@ -156,18 +157,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           label: Center(
                             child: Text(
                               'Requests (${requests.length})',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
-                                color: _chatsSubTab == 2 ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           selected: _chatsSubTab == 2,
-                          selectedColor: theme.colorScheme.primary,
-                          backgroundColor: theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.1 : 0.05),
-                          checkmarkColor: theme.colorScheme.onPrimary,
                           onSelected: (selected) {
                             if (selected) {
                               setState(() {
@@ -180,34 +177,53 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     ],
                   ),
                 ),
-                
+
                 // Tab Content
                 Expanded(
                   child: _chatsSubTab == 0
                       ? activeConnectionsAsync.when(
-                          data: (connectionsList) => _buildPrimaryMessagesList(connectionsList, currentUserId, theme),
-                          error: (err, _) => Center(child: Text('Error loading messages: $err')),
-                          loading: () => const Center(child: CircularProgressIndicator()),
+                          data: (connectionsList) => _buildPrimaryMessagesList(
+                            connectionsList,
+                            currentUserId,
+                            theme,
+                          ),
+                          error: (err, _) => Center(
+                            child: Text('Error loading messages: $err'),
+                          ),
+                          loading: () =>
+                              const Center(child: CircularProgressIndicator()),
                         )
                       : _chatsSubTab == 1
-                          ? proximityRoomsAsync.when(
-                              data: (roomsList) => _buildProximityRoomsList(roomsList, theme),
-                              error: (err, _) => Center(child: Text('Error loading chatrooms: $err')),
-                              loading: () => const Center(child: CircularProgressIndicator()),
-                            )
-                          : pendingRequestsAsync.when(
-                              data: (requestsList) => _buildRequestsList(requestsList, theme),
-                              error: (err, _) => Center(child: Text('Error loading requests: $err')),
-                              loading: () => const Center(child: CircularProgressIndicator()),
-                            ),
+                      ? proximityRoomsAsync.when(
+                          data: (roomsList) =>
+                              _buildProximityRoomsList(roomsList, theme),
+                          error: (err, _) => Center(
+                            child: Text('Error loading chatrooms: $err'),
+                          ),
+                          loading: () =>
+                              const Center(child: CircularProgressIndicator()),
+                        )
+                      : pendingRequestsAsync.when(
+                          data: (requestsList) =>
+                              _buildRequestsList(requestsList, theme),
+                          error: (err, _) => Center(
+                            child: Text('Error loading requests: $err'),
+                          ),
+                          loading: () =>
+                              const Center(child: CircularProgressIndicator()),
+                        ),
                 ),
               ],
             ),
           ),
         );
       } else {
-        final receivedLikesAsync = ref.watch(receivedLikesStreamProvider(currentUserId: currentUserId));
-        final sentLikesAsync = ref.watch(sentLikesStreamProvider(currentUserId: currentUserId));
+        final receivedLikesAsync = ref.watch(
+          receivedLikesStreamProvider(currentUserId: currentUserId),
+        );
+        final sentLikesAsync = ref.watch(
+          sentLikesStreamProvider(currentUserId: currentUserId),
+        );
         final isDark = theme.brightness == Brightness.dark;
 
         return Scaffold(
@@ -223,7 +239,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               children: [
                 // Choice Chips filter
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 12.0,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -231,16 +250,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           label: Center(
                             child: Text(
                               'Likes (${receivedLikesAsync.valueOrNull?.length ?? 0})',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: _showReceivedLikes ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
                               ),
                             ),
                           ),
                           selected: _showReceivedLikes,
-                          selectedColor: theme.colorScheme.primary,
-                          backgroundColor: theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.1 : 0.05),
-                          checkmarkColor: theme.colorScheme.onPrimary,
                           onSelected: (selected) {
                             if (selected) {
                               setState(() {
@@ -256,16 +271,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           label: Center(
                             child: Text(
                               'Liked (${sentLikesAsync.valueOrNull?.length ?? 0})',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: !_showReceivedLikes ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
                               ),
                             ),
                           ),
                           selected: !_showReceivedLikes,
-                          selectedColor: theme.colorScheme.primary,
-                          backgroundColor: theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.1 : 0.05),
-                          checkmarkColor: theme.colorScheme.onPrimary,
                           onSelected: (selected) {
                             if (selected) {
                               setState(() {
@@ -278,19 +289,29 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     ],
                   ),
                 ),
-                
+
                 // Tab Content
                 Expanded(
                   child: _showReceivedLikes
                       ? receivedLikesAsync.when(
-                          data: (likes) => _buildReceivedLikesList(likes, currentUserId, theme),
-                          error: (err, _) => Center(child: Text('Error loading likes: $err')),
-                          loading: () => const Center(child: CircularProgressIndicator()),
+                          data: (likes) => _buildReceivedLikesList(
+                            likes,
+                            currentUserId,
+                            theme,
+                          ),
+                          error: (err, _) =>
+                              Center(child: Text('Error loading likes: $err')),
+                          loading: () =>
+                              const Center(child: CircularProgressIndicator()),
                         )
                       : sentLikesAsync.when(
-                          data: (likes) => _buildSentLikesList(likes, currentUserId, theme),
-                          error: (err, _) => Center(child: Text('Error loading sent likes: $err')),
-                          loading: () => const Center(child: CircularProgressIndicator()),
+                          data: (likes) =>
+                              _buildSentLikesList(likes, currentUserId, theme),
+                          error: (err, _) => Center(
+                            child: Text('Error loading sent likes: $err'),
+                          ),
+                          loading: () =>
+                              const Center(child: CircularProgressIndicator()),
                         ),
                 ),
               ],
@@ -311,7 +332,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           bottom: TabBar(
             labelColor: theme.colorScheme.primary,
             unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-            labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            labelStyle: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 15,
+            ),
             indicatorColor: theme.colorScheme.primary,
             tabs: [
               Tab(
@@ -337,15 +361,18 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             children: [
               // Messages Tab: List of active connections
               activeConnectionsAsync.when(
-                data: (connections) => _buildMessagesList(connections, currentUserId, theme),
-                error: (err, _) => Center(child: Text('Error loading messages: $err')),
+                data: (connections) =>
+                    _buildMessagesList(connections, currentUserId, theme),
+                error: (err, _) =>
+                    Center(child: Text('Error loading messages: $err')),
                 loading: () => const Center(child: CircularProgressIndicator()),
               ),
 
               // Requests Tab: List of pending message requests
               pendingRequestsAsync.when(
                 data: (requests) => _buildRequestsList(requests, theme),
-                error: (err, _) => Center(child: Text('Error loading requests: $err')),
+                error: (err, _) =>
+                    Center(child: Text('Error loading requests: $err')),
                 loading: () => const Center(child: CircularProgressIndicator()),
               ),
             ],
@@ -365,7 +392,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         theme: theme,
         icon: Icons.chat_bubble_outline_rounded,
         title: 'No Primary Chats',
-        body: 'Your 1-on-1 matched connections and accepted text requests will appear here. Explore the Map tab to discover people around you!',
+        body:
+            'Your 1-on-1 matched connections and accepted text requests will appear here. Explore the Map tab to discover people around you!',
       );
     }
 
@@ -374,11 +402,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       itemCount: connections.length,
-      separatorBuilder: (context, index) => Divider(
-        color: borderBg,
-        height: 1,
-        thickness: 1.0,
-      ),
+      separatorBuilder: (context, index) =>
+          Divider(color: borderBg, height: 1, thickness: 1.0),
       itemBuilder: (context, index) {
         return MatchTile(
           connection: connections[index],
@@ -389,13 +414,17 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     );
   }
 
-  Widget _buildProximityRoomsList(List<ProximityRoomModel> proximityRooms, ThemeData theme) {
+  Widget _buildProximityRoomsList(
+    List<ProximityRoomModel> proximityRooms,
+    ThemeData theme,
+  ) {
     if (proximityRooms.isEmpty) {
       return _buildEmptyState(
         theme: theme,
         icon: Icons.forum_rounded,
         title: 'No Chat Rooms in Range',
-        body: 'There are no active proximity chat rooms within your range. Tap below to create a room!',
+        body:
+            'There are no active proximity chat rooms within your range. Tap below to create a room!',
         actionButtonText: 'Create Room',
         onActionButtonPressed: () {
           showModalBottomSheet(
@@ -414,11 +443,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       itemCount: proximityRooms.length,
-      separatorBuilder: (context, index) => Divider(
-        color: borderBg,
-        height: 1,
-        thickness: 1.0,
-      ),
+      separatorBuilder: (context, index) =>
+          Divider(color: borderBg, height: 1, thickness: 1.0),
       itemBuilder: (context, index) {
         final room = proximityRooms[index];
         return _buildProximityRoomTile(room, theme, borderBg, subTextColor);
@@ -426,18 +452,24 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     );
   }
 
-  Widget _buildMessagesList(List<MatchModel> connections, String currentUserId, ThemeData theme) {
+  Widget _buildMessagesList(
+    List<MatchModel> connections,
+    String currentUserId,
+    ThemeData theme,
+  ) {
     final borderBg = theme.colorScheme.outline;
     final subTextColor = theme.colorScheme.onSurface.withValues(alpha: 0.7);
     final proximityRoomsAsync = ref.watch(proximityRoomsProvider);
-    final List<ProximityRoomModel> proximityRooms = proximityRoomsAsync.valueOrNull ?? [];
+    final List<ProximityRoomModel> proximityRooms =
+        proximityRoomsAsync.valueOrNull ?? [];
 
     if (connections.isEmpty && proximityRooms.isEmpty) {
       return _buildEmptyState(
         theme: theme,
         icon: Icons.chat_bubble_outline_rounded,
         title: 'No Chats Yet',
-        body: 'Your matched connections and nearby proximity rooms will appear here. Explore the Map tab to discover people around you!',
+        body:
+            'Your matched connections and nearby proximity rooms will appear here. Explore the Map tab to discover people around you!',
       );
     }
 
@@ -453,15 +485,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             children: [
               _buildProximityRoomTile(room, theme, borderBg, subTextColor),
               if (index < proximityRooms.length - 1 || connections.isNotEmpty)
-                Divider(
-                  color: borderBg,
-                  height: 1,
-                  thickness: 1.0,
-                ),
+                Divider(color: borderBg, height: 1, thickness: 1.0),
             ],
           );
         }
-        
+
         final int connectionIndex = index - proximityRooms.length;
         return Column(
           children: [
@@ -471,18 +499,19 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               theme: theme,
             ),
             if (connectionIndex < connections.length - 1)
-              Divider(
-                color: borderBg,
-                height: 1,
-                thickness: 1.0,
-              ),
+              Divider(color: borderBg, height: 1, thickness: 1.0),
           ],
         );
       },
     );
   }
 
-  Widget _buildProximityRoomTile(ProximityRoomModel room, ThemeData theme, Color borderBg, Color subTextColor) {
+  Widget _buildProximityRoomTile(
+    ProximityRoomModel room,
+    ThemeData theme,
+    Color borderBg,
+    Color subTextColor,
+  ) {
     final currentUserId = ref.watch(authRepositoryProvider).currentUser?.uid;
     return Material(
       color: Colors.transparent,
@@ -546,7 +575,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               ),
               // Trailing Proximity Badge
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
@@ -573,21 +605,26 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               if (room.creatorId == currentUserId) ...[
                 const SizedBox(width: 4),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Colors.redAccent),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 20,
+                    color: Colors.redAccent,
+                  ),
                   tooltip: 'Delete Room',
                   onPressed: () async {
                     final confirm = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
                         title: const Text('Delete Proximity Room?'),
-                        content: Text('Are you sure you want to delete "${room.name}"?'),
+                        content: Text(
+                          'Are you sure you want to delete "${room.name}"?',
+                        ),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(ctx, false),
                             child: const Text('Cancel'),
                           ),
                           ElevatedButton(
-                            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
                             onPressed: () => Navigator.pop(ctx, true),
                             child: const Text('Delete'),
                           ),
@@ -595,7 +632,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       ),
                     );
                     if (confirm == true) {
-                      await ref.read(chatRepositoryProvider).deleteProximityRoom(room.id);
+                      await ref
+                          .read(chatRepositoryProvider)
+                          .deleteProximityRoom(room.id);
                       ref.invalidate(proximityRoomsProvider);
                     }
                   },
@@ -608,24 +647,25 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     );
   }
 
-  Widget _buildRequestsList(List<MessageRequestModel> requests, ThemeData theme) {
+  Widget _buildRequestsList(
+    List<MessageRequestModel> requests,
+    ThemeData theme,
+  ) {
     if (requests.isEmpty) {
       return _buildEmptyState(
         theme: theme,
         icon: Icons.mark_chat_unread_outlined,
         title: 'No Pending Requests',
-        body: 'You are all caught up! New intro message requests from nearby users will appear here.',
+        body:
+            'You are all caught up! New intro message requests from nearby users will appear here.',
       );
     }
 
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       itemCount: requests.length,
-      separatorBuilder: (context, index) => Divider(
-        color: theme.colorScheme.outline,
-        height: 1,
-        thickness: 1.0,
-      ),
+      separatorBuilder: (context, index) =>
+          Divider(color: theme.colorScheme.outline, height: 1, thickness: 1.0),
       itemBuilder: (context, index) {
         return MessageRequestTile(
           request: requests[index],
@@ -656,11 +696,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 color: AppTheme.darkGray,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                icon,
-                size: 44,
-                color: AppTheme.textTertiary,
-              ),
+              child: Icon(icon, size: 44, color: AppTheme.textTertiary),
             ),
             const SizedBox(height: 24),
             Text(
@@ -695,24 +731,26 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     );
   }
 
-  Widget _buildReceivedLikesList(List<InteractionModel> likes, String currentUserId, ThemeData theme) {
+  Widget _buildReceivedLikesList(
+    List<InteractionModel> likes,
+    String currentUserId,
+    ThemeData theme,
+  ) {
     if (likes.isEmpty) {
       return _buildEmptyState(
         theme: theme,
         icon: Icons.favorite_border_rounded,
         title: 'No Likes Yet',
-        body: 'Check out the radar and scan for nearby profiles. People who like you will appear here!',
+        body:
+            'Check out the radar and scan for nearby profiles. People who like you will appear here!',
       );
     }
 
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       itemCount: likes.length,
-      separatorBuilder: (context, index) => Divider(
-        color: theme.colorScheme.outline,
-        height: 1,
-        thickness: 1.0,
-      ),
+      separatorBuilder: (context, index) =>
+          Divider(color: theme.colorScheme.outline, height: 1, thickness: 1.0),
       itemBuilder: (context, index) {
         final like = likes[index];
         return ReceivedLikeTile(
@@ -725,24 +763,26 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     );
   }
 
-  Widget _buildSentLikesList(List<InteractionModel> likes, String currentUserId, ThemeData theme) {
+  Widget _buildSentLikesList(
+    List<InteractionModel> likes,
+    String currentUserId,
+    ThemeData theme,
+  ) {
     if (likes.isEmpty) {
       return _buildEmptyState(
         theme: theme,
         icon: Icons.favorite_outline_rounded,
         title: 'No Sent Likes',
-        body: 'Likes you send to nearby people will be listed here. You can unlike them at any time.',
+        body:
+            'Likes you send to nearby people will be listed here. You can unlike them at any time.',
       );
     }
 
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       itemCount: likes.length,
-      separatorBuilder: (context, index) => Divider(
-        color: theme.colorScheme.outline,
-        height: 1,
-        thickness: 1.0,
-      ),
+      separatorBuilder: (context, index) =>
+          Divider(color: theme.colorScheme.outline, height: 1, thickness: 1.0),
       itemBuilder: (context, index) {
         final like = likes[index];
         return SentLikeTile(
@@ -772,22 +812,33 @@ class MatchTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = theme.brightness == Brightness.dark;
 
-    final targetUserId = connection.user1Id == currentUserId ? connection.user2Id : connection.user1Id;
+    final targetUserId = connection.user1Id == currentUserId
+        ? connection.user2Id
+        : connection.user1Id;
     final userAsync = ref.watch(userProfileProvider(targetUserId));
-    final messagesAsync = ref.watch(messagesStreamProvider(matchId: connection.id));
+    final messagesAsync = ref.watch(
+      messagesStreamProvider(matchId: connection.id),
+    );
 
     final messages = messagesAsync.valueOrNull ?? [];
     final lastMessage = messages.isNotEmpty ? messages.first : null;
-    final unreadCount = messages.where((m) => m.senderId != currentUserId && !m.isRead).length;
+    final unreadCount = messages
+        .where((m) => m.senderId != currentUserId && !m.isRead)
+        .length;
 
     return userAsync.when(
       data: (user) {
         if (user == null) {
           return const SizedBox.shrink();
         }
-        final avatarUrl = user.profilePictures.isNotEmpty ? user.profilePictures[0] : '';
-        final isOutgoing = lastMessage != null && lastMessage.senderId == currentUserId;
-        final formattedTime = lastMessage != null ? DateFormat('h:mm a').format(lastMessage.timestamp) : '';
+        final avatarUrl = user.profilePictures.isNotEmpty
+            ? user.profilePictures[0]
+            : '';
+        final isOutgoing =
+            lastMessage != null && lastMessage.senderId == currentUserId;
+        final formattedTime = lastMessage != null
+            ? DateFormat('h:mm a').format(lastMessage.timestamp)
+            : '';
 
         return Material(
           color: Colors.transparent,
@@ -796,10 +847,8 @@ class MatchTile extends ConsumerWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => ChatScreen(
-                    matchId: connection.id,
-                    targetUser: user,
-                  ),
+                  builder: (context) =>
+                      ChatScreen(matchId: connection.id, targetUser: user),
                 ),
               );
             },
@@ -823,7 +872,9 @@ class MatchTile extends ConsumerWidget {
                               child: Text(
                                 user.name,
                                 style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: unreadCount > 0 ? FontWeight.bold : FontWeight.w600,
+                                  fontWeight: unreadCount > 0
+                                      ? FontWeight.bold
+                                      : FontWeight.w600,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -836,7 +887,9 @@ class MatchTile extends ConsumerWidget {
                                   color: unreadCount > 0
                                       ? theme.colorScheme.primary
                                       : theme.colorScheme.onSurfaceVariant,
-                                  fontWeight: unreadCount > 0 ? FontWeight.bold : FontWeight.normal,
+                                  fontWeight: unreadCount > 0
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
                                   fontSize: 11,
                                 ),
                               ),
@@ -849,7 +902,10 @@ class MatchTile extends ConsumerWidget {
                               Icon(
                                 Icons.done_all_rounded,
                                 size: 16,
-                                color: lastMessage.isRead ? Colors.blue : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                                color: lastMessage.isRead
+                                    ? Colors.blue
+                                    : theme.colorScheme.onSurfaceVariant
+                                          .withValues(alpha: 0.6),
                               ),
                               const SizedBox(width: 4),
                             ],
@@ -857,18 +913,23 @@ class MatchTile extends ConsumerWidget {
                               child: Text(
                                 lastMessage != null
                                     ? (lastMessage.isDeleted
-                                        ? 'This message was deleted'
-                                        : (lastMessage.type == MessageType.image
-                                            ? '📷 Photo'
-                                            : (lastMessage.type == MessageType.voiceNote
-                                                ? '🎤 Voice Note'
-                                                : lastMessage.text)))
+                                          ? 'This message was deleted'
+                                          : (lastMessage.type ==
+                                                    MessageType.image
+                                                ? '📷 Photo'
+                                                : (lastMessage.type ==
+                                                          MessageType.voiceNote
+                                                      ? '🎤 Voice Note'
+                                                      : lastMessage.text)))
                                     : 'Start chatting...',
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: unreadCount > 0
                                       ? theme.colorScheme.onSurface
-                                      : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                                  fontWeight: unreadCount > 0 ? FontWeight.w600 : FontWeight.normal,
+                                      : theme.colorScheme.onSurfaceVariant
+                                            .withValues(alpha: 0.7),
+                                  fontWeight: unreadCount > 0
+                                      ? FontWeight.w600
+                                      : FontWeight.normal,
                                   fontSize: 13.5,
                                 ),
                                 maxLines: 1,
@@ -878,7 +939,10 @@ class MatchTile extends ConsumerWidget {
                             if (unreadCount > 0) ...[
                               const SizedBox(width: 8),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
                                 decoration: const BoxDecoration(
                                   color: Colors.green,
                                   shape: BoxShape.circle,
@@ -910,7 +974,9 @@ class MatchTile extends ConsumerWidget {
           children: [
             CircleAvatar(
               radius: 28,
-              backgroundColor: theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.1 : 0.05),
+              backgroundColor: theme.colorScheme.onSurface.withValues(
+                alpha: isDark ? 0.1 : 0.05,
+              ),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -921,7 +987,9 @@ class MatchTile extends ConsumerWidget {
                     height: 16,
                     width: 100,
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.1 : 0.05),
+                      color: theme.colorScheme.onSurface.withValues(
+                        alpha: isDark ? 0.1 : 0.05,
+                      ),
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -930,7 +998,9 @@ class MatchTile extends ConsumerWidget {
                     height: 12,
                     width: 60,
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.1 : 0.05),
+                      color: theme.colorScheme.onSurface.withValues(
+                        alpha: isDark ? 0.1 : 0.05,
+                      ),
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -963,7 +1033,8 @@ class MessageRequestTile extends ConsumerWidget {
     final borderBg = theme.colorScheme.outline;
     final subTextColor = theme.colorScheme.onSurface.withValues(alpha: 0.7);
 
-    final currentUserId = ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
+    final currentUserId =
+        ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
     final isOutgoing = request.senderId == currentUserId;
     final otherUserId = isOutgoing ? request.receiverId : request.senderId;
 
@@ -974,7 +1045,9 @@ class MessageRequestTile extends ConsumerWidget {
         if (user == null) {
           return const SizedBox.shrink();
         }
-        final avatarUrl = user.profilePictures.isNotEmpty ? user.profilePictures[0] : '';
+        final avatarUrl = user.profilePictures.isNotEmpty
+            ? user.profilePictures[0]
+            : '';
         return Material(
           color: Colors.transparent,
           child: Padding(
@@ -994,22 +1067,27 @@ class MessageRequestTile extends ConsumerWidget {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user.name,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
+                      child: GestureDetector(
+                        onTap: () => onShowProfile(context, user),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              user.name,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          ),
-                          Text(
-                            isOutgoing ? 'Sent text request (Pending response)' : 'Sent you a message request',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: subTextColor,
+                            Text(
+                              isOutgoing
+                                  ? 'Sent text request (Pending response)'
+                                  : 'Sent you a message request',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: subTextColor,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -1041,17 +1119,25 @@ class MessageRequestTile extends ConsumerWidget {
                     if (isOutgoing) ...[
                       // Cancel Sent Request Button
                       SizedBox(
-                        height: 36,
+                        height: 52,
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final repo = ref.read(interactionRepositoryProvider);
+                            final repo = ref.read(
+                              interactionRepositoryProvider,
+                            );
                             try {
                               await repo.declineConnectionRequest(request.id);
-                              ref.invalidate(connectionRequestsStreamProvider(currentUserId: currentUserId));
+                              ref.invalidate(
+                                connectionRequestsStreamProvider(
+                                  currentUserId: currentUserId,
+                                ),
+                              );
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('Cancelled request to ${user.name}.'),
+                                    content: Text(
+                                      'Cancelled request to ${user.name}.',
+                                    ),
                                     duration: const Duration(seconds: 2),
                                   ),
                                 );
@@ -1060,7 +1146,9 @@ class MessageRequestTile extends ConsumerWidget {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('Error cancelling request: $e'),
+                                    content: Text(
+                                      'Error cancelling request: $e',
+                                    ),
                                     backgroundColor: Colors.redAccent,
                                     duration: const Duration(seconds: 4),
                                   ),
@@ -1068,30 +1156,38 @@ class MessageRequestTile extends ConsumerWidget {
                               }
                             }
                           },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: subTextColor,
-                            side: BorderSide(color: borderBg),
-                            shape: const StadiumBorder(),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                          ),
                           icon: const Icon(Icons.close, size: 16),
-                          label: const Text('Cancel Request', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                          label: const Text(
+                            'Cancel Request',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       ),
                     ] else ...[
                       // Decline Button
                       SizedBox(
-                        height: 36,
+                        height: 52,
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final repo = ref.read(interactionRepositoryProvider);
+                            final repo = ref.read(
+                              interactionRepositoryProvider,
+                            );
                             try {
                               await repo.declineConnectionRequest(request.id);
-                              ref.invalidate(connectionRequestsStreamProvider(currentUserId: currentUserId));
+                              ref.invalidate(
+                                connectionRequestsStreamProvider(
+                                  currentUserId: currentUserId,
+                                ),
+                              );
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('Declined request from ${user.name}.'),
+                                    content: Text(
+                                      'Declined request from ${user.name}.',
+                                    ),
                                     duration: const Duration(seconds: 2),
                                   ),
                                 );
@@ -1100,7 +1196,9 @@ class MessageRequestTile extends ConsumerWidget {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('Error declining request: $e'),
+                                    content: Text(
+                                      'Error declining request: $e',
+                                    ),
                                     backgroundColor: Colors.redAccent,
                                     duration: const Duration(seconds: 4),
                                   ),
@@ -1108,31 +1206,43 @@ class MessageRequestTile extends ConsumerWidget {
                               }
                             }
                           },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: subTextColor,
-                            side: BorderSide(color: borderBg),
-                            shape: const StadiumBorder(),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                          ),
                           icon: const Icon(Icons.close, size: 16),
-                          label: const Text('Decline', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                          label: const Text(
+                            'Decline',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
                       // Accept Button
                       SizedBox(
-                        height: 36,
+                        height: 52,
                         child: ElevatedButton.icon(
                           onPressed: () async {
-                            final repo = ref.read(interactionRepositoryProvider);
+                            final repo = ref.read(
+                              interactionRepositoryProvider,
+                            );
                             try {
                               await repo.acceptConnectionRequest(request);
-                              ref.invalidate(connectionRequestsStreamProvider(currentUserId: currentUserId));
-                              ref.invalidate(matchesStreamProvider(currentUserId: currentUserId));
+                              ref.invalidate(
+                                connectionRequestsStreamProvider(
+                                  currentUserId: currentUserId,
+                                ),
+                              );
+                              ref.invalidate(
+                                matchesStreamProvider(
+                                  currentUserId: currentUserId,
+                                ),
+                              );
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('Accepted request! Chat with ${user.name} is now open.'),
+                                    content: Text(
+                                      'Accepted request! Chat with ${user.name} is now open.',
+                                    ),
                                     duration: const Duration(seconds: 2),
                                   ),
                                 );
@@ -1141,7 +1251,9 @@ class MessageRequestTile extends ConsumerWidget {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('Error accepting request: $e'),
+                                    content: Text(
+                                      'Error accepting request: $e',
+                                    ),
                                     backgroundColor: Colors.redAccent,
                                     duration: const Duration(seconds: 4),
                                   ),
@@ -1149,15 +1261,14 @@ class MessageRequestTile extends ConsumerWidget {
                               }
                             }
                           },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: theme.colorScheme.primary,
-                            foregroundColor: theme.colorScheme.onPrimary,
-                            shape: const StadiumBorder(),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            elevation: 0,
-                          ),
                           icon: const Icon(Icons.check, size: 16),
-                          label: const Text('Accept', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                          label: const Text(
+                            'Accept',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -1234,13 +1345,19 @@ class ReceivedLikeTile extends ConsumerWidget {
     final subTextColor = theme.colorScheme.onSurfaceVariant;
 
     final senderAsync = ref.watch(userProfileProvider(like.senderId));
-    final sentLikesAsync = ref.watch(sentLikesStreamProvider(currentUserId: currentUserId));
-    final hasLikedBack = sentLikesAsync.valueOrNull?.any((l) => l.receiverId == like.senderId) ?? false;
+    final sentLikesAsync = ref.watch(
+      sentLikesStreamProvider(currentUserId: currentUserId),
+    );
+    final hasLikedBack =
+        sentLikesAsync.valueOrNull?.any((l) => l.receiverId == like.senderId) ??
+        false;
 
     return senderAsync.when(
       data: (sender) {
         if (sender == null) return const SizedBox.shrink();
-        final avatarUrl = sender.profilePictures.isNotEmpty ? sender.profilePictures[0] : '';
+        final avatarUrl = sender.profilePictures.isNotEmpty
+            ? sender.profilePictures[0]
+            : '';
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 12.0),
           child: Row(
@@ -1254,26 +1371,31 @@ class ReceivedLikeTile extends ConsumerWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      sender.name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                child: GestureDetector(
+                  onTap: () => onShowProfile(context, sender),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        sender.name,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    Text(
-                      'Liked your profile',
-                      style: theme.textTheme.bodySmall?.copyWith(color: subTextColor),
-                    ),
-                  ],
+                      Text(
+                        'Liked your profile',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: subTextColor,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
               if (!hasLikedBack)
                 SizedBox(
-                  height: 36,
+                  height: 52,
                   child: ElevatedButton.icon(
                     onPressed: () async {
                       final repo = ref.read(interactionRepositoryProvider);
@@ -1286,35 +1408,35 @@ class ReceivedLikeTile extends ConsumerWidget {
                           // The global match listener in MainLayout will handle showing the MatchOverlay
                         } else {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Liked ${sender.name} back!')),
+                            SnackBar(
+                              content: Text('Liked ${sender.name} back!'),
+                            ),
                           );
                         }
                       }
                     },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.colorScheme.primary,
-                      foregroundColor: theme.colorScheme.onPrimary,
-                      shape: const StadiumBorder(),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      elevation: 0,
-                    ),
                     icon: const Icon(Icons.favorite_rounded, size: 14),
-                    label: const Text('Like Back', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    label: const Text(
+                      'Like Back',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 )
               else
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withAlpha(30),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: theme.colorScheme.primary.withAlpha(50)),
-                  ),
-                  child: Text(
-                    'Connected',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
+                SizedBox(
+                  height: 52,
+                  child: ElevatedButton.icon(
+                    onPressed: null,
+                    icon: const Icon(Icons.check_circle_rounded, size: 14),
+                    label: const Text(
+                      'Connected',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
@@ -1351,7 +1473,9 @@ class SentLikeTile extends ConsumerWidget {
     return receiverAsync.when(
       data: (receiver) {
         if (receiver == null) return const SizedBox.shrink();
-        final avatarUrl = receiver.profilePictures.isNotEmpty ? receiver.profilePictures[0] : '';
+        final avatarUrl = receiver.profilePictures.isNotEmpty
+            ? receiver.profilePictures[0]
+            : '';
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 12.0),
           child: Row(
@@ -1365,25 +1489,30 @@ class SentLikeTile extends ConsumerWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      receiver.name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                child: GestureDetector(
+                  onTap: () => onShowProfile(context, receiver),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        receiver.name,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    Text(
-                      'You liked their profile',
-                      style: theme.textTheme.bodySmall?.copyWith(color: subTextColor),
-                    ),
-                  ],
+                      Text(
+                        'You liked their profile',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: subTextColor,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
               SizedBox(
-                height: 36,
+                height: 52,
                 child: OutlinedButton.icon(
                   onPressed: () async {
                     final repo = ref.read(interactionRepositoryProvider);
@@ -1397,14 +1526,11 @@ class SentLikeTile extends ConsumerWidget {
                       );
                     }
                   },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.redAccent,
-                    side: const BorderSide(color: Colors.redAccent, width: 1.0),
-                    shape: const StadiumBorder(),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                  ),
                   icon: const Icon(Icons.close_rounded, size: 14),
-                  label: const Text('Unlike', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  label: const Text(
+                    'Unlike',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
             ],

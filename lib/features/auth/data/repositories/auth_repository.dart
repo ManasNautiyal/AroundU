@@ -23,7 +23,10 @@ class AuthRepository {
 
   Future<UserCredential> signIn(String email, String password) async {
     try {
-      return await _auth.signInWithEmailAndPassword(email: email, password: password);
+      return await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
     } on FirebaseAuthException catch (e) {
       throw AuthException(_getFriendlyErrorMessage(e));
     } catch (e) {
@@ -33,7 +36,10 @@ class AuthRepository {
 
   Future<UserCredential> signUp(String email, String password) async {
     try {
-      return await _auth.createUserWithEmailAndPassword(email: email, password: password);
+      return await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
     } on FirebaseAuthException catch (e) {
       throw AuthException(_getFriendlyErrorMessage(e));
     } catch (e) {
@@ -44,7 +50,8 @@ class AuthRepository {
   Future<void> signOut() async {
     try {
       final GoogleSignIn googleSignIn = GoogleSignIn(
-        serverClientId: '863029322406-9c0lu7nu1ofen0q8d5f03kihlt3tpe05.apps.googleusercontent.com',
+        serverClientId:
+            '863029322406-9c0lu7nu1ofen0q8d5f03kihlt3tpe05.apps.googleusercontent.com',
       );
       await googleSignIn.signOut();
     } catch (_) {}
@@ -65,7 +72,8 @@ class AuthRepository {
   Future<UserCredential> signInWithGoogle() async {
     try {
       final GoogleSignIn googleSignIn = GoogleSignIn(
-        serverClientId: '863029322406-9c0lu7nu1ofen0q8d5f03kihlt3tpe05.apps.googleusercontent.com',
+        serverClientId:
+            '863029322406-9c0lu7nu1ofen0q8d5f03kihlt3tpe05.apps.googleusercontent.com',
       );
       // Ensure Google sign in presents account selection modal
       try {
@@ -77,7 +85,8 @@ class AuthRepository {
         throw AuthException('Google Sign-In was cancelled by the user.');
       }
 
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
       final OAuthCredential credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
@@ -96,7 +105,8 @@ class AuthRepository {
     required String phoneNumber,
     required void Function(FirebaseAuthException error) onVerificationFailed,
     required void Function(String verificationId, int? resendToken) onCodeSent,
-    required void Function(String verificationId) onVerificationCompletedAutomatically,
+    required void Function(String verificationId)
+    onVerificationCompletedAutomatically,
   }) async {
     try {
       await _auth.verifyPhoneNumber(

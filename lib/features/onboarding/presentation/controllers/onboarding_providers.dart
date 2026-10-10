@@ -63,10 +63,7 @@ class OnboardingController extends _$OnboardingController {
       }
     }
 
-    return OnboardingState(
-      name: initialName,
-      profilePictures: initialPics,
-    );
+    return OnboardingState(name: initialName, profilePictures: initialPics);
   }
 
   void setPage(int page) {
@@ -92,7 +89,9 @@ class OnboardingController extends _$OnboardingController {
   }
 
   void updateBio(String bio) {
-    state = state.copyWith(bio: bio.substring(0, bio.length > 150 ? 150 : bio.length));
+    state = state.copyWith(
+      bio: bio.substring(0, bio.length > 150 ? 150 : bio.length),
+    );
   }
 
   void updatePicture(int index, String? path) {
@@ -114,7 +113,9 @@ class OnboardingController extends _$OnboardingController {
   /// Real Firebase profile completion upload.
   Future<void> finishProfile() async {
     if (!state.isBasicInfoValid) {
-      throw UserProfileValidationException('Please complete all steps before finishing.');
+      throw UserProfileValidationException(
+        'Please complete all steps before finishing.',
+      );
     }
 
     state = state.copyWith(isLoading: true);
@@ -122,7 +123,7 @@ class OnboardingController extends _$OnboardingController {
       final userRepo = ref.read(userRepositoryProvider);
       final authRepo = ref.read(authRepositoryProvider);
       final uid = authRepo.currentUser?.uid;
-      
+
       if (uid == null) {
         throw UserProfileValidationException('No authenticated user found');
       }
@@ -132,7 +133,9 @@ class OnboardingController extends _$OnboardingController {
       for (int i = 0; i < state.profilePictures.length; i++) {
         final path = state.profilePictures[i];
         if (path != null) {
-          if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('base64:')) {
+          if (path.startsWith('http://') ||
+              path.startsWith('https://') ||
+              path.startsWith('base64:')) {
             uploadedUrls.add(path);
           } else {
             // Compress image and convert to compact Base64 string
@@ -167,4 +170,3 @@ class OnboardingStep extends _$OnboardingStep {
     state = step;
   }
 }
-

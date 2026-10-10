@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-
 part 'location_service.g.dart';
 
 class LocationService {
@@ -58,9 +57,12 @@ class LocationService {
       return AndroidSettings(
         accuracy: LocationAccuracy.medium, // Battery-efficient accuracy
         distanceFilter: 30, // Update location only if moved more than 30 meters
-        intervalDuration: const Duration(minutes: 3), // Check interval (3 minutes)
+        intervalDuration: const Duration(
+          minutes: 3,
+        ), // Check interval (3 minutes)
         foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationText: "AroundU is running in the background to discover nearby connections.",
+          notificationText:
+              "AroundU is running in the background to discover nearby connections.",
           notificationTitle: "AroundU active nearby",
           enableWakeLock: true,
         ),
@@ -70,7 +72,8 @@ class LocationService {
         accuracy: LocationAccuracy.medium,
         distanceFilter: 30,
         activityType: ActivityType.fitness, // Highly battery optimized
-        pauseLocationUpdatesAutomatically: true, // Automatically pause when stationary
+        pauseLocationUpdatesAutomatically:
+            true, // Automatically pause when stationary
         showBackgroundLocationIndicator: true,
       );
     }
@@ -130,14 +133,17 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
   }
 }
 
-final locationPermissionAndServiceStatusProvider = FutureProvider<bool>((ref) async {
+final locationPermissionAndServiceStatusProvider = FutureProvider<bool>((
+  ref,
+) async {
   final locService = ref.watch(locationServiceProvider);
   final serviceEnabled = await locService.isLocationServiceEnabled();
   if (!serviceEnabled) {
     return false;
   }
   final permission = await locService.checkPermission();
-  if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+  if (permission == LocationPermission.denied ||
+      permission == LocationPermission.deniedForever) {
     return false;
   }
   return true;

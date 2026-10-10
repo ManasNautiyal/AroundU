@@ -33,26 +33,31 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
     });
 
     try {
-      final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid ?? 'me';
+      final currentUserId =
+          ref.read(authRepositoryProvider).currentUser?.uid ?? 'me';
       final positionAsync = ref.read(userPositionProvider);
-      
+
       final position = positionAsync.valueOrNull;
       if (position == null) {
         throw Exception('Location not available. Please wait for GPS lock.');
       }
 
-      await ref.read(chatRepositoryProvider).createProximityRoom(
-        name: _nameController.text.trim(),
-        creatorId: currentUserId,
-        latitude: position.latitude,
-        longitude: position.longitude,
-        radiusInMeters: _radius,
-      );
+      await ref
+          .read(chatRepositoryProvider)
+          .createProximityRoom(
+            name: _nameController.text.trim(),
+            creatorId: currentUserId,
+            latitude: position.latitude,
+            longitude: position.longitude,
+            radiusInMeters: _radius,
+          );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('"${_nameController.text.trim()}" chat zone created!'),
+            content: Text(
+              '"${_nameController.text.trim()}" chat zone created!',
+            ),
           ),
         );
         Navigator.pop(context);
@@ -114,10 +119,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
             TextFormField(
               controller: _nameController,
               autofocus: true,
-              style: GoogleFonts.inter(
-                color: Colors.white,
-                fontSize: 14,
-              ),
+              style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
               decoration: const InputDecoration(
                 labelText: 'Room Name',
                 hintText: 'e.g., Library Study Desk, Table 5',
@@ -143,7 +145,10 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: AppTheme.darkGray,
                     borderRadius: BorderRadius.circular(10),

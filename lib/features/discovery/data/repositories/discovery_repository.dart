@@ -72,56 +72,65 @@ class DiscoveryRepository {
     try {
       final collectionRef = _firestore.collection('users');
       final geoRef = GeoCollectionReference(collectionRef);
-      
-      final center = GeoFirePoint(GeoPoint(currentPosition.latitude, currentPosition.longitude));
-      
+
+      final center = GeoFirePoint(
+        GeoPoint(currentPosition.latitude, currentPosition.longitude),
+      );
+
       // Subscribe to users within 10 km; finer filtering is done client-side
       // in the nearbyUsersProvider to avoid re-subscribing on every filter change.
-      return geoRef.subscribeWithin(
-        center: center,
-        radiusInKm: 10.0,
-        field: 'location',
-        geopointFrom: (data) {
-          final locationMap = data['location'] as Map<String, dynamic>?;
-          return locationMap?['geopoint'] as GeoPoint? ?? const GeoPoint(0, 0);
-        },
-        strictMode: true,
-      ).map((snapshots) {
-        final List<NearbyUser> nearbyList = [];
-        for (final doc in snapshots) {
-          // Exclude current user
-          if (doc.id == currentUserId) continue;
-          
-          final data = doc.data();
-          if (data == null) continue;
-          
-          // Skip deleted/scrubbed accounts or empty names
-          if (data['name'] == null || data['name'].toString().trim().isEmpty || data['name'] == '[Deleted Account]') continue;
-          
-          final user = UserModel.fromMap(data, doc.id);
-          
-          final locationMap = data['location'] as Map<String, dynamic>?;
-          final geopoint = locationMap?['geopoint'] as GeoPoint?;
-          if (geopoint == null) continue;
-          
-          // Calculate distance in meters for client-side filtering
-          final distance = Geolocator.distanceBetween(
-            currentPosition.latitude,
-            currentPosition.longitude,
-            geopoint.latitude,
-            geopoint.longitude,
-          );
-          
-          nearbyList.add(NearbyUser(
-            user: user,
-            distanceInMeters: distance,
-          ));
-        }
-        
-        // Sort by distance (closest first)
-        nearbyList.sort((a, b) => a.distanceInMeters.compareTo(b.distanceInMeters));
-        return nearbyList;
-      });
+      return geoRef
+          .subscribeWithin(
+            center: center,
+            radiusInKm: 10.0,
+            field: 'location',
+            geopointFrom: (data) {
+              final locationMap = data['location'] as Map<String, dynamic>?;
+              return locationMap?['geopoint'] as GeoPoint? ??
+                  const GeoPoint(0, 0);
+            },
+            strictMode: true,
+          )
+          .map((snapshots) {
+            final List<NearbyUser> nearbyList = [];
+            for (final doc in snapshots) {
+              // Exclude current user
+              if (doc.id == currentUserId) continue;
+
+              final data = doc.data();
+              if (data == null) continue;
+
+              // Skip deleted/scrubbed accounts or empty names
+              if (data['name'] == null ||
+                  data['name'].toString().trim().isEmpty ||
+                  data['name'] == '[Deleted Account]')
+                continue;
+
+              final user = UserModel.fromMap(data, doc.id);
+
+              final locationMap = data['location'] as Map<String, dynamic>?;
+              final geopoint = locationMap?['geopoint'] as GeoPoint?;
+              if (geopoint == null) continue;
+
+              // Calculate distance in meters for client-side filtering
+              final distance = Geolocator.distanceBetween(
+                currentPosition.latitude,
+                currentPosition.longitude,
+                geopoint.latitude,
+                geopoint.longitude,
+              );
+
+              nearbyList.add(
+                NearbyUser(user: user, distanceInMeters: distance),
+              );
+            }
+
+            // Sort by distance (closest first)
+            nearbyList.sort(
+              (a, b) => a.distanceInMeters.compareTo(b.distanceInMeters),
+            );
+            return nearbyList;
+          });
     } catch (e) {
       // ignore: avoid_print
       print('DEBUG: Failed to query users: $e');
@@ -139,14 +148,17 @@ DiscoveryRepository discoveryRepository(DiscoveryRepositoryRef ref) {
 /// This avoids tearing down and re-subscribing the Firestore listener
 /// every time a client-side filter (range, ghost mode, blocked) changes.
 @riverpod
-Stream<List<NearbyUser>> rawNearbyUsers(RawNearbyUsersRef ref, {required String currentUserId}) {
+Stream<List<NearbyUser>> rawNearbyUsers(
+  RawNearbyUsersRef ref, {
+  required String currentUserId,
+}) {
   final repository = ref.watch(discoveryRepositoryProvider);
   final queryCenter = ref.watch(geoQueryCenterProvider);
-  
+
   if (queryCenter == null) {
     return Stream.value([]);
   }
-  
+
   return repository.getRawNearbyUsersStream(
     currentUserId: currentUserId,
     currentPosition: queryCenter,
@@ -157,58 +169,75 @@ Stream<List<NearbyUser>> rawNearbyUsers(RawNearbyUsersRef ref, {required String 
 /// on top of the stable raw geo-stream. Changing these filters does NOT
 /// re-subscribe to Firestore — only the client-side list is re-filtered.
 @riverpod
-AsyncValue<List<NearbyUser>> nearbyUsers(NearbyUsersRef ref, {required String currentUserId}) {
+AsyncValue<List<NearbyUser>> nearbyUsers(
+  NearbyUsersRef ref, {
+  required String currentUserId,
+}) {
   // Location updates are handled by locationTrackerProvider in app_observers.dart
 
-  final rawAsync = ref.watch(rawNearbyUsersProvider(currentUserId: currentUserId));
-  final blockedUsersAsync = ref.watch(blockedUsersStreamProvider(currentUserId: currentUserId));
+  final rawAsync = ref.watch(
+    rawNearbyUsersProvider(currentUserId: currentUserId),
+  );
+  final blockedUsersAsync = ref.watch(
+    blockedUsersStreamProvider(currentUserId: currentUserId),
+  );
   final rangeInMeters = ref.watch(discoveryRangeFilterProvider);
   final currentPositionAsync = ref.watch(userPositionProvider);
-  
+
   if (rawAsync.isLoading || blockedUsersAsync.isLoading) {
     // Preserve old data while refreshing if available
     if (rawAsync.hasValue) {
-       // will just fall through to the filter below
+      // will just fall through to the filter below
     } else {
-       return const AsyncLoading();
+      return const AsyncLoading();
     }
   }
-  
+
   if (rawAsync.hasError) {
     return AsyncError(rawAsync.error!, rawAsync.stackTrace!);
   }
-  
+
   final blockedUserIds = blockedUsersAsync.valueOrNull ?? const [];
   final rawList = rawAsync.valueOrNull ?? const [];
   final currentPos = currentPositionAsync.valueOrNull;
-  
-  final filteredList = rawList.map((nearby) {
-    // Recalculate distance using precise current position
-    double preciseDistance = nearby.distanceInMeters;
-    if (currentPos != null) {
-      final loc = nearby.user.location;
-      if (loc != null && loc['geopoint'] is GeoPoint) {
-        final gp = loc['geopoint'] as GeoPoint;
-        preciseDistance = Geolocator.distanceBetween(
-          currentPos.latitude, currentPos.longitude,
-          gp.latitude, gp.longitude,
-        );
-      }
-    }
-    return NearbyUser(user: nearby.user, distanceInMeters: preciseDistance);
-  }).where((nearby) {
-    // Exclude users in Ghost Mode
-    if (nearby.user.isGhostMode) return false;
-    // Exclude deleted/scrubbed accounts or empty names
-    if (nearby.user.name.trim().isEmpty || nearby.user.name == '[Deleted Account]') return false;
-    // Exclude blocked users
-    if (blockedUserIds.contains(nearby.user.uid)) return false;
-    // Enforce the user's chosen discovery range against precisely calculated distance
-    if (nearby.distanceInMeters > rangeInMeters) return false;
-    return true;
-  }).toList()
-    ..sort((a, b) => a.distanceInMeters.compareTo(b.distanceInMeters));
-    
+
+  final filteredList =
+      rawList
+          .map((nearby) {
+            // Recalculate distance using precise current position
+            double preciseDistance = nearby.distanceInMeters;
+            if (currentPos != null) {
+              final loc = nearby.user.location;
+              if (loc != null && loc['geopoint'] is GeoPoint) {
+                final gp = loc['geopoint'] as GeoPoint;
+                preciseDistance = Geolocator.distanceBetween(
+                  currentPos.latitude,
+                  currentPos.longitude,
+                  gp.latitude,
+                  gp.longitude,
+                );
+              }
+            }
+            return NearbyUser(
+              user: nearby.user,
+              distanceInMeters: preciseDistance,
+            );
+          })
+          .where((nearby) {
+            // Exclude users in Ghost Mode
+            if (nearby.user.isGhostMode) return false;
+            // Exclude deleted/scrubbed accounts or empty names
+            if (nearby.user.name.trim().isEmpty ||
+                nearby.user.name == '[Deleted Account]')
+              return false;
+            // Exclude blocked users
+            if (blockedUserIds.contains(nearby.user.uid)) return false;
+            // Enforce the user's chosen discovery range against precisely calculated distance
+            if (nearby.distanceInMeters > rangeInMeters) return false;
+            return true;
+          })
+          .toList()
+        ..sort((a, b) => a.distanceInMeters.compareTo(b.distanceInMeters));
+
   return AsyncData(filteredList);
 }
-

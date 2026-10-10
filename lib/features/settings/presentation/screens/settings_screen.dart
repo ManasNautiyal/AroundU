@@ -16,7 +16,6 @@ import '../../../../main.dart';
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-
   void _showSettingsBottomSheet(BuildContext context, WidgetRef ref) {
     showModalBottomSheet(
       context: context,
@@ -45,10 +44,13 @@ class SettingsScreen extends ConsumerWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 20),
-                  
+
                   // Ghost Mode Toggle
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     decoration: AppDecorations.card(borderRadius: 16),
                     child: Row(
                       children: [
@@ -60,7 +62,9 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                           child: Icon(
                             Icons.visibility_off_outlined,
-                            color: isGhostMode ? Colors.white : AppTheme.textSecondary,
+                            color: isGhostMode
+                                ? Colors.white
+                                : AppTheme.textSecondary,
                             size: 18,
                           ),
                         ),
@@ -92,7 +96,9 @@ class SettingsScreen extends ConsumerWidget {
                           child: Switch(
                             value: isGhostMode,
                             onChanged: (val) {
-                              sheetRef.read(ghostModeControllerProvider.notifier).toggle();
+                              sheetRef
+                                  .read(ghostModeControllerProvider.notifier)
+                                  .toggle();
                             },
                           ),
                         ),
@@ -109,7 +115,9 @@ class SettingsScreen extends ConsumerWidget {
                       Navigator.pop(modalContext);
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => const EditProfileScreen()),
+                        MaterialPageRoute(
+                          builder: (context) => const EditProfileScreen(),
+                        ),
                       );
                     },
                   ),
@@ -137,7 +145,9 @@ class SettingsScreen extends ConsumerWidget {
                       Navigator.pop(modalContext);
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => const PrivacyPolicyScreen()),
+                        MaterialPageRoute(
+                          builder: (context) => const PrivacyPolicyScreen(),
+                        ),
                       );
                     },
                   ),
@@ -148,7 +158,9 @@ class SettingsScreen extends ConsumerWidget {
                       Navigator.pop(modalContext);
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => const TermsOfServiceScreen()),
+                        MaterialPageRoute(
+                          builder: (context) => const TermsOfServiceScreen(),
+                        ),
                       );
                     },
                   ),
@@ -166,19 +178,26 @@ class SettingsScreen extends ConsumerWidget {
                         builder: (dialogContext) => AlertDialog(
                           title: Text(
                             'Log Out',
-                            style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white),
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
                           ),
                           content: Text(
                             'Are you sure you want to log out of AroundU?',
-                            style: GoogleFonts.inter(color: AppTheme.textSecondary),
+                            style: GoogleFonts.inter(
+                              color: AppTheme.textSecondary,
+                            ),
                           ),
                           actions: [
                             TextButton(
-                              onPressed: () => Navigator.pop(dialogContext, false),
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, false),
                               child: const Text('Cancel'),
                             ),
                             FilledButton(
-                              onPressed: () => Navigator.pop(dialogContext, true),
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, true),
                               child: const Text('Log Out'),
                             ),
                           ],
@@ -190,7 +209,9 @@ class SettingsScreen extends ConsumerWidget {
                         final navContext = navigator.context;
                         if (navContext.mounted) {
                           Navigator.of(navContext).pushAndRemoveUntil(
-                            MaterialPageRoute(builder: (context) => const OnboardingRouter()),
+                            MaterialPageRoute(
+                              builder: (context) => const OnboardingRouter(),
+                            ),
                             (route) => false,
                           );
                         }
@@ -202,7 +223,6 @@ class SettingsScreen extends ConsumerWidget {
                       style: GoogleFonts.inter(fontWeight: FontWeight.w600),
                     ),
                   ),
-
                 ],
               ),
             );
@@ -212,28 +232,52 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatColumn(String label, int value) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(
-          '$value',
-          style: GoogleFonts.inter(
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-            color: Colors.white,
-          ),
+  Widget _buildFunStatCard(
+    String label,
+    int value,
+    IconData icon,
+    Color iconColor,
+  ) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          color: AppTheme.darkGray,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: AppTheme.borderGray, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: iconColor.withValues(alpha: 0.15),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: GoogleFonts.inter(
-            fontSize: 12,
-            color: AppTheme.textSecondary,
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: iconColor, size: 28),
+            const SizedBox(height: 12),
+            Text(
+              '$value',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w800,
+                fontSize: 22,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -242,34 +286,24 @@ class SettingsScreen extends ConsumerWidget {
     final currentUserAsync = ref.watch(currentUserModelProvider);
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: currentUserAsync.when(
-          data: (user) => Text(
-            user?.name ?? 'Profile',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-              fontSize: 20,
-            ),
-          ),
-          loading: () => Text(
-            'Loading...',
-            style: GoogleFonts.inter(color: AppTheme.textSecondary),
-          ),
-          error: (err, stack) => Text(
-            'Error',
-            style: GoogleFonts.inter(color: AppTheme.textSecondary),
-          ),
-        ),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: null,
         actions: [
           Container(
-            margin: const EdgeInsets.only(right: 8),
+            margin: const EdgeInsets.only(right: 16),
             decoration: BoxDecoration(
-              color: AppTheme.darkGray,
-              borderRadius: BorderRadius.circular(12),
+              color: Colors.black.withValues(alpha: 0.5),
+              shape: BoxShape.circle,
             ),
             child: IconButton(
-              icon: const Icon(Icons.settings_outlined, size: 20),
+              icon: const Icon(
+                Icons.settings_outlined,
+                size: 22,
+                color: Colors.white,
+              ),
               onPressed: () => _showSettingsBottomSheet(context, ref),
             ),
           ),
@@ -286,163 +320,196 @@ class SettingsScreen extends ConsumerWidget {
             );
           }
 
-          final validPics = user.profilePictures.where((pic) => pic.isNotEmpty).toList();
-          final likesAsync = ref.watch(receivedLikesStreamProvider(currentUserId: user.uid));
-          final sentLikesAsync = ref.watch(sentLikesStreamProvider(currentUserId: user.uid));
+          final validPics = user.profilePictures
+              .where((pic) => pic.isNotEmpty)
+              .toList();
+          final likesAsync = ref.watch(
+            receivedLikesStreamProvider(currentUserId: user.uid),
+          );
+          final sentLikesAsync = ref.watch(
+            sentLikesStreamProvider(currentUserId: user.uid),
+          );
 
           final likesCount = likesAsync.valueOrNull?.length ?? 0;
           final sentLikesCount = sentLikesAsync.valueOrNull?.length ?? 0;
 
-          final avatarUrl = validPics.isNotEmpty ? validPics[0] : '';
-
-          return ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-            children: [
-              // Header Row: Avatar + Stats
-              Row(
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppTheme.borderGray, width: 2),
-                    ),
-                    child: CircleAvatar(
-                      radius: 42,
-                      backgroundColor: AppTheme.darkGray,
-                      backgroundImage: getUserImageProvider(avatarUrl),
-                    ),
-                  ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _buildStatColumn('Posts', validPics.length),
-                        _buildStatColumn('Likes', likesCount),
-                        _buildStatColumn('Liked', sentLikesCount),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Name and Bio Section
-              Text(
-                user.name,
-                style: GoogleFonts.inter(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                user.bio,
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  color: AppTheme.textSecondary,
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Edit Profile Button
-              OutlinedButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const EditProfileScreen()),
-                  );
-                },
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 42),
-                ),
-                child: Text(
-                  'Edit Profile',
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Grid header
-              Container(height: 0.5, color: AppTheme.borderGray),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+          return SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 40),
+            child: Column(
+              children: [
+                // Primary Photo with Gradient Overlay
+                Stack(
+                  alignment: Alignment.bottomLeft,
                   children: [
-                    Icon(Icons.grid_on_sharp, color: Colors.white, size: 20),
-                  ],
-                ),
-              ),
-              Container(height: 0.5, color: AppTheme.borderGray),
-              const SizedBox(height: 12),
-
-              // Image Grid Section
-              validPics.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 48.0),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: const BoxDecoration(
-                                color: AppTheme.darkGray,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.camera_alt_outlined, color: AppTheme.textTertiary, size: 40),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'No Posts Yet',
-                              style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.textSecondary,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ],
+                    AspectRatio(
+                      aspectRatio: 4 / 5,
+                      child: GestureDetector(
+                        onTap: () {
+                          if (validPics.isNotEmpty) {
+                            showFullScreenPhotoViewer(
+                              context,
+                              validPics,
+                              initialIndex: 0,
+                            );
+                          }
+                        },
+                        child: Image(
+                          image: getUserImageProvider(
+                            validPics.isNotEmpty ? validPics[0] : '',
+                          ),
+                          fit: BoxFit.cover,
+                          width: double.infinity,
                         ),
                       ),
-                    )
-                  : GridView.builder(
-                      shrinkWrap: true,
-                      padding: EdgeInsets.zero,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        crossAxisSpacing: 4,
-                        mainAxisSpacing: 4,
+                    ),
+                    // Gradient Overlay for Text
+                    Positioned(
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      height: 200,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.8),
+                              Colors.black,
+                            ],
+                          ),
+                        ),
                       ),
-                      itemCount: validPics.length,
-                      itemBuilder: (context, index) {
-                        return GestureDetector(
-                          onTap: () => showFullScreenPhotoViewer(context, validPics, initialIndex: index),
-                          child: AspectRatio(
-                            aspectRatio: 1,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: getUserImageWidget(
-                                validPics[index],
-                                fit: BoxFit.cover,
+                    ),
+                    // User Info
+                    Positioned(
+                      bottom: 24,
+                      left: 20,
+                      right: 20,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                user.name,
+                                style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 32,
+                                  color: Colors.white,
+                                  height: 1.1,
+                                  shadows: [
+                                    Shadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.5,
+                                      ),
+                                      blurRadius: 10,
+                                    ),
+                                  ],
+                                ),
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            user.bio,
+                            style: GoogleFonts.inter(
+                              fontSize: 15,
+                              color: Colors.white.withValues(alpha: 0.9),
+                              height: 1.4,
                             ),
                           ),
-                        );
-                      },
+                        ],
+                      ),
                     ),
-            ],
+                  ],
+                ),
+
+                const SizedBox(height: 32),
+
+                // Stats Section
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                  child: Row(
+                    children: [
+                      _buildFunStatCard(
+                        'Photos',
+                        validPics.length,
+                        Icons.photo_library_rounded,
+                        const Color(0xFFC77DFF),
+                      ),
+                      const SizedBox(width: 12),
+                      _buildFunStatCard(
+                        'Likes',
+                        likesCount,
+                        Icons.favorite_rounded,
+                        const Color(0xFFFF6B6B),
+                      ),
+                      const SizedBox(width: 12),
+                      _buildFunStatCard(
+                        'Liked',
+                        sentLikesCount,
+                        Icons.send_rounded,
+                        const Color(0xFF4ECDC4),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 32),
+
+                // Edit Profile Button
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const EditProfileScreen(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.edit_rounded, size: 22),
+                    label: const Text('Edit Profile'),
+                  ),
+                ),
+                const SizedBox(height: 32),
+
+                // Remaining photos as posts
+                if (validPics.length > 1)
+                  for (int i = 1; i < validPics.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: 24,
+                        left: 16,
+                        right: 16,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: AspectRatio(
+                          aspectRatio: 4 / 5,
+                          child: GestureDetector(
+                            onTap: () => showFullScreenPhotoViewer(
+                              context,
+                              validPics,
+                              initialIndex: i,
+                            ),
+                            child: Image(
+                              image: getUserImageProvider(validPics[i]),
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+              ],
+            ),
           );
         },
-        loading: () => const Center(
-          child: CircularProgressIndicator(),
-        ),
+        loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(
           child: Text(
             'Error loading profile: $err',
@@ -493,7 +560,11 @@ class _SettingsMenuItem extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: AppTheme.subtleGray, size: 20),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppTheme.subtleGray,
+                  size: 20,
+                ),
               ],
             ),
           ),

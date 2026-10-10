@@ -7,16 +7,20 @@ import '../models/message_request_model.dart';
 
 part 'interaction_repository.g.dart';
 
-
 class InteractionRepository {
   final FirebaseFirestore _firestore;
 
   InteractionRepository(this._firestore);
 
   /// Sends a Like. Returns true if a mutual match occurred.
-  Future<bool> sendLike({required String currentUserId, required String targetUserId}) async {
+  Future<bool> sendLike({
+    required String currentUserId,
+    required String targetUserId,
+  }) async {
     // 1. Write Like
-    final likeRef = _firestore.collection('likes').doc('${currentUserId}_$targetUserId');
+    final likeRef = _firestore
+        .collection('likes')
+        .doc('${currentUserId}_$targetUserId');
     await likeRef.set({
       'senderId': currentUserId,
       'receiverId': targetUserId,
@@ -29,13 +33,16 @@ class InteractionRepository {
     });
 
     // 2. Check if mutual like exists
-    final mutualLikeDoc = await _firestore.collection('likes').doc('${targetUserId}_$currentUserId').get();
+    final mutualLikeDoc = await _firestore
+        .collection('likes')
+        .doc('${targetUserId}_$currentUserId')
+        .get();
     if (mutualLikeDoc.exists) {
       // Create Match
       final matchId = currentUserId.compareTo(targetUserId) < 0
           ? '${currentUserId}_$targetUserId'
           : '${targetUserId}_$currentUserId';
-          
+
       await _firestore.collection('matches').doc(matchId).set({
         'user1Id': currentUserId,
         'user2Id': targetUserId,
@@ -53,7 +60,13 @@ class InteractionRepository {
         .collection('matches')
         .where('userIds', arrayContains: currentUserId)
         .snapshots()
-        .map((snap) => snap.docs.map((d) => MatchModel.fromMap(d.data(), d.id)).toList());
+        .map((snap) {
+          final list = snap.docs
+              .map((d) => MatchModel.fromMap(d.data(), d.id))
+              .toList();
+          list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+          return list;
+        });
   }
 
   /// Sends a connection request with an intro message note.
@@ -71,7 +84,9 @@ class InteractionRepository {
   }
 
   /// Streams incoming and outgoing connection requests.
-  Stream<List<MessageRequestModel>> getConnectionRequestsStream(String currentUserId) {
+  Stream<List<MessageRequestModel>> getConnectionRequestsStream(
+    String currentUserId,
+  ) {
     final incomingStream = _firestore
         .collection('connection_requests')
         .where('receiverId', isEqualTo: currentUserId)
@@ -82,26 +97,30 @@ class InteractionRepository {
         .where('senderId', isEqualTo: currentUserId)
         .snapshots();
 
-    return combineLatest2<QuerySnapshot<Map<String, dynamic>>, QuerySnapshot<Map<String, dynamic>>, List<MessageRequestModel>>(
-      incomingStream,
-      outgoingStream,
-      (incomingSnap, outgoingSnap) {
-        final incoming = incomingSnap.docs.map((d) => MessageRequestModel.fromMap(d.data(), d.id)).toList();
-        final outgoing = outgoingSnap.docs.map((d) => MessageRequestModel.fromMap(d.data(), d.id)).toList();
+    return combineLatest2<
+      QuerySnapshot<Map<String, dynamic>>,
+      QuerySnapshot<Map<String, dynamic>>,
+      List<MessageRequestModel>
+    >(incomingStream, outgoingStream, (incomingSnap, outgoingSnap) {
+      final incoming = incomingSnap.docs
+          .map((d) => MessageRequestModel.fromMap(d.data(), d.id))
+          .toList();
+      final outgoing = outgoingSnap.docs
+          .map((d) => MessageRequestModel.fromMap(d.data(), d.id))
+          .toList();
 
-        final Map<String, MessageRequestModel> requestMap = {};
-        for (final req in incoming) {
-          requestMap[req.id] = req;
-        }
-        for (final req in outgoing) {
-          requestMap[req.id] = req;
-        }
+      final Map<String, MessageRequestModel> requestMap = {};
+      for (final req in incoming) {
+        requestMap[req.id] = req;
+      }
+      for (final req in outgoing) {
+        requestMap[req.id] = req;
+      }
 
-        final combined = requestMap.values.toList();
-        combined.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-        return combined;
-      },
-    );
+      final combined = requestMap.values.toList();
+      combined.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      return combined;
+    });
   }
 
   /// Accepts a connection request: creates a match, writes the first chat message, and deletes the request.
@@ -121,7 +140,7 @@ class InteractionRepository {
 
     // 2. Add intro message as first chat message and delete connection request
     final batch = _firestore.batch();
-    
+
     final messageRef = _firestore
         .collection('chats')
         .doc(matchId)
@@ -135,7 +154,9 @@ class InteractionRepository {
     });
 
     // 3. Delete connection request
-    final requestRef = _firestore.collection('connection_requests').doc(request.id);
+    final requestRef = _firestore
+        .collection('connection_requests')
+        .doc(request.id);
     batch.delete(requestRef);
 
     await batch.commit();
@@ -147,8 +168,13 @@ class InteractionRepository {
   }
 
   /// Unlikes a user.
-  Future<void> unlikeUser({required String currentUserId, required String targetUserId}) async {
-    final likeRef = _firestore.collection('likes').doc('${currentUserId}_$targetUserId');
+  Future<void> unlikeUser({
+    required String currentUserId,
+    required String targetUserId,
+  }) async {
+    final likeRef = _firestore
+        .collection('likes')
+        .doc('${currentUserId}_$targetUserId');
     final likeDoc = await likeRef.get();
     if (likeDoc.exists) {
       await likeRef.delete();
@@ -175,7 +201,11 @@ class InteractionRepository {
         .collection('likes')
         .where('receiverId', isEqualTo: userId)
         .snapshots()
-        .map((snap) => snap.docs.map((d) => InteractionModel.fromMap(d.data(), d.id)).toList());
+        .map(
+          (snap) => snap.docs
+              .map((d) => InteractionModel.fromMap(d.data(), d.id))
+              .toList(),
+        );
   }
 
   /// Streams sent likes by a user.
@@ -184,7 +214,11 @@ class InteractionRepository {
         .collection('likes')
         .where('senderId', isEqualTo: userId)
         .snapshots()
-        .map((snap) => snap.docs.map((d) => InteractionModel.fromMap(d.data(), d.id)).toList());
+        .map(
+          (snap) => snap.docs
+              .map((d) => InteractionModel.fromMap(d.data(), d.id))
+              .toList(),
+        );
   }
 
   /// Streams the total number of matches (connects) for any user.
@@ -203,36 +237,50 @@ InteractionRepository interactionRepository(InteractionRepositoryRef ref) {
 }
 
 @riverpod
-Stream<List<MatchModel>> matchesStream(MatchesStreamRef ref, {required String currentUserId}) {
+Stream<List<MatchModel>> matchesStream(
+  MatchesStreamRef ref, {
+  required String currentUserId,
+}) {
   ref.keepAlive(); // Prevent re-subscribing on tab switches
   final repo = ref.watch(interactionRepositoryProvider);
   return repo.getMatchesStream(currentUserId);
 }
 
-
 @riverpod
-Stream<List<MessageRequestModel>> connectionRequestsStream(ConnectionRequestsStreamRef ref, {required String currentUserId}) {
+Stream<List<MessageRequestModel>> connectionRequestsStream(
+  ConnectionRequestsStreamRef ref, {
+  required String currentUserId,
+}) {
   ref.keepAlive(); // Prevent re-subscribing on tab switches
   final repo = ref.watch(interactionRepositoryProvider);
   return repo.getConnectionRequestsStream(currentUserId);
 }
 
 @riverpod
-Stream<List<InteractionModel>> receivedLikesStream(ReceivedLikesStreamRef ref, {required String currentUserId}) {
+Stream<List<InteractionModel>> receivedLikesStream(
+  ReceivedLikesStreamRef ref, {
+  required String currentUserId,
+}) {
   ref.keepAlive(); // Prevent re-subscribing on tab switches
   final repo = ref.watch(interactionRepositoryProvider);
   return repo.getReceivedLikesStream(currentUserId);
 }
 
 @riverpod
-Stream<List<InteractionModel>> sentLikesStream(SentLikesStreamRef ref, {required String currentUserId}) {
+Stream<List<InteractionModel>> sentLikesStream(
+  SentLikesStreamRef ref, {
+  required String currentUserId,
+}) {
   ref.keepAlive(); // Prevent re-subscribing on tab switches
   final repo = ref.watch(interactionRepositoryProvider);
   return repo.getSentLikesStream(currentUserId);
 }
 
 @riverpod
-Stream<int> userConnectsCount(UserConnectsCountRef ref, {required String userId}) {
+Stream<int> userConnectsCount(
+  UserConnectsCountRef ref, {
+  required String userId,
+}) {
   final repo = ref.watch(interactionRepositoryProvider);
   return repo.userConnectsCountStream(userId);
 }
