@@ -10,14 +10,16 @@ class OnboardingState {
   final int currentPage;
   final String name;
   final String bio;
-  final List<String?> profilePictures; // Up to 6 slots
+  final String? profilePicture;
+  final List<String> posts; // Maximum 6 posts
   final bool isLoading;
 
   OnboardingState({
     this.currentPage = 0,
     this.name = '',
     this.bio = '',
-    this.profilePictures = const [null, null, null, null, null, null],
+    this.profilePicture,
+    this.posts = const [],
     this.isLoading = false,
   });
 
@@ -25,14 +27,19 @@ class OnboardingState {
     int? currentPage,
     String? name,
     String? bio,
-    List<String?>? profilePictures,
+    String? profilePicture,
+    bool clearProfilePicture = false,
+    List<String>? posts,
     bool? isLoading,
   }) {
     return OnboardingState(
       currentPage: currentPage ?? this.currentPage,
       name: name ?? this.name,
       bio: bio ?? this.bio,
-      profilePictures: profilePictures ?? this.profilePictures,
+      profilePicture: clearProfilePicture
+          ? null
+          : (profilePicture ?? this.profilePicture),
+      posts: posts ?? this.posts,
       isLoading: isLoading ?? this.isLoading,
     );
   }
@@ -40,8 +47,8 @@ class OnboardingState {
   /// Helper to check if step 1 (Basic Info) is valid and complete.
   bool get isBasicInfoValid => name.trim().isNotEmpty && bio.trim().isNotEmpty;
 
-  /// Helper to check if step 2 (Pictures) has at least the primary picture uploaded.
-  bool get isPicturesValid => profilePictures[0] != null;
+  /// Helper to check if a profile picture is set.
+  bool get isPicturesValid => profilePicture != null;
 }
 
 @riverpod
@@ -50,7 +57,7 @@ class OnboardingController extends _$OnboardingController {
   OnboardingState build() {
     final user = ref.watch(authRepositoryProvider).currentUser;
     String initialName = '';
-    List<String?> initialPics = List.filled(6, null);
+    String? initialPfp;
 
     if (user != null) {
       if (user.displayName != null && user.displayName!.trim().isNotEmpty) {
@@ -59,11 +66,11 @@ class OnboardingController extends _$OnboardingController {
         initialName = user.email!.split('@').first;
       }
       if (user.photoURL != null && user.photoURL!.isNotEmpty) {
-        initialPics[0] = user.photoURL;
+        initialPfp = user.photoURL;
       }
     }
 
-    return OnboardingState(name: initialName, profilePictures: initialPics);
+    return OnboardingState(name: initialName, profilePicture: initialPfp);
   }
 
   void setPage(int page) {
@@ -94,19 +101,24 @@ class OnboardingController extends _$OnboardingController {
     );
   }
 
-  void updatePicture(int index, String? path) {
-    final currentPics = List<String?>.from(state.profilePictures);
-    if (index >= 0 && index < 6) {
-      currentPics[index] = path;
-      state = state.copyWith(profilePictures: currentPics);
+  void setProfilePicture(String? path) {
+    if (path == null) {
+      state = state.copyWith(clearProfilePicture: true);
+    } else {
+      state = state.copyWith(profilePicture: path);
     }
   }
 
-  void removePicture(int index) {
-    final currentPics = List<String?>.from(state.profilePictures);
-    if (index >= 0 && index < 6) {
-      currentPics[index] = null;
-      state = state.copyWith(profilePictures: currentPics);
+  void addPost(String path) {
+    if (state.posts.length < 6) {
+      state = state.copyWith(posts: [...state.posts, path]);
+    }
+  }
+
+  void removePost(int index) {
+    if (index >= 0 && index < state.posts.length) {
+      final updated = List<String>.from(state.posts)..removeAt(index);
+      state = state.copyWith(posts: updated);
     }
   }
 
@@ -128,29 +140,72 @@ class OnboardingController extends _$OnboardingController {
         throw UserProfileValidationException('No authenticated user found');
       }
 
-      // Compress and convert local files to Base64 data strings to bypass Firebase Storage
-      final List<String> uploadedUrls = [];
-      for (int i = 0; i < state.profilePictures.length; i++) {
-        final path = state.profilePictures[i];
-        if (path != null) {
-          if (path.startsWith('http://') ||
-              path.startsWith('https://') ||
-              path.startsWith('base64:')) {
-            uploadedUrls.add(path);
-          } else {
-            // Compress image and convert to compact Base64 string
-            final base64String = await compressAndEncodeImage(path);
-            uploadedUrls.add(base64String);
-          }
+      // Helper function to process an image slot
+      Future<String> uploadOrEncode(String path, String slot) async {
+        if (path.startsWith('http://') ||
+            path.startsWith('https://') ||
+            path.startsWith('base64:')) {
+          return path;
+        }
+        try {
+          return await userRepo
+              .uploadProfilePicture(
+                uid: uid,
+                localPath: path,
+                slot: '${slot}_${DateTime.now().millisecondsSinceEpoch}',
+              )
+              .timeout(const Duration(seconds: 7));
+        } catch (_) {
+          return await compressAndEncodeImage(path);
         }
       }
 
-      await userRepo.createUserProfile(
-        uid: uid,
-        name: state.name.trim(),
-        bio: state.bio.trim(),
-        profilePictures: uploadedUrls,
+      // Profile Picture
+      String? slot0Url;
+      if (state.profilePicture != null) {
+        slot0Url = await uploadOrEncode(state.profilePicture!, 'pfp');
+      }
+
+      // Posts (up to 6) processed concurrently
+      final List<String> uploadedPosts = await Future.wait(
+        state.posts.asMap().entries.map(
+          (entry) => uploadOrEncode(entry.value, 'post_${entry.key}'),
+        ),
       );
+
+      // Assemble final profilePictures:
+      // - Index 0: Profile Picture (or '' if none set, provided posts exist)
+      // - Indices 1..: Posts
+      final List<String> finalPictures = [];
+      if (slot0Url != null) {
+        finalPictures.add(slot0Url);
+        finalPictures.addAll(uploadedPosts);
+      } else if (uploadedPosts.isNotEmpty) {
+        finalPictures.add('');
+        finalPictures.addAll(uploadedPosts);
+      }
+
+      final currentUser = authRepo.currentUser;
+      final email = currentUser?.email?.trim().toLowerCase();
+      final isGoogle = currentUser?.providerData
+              .any((p) => p.providerId == 'google.com') ??
+          false;
+
+      await userRepo
+          .createUserProfile(
+            uid: uid,
+            name: state.name.trim(),
+            bio: state.bio.trim(),
+            profilePictures: finalPictures,
+            email: email,
+            authProvider: isGoogle ? 'google.com' : 'password',
+          )
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => throw Exception(
+              'Save timed out. Please check your internet connection and try again.',
+            ),
+          );
 
       ref.invalidate(currentUserModelProvider);
       state = state.copyWith(isLoading: false);

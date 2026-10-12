@@ -225,8 +225,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
           orElse: () => null,
         );
 
-    final images = user.profilePictures.where((p) => p.isNotEmpty).toList();
-    final primaryImage = images.isNotEmpty ? images[0] : '';
+    final profilePic = user.profilePicture;
+    final posts = user.posts;
+    final totalPhotosCount = (profilePic.isNotEmpty ? 1 : 0) + posts.length;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.9,
@@ -252,12 +253,12 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                         aspectRatio: 4 / 5,
                         child: GestureDetector(
                           onTap: () {
-                            if (images.isNotEmpty) {
-                              _openPhotoViewer(images, 0);
+                            if (profilePic.isNotEmpty) {
+                              _openPhotoViewer([profilePic], 0);
                             }
                           },
                           child: getUserImageWidget(
-                            images.isNotEmpty ? images[0] : '',
+                            profilePic,
                             fit: BoxFit.cover,
                           ),
                         ),
@@ -335,7 +336,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                       children: [
                         _buildFunStatCard(
                           'Photos',
-                          images.length,
+                          totalPhotosCount,
                           Icons.photo_library_rounded,
                           const Color(0xFFC77DFF),
                         ),
@@ -350,11 +351,21 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                     ),
                   ),
 
-                  const SizedBox(height: 32),
-
-                  // Remaining photos as posts
-                  if (images.length > 1)
-                    for (int i = 1; i < images.length; i++)
+                  if (posts.isNotEmpty) ...[
+                    const SizedBox(height: 32),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                      child: Text(
+                        'Posts',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 20,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    for (int i = 0; i < posts.length; i++)
                       Padding(
                         padding: const EdgeInsets.only(
                           bottom: 24,
@@ -366,15 +377,16 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                           child: AspectRatio(
                             aspectRatio: 4 / 5,
                             child: GestureDetector(
-                              onTap: () => _openPhotoViewer(images, i),
+                              onTap: () => _openPhotoViewer(posts, i),
                               child: getUserImageWidget(
-                                images[i],
+                                posts[i],
                                 fit: BoxFit.cover,
                               ),
                             ),
                           ),
                         ),
                       ),
+                  ],
                 ],
               ),
 

@@ -313,11 +313,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       _showSnack('Welcome back!');
     } catch (e) {
       _shakeForm();
-      String errorMsg = e.toString();
+      String errorMsg = e is AuthException ? e.message : e.toString();
       if (errorMsg.contains(']')) {
         errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
       }
-      _showSnack('Auth failed: $errorMsg', isError: true);
+      if (_authMode == AuthMode.signUp &&
+          errorMsg.toLowerCase().contains('already exists')) {
+        setState(() => _authMode = AuthMode.signIn);
+      }
+      _showSnack(errorMsg, isError: true);
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -334,11 +338,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       _showSnack('Google Login successful!');
     } catch (e) {
       _shakeForm();
-      String errorMsg = e.toString();
+      String errorMsg = e is AuthException ? e.message : e.toString();
       if (errorMsg.contains(']')) {
         errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
       }
-      _showSnack('Google Sign-In failed: $errorMsg', isError: true);
+      _showSnack(errorMsg, isError: true);
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

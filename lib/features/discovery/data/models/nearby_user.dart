@@ -10,6 +10,8 @@ class UserModel {
   final DateTime lastActive;
   final Map<String, dynamic>? location; // Contains 'geopoint' and 'geohash'
   final int likesCount;
+  final String? email;
+  final String? authProvider;
 
   UserModel({
     required this.uid,
@@ -20,6 +22,8 @@ class UserModel {
     required this.lastActive,
     this.location,
     this.likesCount = 0,
+    this.email,
+    this.authProvider,
   });
 
   factory UserModel.fromMap(Map<String, dynamic> map, String uid) {
@@ -32,6 +36,8 @@ class UserModel {
       lastActive: (map['lastActive'] as Timestamp?)?.toDate() ?? DateTime.now(),
       location: map['location'] as Map<String, dynamic>?,
       likesCount: map['likesCount'] as int? ?? 0,
+      email: map['email'] as String?,
+      authProvider: map['authProvider'] as String?,
     );
   }
 
@@ -44,7 +50,22 @@ class UserModel {
       'lastActive': Timestamp.fromDate(lastActive),
       if (location != null) 'location': location,
       'likesCount': likesCount,
+      if (email != null) 'email': email,
+      if (authProvider != null) 'authProvider': authProvider,
     };
+  }
+
+  /// The main profile avatar image URL (or base64). Returns '' if not set.
+  String get profilePicture =>
+      profilePictures.isNotEmpty ? profilePictures[0] : '';
+
+  /// Secondary post images (slots 1 to 5).
+  List<String> get posts {
+    if (profilePictures.length <= 1) return const [];
+    return profilePictures
+        .sublist(1)
+        .where((p) => p.trim().isNotEmpty)
+        .toList();
   }
 }
 

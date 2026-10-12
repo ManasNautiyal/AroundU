@@ -72,17 +72,47 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     );
   }
 
-  Future<void> _pickImage(int index) async {
+  Future<void> _pickProfilePicture() async {
     final picker = ImagePicker();
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
         imageQuality: 70,
+        maxWidth: 600,
+        maxHeight: 600,
       );
       if (image != null) {
         ref
             .read(onboardingControllerProvider.notifier)
-            .updatePicture(index, image.path);
+            .setProfilePicture(image.path);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not access gallery: $e')));
+      }
+    }
+  }
+
+  Future<void> _addPost() async {
+    final currentPosts = ref.read(onboardingControllerProvider).posts;
+    if (currentPosts.length >= 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maximum 6 posts allowed.')),
+      );
+      return;
+    }
+    final picker = ImagePicker();
+    try {
+      final image = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 70,
+        maxWidth: 600,
+        maxHeight: 600,
+      );
+      if (image != null) {
+        ref.read(onboardingControllerProvider.notifier).addPost(image.path);
       }
     } catch (e) {
       if (mounted) {
@@ -145,7 +175,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           FilledButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              ref.read(onboardingStepProvider.notifier).setStep(3);
+              ref.read(onboardingStepProvider.notifier).setStep(2);
             },
             child: const Text('Let\'s Go'),
           ),
@@ -351,7 +381,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             style: GoogleFonts.inter(color: Colors.white, height: 1.4),
             decoration: funInputDecoration(
               'Bio',
-              'Share a little about yourself (e.g. coffee enthusiast, vinyl collector...)',
+              'Share a little about yourself',
               Icons.edit_note_rounded,
             ).copyWith(alignLabelWithHint: true),
             onChanged: (val) =>
@@ -402,132 +432,301 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               height: 1.5,
             ),
           ),
-          const SizedBox(height: 40),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final double totalWidth = constraints.maxWidth;
-              final double gap = 12.0;
-              final double itemWidth = (totalWidth - (2 * gap)) / 3;
+          const SizedBox(height: 32),
 
-              Widget buildBox(int index, double w, double h) {
-                final hasImage = state.profilePictures[index] != null;
-                return GestureDetector(
-                  onTap: () => _pickImage(index),
-                  child: Stack(
-                    children: [
-                      Container(
-                        width: w,
-                        height: h,
-                        decoration: BoxDecoration(
-                          color: AppTheme.darkGray,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: hasImage
-                                ? Colors.transparent
-                                : AppTheme.borderGray,
-                            width: 1.5,
+          // ── Profile Picture ─────────────────────────────
+          Center(
+            child: Column(
+              children: [
+                Text(
+                  'Profile Picture',
+                  style: GoogleFonts.inter(
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    fontSize: 18,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                GestureDetector(
+                  onTap: _pickProfilePicture,
+                  child: SizedBox(
+                    width: 148,
+                    height: 148,
+                    child: Stack(
+                      children: [
+                        Container(
+                          width: 148,
+                          height: 148,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: state.profilePicture != null
+                                  ? Colors.white.withValues(alpha: 0.15)
+                                  : AppTheme.borderGray,
+                              width: 2.5,
+                            ),
+                            boxShadow: state.profilePicture != null
+                                ? [
+                                    BoxShadow(
+                                      color: Colors.white
+                                          .withValues(alpha: 0.08),
+                                      blurRadius: 24,
+                                      spreadRadius: 2,
+                                    ),
+                                  ]
+                                : [],
                           ),
-                          boxShadow: hasImage
-                              ? [
-                                  BoxShadow(
-                                    color: Colors.white.withValues(alpha: 0.1),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 4),
+                          child: ClipOval(
+                            child: state.profilePicture != null
+                                ? _buildImageWidget(
+                                    state.profilePicture!,
+                                  )
+                                : getUserImageWidget(
+                                    '',
+                                    fit: BoxFit.cover,
                                   ),
-                                ]
-                              : [],
+                          ),
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(19),
-                          child: hasImage
-                              ? _buildImageWidget(state.profilePictures[index]!)
-                              : (index == 0
-                                    ? Stack(
-                                        fit: StackFit.expand,
-                                        children: [
-                                          getUserImageWidget(
-                                            '',
-                                            fit: BoxFit.cover,
-                                          ),
-                                          Container(
-                                            color: Colors.black.withValues(
-                                              alpha: 0.3,
-                                            ),
-                                            child: const Center(
-                                              child: Icon(
-                                                Icons.add_a_photo_rounded,
-                                                color: Colors.white,
-                                                size: 28,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      )
-                                    : Center(
-                                        child: Icon(
-                                          Icons.add_rounded,
-                                          color: AppTheme.textTertiary,
-                                          size: 32,
-                                        ),
-                                      )),
-                        ),
-                      ),
-                      if (hasImage)
+                        // Camera button
                         Positioned(
-                          top: 8,
-                          right: 8,
-                          child: GestureDetector(
-                            onTap: () {
-                              ref
-                                  .read(onboardingControllerProvider.notifier)
-                                  .removePicture(index);
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.6),
-                                shape: BoxShape.circle,
+                          bottom: 4,
+                          right: 4,
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.black,
+                                width: 2.5,
                               ),
-                              child: const Icon(
-                                Icons.close_rounded,
-                                color: Colors.white,
-                                size: 16,
-                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black
+                                      .withValues(alpha: 0.3),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.camera_alt_rounded,
+                              color: Colors.black,
+                              size: 20,
                             ),
                           ),
                         ),
+                        // Remove button
+                        if (state.profilePicture != null)
+                          Positioned(
+                            top: 2,
+                            right: 2,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                ref
+                                    .read(
+                                      onboardingControllerProvider.notifier,
+                                    )
+                                    .setProfilePicture(null);
+                              },
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  color: Colors.black
+                                      .withValues(alpha: 0.8),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white
+                                        .withValues(alpha: 0.25),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.close_rounded,
+                                  color: Colors.white,
+                                  size: 15,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  state.profilePicture != null
+                      ? 'Tap to change'
+                      : 'Tap to add a photo',
+                  style: GoogleFonts.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 36),
+
+          // ── Posts ────────────────────────────────────────
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Posts',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  fontSize: 18,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppTheme.darkGray,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.borderGray),
+                ),
+                child: Text(
+                  '${state.posts.length}/6',
+                  style: GoogleFonts.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Add up to 6 photos to showcase on your profile',
+            style: GoogleFonts.inter(
+              color: AppTheme.textSecondary,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final double totalWidth = constraints.maxWidth;
+              const double gap = 12.0;
+              final double itemSize = (totalWidth - (2 * gap)) / 3;
+
+              Widget buildPostCard(int index) {
+                final path = state.posts[index];
+                return SizedBox(
+                  width: itemSize,
+                  height: itemSize,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppTheme.darkGray,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.1),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(15),
+                            child: _buildImageWidget(path),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            ref
+                                .read(
+                                  onboardingControllerProvider.notifier,
+                                )
+                                .removePost(index);
+                          },
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.8),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.3),
+                                width: 1,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              color: Colors.white,
+                              size: 15,
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 );
               }
 
-              return Column(
-                children: [
-                  Row(
-                    children: [
-                      // Large Primary (2 columns, 2 rows)
-                      buildBox(0, itemWidth * 2 + gap, itemWidth * 2 + gap),
-                      SizedBox(width: gap),
-                      // Right column (2 small photos)
-                      Column(
-                        children: [
-                          buildBox(1, itemWidth, itemWidth),
-                          SizedBox(height: gap),
-                          buildBox(2, itemWidth, itemWidth),
-                        ],
+              Widget buildAddPostButton() {
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _addPost,
+                  child: Container(
+                    width: itemSize,
+                    height: itemSize,
+                    decoration: BoxDecoration(
+                      color: AppTheme.darkGray,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppTheme.borderGray,
+                        width: 1.5,
                       ),
-                    ],
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.add_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Add Post',
+                          style: GoogleFonts.inter(
+                            color: Colors.white70,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  SizedBox(height: gap),
-                  Row(
-                    children: [
-                      buildBox(3, itemWidth, itemWidth),
-                      SizedBox(width: gap),
-                      buildBox(4, itemWidth, itemWidth),
-                      SizedBox(width: gap),
-                      buildBox(5, itemWidth, itemWidth),
-                    ],
-                  ),
+                );
+              }
+
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (int i = 0; i < state.posts.length; i++) buildPostCard(i),
+                  if (state.posts.length < 6) buildAddPostButton(),
                 ],
               );
             },

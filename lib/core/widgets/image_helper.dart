@@ -136,19 +136,18 @@ Widget getUserImageWidget(
 
 /// Decodes, resizes, and converts a local image to a compact Base64 JPEG string.
 /// Images are resized to fit within [maxDimension] pixels on their longest side
-/// and encoded as JPEG at the given [quality] (0–100) to keep Firestore documents
-/// well under the 1 MB document limit and Android's 2 MB CursorWindow limit.
+/// to keep Firestore documents well under the 1 MB document limit and Android's 2 MB CursorWindow limit.
 Future<String> compressAndEncodeImage(
   String path, {
-  int maxDimension = 800,
+  int maxDimension = 720,
   int quality = 80,
 }) async {
   final file = File(path);
   final bytes = await file.readAsBytes();
 
-  // If the image is already smaller than 1 MB, return it as-is.
-  // 1 MB = 1 * 1024 * 1024 bytes.
-  if (bytes.length <= 1024 * 1024) {
+  // If the image is already compact (<= 150 KB, e.g. compressed JPEG from ImagePicker),
+  // retain its high visual quality directly without unnecessary re-encoding.
+  if (bytes.length <= 150 * 1024) {
     final String base64String = base64Encode(bytes);
     return 'base64:$base64String';
   }
@@ -171,6 +170,10 @@ Future<String> compressAndEncodeImage(
     }
   }
 
+  // Ensure minimum dimensions
+  targetWidth = targetWidth.clamp(1, maxDimension);
+  targetHeight = targetHeight.clamp(1, maxDimension);
+
   // Re-decode at the target size (hardware-accelerated resize).
   final ui.Codec resizedCodec = await ui.instantiateImageCodec(
     bytes,
@@ -180,8 +183,6 @@ Future<String> compressAndEncodeImage(
   final ui.FrameInfo resizedFrame = await resizedCodec.getNextFrame();
   final ui.Image resized = resizedFrame.image;
 
-  // Encode as raw RGBA first, then paint onto a canvas and export as PNG.
-  // dart:ui doesn't support direct JPEG export, so we use PNG at reduced size.
   final ByteData? byteData = await resized.toByteData(
     format: ui.ImageByteFormat.png,
   );

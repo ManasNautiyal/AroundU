@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -14,34 +15,176 @@ class AuthException implements Exception {
 
 class AuthRepository {
   final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
 
-  AuthRepository(this._auth);
+  AuthRepository(this._auth, {FirebaseFirestore? firestore})
+      : _firestore = firestore ?? FirebaseFirestore.instance;
 
   Stream<User?> get authStateChanges => _auth.userChanges();
 
   User? get currentUser => _auth.currentUser;
 
   Future<UserCredential> signIn(String email, String password) async {
+    final cleanEmail = email.trim().toLowerCase();
     try {
-      return await _auth.signInWithEmailAndPassword(
-        email: email,
+      final userCredential = await _auth.signInWithEmailAndPassword(
+        email: cleanEmail,
         password: password,
       );
+
+      final user = userCredential.user;
+      if (user != null) {
+        // Record / backfill email and provider reservation in Firestore
+        _firestore.collection('users').doc(user.uid).set({
+          'email': cleanEmail,
+          'authProvider': 'password',
+        }, SetOptions(merge: true)).catchError((_) {});
+      }
+
+      return userCredential;
     } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found' ||
+          e.code == 'wrong-password' ||
+          e.code == 'invalid-credential') {
+        try {
+          // ignore: deprecated_member_use
+          final methods = await _auth.fetchSignInMethodsForEmail(cleanEmail);
+          if (methods.contains('google.com') && !methods.contains('password')) {
+            throw AuthException(
+              'This account was registered using Google. Please tap "Continue with Google" to sign in.',
+            );
+          }
+        } catch (checkErr) {
+          if (checkErr is AuthException) rethrow;
+        }
+
+        try {
+          final query = await _firestore
+              .collection('users')
+              .where('email', isEqualTo: cleanEmail)
+              .limit(1)
+              .get();
+          if (query.docs.isNotEmpty) {
+            final provider =
+                query.docs.first.data()['authProvider'] as String? ?? '';
+            if (provider.contains('google')) {
+              throw AuthException(
+                'This account was registered using Google. Please tap "Continue with Google" to sign in.',
+              );
+            }
+          }
+        } catch (checkErr) {
+          if (checkErr is AuthException) rethrow;
+        }
+      }
       throw AuthException(_getFriendlyErrorMessage(e));
+    } on AuthException {
+      rethrow;
     } catch (e) {
       throw AuthException(e.toString());
     }
   }
 
   Future<UserCredential> signUp(String email, String password) async {
+    final cleanEmail = email.trim().toLowerCase();
     try {
-      return await _auth.createUserWithEmailAndPassword(
-        email: email,
+      // 1. Pre-check: Check if this email is already known to Firebase Auth under Google
+      try {
+        // ignore: deprecated_member_use
+        final methods = await _auth.fetchSignInMethodsForEmail(cleanEmail);
+        if (methods.isNotEmpty) {
+          if (methods.contains('google.com')) {
+            throw AuthException(
+              'An account already exists with this email address using Google. Please tap "Continue with Google" to sign in.',
+            );
+          } else {
+            throw AuthException(
+              'An account already exists with this email address. Please sign in instead.',
+            );
+          }
+        }
+      } catch (e) {
+        if (e is AuthException) rethrow;
+      }
+
+      // 2. Pre-check: Check Firestore for existing user profiles associated with this email
+      try {
+        final existingQuery = await _firestore
+            .collection('users')
+            .where('email', isEqualTo: cleanEmail)
+            .limit(1)
+            .get();
+        if (existingQuery.docs.isNotEmpty) {
+          final doc = existingQuery.docs.first.data();
+          final provider = doc['authProvider'] as String? ?? '';
+          if (provider.contains('google')) {
+            throw AuthException(
+              'An account already exists with this email address using Google. Please tap "Continue with Google" to sign in.',
+            );
+          } else {
+            throw AuthException(
+              'An account already exists with this email address. Please sign in instead.',
+            );
+          }
+        }
+      } catch (e) {
+        if (e is AuthException) rethrow;
+      }
+
+      // 3. Attempt account creation with Firebase Auth
+      final userCredential = await _auth.createUserWithEmailAndPassword(
+        email: cleanEmail,
         password: password,
       );
+
+      final newUser = userCredential.user;
+      if (newUser != null) {
+        // 4. Post-creation verification: Protects against multi-account mode
+        // where Firebase Auth issues a new UID for the same email address.
+        final duplicateCheck = await _firestore
+            .collection('users')
+            .where('email', isEqualTo: cleanEmail)
+            .get();
+
+        final conflictingDocs =
+            duplicateCheck.docs.where((d) => d.id != newUser.uid);
+        if (conflictingDocs.isNotEmpty) {
+          final conflictingData = conflictingDocs.first.data();
+          final existingProvider =
+              conflictingData['authProvider'] as String? ?? 'Google';
+          try {
+            await newUser.delete();
+          } catch (_) {
+            await _auth.signOut();
+          }
+          if (existingProvider.contains('google')) {
+            throw AuthException(
+              'An account already exists with this email address using Google. Please tap "Continue with Google" to sign in.',
+            );
+          } else {
+            throw AuthException(
+              'An account already exists with this email address. Please sign in with your email and password.',
+            );
+          }
+        }
+
+        // Record the email and provider reservation immediately on the newly created user doc
+        await _firestore.collection('users').doc(newUser.uid).set({
+          'email': cleanEmail,
+          'authProvider': 'password',
+        }, SetOptions(merge: true));
+      }
+
+      return userCredential;
     } on FirebaseAuthException catch (e) {
+      if (e.code == 'email-already-in-use') {
+        throw AuthException(
+          'An account already exists with this email address. If you previously signed up with Google, please continue with Google.',
+        );
+      }
       throw AuthException(_getFriendlyErrorMessage(e));
+    } on AuthException {
+      rethrow;
     } catch (e) {
       throw AuthException(e.toString());
     }
@@ -60,7 +203,7 @@ class AuthRepository {
 
   Future<void> sendPasswordResetEmail(String email) async {
     try {
-      await _auth.sendPasswordResetEmail(email: email);
+      await _auth.sendPasswordResetEmail(email: email.trim().toLowerCase());
     } on FirebaseAuthException catch (e) {
       throw AuthException(_getFriendlyErrorMessage(e));
     } catch (e) {
@@ -70,11 +213,12 @@ class AuthRepository {
 
   /// Sign in using Google Account.
   Future<UserCredential> signInWithGoogle() async {
+    final GoogleSignIn googleSignIn = GoogleSignIn(
+      serverClientId:
+          '863029322406-9c0lu7nu1ofen0q8d5f03kihlt3tpe05.apps.googleusercontent.com',
+    );
+
     try {
-      final GoogleSignIn googleSignIn = GoogleSignIn(
-        serverClientId:
-            '863029322406-9c0lu7nu1ofen0q8d5f03kihlt3tpe05.apps.googleusercontent.com',
-      );
       // Ensure Google sign in presents account selection modal
       try {
         await googleSignIn.signOut();
@@ -85,6 +229,24 @@ class AuthRepository {
         throw AuthException('Google Sign-In was cancelled by the user.');
       }
 
+      final cleanEmail = googleUser.email.trim().toLowerCase();
+
+      // 1. Pre-check: Check if this email is already registered via password only
+      try {
+        // ignore: deprecated_member_use
+        final methods = await _auth.fetchSignInMethodsForEmail(cleanEmail);
+        if (methods.isNotEmpty &&
+            methods.contains('password') &&
+            !methods.contains('google.com')) {
+          await googleSignIn.signOut();
+          throw AuthException(
+            'An account already exists with this email address using email and password. Please sign in with your email and password.',
+          );
+        }
+      } catch (e) {
+        if (e is AuthException) rethrow;
+      }
+
       final GoogleSignInAuthentication googleAuth =
           await googleUser.authentication;
       final OAuthCredential credential = GoogleAuthProvider.credential(
@@ -92,10 +254,70 @@ class AuthRepository {
         idToken: googleAuth.idToken,
       );
 
-      return await _auth.signInWithCredential(credential);
+      final userCredential = await _auth.signInWithCredential(credential);
+      final authUser = userCredential.user;
+
+      if (authUser != null) {
+        // 2. Post-sign-in check in Firestore: Detect if another user profile
+        // already claimed this email under a different UID.
+        final duplicateCheck = await _firestore
+            .collection('users')
+            .where('email', isEqualTo: cleanEmail)
+            .get();
+
+        final conflictingDocs =
+            duplicateCheck.docs.where((d) => d.id != authUser.uid);
+        if (conflictingDocs.isNotEmpty) {
+          final conflictingData = conflictingDocs.first.data();
+          final existingProvider =
+              conflictingData['authProvider'] as String? ?? 'password';
+
+          final isNewUser =
+              userCredential.additionalUserInfo?.isNewUser ?? false;
+          if (isNewUser) {
+            try {
+              await authUser.delete();
+            } catch (_) {
+              await _auth.signOut();
+            }
+          } else {
+            await _auth.signOut();
+          }
+          await googleSignIn.signOut();
+
+          throw AuthException(
+            'An account already exists with this email address using $existingProvider. Please sign in with your email and password.',
+          );
+        }
+
+        // Record/merge email and provider on the profile document
+        await _firestore.collection('users').doc(authUser.uid).set({
+          'email': cleanEmail,
+          'authProvider': 'google.com',
+        }, SetOptions(merge: true));
+      }
+
+      return userCredential;
     } on FirebaseAuthException catch (e) {
+      try {
+        await googleSignIn.signOut();
+      } catch (_) {}
+      if (e.code == 'account-exists-with-different-credential' ||
+          e.code == 'email-already-in-use') {
+        throw AuthException(
+          'An account already exists with this email address using email and password. Please sign in with your email and password.',
+        );
+      }
       throw AuthException(_getFriendlyErrorMessage(e));
+    } on AuthException {
+      try {
+        await googleSignIn.signOut();
+      } catch (_) {}
+      rethrow;
     } catch (e) {
+      try {
+        await googleSignIn.signOut();
+      } catch (_) {}
       throw AuthException(e.toString());
     }
   }
@@ -157,6 +379,8 @@ class AuthRepository {
         return 'Incorrect password. Please try again.';
       case 'email-already-in-use':
         return 'An account already exists with this email address.';
+      case 'account-exists-with-different-credential':
+        return 'An account already exists with this email address using a different sign-in method. Please sign in with your email and password.';
       case 'weak-password':
         return 'The password is too weak. Please use at least 6 characters.';
       case 'network-request-failed':

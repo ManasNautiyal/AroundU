@@ -101,7 +101,7 @@ class OnboardingRouter extends ConsumerWidget {
 
     return authState.when(
       data: (user) {
-        if (user == null) {
+        if (user == null || !user.emailVerified) {
           return const LoginScreen();
         }
 
@@ -109,6 +109,20 @@ class OnboardingRouter extends ConsumerWidget {
         ref.watch(locationTrackerProvider);
         ref.watch(interactionObserverProvider(user.uid));
         ref.watch(lifecycleObserverProvider(user.uid));
+
+        // Backfill email and provider to Firestore for existing accounts
+        if (user.email != null && user.email!.isNotEmpty) {
+          final isGoogle = user.providerData
+              .any((p) => p.providerId == 'google.com');
+          FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.uid)
+              .set({
+                'email': user.email!.trim().toLowerCase(),
+                'authProvider': isGoogle ? 'google.com' : 'password',
+              }, SetOptions(merge: true))
+              .catchError((_) {});
+        }
 
         WidgetsBinding.instance.addPostFrameCallback((_) {
           NotificationService.requestPermissions();
@@ -171,18 +185,18 @@ class OnboardingRouter extends ConsumerWidget {
 
             switch (step) {
               case 2:
-                return const ProfileSetupScreen();
-              case 1:
                 return const LocationPermissionScreen();
+              case 1:
+                return const ProfileSetupScreen();
               case 0:
               default:
-                // For a logged-in user starting onboarding, route to location permission (Step 1)
+                // For a logged-in user starting onboarding, route to profile setup (Step 1)
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (ref.read(onboardingStepProvider) == 0) {
                     ref.read(onboardingStepProvider.notifier).setStep(1);
                   }
                 });
-                return const LocationPermissionScreen();
+                return const ProfileSetupScreen();
             }
           },
           loading: () => const LoadingScreen(),

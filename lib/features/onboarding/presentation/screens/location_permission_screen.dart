@@ -79,20 +79,10 @@ class _LocationPermissionScreenState
   void _onPermissionGranted() {
     _pollingTimer?.cancel();
     ref.invalidate(locationPermissionAndServiceStatusProvider);
+    ref.invalidate(userPositionProvider);
     final userModelAsync = ref.read(currentUserModelProvider);
 
-    // If the profile provider is still loading, don't make premature routing
-    // decisions — let the OnboardingRouter handle it once the data resolves.
-    if (userModelAsync.isLoading) return;
-
-    final userModel = userModelAsync.valueOrNull;
-    final currentStep = ref.read(onboardingStepProvider);
-
-    if (userModel == null && currentStep <= 1) {
-      ref.read(onboardingStepProvider.notifier).setStep(2);
-    } else {
-      ref.read(onboardingStepProvider.notifier).setStep(3);
-    }
+    ref.read(onboardingStepProvider.notifier).setStep(3);
   }
 
   Future<void> _requestLocationPermission() async {

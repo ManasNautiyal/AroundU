@@ -26,6 +26,8 @@ class UserRepository {
     required String name,
     required String bio,
     List<String> profilePictures = const [],
+    String? email,
+    String? authProvider,
   }) async {
     final sanitizedName = name.trim();
     final sanitizedBio = bio.trim();
@@ -51,8 +53,13 @@ class UserRepository {
       profilePictures: profilePictures,
       isGhostMode: false,
       lastActive: DateTime.now(),
+      email: email?.trim().toLowerCase(),
+      authProvider: authProvider,
     );
-    await _firestore.collection('users').doc(uid).set(userModel.toMap());
+    await _firestore
+        .collection('users')
+        .doc(uid)
+        .set(userModel.toMap(), SetOptions(merge: true));
   }
 
   Future<void> updateUserProfile({
@@ -78,12 +85,12 @@ class UserRepository {
       throw UserProfileValidationException('Bio cannot exceed 150 characters.');
     }
 
-    await _firestore.collection('users').doc(uid).update({
+    await _firestore.collection('users').doc(uid).set({
       'name': sanitizedName,
       'bio': sanitizedBio,
       'profilePictures': profilePictures,
       'lastActive': FieldValue.serverTimestamp(),
-    });
+    }, SetOptions(merge: true));
   }
 
   /// Fetches a user profile, trying the local Firestore cache first
