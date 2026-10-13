@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../models/interaction_model.dart';
@@ -56,6 +57,9 @@ class InteractionRepository {
 
   /// Streams mutual matches for the user
   Stream<List<MatchModel>> getMatchesStream(String currentUserId) {
+    if (currentUserId.trim().isEmpty) {
+      return Stream.value(const []);
+    }
     return _firestore
         .collection('matches')
         .where('userIds', arrayContains: currentUserId)
@@ -66,7 +70,11 @@ class InteractionRepository {
               .toList();
           list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
           return list;
-        });
+        })
+        .handleError((error) {
+          debugPrint('matchesStream error (ignored): $error');
+          return <MatchModel>[];
+        }, test: (e) => e is FirebaseException && e.code == 'permission-denied');
   }
 
   /// Sends a connection request with an intro message note.
@@ -87,6 +95,9 @@ class InteractionRepository {
   Stream<List<MessageRequestModel>> getConnectionRequestsStream(
     String currentUserId,
   ) {
+    if (currentUserId.trim().isEmpty) {
+      return Stream.value(const []);
+    }
     final incomingStream = _firestore
         .collection('connection_requests')
         .where('receiverId', isEqualTo: currentUserId)
@@ -197,6 +208,9 @@ class InteractionRepository {
 
   /// Streams received likes for a user.
   Stream<List<InteractionModel>> getReceivedLikesStream(String userId) {
+    if (userId.trim().isEmpty) {
+      return Stream.value(const []);
+    }
     return _firestore
         .collection('likes')
         .where('receiverId', isEqualTo: userId)
@@ -205,11 +219,18 @@ class InteractionRepository {
           (snap) => snap.docs
               .map((d) => InteractionModel.fromMap(d.data(), d.id))
               .toList(),
-        );
+        )
+        .handleError((error) {
+          debugPrint('receivedLikesStream error (ignored): $error');
+          return <InteractionModel>[];
+        }, test: (e) => e is FirebaseException && e.code == 'permission-denied');
   }
 
   /// Streams sent likes by a user.
   Stream<List<InteractionModel>> getSentLikesStream(String userId) {
+    if (userId.trim().isEmpty) {
+      return Stream.value(const []);
+    }
     return _firestore
         .collection('likes')
         .where('senderId', isEqualTo: userId)
@@ -218,16 +239,84 @@ class InteractionRepository {
           (snap) => snap.docs
               .map((d) => InteractionModel.fromMap(d.data(), d.id))
               .toList(),
-        );
+        )
+        .handleError((error) {
+          debugPrint('sentLikesStream error (ignored): $error');
+          return <InteractionModel>[];
+        }, test: (e) => e is FirebaseException && e.code == 'permission-denied');
   }
 
   /// Streams the total number of matches (connects) for any user.
   Stream<int> userConnectsCountStream(String userId) {
+    if (userId.trim().isEmpty) {
+      return Stream.value(0);
+    }
     return _firestore
         .collection('matches')
         .where('userIds', arrayContains: userId)
         .snapshots()
-        .map((snap) => snap.docs.length);
+        .map((snap) => snap.docs.length)
+        .handleError((error) {
+          debugPrint('userConnectsCountStream error (ignored): $error');
+          return 0;
+        }, test: (e) => e is FirebaseException && e.code == 'permission-denied');
+  }
+
+  /// Deletes all likes sent by this user AND all likes received by this user.
+  /// Also decrements the likesCount on users who received likes from this user.
+  /// Also cleans up connection requests sent and received.
+  Future<void> removeAllUserLikesAndLiked(String userId) async {
+    // 1. Sent likes (where senderId == userId)
+    try {
+      final sentLikesSnap = await _firestore
+          .collection('likes')
+          .where('senderId', isEqualTo: userId)
+          .get();
+
+      for (final doc in sentLikesSnap.docs) {
+        final targetUserId = doc.data()['receiverId'] as String?;
+        await doc.reference.delete().catchError((_) {});
+        if (targetUserId != null && targetUserId.isNotEmpty) {
+          await _firestore.collection('users').doc(targetUserId).update({
+            'likesCount': FieldValue.increment(-1),
+          }).catchError((_) {});
+        }
+      }
+    } catch (_) {}
+
+    // 2. Received likes (where receiverId == userId)
+    try {
+      final receivedLikesSnap = await _firestore
+          .collection('likes')
+          .where('receiverId', isEqualTo: userId)
+          .get();
+
+      for (final doc in receivedLikesSnap.docs) {
+        await doc.reference.delete().catchError((_) {});
+      }
+    } catch (_) {}
+
+    // 3. Sent connection requests
+    try {
+      final sentReqSnap = await _firestore
+          .collection('connection_requests')
+          .where('senderId', isEqualTo: userId)
+          .get();
+      for (final doc in sentReqSnap.docs) {
+        await doc.reference.delete().catchError((_) {});
+      }
+    } catch (_) {}
+
+    // 4. Received connection requests
+    try {
+      final receivedReqSnap = await _firestore
+          .collection('connection_requests')
+          .where('receiverId', isEqualTo: userId)
+          .get();
+      for (final doc in receivedReqSnap.docs) {
+        await doc.reference.delete().catchError((_) {});
+      }
+    } catch (_) {}
   }
 }
 

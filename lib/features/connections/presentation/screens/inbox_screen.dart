@@ -828,12 +828,19 @@ class MatchTile extends ConsumerWidget {
 
     return userAsync.when(
       data: (user) {
-        if (user == null) {
-          return const SizedBox.shrink();
-        }
-        final avatarUrl = user.profilePictures.isNotEmpty
-            ? user.profilePictures[0]
-            : '';
+        final isDeleted = user == null || user.isAccountDeleted;
+        final effectiveUser = user ??
+            UserModel(
+              uid: targetUserId,
+              name: 'Deleted User',
+              bio: 'This account has been deleted.',
+              profilePictures: const [],
+              isGhostMode: true,
+              lastActive: DateTime.now(),
+              isDeleted: true,
+            );
+        final displayName = isDeleted ? 'Deleted User' : effectiveUser.name;
+        final avatarUrl = isDeleted ? '' : effectiveUser.profilePicture;
         final isOutgoing =
             lastMessage != null && lastMessage.senderId == currentUserId;
         final formattedTime = lastMessage != null
@@ -848,7 +855,7 @@ class MatchTile extends ConsumerWidget {
                 context,
                 MaterialPageRoute(
                   builder: (context) =>
-                      ChatScreen(matchId: connection.id, targetUser: user),
+                      ChatScreen(matchId: connection.id, targetUser: effectiveUser),
                 ),
               );
             },
@@ -858,6 +865,7 @@ class MatchTile extends ConsumerWidget {
                 children: [
                   CircleAvatar(
                     radius: 28,
+                    backgroundColor: AppTheme.mediumGray,
                     backgroundImage: getUserImageProvider(avatarUrl),
                   ),
                   const SizedBox(width: 16),
@@ -870,11 +878,12 @@ class MatchTile extends ConsumerWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                user.name,
+                                displayName,
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: unreadCount > 0
                                       ? FontWeight.bold
                                       : FontWeight.w600,
+                                  color: isDeleted ? AppTheme.textSecondary : null,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,

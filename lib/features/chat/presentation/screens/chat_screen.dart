@@ -108,15 +108,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       messagesStreamProvider(matchId: widget.matchId),
     );
 
-    final avatarUrl = widget.targetUser.profilePictures.isNotEmpty
-        ? widget.targetUser.profilePictures[0]
-        : '';
+    final isDeleted = widget.targetUser.isAccountDeleted;
+    final displayName = isDeleted ? 'Deleted User' : widget.targetUser.displayName;
+    final avatarUrl = isDeleted ? '' : widget.targetUser.profilePicture;
 
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
         title: GestureDetector(
           onTap: () {
+            if (isDeleted) return;
             showModalBottomSheet(
               context: context,
               isScrollControlled: true,
@@ -134,6 +135,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ),
                 child: CircleAvatar(
                   radius: 18,
+                  backgroundColor: AppTheme.mediumGray,
                   backgroundImage: getUserImageProvider(avatarUrl),
                 ),
               ),
@@ -143,13 +145,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.targetUser.name,
+                      displayName,
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
-                        color: Colors.white,
+                        color: isDeleted ? AppTheme.textSecondary : Colors.white,
                       ),
                     ),
+                    if (isDeleted)
+                      Text(
+                        'Account Deleted',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: AppTheme.textTertiary,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -455,6 +465,41 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Widget _buildInputArea(ThemeData theme) {
+    if (widget.targetUser.isAccountDeleted) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        decoration: BoxDecoration(
+          color: AppTheme.darkGray,
+          border: Border(top: BorderSide(color: AppTheme.borderGray, width: 0.5)),
+        ),
+        child: SafeArea(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.info_outline_rounded,
+                size: 16,
+                color: AppTheme.textSecondary,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'This account has been deleted. You cannot send messages.',
+                  style: GoogleFonts.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(

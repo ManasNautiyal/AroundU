@@ -137,10 +137,13 @@ class OnboardingRouter extends ConsumerWidget {
         return userModelAsync.when(
           data: (userModel) {
             // Check if this account was previously deleted/scrubbed.
-            // Covers: name set to '[Deleted Account]', empty name, or ghost mode with deleted bio.
+            // Covers: isDeleted flag, name set to 'Deleted User' or '[Deleted Account]',
+            // empty name, or ghost mode with deleted bio.
             final isScrubbed =
                 userModel != null &&
-                (userModel.name.trim().isEmpty ||
+                (userModel.isDeleted ||
+                    userModel.name == 'Deleted User' ||
+                    userModel.name.trim().isEmpty ||
                     userModel.name == '[Deleted Account]' ||
                     (userModel.isGhostMode &&
                         userModel.bio == 'This account has been deleted.'));

@@ -12,6 +12,7 @@ class UserModel {
   final int likesCount;
   final String? email;
   final String? authProvider;
+  final bool isDeleted;
 
   UserModel({
     required this.uid,
@@ -24,40 +25,59 @@ class UserModel {
     this.likesCount = 0,
     this.email,
     this.authProvider,
+    this.isDeleted = false,
   });
 
   factory UserModel.fromMap(Map<String, dynamic> map, String uid) {
+    final rawName = (map['name'] as String?)?.trim() ?? '';
+    final isExplicitDeleted = map['isDeleted'] == true ||
+        rawName == 'Deleted User' ||
+        rawName == '[Deleted Account]';
+
     return UserModel(
       uid: uid,
-      name: map['name'] ?? '',
+      name: isExplicitDeleted ? 'Deleted User' : rawName,
       bio: map['bio'] ?? '',
-      profilePictures: List<String>.from(map['profilePictures'] ?? []),
+      profilePictures: isExplicitDeleted
+          ? const []
+          : List<String>.from(map['profilePictures'] ?? []),
       isGhostMode: map['isGhostMode'] ?? false,
       lastActive: (map['lastActive'] as Timestamp?)?.toDate() ?? DateTime.now(),
       location: map['location'] as Map<String, dynamic>?,
       likesCount: map['likesCount'] as int? ?? 0,
       email: map['email'] as String?,
       authProvider: map['authProvider'] as String?,
+      isDeleted: isExplicitDeleted,
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
-      'name': name,
+      'name': isDeleted ? 'Deleted User' : name,
       'bio': bio,
-      'profilePictures': profilePictures,
+      'profilePictures': isDeleted ? [] : profilePictures,
       'isGhostMode': isGhostMode,
       'lastActive': Timestamp.fromDate(lastActive),
-      if (location != null) 'location': location,
+      if (location != null && !isDeleted) 'location': location,
       'likesCount': likesCount,
       if (email != null) 'email': email,
       if (authProvider != null) 'authProvider': authProvider,
+      'isDeleted': isDeleted,
     };
   }
 
-  /// The main profile avatar image URL (or base64). Returns '' if not set.
+  /// Whether this account has been deleted/scrubbed.
+  bool get isAccountDeleted =>
+      isDeleted || name == 'Deleted User' || name == '[Deleted Account]';
+
+  /// Safe display name, returning 'Deleted User' if scrubbed.
+  String get displayName => isAccountDeleted ? 'Deleted User' : name;
+
+  /// The main profile avatar image URL (or base64). Returns '' if deleted or not set.
   String get profilePicture =>
-      profilePictures.isNotEmpty ? profilePictures[0] : '';
+      (!isAccountDeleted && profilePictures.isNotEmpty)
+          ? profilePictures[0]
+          : '';
 
   /// Secondary post images (slots 1 to 5).
   List<String> get posts {

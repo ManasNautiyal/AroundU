@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:geoflutterfire_plus/geoflutterfire_plus.dart';
@@ -157,6 +158,9 @@ class ChatRepository {
 
   /// Get live typing status stream for a match chat.
   Stream<Map<String, bool>> getTypingStatusStream(String matchId) {
+    if (matchId.trim().isEmpty) {
+      return Stream.value(const <String, bool>{});
+    }
     return _firestore
         .collection('chats')
         .doc(matchId)
@@ -168,12 +172,19 @@ class ChatRepository {
             map[doc.id] = doc.data()['isTyping'] ?? false;
           }
           return map;
-        });
+        })
+        .handleError((error) {
+          debugPrint('typingStatusStream error (ignored): $error');
+          return <String, bool>{};
+        }, test: (e) => e is FirebaseException && e.code == 'permission-denied');
   }
 
   /// Streams messages for a given match, ordered by timestamp descending.
   /// Limited to the 50 most recent messages to reduce Firestore reads.
   Stream<List<MessageModel>> getMessagesStream(String matchId) {
+    if (matchId.trim().isEmpty) {
+      return Stream.value(const <MessageModel>[]);
+    }
     return _firestore
         .collection('chats')
         .doc(matchId)
@@ -185,7 +196,11 @@ class ChatRepository {
           (snap) => snap.docs
               .map((doc) => MessageModel.fromMap(doc.data(), doc.id))
               .toList(),
-        );
+        )
+        .handleError((error) {
+          debugPrint('messagesStream error (ignored): $error');
+          return <MessageModel>[];
+        }, test: (e) => e is FirebaseException && e.code == 'permission-denied');
   }
 
   /// Streams messages for a given proximity room.

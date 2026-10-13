@@ -20,6 +20,16 @@ class AuthRepository {
   AuthRepository(this._auth, {FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
 
+  /// Returns true if the given Firestore doc represents a deleted/scrubbed account.
+  bool _isDeletedAccount(Map<String, dynamic> data) {
+    final name = data['name'] as String? ?? '';
+    final isDeleted = data['isDeleted'] as bool? ?? false;
+    return isDeleted ||
+        name == 'Deleted User' ||
+        name == '[Deleted Account]' ||
+        name.trim().isEmpty;
+  }
+
   Stream<User?> get authStateChanges => _auth.userChanges();
 
   User? get currentUser => _auth.currentUser;
@@ -65,12 +75,15 @@ class AuthRepository {
               .limit(1)
               .get();
           if (query.docs.isNotEmpty) {
-            final provider =
-                query.docs.first.data()['authProvider'] as String? ?? '';
-            if (provider.contains('google')) {
-              throw AuthException(
-                'This account was registered using Google. Please tap "Continue with Google" to sign in.',
-              );
+            final docData = query.docs.first.data();
+            // Skip deleted/scrubbed accounts — they no longer own this email
+            if (!_isDeletedAccount(docData)) {
+              final provider = docData['authProvider'] as String? ?? '';
+              if (provider.contains('google')) {
+                throw AuthException(
+                  'This account was registered using Google. Please tap "Continue with Google" to sign in.',
+                );
+              }
             }
           }
         } catch (checkErr) {
@@ -116,15 +129,18 @@ class AuthRepository {
             .get();
         if (existingQuery.docs.isNotEmpty) {
           final doc = existingQuery.docs.first.data();
-          final provider = doc['authProvider'] as String? ?? '';
-          if (provider.contains('google')) {
-            throw AuthException(
-              'An account already exists with this email address using Google. Please tap "Continue with Google" to sign in.',
-            );
-          } else {
-            throw AuthException(
-              'An account already exists with this email address. Please sign in instead.',
-            );
+          // Skip deleted/scrubbed accounts — they no longer own this email
+          if (!_isDeletedAccount(doc)) {
+            final provider = doc['authProvider'] as String? ?? '';
+            if (provider.contains('google')) {
+              throw AuthException(
+                'An account already exists with this email address using Google. Please tap "Continue with Google" to sign in.',
+              );
+            } else {
+              throw AuthException(
+                'An account already exists with this email address. Please sign in instead.',
+              );
+            }
           }
         }
       } catch (e) {
@@ -149,22 +165,36 @@ class AuthRepository {
         final conflictingDocs =
             duplicateCheck.docs.where((d) => d.id != newUser.uid);
         if (conflictingDocs.isNotEmpty) {
-          final conflictingData = conflictingDocs.first.data();
-          final existingProvider =
-              conflictingData['authProvider'] as String? ?? 'Google';
-          try {
-            await newUser.delete();
-          } catch (_) {
-            await _auth.signOut();
-          }
-          if (existingProvider.contains('google')) {
-            throw AuthException(
-              'An account already exists with this email address using Google. Please tap "Continue with Google" to sign in.',
-            );
+          // Separate deleted/scrubbed docs from truly active ones
+          final activeDocs = conflictingDocs
+              .where((d) => !_isDeletedAccount(d.data()));
+          if (activeDocs.isNotEmpty) {
+            // A real active account already owns this email — abort
+            final conflictingData = activeDocs.first.data();
+            final existingProvider =
+                conflictingData['authProvider'] as String? ?? 'Google';
+            try {
+              await newUser.delete();
+            } catch (_) {
+              await _auth.signOut();
+            }
+            if (existingProvider.contains('google')) {
+              throw AuthException(
+                'An account already exists with this email address using Google. Please tap "Continue with Google" to sign in.',
+              );
+            } else {
+              throw AuthException(
+                'An account already exists with this email address. Please sign in with your email and password.',
+              );
+            }
           } else {
-            throw AuthException(
-              'An account already exists with this email address. Please sign in with your email and password.',
-            );
+            // All conflicting docs are deleted accounts — release their stale email
+            for (final doc in conflictingDocs) {
+              doc.reference.update({
+                'email': FieldValue.delete(),
+                'authProvider': FieldValue.delete(),
+              }).catchError((_) {});
+            }
           }
         }
 
@@ -199,6 +229,25 @@ class AuthRepository {
       await googleSignIn.signOut();
     } catch (_) {}
     await _auth.signOut();
+  }
+
+  /// Deletes the current authenticated user's account from Firebase Authentication.
+  /// This triggers backend cleanup functions/extensions to purge all Firestore data.
+  Future<void> deleteCurrentUser() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        throw AuthException(
+          'For security reasons, please log in again before deleting your account.',
+        );
+      }
+      throw AuthException(_getFriendlyErrorMessage(e));
+    } catch (e) {
+      throw AuthException(e.toString());
+    }
   }
 
   Future<void> sendPasswordResetEmail(String email) async {
@@ -268,26 +317,39 @@ class AuthRepository {
         final conflictingDocs =
             duplicateCheck.docs.where((d) => d.id != authUser.uid);
         if (conflictingDocs.isNotEmpty) {
-          final conflictingData = conflictingDocs.first.data();
-          final existingProvider =
-              conflictingData['authProvider'] as String? ?? 'password';
+          // Separate deleted/scrubbed docs from truly active ones
+          final activeDocs = conflictingDocs
+              .where((d) => !_isDeletedAccount(d.data()));
+          if (activeDocs.isNotEmpty) {
+            final conflictingData = activeDocs.first.data();
+            final existingProvider =
+                conflictingData['authProvider'] as String? ?? 'password';
 
-          final isNewUser =
-              userCredential.additionalUserInfo?.isNewUser ?? false;
-          if (isNewUser) {
-            try {
-              await authUser.delete();
-            } catch (_) {
+            final isNewUser =
+                userCredential.additionalUserInfo?.isNewUser ?? false;
+            if (isNewUser) {
+              try {
+                await authUser.delete();
+              } catch (_) {
+                await _auth.signOut();
+              }
+            } else {
               await _auth.signOut();
             }
-          } else {
-            await _auth.signOut();
-          }
-          await googleSignIn.signOut();
+            await googleSignIn.signOut();
 
-          throw AuthException(
-            'An account already exists with this email address using $existingProvider. Please sign in with your email and password.',
-          );
+            throw AuthException(
+              'An account already exists with this email address using $existingProvider. Please sign in with your email and password.',
+            );
+          } else {
+            // All conflicting docs are deleted accounts — release their stale email
+            for (final doc in conflictingDocs) {
+              doc.reference.update({
+                'email': FieldValue.delete(),
+                'authProvider': FieldValue.delete(),
+              }).catchError((_) {});
+            }
+          }
         }
 
         // Record/merge email and provider on the profile document

@@ -100,11 +100,15 @@ class DiscoveryRepository {
               final data = doc.data();
               if (data == null) continue;
 
-              // Skip deleted/scrubbed accounts or empty names
+              // Skip deleted/scrubbed accounts, empty names, or deleted users
               if (data['name'] == null ||
                   data['name'].toString().trim().isEmpty ||
-                  data['name'] == '[Deleted Account]')
+                  data['name'] == '[Deleted Account]' ||
+                  data['name'] == 'Deleted User' ||
+                  data['isDeleted'] == true ||
+                  data['isGhostMode'] == true) {
                 continue;
+              }
 
               final user = UserModel.fromMap(data, doc.id);
 
@@ -224,12 +228,12 @@ AsyncValue<List<NearbyUser>> nearbyUsers(
             );
           })
           .where((nearby) {
-            // Exclude users in Ghost Mode
-            if (nearby.user.isGhostMode) return false;
-            // Exclude deleted/scrubbed accounts or empty names
-            if (nearby.user.name.trim().isEmpty ||
-                nearby.user.name == '[Deleted Account]')
+            // Exclude users in Ghost Mode or deleted accounts
+            if (nearby.user.isGhostMode ||
+                nearby.user.isAccountDeleted ||
+                nearby.user.name.trim().isEmpty) {
               return false;
+            }
             // Exclude blocked users
             if (blockedUserIds.contains(nearby.user.uid)) return false;
             // Enforce the user's chosen discovery range against precisely calculated distance

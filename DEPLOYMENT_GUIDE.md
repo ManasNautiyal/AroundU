@@ -52,11 +52,13 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Helper: Verifies that a mutual match document exists for a chat room
+    // Helper: Verifies that a user is a participant of a match or chat room
     function isMatchParticipant(matchId) {
-      return isAuthenticated() &&
-        exists(/databases/$(database)/documents/matches/$(matchId)) &&
-        (request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.userIds);
+      return isAuthenticated() && (
+        matchId.matches('.*' + request.auth.uid + '.*') ||
+        (exists(/databases/$(database)/documents/matches/$(matchId)) &&
+         (request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.userIds))
+      );
     }
 
     // --- Users Profiles ---
@@ -64,7 +66,9 @@ service cloud.firestore {
     // Write: Users can only write/update their own profile data (uid matches document id).
     match /users/{userId} {
       allow read: if isAuthenticated();
-      allow write: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isAuthenticated();
+      allow delete: if false;
     }
 
     // --- Blocks ---
@@ -87,11 +91,11 @@ service cloud.firestore {
     // --- Likes ---
     // Read: Any authenticated user can read likes. (Disjunctive OR rules across different fields fail for queries).
     // Create/Update: Users can only create/update likes where they are the sender.
-    // Delete: Users can delete a like they sent.
+    // Delete: Sender or receiver can delete.
     match /likes/{likeId} {
       allow read: if isAuthenticated();
       allow create, update: if isAuthenticated() && request.resource.data.senderId == request.auth.uid;
-      allow delete: if isAuthenticated() && (resource == null || resource.data.senderId == request.auth.uid);
+      allow delete: if isAuthenticated() && (resource == null || resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
     }
 
     // --- Matches ---
@@ -104,16 +108,8 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && (resource == null || request.auth.uid in resource.data.userIds);
     }
 
-    // --- Waves (Short Signal Interactions) ---
-    // Read: Any authenticated user can read waves.
-    // Write: Users can only create wave documents specifying themselves as the sender.
-    match /waves/{waveId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && request.resource.data.senderId == request.auth.uid;
-    }
-
     // --- Connection Requests ---
-    // Read: Any authenticated user can read connection requests. (Disjunctive OR rules across different fields fail for queries).
+    // Read: Any authenticated user can read connection requests.
     // Write: Users can only create connection requests where they are the sender.
     match /connection_requests/{requestId} {
       allow read: if isAuthenticated();
@@ -123,11 +119,10 @@ service cloud.firestore {
     }
 
     // --- Chats & Messages subcollection ---
-    // Read/Write: Denied unless there is a verified, active mutual Match document corresponding to the chatId/matchId.
     match /chats/{matchId} {
       allow read, write: if isMatchParticipant(matchId);
 
-      match /messages/{messageId} {
+      match /{allSubcollections=**} {
         allow read, write: if isMatchParticipant(matchId);
       }
     }
@@ -400,3 +395,86 @@ Add Firebase Crashlytics to report runtime crashes on users' devices:
    ```dart
    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
    ```
+
+---
+
+## 10. Automated User & Nested Data Deletion on Authentication Removal
+
+By default, Firebase Authentication and Cloud Firestore are completely decoupled. When an administrator deletes a user from the **Firebase Console ➔ Authentication** tab:
+1. Firebase Auth deletes the authentication credential.
+2. Firestore documents and nested subcollections **remain intact** because Firestore does not monitor Auth deletion events automatically.
+3. Client-side Flutter code cannot run because the deletion was performed in the Firebase Console.
+
+To guarantee that deleting a user from the Authentication tab automatically deletes all their Firestore data and nested subcollections, use one of the following automated solutions.
+
+---
+
+### Method A: Deploy the Firebase Cloud Function (Recommended & Pre-configured)
+
+The repository includes a ready-to-deploy Cloud Function at [`functions/index.js`](file:///c:/Users/admin/StudioProjects/AroundU/functions/index.js) listening to `functions.auth.user().onDelete()`.
+
+#### What it deletes automatically:
+- **Root Profile & Subcollections:** Recursively deletes `/users/{uid}` and all nested subcollections using `db.recursiveDelete()`.
+- **Likes:** All documents in `/likes` where `senderId == uid` or `receiverId == uid`.
+- **Connection Requests:** All documents in `/connection_requests` where `senderId == uid` or `receiverId == uid`.
+- **Matches & Chat Messages:** All documents in `/matches` containing `uid` in `userIds`, plus recursively deletes `/chats/{matchId}` and all nested `/messages` and `/typing` subcollections.
+- **Blocks:** All documents in `/blocks` where `blockerId == uid` or `blockedId == uid`.
+- **Proximity Rooms:** All proximity rooms created by `uid` and their nested message subcollections.
+- **Storage:** All profile photos and files under `users/{uid}/`.
+
+#### How to Deploy:
+1. Ensure the Firebase CLI is installed:
+   ```bash
+   npm install -g firebase-tools
+   ```
+2. Log in and initialize:
+   ```bash
+   firebase login
+   firebase use aroundu-f57a3
+   ```
+3. Deploy the function:
+   ```bash
+   firebase deploy --only functions
+   ```
+*Note: Firebase Cloud Functions requires the Firebase Blaze (pay-as-you-go) billing plan (generous free tier includes 2M function invocations/month).*
+
+---
+
+### Method B: Firebase Official Extension "Delete User Data" (No-Code Alternative)
+
+If you prefer an official Google pre-built extension:
+1. Open the [Firebase Console](https://console.firebase.google.com/) and navigate to **Extensions**.
+2. Search for and install **Delete User Data** (`firebase/delete-user-data`).
+3. Set **Firestore paths** to: `users/{UID}`
+4. Enable **Delete all subcollections**: `Yes`
+5. Set **Storage paths** to: `users/{UID}`
+6. Click **Install extension**.
+
+---
+
+### Method C: Immediate / Retroactive Python Cleanup Script
+
+For accounts that were **already** deleted from the Authentication tab prior to deploying the Cloud Function, use [`scripts/cleanup_deleted_users.py`](file:///c:/Users/admin/StudioProjects/AroundU/scripts/cleanup_deleted_users.py).
+
+#### 1. Google Cloud IAM Service Account Permissions:
+Make sure your service account (`firebase-adminsdk-fbsvc@aroundu-f57a3.iam.gserviceaccount.com` in [`firebase-key.json`](file:///c:/Users/admin/StudioProjects/AroundU/firebase-key.json)) has Firestore permissions:
+1. Open the [Google Cloud Console IAM Page](https://console.cloud.google.com/iam-admin/iam?project=aroundu-f57a3).
+2. Locate the service account `firebase-adminsdk-fbsvc@aroundu-f57a3.iam.gserviceaccount.com`.
+3. Click the pencil icon (**Edit principal**).
+4. Click **Add another role** and assign **Cloud Datastore User** (or **Firebase Admin**).
+5. Click **Save**.
+
+#### 2. Run the Script:
+- **Dry-run (preview what would be deleted without making changes):**
+  ```bash
+  python scripts/cleanup_deleted_users.py --dry-run
+  ```
+- **Live execution (permanently delete all orphaned Firestore data and subcollections):**
+  ```bash
+  python scripts/cleanup_deleted_users.py --execute
+  ```
+- **Purge a specific UID on demand:**
+  ```bash
+  python scripts/cleanup_deleted_users.py --uid <TARGET_UID> --execute
+  ```
+

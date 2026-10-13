@@ -223,6 +223,115 @@ class SettingsScreen extends ConsumerWidget {
                       style: GoogleFonts.inter(fontWeight: FontWeight.w600),
                     ),
                   ),
+                  const SizedBox(height: 12),
+
+                  // Delete Account Button (Required by Apple & Google Play)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.redAccent,
+                    ),
+                    onPressed: () async {
+                      final navigator = Navigator.of(modalContext);
+                      navigator.pop();
+                      final confirm = await showDialog<bool>(
+                        context: navigator.context,
+                        builder: (dialogContext) => AlertDialog(
+                          backgroundColor: AppTheme.darkGray,
+                          title: Text(
+                            'Delete Account?',
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w700,
+                              color: Colors.redAccent,
+                            ),
+                          ),
+                          content: Text(
+                            'This will permanently delete your profile, matches, chat history, and all associated data. This action cannot be undone.',
+                            style: GoogleFonts.inter(
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, false),
+                              child: const Text('Cancel'),
+                            ),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.redAccent,
+                              ),
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, true),
+                              child: const Text('Delete Permanently'),
+                            ),
+                          ],
+                        ),
+                      );
+
+                      if (confirm == true) {
+                        final navContext = navigator.context;
+                        if (!navContext.mounted) return;
+
+                        // Show progress indicator
+                        showDialog(
+                          context: navContext,
+                          barrierDismissible: false,
+                          builder: (context) => const Center(
+                            child: CircularProgressIndicator(color: Colors.white),
+                          ),
+                        );
+
+                        try {
+                          final currentUid =
+                              ref.read(authRepositoryProvider).currentUser?.uid;
+                          if (currentUid != null) {
+                            // 1. Remove all sent and received likes & connection requests
+                            await ref
+                                .read(interactionRepositoryProvider)
+                                .removeAllUserLikesAndLiked(currentUid);
+
+                            // 2. Scrub profile in Firestore (name to Deleted User, clear photos, remove location)
+                            await ref
+                                .read(userRepositoryProvider)
+                                .scrubAndDeactivateAccount(currentUid);
+                          }
+
+                          // 3. Delete Firebase Auth account
+                          await ref
+                              .read(authRepositoryProvider)
+                              .deleteCurrentUser();
+
+                          if (navContext.mounted) {
+                            Navigator.of(navContext, rootNavigator: true).pop();
+                            Navigator.of(navContext).pushAndRemoveUntil(
+                              MaterialPageRoute(
+                                builder: (context) => const OnboardingRouter(),
+                              ),
+                              (route) => false,
+                            );
+                          }
+                        } catch (e) {
+                          if (navContext.mounted) {
+                            Navigator.of(navContext, rootNavigator: true).pop();
+                            ScaffoldMessenger.of(navContext).showSnackBar(
+                              SnackBar(
+                                content: Text(e.toString()),
+                                backgroundColor: Colors.redAccent,
+                              ),
+                            );
+                          }
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.delete_forever_outlined, size: 18),
+                    label: Text(
+                      'Delete Account',
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w600,
+                        color: Colors.redAccent,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             );

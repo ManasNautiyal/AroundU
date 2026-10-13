@@ -142,6 +142,28 @@ class UserRepository {
       if (isGhostMode) 'location': FieldValue.delete(),
     });
   }
+
+  /// Scrubs and deactivates a user account in Firestore:
+  /// - Overwrites name to 'Deleted User'
+  /// - Clears profile pictures to []
+  /// - Sets bio to 'This account has been deleted.'
+  /// - Permanently deletes location
+  /// - Enables ghost mode and isDeleted flag
+  /// - Resets likes count
+  Future<void> scrubAndDeactivateAccount(String uid) async {
+    await _firestore.collection('users').doc(uid).set({
+      'name': 'Deleted User',
+      'bio': 'This account has been deleted.',
+      'profilePictures': <String>[],
+      'isGhostMode': true,
+      'isDeleted': true,
+      'location': FieldValue.delete(),
+      'email': FieldValue.delete(),
+      'authProvider': FieldValue.delete(),
+      'likesCount': 0,
+      'lastActive': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
 }
 
 @riverpod
