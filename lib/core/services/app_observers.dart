@@ -11,7 +11,7 @@ import '../../features/connections/data/models/interaction_model.dart';
 import '../../features/connections/data/models/message_request_model.dart';
 
 /// Global provider for tracking user location in Firestore dynamically.
-/// Only writes to Firestore when the user has moved more than 50 meters.
+/// Only writes to Firestore when the user has moved more than 10 meters.
 final locationTrackerProvider = Provider<void>((ref) {
   Position? lastWrittenPosition;
 
@@ -23,30 +23,47 @@ final locationTrackerProvider = Provider<void>((ref) {
     final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid;
     final isGhostMode = ref.read(ghostModeControllerProvider);
 
-    if (position != null && currentUserId != null && !isGhostMode) {
-      // Only write if moved more than 50 meters from last written position
-      if (lastWrittenPosition != null) {
-        final distance = Geolocator.distanceBetween(
-          lastWrittenPosition!.latitude,
-          lastWrittenPosition!.longitude,
-          position.latitude,
-          position.longitude,
-        );
-        if (distance < 50) return; // Skip write — not enough movement
-      }
+    if (position == null) {
+      debugPrint('LOCATION_TRACKER: Position is null (state: ${next.runtimeType}), skipping write');
+      return;
+    }
+    if (currentUserId == null) {
+      debugPrint('LOCATION_TRACKER: No authenticated user, skipping write');
+      return;
+    }
+    if (isGhostMode) {
+      debugPrint('LOCATION_TRACKER: Ghost mode is ON, skipping write');
+      return;
+    }
 
-      try {
-        await ref
-            .read(discoveryRepositoryProvider)
-            .updateUserLocation(
-              uid: currentUserId,
-              latitude: position.latitude,
-              longitude: position.longitude,
-            );
-        lastWrittenPosition = position;
-      } catch (_) {
-        // Fail silently in background
+    // Only write if moved more than 10 meters from last written position
+    if (lastWrittenPosition != null) {
+      final distance = Geolocator.distanceBetween(
+        lastWrittenPosition!.latitude,
+        lastWrittenPosition!.longitude,
+        position.latitude,
+        position.longitude,
+      );
+      if (distance < 10) {
+        return; // Skip write — not enough movement (don't spam logs)
       }
+      debugPrint('LOCATION_TRACKER: Moved ${distance.toStringAsFixed(1)}m, writing to Firestore');
+    } else {
+      debugPrint('LOCATION_TRACKER: First position write for this session');
+    }
+
+    try {
+      await ref
+          .read(discoveryRepositoryProvider)
+          .updateUserLocation(
+            uid: currentUserId,
+            latitude: position.latitude,
+            longitude: position.longitude,
+          );
+      lastWrittenPosition = position;
+      debugPrint('LOCATION_TRACKER: Successfully wrote location to Firestore');
+    } catch (e) {
+      debugPrint('LOCATION_TRACKER: FAILED to write location: $e');
     }
   });
 });

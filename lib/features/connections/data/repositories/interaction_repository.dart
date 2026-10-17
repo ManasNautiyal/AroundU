@@ -28,10 +28,14 @@ class InteractionRepository {
       'timestamp': FieldValue.serverTimestamp(),
     });
 
-    // Increment target user's likesCount
-    await _firestore.collection('users').doc(targetUserId).update({
-      'likesCount': FieldValue.increment(1),
-    });
+    // Increment target user's likesCount (best effort)
+    try {
+      await _firestore.collection('users').doc(targetUserId).update({
+        'likesCount': FieldValue.increment(1),
+      });
+    } catch (e) {
+      debugPrint('sendLike: Could not increment likesCount: $e');
+    }
 
     // 2. Check if mutual like exists
     final mutualLikeDoc = await _firestore
@@ -83,7 +87,13 @@ class InteractionRepository {
     required String targetUserId,
     required String introMessage,
   }) async {
-    await _firestore.collection('connection_requests').add({
+    final requestId = '${currentUserId}_$targetUserId';
+    final docRef = _firestore.collection('connection_requests').doc(requestId);
+    final existing = await docRef.get();
+    if (existing.exists) {
+      throw Exception('A connection request to this user has already been sent.');
+    }
+    await docRef.set({
       'senderId': currentUserId,
       'receiverId': targetUserId,
       'introMessage': introMessage,
@@ -98,40 +108,71 @@ class InteractionRepository {
     if (currentUserId.trim().isEmpty) {
       return Stream.value(const []);
     }
-    final incomingStream = _firestore
-        .collection('connection_requests')
-        .where('receiverId', isEqualTo: currentUserId)
-        .snapshots();
 
-    final outgoingStream = _firestore
-        .collection('connection_requests')
-        .where('senderId', isEqualTo: currentUserId)
-        .snapshots();
+    final controller = StreamController<List<MessageRequestModel>>.broadcast();
+    List<MessageRequestModel> incomingList = [];
+    List<MessageRequestModel> outgoingList = [];
 
-    return combineLatest2<
-      QuerySnapshot<Map<String, dynamic>>,
-      QuerySnapshot<Map<String, dynamic>>,
-      List<MessageRequestModel>
-    >(incomingStream, outgoingStream, (incomingSnap, outgoingSnap) {
-      final incoming = incomingSnap.docs
-          .map((d) => MessageRequestModel.fromMap(d.data(), d.id))
-          .toList();
-      final outgoing = outgoingSnap.docs
-          .map((d) => MessageRequestModel.fromMap(d.data(), d.id))
-          .toList();
-
+    void emitCombined() {
+      if (controller.isClosed) return;
       final Map<String, MessageRequestModel> requestMap = {};
-      for (final req in incoming) {
+      for (final req in incomingList) {
         requestMap[req.id] = req;
       }
-      for (final req in outgoing) {
+      for (final req in outgoingList) {
         requestMap[req.id] = req;
       }
-
       final combined = requestMap.values.toList();
       combined.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-      return combined;
-    });
+      controller.add(combined);
+    }
+
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? subIncoming;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? subOutgoing;
+
+    controller.onListen = () {
+      subIncoming = _firestore
+          .collection('connection_requests')
+          .where('receiverId', isEqualTo: currentUserId)
+          .snapshots()
+          .listen(
+            (snap) {
+              incomingList = snap.docs
+                  .map((d) => MessageRequestModel.fromMap(d.data(), d.id))
+                  .toList();
+              emitCombined();
+            },
+            onError: (err) {
+              debugPrint('incomingConnectionRequests error: $err');
+              emitCombined();
+            },
+          );
+
+      subOutgoing = _firestore
+          .collection('connection_requests')
+          .where('senderId', isEqualTo: currentUserId)
+          .snapshots()
+          .listen(
+            (snap) {
+              outgoingList = snap.docs
+                  .map((d) => MessageRequestModel.fromMap(d.data(), d.id))
+                  .toList();
+              emitCombined();
+            },
+            onError: (err) {
+              debugPrint('outgoingConnectionRequests error: $err');
+              emitCombined();
+            },
+          );
+    };
+
+    controller.onCancel = () {
+      subIncoming?.cancel();
+      subOutgoing?.cancel();
+      controller.close();
+    };
+
+    return controller.stream;
   }
 
   /// Accepts a connection request: creates a match, writes the first chat message, and deletes the request.
@@ -190,10 +231,21 @@ class InteractionRepository {
     if (likeDoc.exists) {
       await likeRef.delete();
 
-      // Decrement target user's likesCount
-      await _firestore.collection('users').doc(targetUserId).update({
-        'likesCount': FieldValue.increment(-1),
-      });
+      // Decrement target user's likesCount safely without going negative
+      try {
+        final userDocRef = _firestore.collection('users').doc(targetUserId);
+        await _firestore.runTransaction((tx) async {
+          final snap = await tx.get(userDocRef);
+          if (snap.exists) {
+            final currentLikes =
+                (snap.data()?['likesCount'] as num?)?.toInt() ?? 0;
+            final newLikes = (currentLikes - 1).clamp(0, 999999);
+            tx.update(userDocRef, {'likesCount': newLikes});
+          }
+        });
+      } catch (e) {
+        debugPrint('unlikeUser: Could not decrement likesCount: $e');
+      }
     }
 
     // Also delete the match if it exists
@@ -264,7 +316,7 @@ class InteractionRepository {
 
   /// Deletes all likes sent by this user AND all likes received by this user.
   /// Also decrements the likesCount on users who received likes from this user.
-  /// Also cleans up connection requests sent and received.
+  /// Also cleans up connection requests sent and received, plus matches and chats.
   Future<void> removeAllUserLikesAndLiked(String userId) async {
     // 1. Sent likes (where senderId == userId)
     try {
@@ -277,9 +329,18 @@ class InteractionRepository {
         final targetUserId = doc.data()['receiverId'] as String?;
         await doc.reference.delete().catchError((_) {});
         if (targetUserId != null && targetUserId.isNotEmpty) {
-          await _firestore.collection('users').doc(targetUserId).update({
-            'likesCount': FieldValue.increment(-1),
-          }).catchError((_) {});
+          try {
+            final userDocRef = _firestore.collection('users').doc(targetUserId);
+            await _firestore.runTransaction((tx) async {
+              final snap = await tx.get(userDocRef);
+              if (snap.exists) {
+                final currentLikes =
+                    (snap.data()?['likesCount'] as num?)?.toInt() ?? 0;
+                final newLikes = (currentLikes - 1).clamp(0, 999999);
+                tx.update(userDocRef, {'likesCount': newLikes});
+              }
+            });
+          } catch (_) {}
         }
       }
     } catch (_) {}
@@ -314,6 +375,27 @@ class InteractionRepository {
           .where('receiverId', isEqualTo: userId)
           .get();
       for (final doc in receivedReqSnap.docs) {
+        await doc.reference.delete().catchError((_) {});
+      }
+    } catch (_) {}
+
+    // 5. Matches and chats involving this user
+    try {
+      final matchesSnap = await _firestore
+          .collection('matches')
+          .where('userIds', arrayContains: userId)
+          .get();
+      for (final doc in matchesSnap.docs) {
+        final matchId = doc.id;
+        final messagesSnap = await _firestore
+            .collection('chats')
+            .doc(matchId)
+            .collection('messages')
+            .get();
+        for (final msg in messagesSnap.docs) {
+          await msg.reference.delete().catchError((_) {});
+        }
+        await _firestore.collection('chats').doc(matchId).delete().catchError((_) {});
         await doc.reference.delete().catchError((_) {});
       }
     } catch (_) {}

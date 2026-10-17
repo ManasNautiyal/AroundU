@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:geoflutterfire_plus/geoflutterfire_plus.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -39,8 +40,7 @@ class DiscoveryRepository {
 
       // Location updated successfully
     } catch (e) {
-      // ignore: avoid_print
-      print('DEBUG: Failed to update user location: $e');
+      debugPrint('DEBUG: Failed to update user location: $e');
     }
   }
 
@@ -52,12 +52,11 @@ class DiscoveryRepository {
         'lastActive': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e) {
-      // ignore: avoid_print
-      print('DEBUG: Failed to update lastActive: $e');
+      debugPrint('DEBUG: Failed to update lastActive: $e');
     }
   }
 
-  /// Streams all users within 10 km of [currentPosition] with their distances.
+  /// Streams all users within 1 km of [currentPosition] with their distances.
   /// This is a stable stream — only the position affects the Firestore query.
   /// Further filtering (range, ghost mode, blocked) is done client-side in
   /// a separate provider to avoid tearing down this stream on every filter change.
@@ -77,12 +76,12 @@ class DiscoveryRepository {
         GeoPoint(currentPosition.latitude, currentPosition.longitude),
       );
 
-      // Subscribe to users within 10 km; finer filtering is done client-side
+      // Subscribe to users within 1 km; finer filtering is done client-side
       // in the nearbyUsersProvider to avoid re-subscribing on every filter change.
       return geoRef
           .subscribeWithin(
             center: center,
-            radiusInKm: 10.0,
+            radiusInKm: 1.0,
             field: 'location',
             geopointFrom: (data) {
               final locationMap = data['location'] as Map<String, dynamic>?;

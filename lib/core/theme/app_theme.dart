@@ -369,8 +369,9 @@ class AppTheme {
           return textSecondary;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected))
+          if (states.contains(WidgetState.selected)) {
             return white.withValues(alpha: 0.3);
+          }
           return borderGray;
         }),
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),

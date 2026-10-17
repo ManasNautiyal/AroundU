@@ -23,7 +23,7 @@ final locationServiceProvider = AutoDisposeProvider<LocationService>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef LocationServiceRef = AutoDisposeProviderRef<LocationService>;
-String _$userPositionHash() => r'ebf663f71facc6ff109f5e5f2019beaebc8ca802';
+String _$userPositionHash() => r'2d73a11d6e54a60c366f6ef83a665d1dd3bc5104';
 
 /// See also [userPosition].
 @ProviderFor(userPosition)
@@ -40,7 +40,7 @@ final userPositionProvider = AutoDisposeStreamProvider<Position>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef UserPositionRef = AutoDisposeStreamProviderRef<Position>;
-String _$geoQueryCenterHash() => r'b0a064a2ca29858c837b0aeff8a8f76848824592';
+String _$geoQueryCenterHash() => r'85532435bd9d56e7018aa7fb1cb188094faaaaf0';
 
 /// See also [GeoQueryCenter].
 @ProviderFor(GeoQueryCenter)

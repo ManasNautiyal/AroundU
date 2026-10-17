@@ -29,7 +29,12 @@ class UserModel {
   });
 
   factory UserModel.fromMap(Map<String, dynamic> map, String uid) {
-    final rawName = (map['name'] as String?)?.trim() ?? '';
+    final rawName = ((map['name'] ??
+            map['displayName'] ??
+            map['username'] ??
+            map['fullName']) as String?)
+            ?.trim() ??
+        '';
     final isExplicitDeleted = map['isDeleted'] == true ||
         rawName == 'Deleted User' ||
         rawName == '[Deleted Account]';
@@ -37,14 +42,25 @@ class UserModel {
     return UserModel(
       uid: uid,
       name: isExplicitDeleted ? 'Deleted User' : rawName,
-      bio: map['bio'] ?? '',
+      bio: (map['bio'] ?? map['about'] ?? '') as String? ?? '',
       profilePictures: isExplicitDeleted
           ? const []
-          : List<String>.from(map['profilePictures'] ?? []),
-      isGhostMode: map['isGhostMode'] ?? false,
-      lastActive: (map['lastActive'] as Timestamp?)?.toDate() ?? DateTime.now(),
+          : List<String>.from(
+              map['profilePictures'] ??
+                  (map['photoURL'] != null ? [map['photoURL']] : []),
+            ),
+      isGhostMode: map['isGhostMode'] == true,
+      lastActive: () {
+        final la = map['lastActive'];
+        if (la is Timestamp) return la.toDate();
+        if (la is String) return DateTime.tryParse(la) ?? DateTime.now();
+        if (la is int) return DateTime.fromMillisecondsSinceEpoch(la);
+        return DateTime.now();
+      }(),
       location: map['location'] as Map<String, dynamic>?,
-      likesCount: map['likesCount'] as int? ?? 0,
+      likesCount: (map['likesCount'] is num)
+          ? (map['likesCount'] as num).toInt()
+          : 0,
       email: map['email'] as String?,
       authProvider: map['authProvider'] as String?,
       isDeleted: isExplicitDeleted,
@@ -98,8 +114,14 @@ class NearbyUser {
 
   /// Fuzzed distance string for privacy and safety to prevent stalking.
   String get fuzzedDistance {
-    if (distanceInMeters <= 100) {
-      return "Nearby (Within 100m)";
+    if (distanceInMeters <= 50) {
+      return "Within 50m";
+    } else if (distanceInMeters <= 100) {
+      return "Within 100m";
+    } else if (distanceInMeters <= 200) {
+      return "Within 200m";
+    } else if (distanceInMeters <= 300) {
+      return "Within 300m";
     }
     return "Nearby";
   }

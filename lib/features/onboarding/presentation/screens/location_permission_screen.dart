@@ -80,7 +80,6 @@ class _LocationPermissionScreenState
     _pollingTimer?.cancel();
     ref.invalidate(locationPermissionAndServiceStatusProvider);
     ref.invalidate(userPositionProvider);
-    final userModelAsync = ref.read(currentUserModelProvider);
 
     ref.read(onboardingStepProvider.notifier).setStep(3);
   }
@@ -233,7 +232,6 @@ class _LocationPermissionScreenState
   }
 
   void _showPermissionDeniedDialog() {
-    final hasProfile = ref.read(currentUserModelProvider).valueOrNull != null;
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -245,18 +243,17 @@ class _LocationPermissionScreenState
           ),
         ),
         content: Text(
-          'AroundU requires precise location permissions to calculate relative distances between you and other users. Please enable location services.',
+          'AroundU requires precise location permissions to calculate relative distances between you and other users. Please enable location services in your device settings.',
           style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5),
         ),
         actions: [
-          if (!hasProfile)
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                _onPermissionGranted();
-              },
-              child: const Text('Proceed anyway'),
-            ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              await Geolocator.openAppSettings();
+            },
+            child: const Text('Open Settings'),
+          ),
           FilledButton(
             onPressed: () {
               Navigator.pop(dialogContext);

@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -734,65 +733,5 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         ],
       ),
     );
-  }
-}
-
-/// Custom painter to draw dashed borders for image uploads.
-class DashedRectPainter extends CustomPainter {
-  final Color color;
-  final double strokeWidth;
-  final double gap;
-
-  DashedRectPainter({
-    required this.color,
-    this.strokeWidth = 1.0,
-    this.gap = 5.0,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Paint paint = Paint()
-      ..color = color
-      ..strokeWidth = strokeWidth
-      ..style = PaintingStyle.stroke;
-
-    final Path path = Path();
-    path.addRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(0, 0, size.width, size.height),
-        const Radius.circular(16),
-      ),
-    );
-
-    final Path dashPath = Path();
-    double distance = 0.0;
-
-    for (final PathMetric metric in path.computeMetrics()) {
-      while (distance < metric.length) {
-        final double len = gap;
-        if (distance + len > metric.length) {
-          dashPath.addPath(
-            metric.extractPath(distance, metric.length),
-            Offset.zero,
-          );
-        } else {
-          dashPath.addPath(
-            metric.extractPath(distance, distance + len),
-            Offset.zero,
-          );
-        }
-        distance += len * 2;
-      }
-    }
-
-    canvas.drawPath(dashPath, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) {
-    return oldDelegate is! DashedRectPainter ||
-        oldDelegate.color != color ||
-        oldDelegate.strokeWidth != strokeWidth ||
-        oldDelegate.gap != gap;
   }
 }

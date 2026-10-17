@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -63,7 +64,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         final proximityRoomsAsync = ref.watch(proximityRoomsProvider);
         final List<ProximityRoomModel> proximityRooms =
             proximityRoomsAsync.valueOrNull ?? [];
-        final isDark = theme.brightness == Brightness.dark;
 
         return Scaffold(
           appBar: AppBar(
@@ -206,9 +206,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       : pendingRequestsAsync.when(
                           data: (requestsList) =>
                               _buildRequestsList(requestsList, theme),
-                          error: (err, _) => Center(
-                            child: Text('Error loading requests: $err'),
-                          ),
+                          error: (err, _) =>
+                              _buildRequestsList(const [], theme),
                           loading: () =>
                               const Center(child: CircularProgressIndicator()),
                         ),
@@ -224,7 +223,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         final sentLikesAsync = ref.watch(
           sentLikesStreamProvider(currentUserId: currentUserId),
         );
-        final isDark = theme.brightness == Brightness.dark;
 
         return Scaffold(
           appBar: AppBar(
@@ -371,8 +369,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               // Requests Tab: List of pending message requests
               pendingRequestsAsync.when(
                 data: (requests) => _buildRequestsList(requests, theme),
-                error: (err, _) =>
-                    Center(child: Text('Error loading requests: $err')),
+                error: (err, _) => _buildRequestsList(const [], theme),
                 loading: () => const Center(child: CircularProgressIndicator()),
               ),
             ],
@@ -746,11 +743,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       );
     }
 
-    return ListView.separated(
+    return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       itemCount: likes.length,
-      separatorBuilder: (context, index) =>
-          Divider(color: theme.colorScheme.outline, height: 1, thickness: 1.0),
       itemBuilder: (context, index) {
         final like = likes[index];
         return ReceivedLikeTile(
@@ -778,11 +773,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       );
     }
 
-    return ListView.separated(
+    return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       itemCount: likes.length,
-      separatorBuilder: (context, index) =>
-          Divider(color: theme.colorScheme.outline, height: 1, thickness: 1.0),
       itemBuilder: (context, index) {
         final like = likes[index];
         return SentLikeTile(
@@ -1335,7 +1328,7 @@ class MessageRequestTile extends ConsumerWidget {
   }
 }
 
-class ReceivedLikeTile extends ConsumerWidget {
+class ReceivedLikeTile extends ConsumerStatefulWidget {
   final InteractionModel like;
   final String currentUserId;
   final ThemeData theme;
@@ -1350,107 +1343,164 @@ class ReceivedLikeTile extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final subTextColor = theme.colorScheme.onSurfaceVariant;
+  ConsumerState<ReceivedLikeTile> createState() => _ReceivedLikeTileState();
+}
 
-    final senderAsync = ref.watch(userProfileProvider(like.senderId));
+class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
+  bool _isLiking = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final subTextColor = widget.theme.colorScheme.onSurfaceVariant;
+
+    final senderAsync = ref.watch(userProfileProvider(widget.like.senderId));
     final sentLikesAsync = ref.watch(
-      sentLikesStreamProvider(currentUserId: currentUserId),
+      sentLikesStreamProvider(currentUserId: widget.currentUserId),
     );
     final hasLikedBack =
-        sentLikesAsync.valueOrNull?.any((l) => l.receiverId == like.senderId) ??
+        sentLikesAsync.valueOrNull?.any((l) => l.receiverId == widget.like.senderId) ??
         false;
 
     return senderAsync.when(
       data: (sender) {
-        if (sender == null) return const SizedBox.shrink();
+        if (sender == null || sender.isAccountDeleted) {
+          // Permanently scrub the orphan like from Firestore so it disappears from lists and counts
+          Future.microtask(() async {
+            try {
+              await FirebaseFirestore.instance
+                  .collection('likes')
+                  .doc(widget.like.id)
+                  .delete();
+            } catch (_) {}
+          });
+          return const SizedBox.shrink();
+        }
+
         final avatarUrl = sender.profilePictures.isNotEmpty
             ? sender.profilePictures[0]
             : '';
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12.0),
-          child: Row(
-            children: [
-              GestureDetector(
-                onTap: () => onShowProfile(context, sender),
-                child: CircleAvatar(
-                  radius: 24,
-                  backgroundImage: getUserImageProvider(avatarUrl),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => onShowProfile(context, sender),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        sender.name,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        'Liked your profile',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: subTextColor,
-                        ),
-                      ),
-                    ],
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12.0),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => widget.onShowProfile(context, sender),
+                    child: CircleAvatar(
+                      radius: 24,
+                      backgroundImage: getUserImageProvider(avatarUrl),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (!hasLikedBack)
-                SizedBox(
-                  height: 52,
-                  child: ElevatedButton.icon(
-                    onPressed: () async {
-                      final repo = ref.read(interactionRepositoryProvider);
-                      final mutual = await repo.sendLike(
-                        currentUserId: currentUserId,
-                        targetUserId: sender.uid,
-                      );
-                      if (context.mounted) {
-                        if (mutual) {
-                          // The global match listener in MainLayout will handle showing the MatchOverlay
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Liked ${sender.name} back!'),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => widget.onShowProfile(context, sender),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            sender.name,
+                            style: widget.theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
                             ),
-                          );
-                        }
-                      }
-                    },
-                    icon: const Icon(Icons.favorite_rounded, size: 14),
-                    label: const Text(
-                      'Like Back',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
+                          ),
+                          Text(
+                            'Liked your profile',
+                            style: widget.theme.textTheme.bodySmall?.copyWith(
+                              color: subTextColor,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                )
-              else
-                SizedBox(
-                  height: 52,
-                  child: ElevatedButton.icon(
-                    onPressed: null,
-                    icon: const Icon(Icons.check_circle_rounded, size: 14),
-                    label: const Text(
-                      'Connected',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
+                  const SizedBox(width: 8),
+                  if (!hasLikedBack)
+                    SizedBox(
+                      height: 44,
+                      child: ElevatedButton.icon(
+                        onPressed: _isLiking
+                            ? null
+                            : () async {
+                                setState(() => _isLiking = true);
+                                try {
+                                  final repo = ref.read(interactionRepositoryProvider);
+                                  final mutual = await repo.sendLike(
+                                    currentUserId: widget.currentUserId,
+                                    targetUserId: sender.uid,
+                                  );
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          mutual
+                                              ? 'You\'re connected with ${sender.name}! '
+                                              : 'Liked ${sender.name} back!',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Could not like back: $e'),
+                                        backgroundColor: Colors.redAccent,
+                                      ),
+                                    );
+                                  }
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _isLiking = false);
+                                  }
+                                }
+                              },
+                        icon: _isLiking
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.favorite_rounded, size: 14),
+                        label: Text(
+                          _isLiking ? 'Liking...' : 'Like Back',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    SizedBox(
+                      height: 44,
+                      child: ElevatedButton.icon(
+                        onPressed: null,
+                        icon: const Icon(Icons.check_circle_rounded, size: 14),
+                        label: const Text(
+                          'Connected',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-            ],
-          ),
+                ],
+              ),
+            ),
+            Divider(
+              color: widget.theme.colorScheme.outline,
+              height: 1,
+              thickness: 1.0,
+            ),
+          ],
         );
       },
       loading: () => const SizedBox(height: 56),
@@ -1459,7 +1509,7 @@ class ReceivedLikeTile extends ConsumerWidget {
   }
 }
 
-class SentLikeTile extends ConsumerWidget {
+class SentLikeTile extends ConsumerStatefulWidget {
   final InteractionModel like;
   final String currentUserId;
   final ThemeData theme;
@@ -1474,76 +1524,130 @@ class SentLikeTile extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final subTextColor = theme.colorScheme.onSurfaceVariant;
+  ConsumerState<SentLikeTile> createState() => _SentLikeTileState();
+}
 
-    final receiverAsync = ref.watch(userProfileProvider(like.receiverId));
+class _SentLikeTileState extends ConsumerState<SentLikeTile> {
+  bool _isUnliking = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final subTextColor = widget.theme.colorScheme.onSurfaceVariant;
+
+    final receiverAsync = ref.watch(userProfileProvider(widget.like.receiverId));
 
     return receiverAsync.when(
       data: (receiver) {
-        if (receiver == null) return const SizedBox.shrink();
+        if (receiver == null || receiver.isAccountDeleted) {
+          // Permanently scrub the orphan sent like from Firestore
+          Future.microtask(() async {
+            try {
+              await FirebaseFirestore.instance
+                  .collection('likes')
+                  .doc(widget.like.id)
+                  .delete();
+            } catch (_) {}
+          });
+          return const SizedBox.shrink();
+        }
+
         final avatarUrl = receiver.profilePictures.isNotEmpty
             ? receiver.profilePictures[0]
             : '';
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12.0),
-          child: Row(
-            children: [
-              GestureDetector(
-                onTap: () => onShowProfile(context, receiver),
-                child: CircleAvatar(
-                  radius: 24,
-                  backgroundImage: getUserImageProvider(avatarUrl),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => onShowProfile(context, receiver),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        receiver.name,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        'You liked their profile',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: subTextColor,
-                        ),
-                      ),
-                    ],
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12.0),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => widget.onShowProfile(context, receiver),
+                    child: CircleAvatar(
+                      radius: 24,
+                      backgroundImage: getUserImageProvider(avatarUrl),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                height: 52,
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    final repo = ref.read(interactionRepositoryProvider);
-                    await repo.unlikeUser(
-                      currentUserId: currentUserId,
-                      targetUserId: receiver.uid,
-                    );
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Unliked ${receiver.name}.')),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.close_rounded, size: 14),
-                  label: const Text(
-                    'Unlike',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => widget.onShowProfile(context, receiver),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            receiver.name,
+                            style: widget.theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            'You liked their profile',
+                            style: widget.theme.textTheme.bodySmall?.copyWith(
+                              color: subTextColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      onPressed: _isUnliking
+                          ? null
+                          : () async {
+                              setState(() => _isUnliking = true);
+                              try {
+                                final repo = ref.read(interactionRepositoryProvider);
+                                await repo.unlikeUser(
+                                  currentUserId: widget.currentUserId,
+                                  targetUserId: receiver.uid,
+                                );
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Unliked ${receiver.name}.')),
+                                  );
+                                }
+                              } catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Could not unlike: $e'),
+                                      backgroundColor: Colors.redAccent,
+                                    ),
+                                  );
+                                }
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _isUnliking = false);
+                                }
+                              }
+                            },
+                      icon: _isUnliking
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.close_rounded, size: 14),
+                      label: Text(
+                        _isUnliking ? 'Unliking...' : 'Unlike',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            Divider(
+              color: widget.theme.colorScheme.outline,
+              height: 1,
+              thickness: 1.0,
+            ),
+          ],
         );
       },
       loading: () => const SizedBox(height: 56),

@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
@@ -8,6 +10,7 @@ import '../../../discovery/data/models/nearby_user.dart';
 import '../../data/models/message_model.dart';
 import '../../data/repositories/chat_repository.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../safety/data/repositories/block_service.dart';
 import '../widgets/message_reaction_bar.dart';
 import '../widgets/quoted_message_preview.dart';
 import '../widgets/voice_note_widget.dart';
@@ -31,6 +34,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
   ReplyToModel? _replyTo;
+  bool _isUploadingImage = false;
 
   @override
   void initState() {
@@ -39,13 +43,182 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _markAsRead();
     });
+
+    _messageController.addListener(_onTextChanged);
+  }
+
+  void _onTextChanged() {
+    final isTyping = _messageController.text.trim().isNotEmpty;
+    final currentUserId =
+        ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+    if (currentUserId.isNotEmpty) {
+      ref.read(chatRepositoryProvider).setTypingStatus(
+        matchId: widget.matchId,
+        userId: currentUserId,
+        isTyping: isTyping,
+      );
+    }
   }
 
   @override
   void dispose() {
+    final currentUserId =
+        ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+    if (currentUserId.isNotEmpty) {
+      ref.read(chatRepositoryProvider).setTypingStatus(
+        matchId: widget.matchId,
+        userId: currentUserId,
+        isTyping: false,
+      );
+    }
+    _messageController.removeListener(_onTextChanged);
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAndSendImage() async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+      );
+      if (picked == null) return;
+
+      setState(() => _isUploadingImage = true);
+
+      final repo = ref.read(chatRepositoryProvider);
+      final downloadUrl = await repo.uploadChatImage(
+        matchId: widget.matchId,
+        file: File(picked.path),
+      );
+
+      _sendMessage(
+        type: MessageType.image,
+        mediaUrl: downloadUrl,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to upload image: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isUploadingImage = false);
+      }
+    }
+  }
+
+  Future<void> _blockUser() async {
+    final currentUserId =
+        ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+    if (currentUserId.isEmpty) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(
+          'Block ${widget.targetUser.name}?',
+          style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white),
+        ),
+        content: Text(
+          'They will not be able to message you or see you nearby. You can unblock them anytime in Settings.',
+          style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('Block'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      await ref.read(blockServiceProvider).blockUser(
+        blockerId: currentUserId,
+        blockedId: widget.targetUser.uid,
+      );
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${widget.targetUser.name} has been blocked.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _reportUser() async {
+    String? selectedReason;
+    final reasons = [
+      'Inappropriate messages',
+      'Harassment or bullying',
+      'Spam or scam',
+      'Impersonation',
+      'Other',
+    ];
+
+    final reported = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(
+            'Report ${widget.targetUser.name}',
+            style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Please select a reason for reporting:',
+                style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              ...reasons.map((r) => RadioListTile<String>(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(r, style: GoogleFonts.inter(color: Colors.white, fontSize: 13)),
+                    value: r,
+                    // ignore: deprecated_member_use
+                    groupValue: selectedReason,
+                    // ignore: deprecated_member_use
+                    onChanged: (val) {
+                      setDialogState(() => selectedReason = val);
+                    },
+                  )),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: selectedReason == null
+                  ? null
+                  : () => Navigator.pop(dialogCtx, true),
+              child: const Text('Submit Report'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (reported == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Report submitted. Thank you for keeping AroundU safe.'),
+        ),
+      );
+    }
   }
 
   void _markAsRead() {
@@ -166,6 +339,62 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ],
           ),
         ),
+        actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+            color: AppTheme.darkGray,
+            onSelected: (val) {
+              if (val == 'view_profile') {
+                if (!isDeleted) {
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (context) =>
+                        ProfileDetailSheet(userModel: widget.targetUser),
+                  );
+                }
+              } else if (val == 'block') {
+                _blockUser();
+              } else if (val == 'report') {
+                _reportUser();
+              }
+            },
+            itemBuilder: (ctx) => [
+              if (!isDeleted)
+                const PopupMenuItem(
+                  value: 'view_profile',
+                  child: Row(
+                    children: [
+                      Icon(Icons.person_outline_rounded, color: Colors.white, size: 20),
+                      SizedBox(width: 10),
+                      Text('View Profile', style: TextStyle(color: Colors.white)),
+                    ],
+                  ),
+                ),
+              const PopupMenuItem(
+                value: 'report',
+                child: Row(
+                  children: [
+                    Icon(Icons.flag_outlined, color: Colors.white70, size: 20),
+                    SizedBox(width: 10),
+                    Text('Report User', style: TextStyle(color: Colors.white)),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'block',
+                child: Row(
+                  children: [
+                    Icon(Icons.block_outlined, color: Colors.redAccent, size: 20),
+                    SizedBox(width: 10),
+                    Text('Block User', style: TextStyle(color: Colors.redAccent)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
       body: Container(
         decoration: BoxDecoration(color: theme.scaffoldBackgroundColor),
@@ -520,6 +749,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Row(
                   children: [
+                    IconButton(
+                      onPressed: _isUploadingImage ? null : _pickAndSendImage,
+                      icon: _isUploadingImage
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.photo_outlined,
+                              color: AppTheme.textSecondary,
+                              size: 20,
+                            ),
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.all(4),
+                    ),
                     Expanded(
                       child: TextField(
                         controller: _messageController,

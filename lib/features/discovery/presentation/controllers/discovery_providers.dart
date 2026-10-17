@@ -13,13 +13,17 @@ class GhostModeController extends _$GhostModeController {
     return userModel?.isGhostMode ?? false;
   }
 
-  Future<void> toggle() async {
-    final newValue = !state;
-    state = newValue;
+  Future<void> setGhostMode(bool enabled) async {
+    if (state == enabled) return;
+    state = enabled;
     final uid = ref.read(authRepositoryProvider).currentUser?.uid;
     if (uid != null) {
-      await ref.read(userRepositoryProvider).updateGhostMode(uid, newValue);
+      await ref.read(userRepositoryProvider).updateGhostMode(uid, enabled);
     }
+  }
+
+  Future<void> toggle() async {
+    await setGhostMode(!state);
   }
 }
 

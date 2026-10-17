@@ -31,12 +31,50 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
   ReplyToModel? _replyTo;
+  bool _isSending = false;
+  bool _isLeaving = false;
 
-  void _sendMessage({
+  Future<void> _handleOutOfRange(bool isCreator) async {
+    if (_isLeaving) return;
+    _isLeaving = true;
+
+    // If message send is in-flight, wait briefly for it to complete
+    if (_isSending) {
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (isCreator) {
+      await ref
+          .read(chatRepositoryProvider)
+          .deleteProximityRoom(widget.room.id);
+      ref.invalidate(proximityRoomsProvider);
+      if (!mounted) return;
+      navigator.pop();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Room closed because you moved out of range.'),
+        ),
+      );
+    } else {
+      navigator.pop();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('You moved out of this proximity room\'s range.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _sendMessage({
     MessageType type = MessageType.text,
     String? mediaUrl,
     int? durationSeconds,
-  }) {
+  }) async {
+    if (_isLeaving || _isSending) return;
     final text = _messageController.text.trim();
     if (text.isEmpty && type == MessageType.text && mediaUrl == null) return;
 
@@ -44,26 +82,26 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     final replyPayload = _replyTo;
     setState(() {
       _replyTo = null;
+      _isSending = true;
     });
 
-    final currentUserId =
-        ref.read(authRepositoryProvider).currentUser?.uid ?? 'me';
-    ref
-        .read(chatRepositoryProvider)
-        .sendProximityRoomMessage(
-          roomId: widget.room.id,
-          senderId: currentUserId,
-          text: type == MessageType.text
-              ? text
-              : (type == MessageType.image ? '📷 Photo' : '🎤 Voice Note'),
-          type: type,
-          mediaUrl: mediaUrl,
-          durationSeconds: durationSeconds,
-          replyTo: replyPayload,
-        );
+    try {
+      final currentUserId =
+          ref.read(authRepositoryProvider).currentUser?.uid ?? 'me';
+      await ref
+          .read(chatRepositoryProvider)
+          .sendProximityRoomMessage(
+            roomId: widget.room.id,
+            senderId: currentUserId,
+            text: type == MessageType.text
+                ? text
+                : (type == MessageType.image ? '📷 Photo' : '🎤 Voice Note'),
+            type: type,
+            mediaUrl: mediaUrl,
+            durationSeconds: durationSeconds,
+            replyTo: replyPayload,
+          );
 
-    // Scroll to bottom after new message is sent
-    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
           0.0,
@@ -71,7 +109,17 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
           curve: Curves.easeOut,
         );
       }
-    });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not send message: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSending = false);
+      }
+    }
   }
 
   @override
@@ -124,6 +172,24 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
         ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
     final isCreator = widget.room.creatorId == currentUserId;
 
+    ref.listen<AsyncValue<Position>>(userPositionProvider, (previous, next) {
+      final position = next.valueOrNull;
+      if (position != null) {
+        final geopoint = widget.room.location['geopoint'] as GeoPoint?;
+        if (geopoint != null) {
+          final distance = Geolocator.distanceBetween(
+            position.latitude,
+            position.longitude,
+            geopoint.latitude,
+            geopoint.longitude,
+          );
+          if (distance > widget.room.radiusInMeters) {
+            _handleOutOfRange(isCreator);
+          }
+        }
+      }
+    });
+
     final positionAsync = ref.watch(userPositionProvider);
     final isInRange = positionAsync.maybeWhen(
       data: (position) {
@@ -135,26 +201,6 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
           geopoint.latitude,
           geopoint.longitude,
         );
-
-        // Auto-delete if creator has walked out of range
-        if (isCreator && distance > widget.room.radiusInMeters) {
-          final navigator = Navigator.of(context);
-          final messenger = ScaffoldMessenger.of(context);
-          WidgetsBinding.instance.addPostFrameCallback((_) async {
-            await ref
-                .read(chatRepositoryProvider)
-                .deleteProximityRoom(widget.room.id);
-            ref.invalidate(proximityRoomsProvider);
-            if (!mounted) return;
-            navigator.pop();
-            messenger.showSnackBar(
-              const SnackBar(
-                content: Text('Room deleted because you moved out of range.'),
-              ),
-            );
-          });
-        }
-
         return distance <= widget.room.radiusInMeters;
       },
       orElse: () => true,

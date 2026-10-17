@@ -4,12 +4,12 @@ import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/image_helper.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../data/models/nearby_user.dart';
 import '../../data/repositories/discovery_repository.dart';
 import '../controllers/discovery_providers.dart';
 import '../widgets/profile_detail_sheet.dart';
+import '../widgets/nearby_user_card.dart';
 import '../../../chat/presentation/widgets/create_room_sheet.dart';
 
 class RadarScreen extends ConsumerStatefulWidget {
@@ -167,94 +167,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
   }
 
   Widget _buildProfileCard(NearbyUser nearbyUser) {
-    final user = nearbyUser.user;
-    final primaryPhoto = user.profilePictures.isNotEmpty
-        ? user.profilePictures[0]
-        : '';
-
-    return GestureDetector(
-      onTap: () => _handleConnect(user),
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppTheme.darkGray,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppTheme.borderGray, width: 0.5),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Photo
-              getUserImageWidget(
-                primaryPhoto,
-                fit: BoxFit.cover,
-                errorWidget: Container(
-                  color: AppTheme.darkGray,
-                  child: const Icon(
-                    Icons.person_rounded,
-                    size: 40,
-                    color: AppTheme.subtleGray,
-                  ),
-                ),
-                placeholder: Container(
-                  color: AppTheme.darkGray,
-                  child: const Center(
-                    child: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppTheme.subtleGray,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // Gradient overlay
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.45, 0.75, 1.0],
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.5),
-                        Colors.black.withValues(alpha: 0.92),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              // Info overlay
-              Positioned(
-                bottom: 14,
-                left: 14,
-                right: 14,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      user.name,
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        letterSpacing: -0.2,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return NearbyUserCard(
+      nearbyUser: nearbyUser,
+      onTap: () => _handleConnect(nearbyUser.user),
     );
   }
 
@@ -325,7 +240,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                         onChanged: (val) {
                           ref
                               .read(ghostModeControllerProvider.notifier)
-                              .toggle();
+                              .setGhostMode(val);
                         },
                       ),
                     ),
@@ -341,6 +256,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                   backgroundColor: AppTheme.darkGray,
                   onRefresh: () async {
                     ref.invalidate(userPositionProvider);
+                    ref.invalidate(geoQueryCenterProvider);
                     ref.invalidate(
                       rawNearbyUsersProvider(currentUserId: currentUserId),
                     );
@@ -349,38 +265,21 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                   child: nearbyUsersAsync.when(
                     data: (nearbyUsers) {
                       final filteredUsers = nearbyUsers.where((nearby) {
+                        if (_searchQuery.trim().isEmpty) return true;
                         final user = nearby.user;
-                        final nameMatch = user.name.toLowerCase().contains(
-                          _searchQuery.toLowerCase(),
-                        );
-                        final bioMatch = user.bio.toLowerCase().contains(
-                          _searchQuery.toLowerCase(),
-                        );
-                        final withinRange =
-                            nearby.distanceInMeters <= rangeInMeters;
-                        return (nameMatch || bioMatch) && withinRange;
+                        final q = _searchQuery.trim().toLowerCase();
+                        final nameMatch = user.name.toLowerCase().contains(q);
+                        final bioMatch = user.bio.toLowerCase().contains(q);
+                        return nameMatch || bioMatch;
                       }).toList();
 
-                      // Sort filtered users by likesCount in descending order
-                      filteredUsers.sort(
-                        (a, b) =>
-                            b.user.likesCount.compareTo(a.user.likesCount),
-                      );
-
                       if (filteredUsers.isEmpty) {
-                        final allWithinRange = nearbyUsers
-                            .where((u) => u.distanceInMeters <= rangeInMeters)
-                            .toList();
-                        final rangeIsTheCause =
-                            nearbyUsers.isNotEmpty && allWithinRange.isEmpty;
                         final searchIsTheCause =
                             _searchQuery.isNotEmpty && nearbyUsers.isNotEmpty;
 
-                        final emptyMsg = rangeIsTheCause
-                            ? 'No one within ${_formatRange(rangeInMeters)} right now.\nTry widening your range.'
-                            : searchIsTheCause
+                        final emptyMsg = searchIsTheCause
                             ? 'No matching profiles found nearby.'
-                            : 'No one is nearby right now.';
+                            : 'No one within ${_formatRange(rangeInMeters)} right now.\nTry widening your range.';
 
                         return LayoutBuilder(
                           builder: (context, constraints) =>
@@ -489,6 +388,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
       final currentUserId =
           ref.read(authRepositoryProvider).currentUser?.uid ?? '';
       ref.invalidate(userPositionProvider);
+      ref.invalidate(geoQueryCenterProvider);
       ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
     };
     Widget? secondaryBtn;
@@ -510,6 +410,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
             final currentUserId =
                 ref.read(authRepositoryProvider).currentUser?.uid ?? '';
             ref.invalidate(userPositionProvider);
+            ref.invalidate(geoQueryCenterProvider);
             ref.invalidate(
               rawNearbyUsersProvider(currentUserId: currentUserId),
             );

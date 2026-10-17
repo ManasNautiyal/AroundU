@@ -17,6 +17,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen>
     with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -51,6 +52,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
   @override
   void dispose() {
+    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -195,8 +197,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                       onPressed: isResetLoading
                           ? null
                           : () async {
-                              if (!sheetFormKey.currentState!.validate())
+                              if (!sheetFormKey.currentState!.validate()) {
                                 return;
+                              }
                               setModalState(() => isResetLoading = true);
                               try {
                                 await ref
@@ -259,6 +262,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         await authRepo.signUp(
           _emailController.text.trim(),
           _passwordController.text.trim(),
+          name: _nameController.text.trim(),
         );
 
         final user = authRepo.currentUser;
@@ -279,6 +283,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             }
             setState(() {
               _authMode = AuthMode.signIn;
+              _nameController.clear();
               _passwordController.clear();
               _confirmPasswordController.clear();
             });
@@ -671,6 +676,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 28),
+
+        // Full Name Field
+        TextFormField(
+          key: const ValueKey('signup_name'),
+          controller: _nameController,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Full Name',
+            prefixIcon: Icon(Icons.person_outline_rounded),
+          ),
+          validator: (value) {
+            if (value == null || value.trim().isEmpty) {
+              return 'Please enter your name';
+            }
+            if (value.trim().length < 2) {
+              return 'Name must be at least 2 characters';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 16),
 
         // Email Field
         TextFormField(

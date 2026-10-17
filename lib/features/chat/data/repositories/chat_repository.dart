@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -17,6 +19,22 @@ class ChatRepository {
 
   ChatRepository(this._firestore);
 
+  /// Uploads a chat image to Firebase Storage and returns its download URL.
+  Future<String> uploadChatImage({
+    required String matchId,
+    required File file,
+  }) async {
+    final fileName =
+        '${DateTime.now().millisecondsSinceEpoch}_${file.path.split('/').last.split('\\').last}';
+    final ref = FirebaseStorage.instance
+        .ref()
+        .child('chat_media')
+        .child(matchId)
+        .child(fileName);
+    final snapshot = await ref.putFile(file);
+    return await snapshot.ref.getDownloadURL();
+  }
+
   /// Sends a chat message with optional media, reply, or voice note parameters.
   Future<void> sendMessage({
     required String matchId,
@@ -33,8 +51,8 @@ class ChatRepository {
       'timestamp': FieldValue.serverTimestamp(),
       'isRead': false,
       'type': type.name,
-      '?mediaUrl': mediaUrl,
-      '?durationSeconds': durationSeconds,
+      'mediaUrl': ?mediaUrl,
+      'durationSeconds': ?durationSeconds,
       if (replyTo != null) 'replyTo': replyTo.toMap(),
       'reactions': {},
       'isDeleted': false,
@@ -167,9 +185,16 @@ class ChatRepository {
         .collection('typing')
         .snapshots()
         .map((snap) {
-          Map<String, bool> map = {};
+          final Map<String, bool> map = {};
+          final now = DateTime.now();
           for (var doc in snap.docs) {
-            map[doc.id] = doc.data()['isTyping'] ?? false;
+            final data = doc.data();
+            final isTyping = data['isTyping'] as bool? ?? false;
+            final updatedAt = (data['updatedAt'] as Timestamp?)?.toDate();
+            // Automatically expire typing indicator after 10 seconds of inactivity
+            final isStale =
+                updatedAt != null && now.difference(updatedAt).inSeconds > 10;
+            map[doc.id] = isTyping && !isStale;
           }
           return map;
         })
@@ -235,8 +260,8 @@ class ChatRepository {
       'text': text,
       'timestamp': FieldValue.serverTimestamp(),
       'type': type.name,
-      '?mediaUrl': mediaUrl,
-      '?durationSeconds': durationSeconds,
+      'mediaUrl': ?mediaUrl,
+      'durationSeconds': ?durationSeconds,
       if (replyTo != null) 'replyTo': replyTo.toMap(),
       'reactions': {},
       'isDeleted': false,

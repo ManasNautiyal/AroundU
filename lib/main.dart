@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'features/auth/presentation/screens/login_screen.dart';
+import 'features/auth/presentation/screens/email_verification_screen.dart';
 import 'features/onboarding/presentation/screens/location_permission_screen.dart';
 import 'features/onboarding/presentation/screens/profile_setup_screen.dart';
 import 'features/connections/presentation/screens/main_layout.dart';
@@ -89,7 +90,9 @@ class OnboardingRouter extends ConsumerWidget {
           ref.invalidate(currentUserModelProvider);
           ref.invalidate(ghostModeControllerProvider);
           ref.invalidate(proximityRoomsProvider);
-        } else {
+        } else if (previous?.value?.uid != user.uid) {
+          ref.invalidate(currentUserModelProvider);
+          ref.invalidate(onboardingStepProvider);
           WidgetsBinding.instance.addPostFrameCallback((_) {
             NotificationService.requestPermissions();
           });
@@ -101,32 +104,18 @@ class OnboardingRouter extends ConsumerWidget {
 
     return authState.when(
       data: (user) {
-        if (user == null || !user.emailVerified) {
+        if (user == null) {
           return const LoginScreen();
+        }
+
+        if (!user.emailVerified) {
+          return EmailVerificationScreen(email: user.email ?? '');
         }
 
         // Start tracking and observing if logged in
         ref.watch(locationTrackerProvider);
         ref.watch(interactionObserverProvider(user.uid));
         ref.watch(lifecycleObserverProvider(user.uid));
-
-        // Backfill email and provider to Firestore for existing accounts
-        if (user.email != null && user.email!.isNotEmpty) {
-          final isGoogle = user.providerData
-              .any((p) => p.providerId == 'google.com');
-          FirebaseFirestore.instance
-              .collection('users')
-              .doc(user.uid)
-              .set({
-                'email': user.email!.trim().toLowerCase(),
-                'authProvider': isGoogle ? 'google.com' : 'password',
-              }, SetOptions(merge: true))
-              .catchError((_) {});
-        }
-
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          NotificationService.requestPermissions();
-        });
 
         // 2. If authenticated, fetch and check their Firestore user profile status.
         final userModelAsync = ref.watch(currentUserModelProvider);
@@ -135,23 +124,39 @@ class OnboardingRouter extends ConsumerWidget {
         );
 
         return userModelAsync.when(
+          skipLoadingOnRefresh: false,
           data: (userModel) {
             // Check if this account was previously deleted/scrubbed.
-            // Covers: isDeleted flag, name set to 'Deleted User' or '[Deleted Account]',
-            // empty name, or ghost mode with deleted bio.
             final isScrubbed =
                 userModel != null &&
                 (userModel.isDeleted ||
                     userModel.name == 'Deleted User' ||
-                    userModel.name.trim().isEmpty ||
                     userModel.name == '[Deleted Account]' ||
                     (userModel.isGhostMode &&
                         userModel.bio == 'This account has been deleted.'));
 
-            // Treat scrubbed accounts as if they have no profile yet
-            final hasValidProfile = userModel != null && !isScrubbed;
+            // Valid returning profile: exists, has a non-empty name, and not scrubbed
+            final hasValidProfile =
+                userModel != null &&
+                userModel.name.trim().isNotEmpty &&
+                !isScrubbed;
 
             if (hasValidProfile) {
+              // Backfill email and provider asynchronously if not already stored
+              if (user.email != null &&
+                  user.email!.isNotEmpty &&
+                  (userModel.email == null || userModel.email!.isEmpty)) {
+                final isGoogle = user.providerData
+                    .any((p) => p.providerId == 'google.com');
+                FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(user.uid)
+                    .set({
+                      'email': user.email!.trim().toLowerCase(),
+                      'authProvider': isGoogle ? 'google.com' : 'password',
+                    }, SetOptions(merge: true))
+                    .catchError((_) {});
+              }
               // ── Returning user with a valid profile ──
               // Route directly to the main app; bypass onboarding step state
               // to avoid race conditions with stale step values.
@@ -190,15 +195,8 @@ class OnboardingRouter extends ConsumerWidget {
               case 2:
                 return const LocationPermissionScreen();
               case 1:
-                return const ProfileSetupScreen();
               case 0:
               default:
-                // For a logged-in user starting onboarding, route to profile setup (Step 1)
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (ref.read(onboardingStepProvider) == 0) {
-                    ref.read(onboardingStepProvider.notifier).setStep(1);
-                  }
-                });
                 return const ProfileSetupScreen();
             }
           },

@@ -90,6 +90,8 @@ service cloud.firestore {
       // Firestore collection queries fail with OR-based rules across different fields.
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() && request.resource.data.senderId == request.auth.uid;
+      allow update: if isAuthenticated() && 
+        (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
       allow delete: if isAuthenticated() && 
         (resource == null || resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
     }

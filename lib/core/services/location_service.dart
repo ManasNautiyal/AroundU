@@ -4,6 +4,9 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'location_service.g.dart';
 
+/// How long to wait before retrying the position stream after a failure.
+const _kStreamRetryDelay = Duration(seconds: 5);
+
 class LocationService {
   /// Check if location services are enabled on the device.
   Future<bool> isLocationServiceEnabled() async {
@@ -39,10 +42,18 @@ class LocationService {
       throw const LocationPermissionDeniedForeverException();
     }
 
-    return await Geolocator.getCurrentPosition(
-      desiredAccuracy: LocationAccuracy.high,
-      timeLimit: const Duration(seconds: 5),
-    );
+    try {
+      return await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: const Duration(seconds: 12),
+      );
+    } catch (_) {
+      // Fallback to medium accuracy (uses cell tower / WiFi) if GPS takes too long indoors
+      return await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.medium,
+        timeLimit: const Duration(seconds: 5),
+      );
+    }
   }
 
   /// Get a stream of position updates.
@@ -56,11 +67,11 @@ class LocationService {
   LocationSettings _getLocationSettings() {
     if (defaultTargetPlatform == TargetPlatform.android) {
       return AndroidSettings(
-        accuracy: LocationAccuracy.medium, // Battery-efficient accuracy
-        distanceFilter: 50, // Update location only if moved more than 30 meters
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 10, // Update location whenever moved 10 meters
         intervalDuration: const Duration(
-          minutes: 3,
-        ), // Check interval (3 minutes)
+          seconds: 10,
+        ), // Check interval (10 seconds) for real-time proximity
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationText:
               "AroundU is running in the background to discover nearby connections.",
@@ -70,17 +81,16 @@ class LocationService {
       );
     } else if (defaultTargetPlatform == TargetPlatform.iOS) {
       return AppleSettings(
-        accuracy: LocationAccuracy.medium,
-        distanceFilter: 50,
-        activityType: ActivityType.fitness, // Highly battery optimized
-        pauseLocationUpdatesAutomatically:
-            true, // Automatically pause when stationary
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 10,
+        activityType: ActivityType.fitness,
+        pauseLocationUpdatesAutomatically: false,
         showBackgroundLocationIndicator: true,
       );
     }
     return const LocationSettings(
-      accuracy: LocationAccuracy.medium,
-      distanceFilter: 30,
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 10,
     );
   }
 }
@@ -111,42 +121,60 @@ LocationService locationService(LocationServiceRef ref) {
 @riverpod
 Stream<Position> userPosition(UserPositionRef ref) async* {
   final locService = ref.watch(locationServiceProvider);
+
+  // 1. Try to emit an initial position quickly
   Position? currentPos;
   try {
     currentPos = await locService.getCurrentPosition();
+    debugPrint('LOCATION: Got current position');
   } catch (e) {
+    debugPrint('LOCATION: getCurrentPosition failed: $e');
+    // Try last known as fallback
     try {
       currentPos = await Geolocator.getLastKnownPosition();
-    } catch (_) {}
-  }
-
-  if (currentPos == null) {
-    // Provide a fallback mock location for emulator testing if location fails
-    currentPos = Position(
-      longitude: -122.084,
-      latitude: 37.422,
-      timestamp: DateTime.now(),
-      accuracy: 100,
-      altitude: 0,
-      heading: 0,
-      speed: 0,
-      speedAccuracy: 0,
-      altitudeAccuracy: 0,
-      headingAccuracy: 0,
-    );
+      if (currentPos != null) {
+        debugPrint('LOCATION: Using last known position');
+      } else {
+        debugPrint('LOCATION: No last known position available');
+      }
+    } catch (e2) {
+      debugPrint('LOCATION: getLastKnownPosition also failed: $e2');
+    }
   }
 
   if (currentPos != null) {
     yield currentPos;
   }
 
-  try {
-    final stream = locService.getPositionStream();
-    await for (final pos in stream) {
-      yield pos;
+  // 2. Listen to position stream — this is the primary source of ongoing updates.
+  //    Retry up to 3 times with a delay if the stream errors out (e.g. brief
+  //    permission hiccup or GPS cold-start timeout).
+  int retries = 0;
+  const maxRetries = 3;
+
+  while (retries < maxRetries) {
+    try {
+      debugPrint('LOCATION: Starting position stream (attempt ${retries + 1})');
+      final stream = locService.getPositionStream();
+      await for (final pos in stream) {
+        debugPrint('LOCATION: Stream emitted position update');
+        yield pos;
+        retries = 0; // Reset retry count on successful emission
+      }
+      // Stream ended normally
+      debugPrint('LOCATION: Position stream ended normally');
+      break;
+    } catch (e) {
+      retries++;
+      debugPrint('LOCATION: Position stream error (attempt $retries/$maxRetries): $e');
+      if (retries < maxRetries) {
+        await Future.delayed(_kStreamRetryDelay);
+      }
     }
-  } catch (e) {
-    // Stream ended or permission lost
+  }
+
+  if (retries >= maxRetries) {
+    debugPrint('LOCATION: All stream retries exhausted. Position updates stopped.');
   }
 }
 
@@ -183,13 +211,31 @@ class GeoQueryCenter extends _$GeoQueryCenter {
             newPos.latitude,
             newPos.longitude,
           );
-          if (distance > 1000) {
-            // 1 km update threshold for query
+          // Re-query when user moves more than 200 m, aligned with the
+          // 50-300 m discovery range so nearby users stay up-to-date.
+          if (distance > 200) {
             state = newPos;
           }
         }
       }
     });
-    return ref.read(userPositionProvider).valueOrNull;
+
+    // Eagerly seed with a position if available; if null the listener
+    // above will assign it as soon as the first emission arrives.
+    final initialPos = ref.read(userPositionProvider).valueOrNull;
+    if (initialPos != null) {
+      return initialPos;
+    }
+
+    // Schedule a deferred read so we pick up the first emission even
+    // if it arrives between build() and the listener registration.
+    Future.microtask(() {
+      final pos = ref.read(userPositionProvider).valueOrNull;
+      if (pos != null && state == null) {
+        state = pos;
+      }
+    });
+
+    return null;
   }
 }

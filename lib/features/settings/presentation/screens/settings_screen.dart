@@ -11,6 +11,7 @@ import '../../../connections/data/repositories/interaction_repository.dart';
 import '../../../../core/widgets/image_helper.dart';
 import 'edit_profile_screen.dart';
 import 'legal_screens.dart';
+import '../../../safety/presentation/screens/blocked_users_screen.dart';
 import '../../../../main.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -98,7 +99,7 @@ class SettingsScreen extends ConsumerWidget {
                             onChanged: (val) {
                               sheetRef
                                   .read(ghostModeControllerProvider.notifier)
-                                  .toggle();
+                                  .setGhostMode(val);
                             },
                           ),
                         ),
@@ -136,6 +137,19 @@ class SettingsScreen extends ConsumerWidget {
                       Navigator.pop(modalContext);
                       // Directly open app settings to manage notifications
                       await Geolocator.openAppSettings();
+                    },
+                  ),
+                  _SettingsMenuItem(
+                    icon: Icons.block_outlined,
+                    label: 'Blocked Users',
+                    onTap: () {
+                      Navigator.pop(modalContext);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const BlockedUsersScreen(),
+                        ),
+                      );
                     },
                   ),
                   _SettingsMenuItem(

@@ -17,6 +17,9 @@ class AuthRepository {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
+  static const String googleServerClientId =
+      '863029322406-9c0lu7nu1ofen0q8d5f03kihlt3tpe05.apps.googleusercontent.com';
+
   AuthRepository(this._auth, {FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
 
@@ -41,15 +44,6 @@ class AuthRepository {
         email: cleanEmail,
         password: password,
       );
-
-      final user = userCredential.user;
-      if (user != null) {
-        // Record / backfill email and provider reservation in Firestore
-        _firestore.collection('users').doc(user.uid).set({
-          'email': cleanEmail,
-          'authProvider': 'password',
-        }, SetOptions(merge: true)).catchError((_) {});
-      }
 
       return userCredential;
     } on FirebaseAuthException catch (e) {
@@ -98,8 +92,13 @@ class AuthRepository {
     }
   }
 
-  Future<UserCredential> signUp(String email, String password) async {
+  Future<UserCredential> signUp(
+    String email,
+    String password, {
+    String? name,
+  }) async {
     final cleanEmail = email.trim().toLowerCase();
+    final sanitizedName = name?.trim();
     try {
       // 1. Pre-check: Check if this email is already known to Firebase Auth under Google
       try {
@@ -155,6 +154,12 @@ class AuthRepository {
 
       final newUser = userCredential.user;
       if (newUser != null) {
+        if (sanitizedName != null && sanitizedName.isNotEmpty) {
+          try {
+            await newUser.updateDisplayName(sanitizedName);
+          } catch (_) {}
+        }
+
         // 4. Post-creation verification: Protects against multi-account mode
         // where Firebase Auth issues a new UID for the same email address.
         final duplicateCheck = await _firestore
@@ -198,10 +203,12 @@ class AuthRepository {
           }
         }
 
-        // Record the email and provider reservation immediately on the newly created user doc
+        // Record the email, name, and provider reservation immediately on the newly created user doc
         await _firestore.collection('users').doc(newUser.uid).set({
           'email': cleanEmail,
           'authProvider': 'password',
+          if (sanitizedName != null && sanitizedName.isNotEmpty)
+            'name': sanitizedName,
         }, SetOptions(merge: true));
       }
 
@@ -223,8 +230,7 @@ class AuthRepository {
   Future<void> signOut() async {
     try {
       final GoogleSignIn googleSignIn = GoogleSignIn(
-        serverClientId:
-            '863029322406-9c0lu7nu1ofen0q8d5f03kihlt3tpe05.apps.googleusercontent.com',
+        serverClientId: googleServerClientId,
       );
       await googleSignIn.signOut();
     } catch (_) {}
@@ -263,8 +269,7 @@ class AuthRepository {
   /// Sign in using Google Account.
   Future<UserCredential> signInWithGoogle() async {
     final GoogleSignIn googleSignIn = GoogleSignIn(
-      serverClientId:
-          '863029322406-9c0lu7nu1ofen0q8d5f03kihlt3tpe05.apps.googleusercontent.com',
+      serverClientId: googleServerClientId,
     );
 
     try {
@@ -353,9 +358,12 @@ class AuthRepository {
         }
 
         // Record/merge email and provider on the profile document
+        final sanitizedGoogleName = authUser.displayName?.trim();
         await _firestore.collection('users').doc(authUser.uid).set({
           'email': cleanEmail,
           'authProvider': 'google.com',
+          if (sanitizedGoogleName != null && sanitizedGoogleName.isNotEmpty)
+            'name': sanitizedGoogleName,
         }, SetOptions(merge: true));
       }
 

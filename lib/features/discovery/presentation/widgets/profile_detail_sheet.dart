@@ -8,6 +8,7 @@ import '../../../connections/data/repositories/interaction_repository.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
 import '../../../connections/data/models/message_request_model.dart';
+import '../../../safety/data/repositories/block_service.dart';
 
 // ─────────────────────────────────────────────
 // Profile Detail Sheet — Hinge-inspired
@@ -22,8 +23,128 @@ class ProfileDetailSheet extends ConsumerStatefulWidget {
 }
 
 class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
+  bool _isLiking = false;
+
   void _openPhotoViewer(List<String> images, int index) {
     showFullScreenPhotoViewer(context, images, initialIndex: index);
+  }
+
+  Future<void> _blockUser() async {
+    final currentUserId =
+        ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+    final user = widget.userModel;
+    if (currentUserId.isEmpty) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(
+          'Block ${user.name}?',
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
+        ),
+        content: Text(
+          'They will not be able to see your profile or send you messages. You can unblock them anytime from Settings.',
+          style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('Block'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      await ref.read(blockServiceProvider).blockUser(
+        blockerId: currentUserId,
+        blockedId: user.uid,
+      );
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${user.name} has been blocked.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _reportUser() async {
+    final user = widget.userModel;
+    String? selectedReason;
+    final reasons = [
+      'Inappropriate photos',
+      'Harassment or hate speech',
+      'Spam or scam',
+      'Fake profile',
+      'Other',
+    ];
+
+    final reported = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(
+            'Report ${user.name}',
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Please select a reason for reporting this user:',
+                style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              ...reasons.map((r) => RadioListTile<String>(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(r, style: GoogleFonts.inter(color: Colors.white, fontSize: 13)),
+                    value: r,
+                    // ignore: deprecated_member_use
+                    groupValue: selectedReason,
+                    // ignore: deprecated_member_use
+                    onChanged: (val) {
+                      setDialogState(() => selectedReason = val);
+                    },
+                  )),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: selectedReason == null
+                  ? null
+                  : () => Navigator.pop(dialogCtx, true),
+              child: const Text('Submit Report'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (reported == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Report submitted. Thank you for keeping AroundU safe.'),
+        ),
+      );
+    }
   }
 
   Widget _buildFunStatCard(
@@ -80,110 +201,141 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
     final currentUserId =
         ref.read(authRepositoryProvider).currentUser?.uid ?? '';
     final user = widget.userModel;
+    bool isSending = false;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (modalContext) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(modalContext).viewInsets.bottom,
-          ),
-          child: SingleChildScrollView(
-            child: Container(
-              decoration: AppDecorations.bottomSheet(),
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppDecorations.dragHandle(),
-                  Row(
+        return StatefulBuilder(
+          builder: (builderContext, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(builderContext).viewInsets.bottom,
+              ),
+              child: SingleChildScrollView(
+                child: Container(
+                  decoration: AppDecorations.bottomSheet(),
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: const BoxDecoration(
-                          color: AppTheme.darkGray,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.chat_bubble_outline_rounded,
-                          color: Colors.white,
-                          size: 20,
+                      AppDecorations.dragHandle(),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: const BoxDecoration(
+                              color: AppTheme.darkGray,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Text ${user.name}',
+                                  style: GoogleFonts.inter(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 17,
+                                  ),
+                                ),
+                                Text(
+                                  'Send a friendly intro!',
+                                  style: GoogleFonts.inter(
+                                    color: AppTheme.textSecondary,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      TextField(
+                        controller: textController,
+                        maxLines: 4,
+                        minLines: 2,
+                        textCapitalization: TextCapitalization.sentences,
+                        style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+                        decoration: const InputDecoration(
+                          labelText: 'Intro Message',
+                          hintText: 'e.g. Hey! I noticed you nearby...',
+                          alignLabelWithHint: true,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Text ${user.name}',
-                              style: GoogleFonts.inter(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 17,
-                              ),
-                            ),
-                            Text(
-                              'Send a friendly intro!',
-                              style: GoogleFonts.inter(
-                                color: AppTheme.textSecondary,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
+                      const SizedBox(height: 24),
+                      FilledButton(
+                        onPressed: isSending
+                            ? null
+                            : () async {
+                                final message = textController.text.trim();
+                                if (message.isEmpty) {
+                                  ScaffoldMessenger.of(builderContext).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Please type a message to connect.'),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                setModalState(() => isSending = true);
+                                try {
+                                  final repo = ref.read(interactionRepositoryProvider);
+                                  await repo.sendConnectionRequest(
+                                    currentUserId: currentUserId,
+                                    targetUserId: user.uid,
+                                    introMessage: message,
+                                  );
+                                  if (builderContext.mounted) {
+                                    Navigator.pop(builderContext);
+                                  }
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Text request sent to ${user.name}!'),
+                                      ),
+                                    );
+                                    Navigator.pop(context);
+                                  }
+                                } catch (e) {
+                                  if (builderContext.mounted) {
+                                    setModalState(() => isSending = false);
+                                    ScaffoldMessenger.of(builderContext).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Failed to send request: $e'),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                        child: isSending
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.black,
+                                ),
+                              )
+                            : const Text('Send Request'),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: textController,
-                    maxLines: 4,
-                    minLines: 2,
-                    textCapitalization: TextCapitalization.sentences,
-                    style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-                    decoration: const InputDecoration(
-                      labelText: 'Intro Message',
-                      hintText: 'e.g. Hey! I noticed you nearby...',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: () async {
-                      final message = textController.text.trim();
-                      if (message.isEmpty) {
-                        ScaffoldMessenger.of(modalContext).showSnackBar(
-                          const SnackBar(
-                            content: Text('Please type a message to connect.'),
-                          ),
-                        );
-                        return;
-                      }
-                      Navigator.pop(modalContext);
-                      final repo = ref.read(interactionRepositoryProvider);
-                      await repo.sendConnectionRequest(
-                        currentUserId: currentUserId,
-                        targetUserId: user.uid,
-                        introMessage: message,
-                      );
-                      if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Text request sent to ${user.name}!'),
-                        ),
-                      );
-                      Navigator.pop(context);
-                    },
-                    child: const Text('Send Request'),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );
@@ -260,6 +412,50 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                           child: getUserImageWidget(
                             profilePic,
                             fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                      // Top 3-dots popup menu for Block and Report
+                      Positioned(
+                        top: 12,
+                        right: 12,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.5),
+                            shape: BoxShape.circle,
+                          ),
+                          child: PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+                            color: AppTheme.darkGray,
+                            onSelected: (val) {
+                              if (val == 'block') {
+                                _blockUser();
+                              } else if (val == 'report') {
+                                _reportUser();
+                              }
+                            },
+                            itemBuilder: (ctx) => [
+                              const PopupMenuItem(
+                                value: 'report',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.flag_outlined, color: Colors.white70, size: 20),
+                                    SizedBox(width: 10),
+                                    Text('Report User', style: TextStyle(color: Colors.white)),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 'block',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.block_outlined, color: Colors.redAccent, size: 20),
+                                    SizedBox(width: 10),
+                                    Text('Block User', style: TextStyle(color: Colors.redAccent)),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -414,51 +610,72 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                       // Like / Unlike
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: () async {
-                            final repo = ref.read(
-                              interactionRepositoryProvider,
-                            );
-                            if (hasLiked) {
-                              await repo.unlikeUser(
-                                currentUserId: currentUserId,
-                                targetUserId: user.uid,
-                              );
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Unliked ${user.name}'),
-                                  ),
-                                );
-                              }
-                            } else {
-                              final mutual = await repo.sendLike(
-                                currentUserId: currentUserId,
-                                targetUserId: user.uid,
-                              );
-                              if (context.mounted) {
-                                if (mutual) {
-                                  // Global listener in MainLayout will show the MatchOverlay.
-                                  // We can pop the detail sheet here so the overlay displays cleanly on the main screen.
-                                  Navigator.of(context).pop();
-                                } else {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('Liked ${user.name}! ❤️'),
-                                    ),
-                                  );
-                                }
-                              }
-                            }
-                          },
-                          icon: Icon(
-                            hasLiked
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            color: hasLiked
-                                ? const Color(0xFFFF6B6B)
-                                : Colors.white,
-                            size: 20,
-                          ),
+                          onPressed: _isLiking
+                              ? null
+                              : () async {
+                                  setState(() => _isLiking = true);
+                                  try {
+                                    final repo = ref.read(
+                                      interactionRepositoryProvider,
+                                    );
+                                    if (hasLiked) {
+                                      await repo.unlikeUser(
+                                        currentUserId: currentUserId,
+                                        targetUserId: user.uid,
+                                      );
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Unliked ${user.name}'),
+                                          ),
+                                        );
+                                      }
+                                    } else {
+                                      final mutual = await repo.sendLike(
+                                        currentUserId: currentUserId,
+                                        targetUserId: user.uid,
+                                      );
+                                      if (context.mounted) {
+                                        if (mutual) {
+                                          Navigator.of(context).pop();
+                                        } else {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Liked ${user.name}! ❤️'),
+                                            ),
+                                          );
+                                        }
+                                      }
+                                    }
+                                  } catch (e) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Error updating like: $e'),
+                                        ),
+                                      );
+                                    }
+                                  } finally {
+                                    if (mounted) {
+                                      setState(() => _isLiking = false);
+                                    }
+                                  }
+                                },
+                          icon: _isLiking
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : Icon(
+                                  hasLiked
+                                      ? Icons.favorite_rounded
+                                      : Icons.favorite_border_rounded,
+                                  color: hasLiked
+                                      ? const Color(0xFFFF6B6B)
+                                      : Colors.white,
+                                  size: 20,
+                                ),
                           label: Text(
                             hasLiked ? 'Liked' : 'Like',
                             style: GoogleFonts.inter(

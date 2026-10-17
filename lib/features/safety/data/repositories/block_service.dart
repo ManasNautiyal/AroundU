@@ -22,6 +22,15 @@ class BlockService {
     });
   }
 
+  /// Unblocks a user by deleting the block document.
+  Future<void> unblockUser({
+    required String blockerId,
+    required String blockedId,
+  }) async {
+    final blockId = '${blockerId}_$blockedId';
+    await _firestore.collection('blocks').doc(blockId).delete();
+  }
+
   /// Streams the list of user IDs that the current user has blocked or has been blocked by.
   Stream<List<String>> getBlockedUsersStream(String blockerId) {
     return _firestore
@@ -40,6 +49,20 @@ class BlockService {
             final blId = data['blockedId'] as String;
             return bId == blockerId ? blId : bId;
           }).toList(),
+        );
+  }
+
+  /// Streams the list of user IDs explicitly blocked by this blocker.
+  Stream<List<String>> getExplicitlyBlockedByMeStream(String blockerId) {
+    if (blockerId.trim().isEmpty) return Stream.value(const []);
+    return _firestore
+        .collection('blocks')
+        .where('blockerId', isEqualTo: blockerId)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map((doc) => doc.data()['blockedId'] as String)
+              .toList(),
         );
   }
 }
