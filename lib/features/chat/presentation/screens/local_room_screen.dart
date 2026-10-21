@@ -485,9 +485,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
         : const EdgeInsets.only(right: 64, top: 3, bottom: 3);
 
     final formattedTime = DateFormat('h:mm a').format(message.timestamp);
-    final avatarUrl = (sender != null && sender.profilePictures.isNotEmpty)
-        ? sender.profilePictures[0]
-        : '';
+    final avatarUrl = sender?.profilePicture ?? '';
 
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,

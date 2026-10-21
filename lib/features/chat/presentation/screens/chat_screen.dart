@@ -1,8 +1,6 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
@@ -34,7 +32,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
   ReplyToModel? _replyTo;
-  bool _isUploadingImage = false;
+  bool _lastTypingState = false; // Track previous typing state to avoid redundant writes
 
   @override
   void initState() {
@@ -49,6 +47,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   void _onTextChanged() {
     final isTyping = _messageController.text.trim().isNotEmpty;
+    // Only write to Firestore when the typing state actually changes
+    if (isTyping == _lastTypingState) return;
+    _lastTypingState = isTyping;
     final currentUserId =
         ref.read(authRepositoryProvider).currentUser?.uid ?? '';
     if (currentUserId.isNotEmpty) {
@@ -77,39 +78,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     super.dispose();
   }
 
-  Future<void> _pickAndSendImage() async {
-    try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 80,
-      );
-      if (picked == null) return;
-
-      setState(() => _isUploadingImage = true);
-
-      final repo = ref.read(chatRepositoryProvider);
-      final downloadUrl = await repo.uploadChatImage(
-        matchId: widget.matchId,
-        file: File(picked.path),
-      );
-
-      _sendMessage(
-        type: MessageType.image,
-        mediaUrl: downloadUrl,
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to upload image: $e')),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isUploadingImage = false);
-      }
-    }
-  }
 
   Future<void> _blockUser() async {
     final currentUserId =
@@ -404,7 +372,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             Expanded(
               child: messagesAsync.when(
                 data: (messages) {
-                  _markAsRead();
+                  // Only mark as read when there are actual unread messages
+                  // from the other user to avoid redundant Firestore writes
+                  final hasUnread = messages.any(
+                    (m) => m.senderId != currentUserId && !m.isRead,
+                  );
+                  if (hasUnread) {
+                    _markAsRead();
+                  }
 
                   if (messages.isEmpty) {
                     return Center(
@@ -746,28 +721,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: AppTheme.borderGray, width: 0.5),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Row(
                   children: [
-                    IconButton(
-                      onPressed: _isUploadingImage ? null : _pickAndSendImage,
-                      icon: _isUploadingImage
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(
-                              Icons.photo_outlined,
-                              color: AppTheme.textSecondary,
-                              size: 20,
-                            ),
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.all(4),
-                    ),
                     Expanded(
                       child: TextField(
                         controller: _messageController,

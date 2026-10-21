@@ -7,7 +7,7 @@ part of 'discovery_providers.dart';
 // **************************************************************************
 
 String _$ghostModeControllerHash() =>
-    r'172f5ba7a1e6edde72b11fb775c2c87ed7f3e756';
+    r'993d99da3f418ee59c2558860d550d7f110c48ff';
 
 /// See also [GhostModeController].
 @ProviderFor(GhostModeController)

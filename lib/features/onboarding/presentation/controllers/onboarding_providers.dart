@@ -1,4 +1,8 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:geoflutterfire_plus/geoflutterfire_plus.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../../../../core/services/location_service.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
 import '../../../../core/widgets/image_helper.dart';
@@ -191,6 +195,20 @@ class OnboardingController extends _$OnboardingController {
               .any((p) => p.providerId == 'google.com') ??
           false;
 
+      Map<String, dynamic>? locationData;
+      try {
+        final locService = ref.read(locationServiceProvider);
+        final permission = await locService.checkPermission();
+        if (permission == LocationPermission.always ||
+            permission == LocationPermission.whileInUse) {
+          final pos = await locService.getCurrentPosition().timeout(
+            const Duration(seconds: 4),
+          );
+          final geoFirePoint = GeoFirePoint(GeoPoint(pos.latitude, pos.longitude));
+          locationData = geoFirePoint.data;
+        }
+      } catch (_) {}
+
       await userRepo
           .createUserProfile(
             uid: uid,
@@ -199,6 +217,7 @@ class OnboardingController extends _$OnboardingController {
             profilePictures: finalPictures,
             email: email,
             authProvider: isGoogle ? 'google.com' : 'password',
+            location: locationData,
           )
           .timeout(
             const Duration(seconds: 10),

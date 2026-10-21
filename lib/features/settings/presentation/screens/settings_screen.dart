@@ -135,8 +135,8 @@ class SettingsScreen extends ConsumerWidget {
                     label: 'Notifications',
                     onTap: () async {
                       Navigator.pop(modalContext);
-                      // Directly open app settings to manage notifications
-                      await Geolocator.openAppSettings();
+                      // Open app settings where the user can manage notification permissions
+                      await Geolocator.openLocationSettings();
                     },
                   ),
                   _SettingsMenuItem(
@@ -185,10 +185,12 @@ class SettingsScreen extends ConsumerWidget {
                   // Log Out Button
                   FilledButton.icon(
                     onPressed: () async {
-                      final navigator = Navigator.of(modalContext);
-                      navigator.pop();
+                      // Capture the parent (scaffold) context before popping
+                      // the bottom sheet to avoid using a deactivated context.
+                      final parentContext = context;
+                      Navigator.pop(modalContext);
                       final confirm = await showDialog<bool>(
-                        context: navigator.context,
+                        context: parentContext,
                         builder: (dialogContext) => AlertDialog(
                           title: Text(
                             'Log Out',
@@ -220,9 +222,8 @@ class SettingsScreen extends ConsumerWidget {
 
                       if (confirm == true) {
                         await ref.read(authRepositoryProvider).signOut();
-                        final navContext = navigator.context;
-                        if (navContext.mounted) {
-                          Navigator.of(navContext).pushAndRemoveUntil(
+                        if (parentContext.mounted) {
+                          Navigator.of(parentContext).pushAndRemoveUntil(
                             MaterialPageRoute(
                               builder: (context) => const OnboardingRouter(),
                             ),
@@ -245,10 +246,11 @@ class SettingsScreen extends ConsumerWidget {
                       foregroundColor: Colors.redAccent,
                     ),
                     onPressed: () async {
-                      final navigator = Navigator.of(modalContext);
-                      navigator.pop();
+                      // Capture parent context before popping bottom sheet
+                      final parentContext = context;
+                      Navigator.pop(modalContext);
                       final confirm = await showDialog<bool>(
-                        context: navigator.context,
+                        context: parentContext,
                         builder: (dialogContext) => AlertDialog(
                           backgroundColor: AppTheme.darkGray,
                           title: Text(
@@ -283,12 +285,11 @@ class SettingsScreen extends ConsumerWidget {
                       );
 
                       if (confirm == true) {
-                        final navContext = navigator.context;
-                        if (!navContext.mounted) return;
+                        if (!parentContext.mounted) return;
 
                         // Show progress indicator
                         showDialog(
-                          context: navContext,
+                          context: parentContext,
                           barrierDismissible: false,
                           builder: (context) => const Center(
                             child: CircularProgressIndicator(color: Colors.white),
@@ -315,9 +316,9 @@ class SettingsScreen extends ConsumerWidget {
                               .read(authRepositoryProvider)
                               .deleteCurrentUser();
 
-                          if (navContext.mounted) {
-                            Navigator.of(navContext, rootNavigator: true).pop();
-                            Navigator.of(navContext).pushAndRemoveUntil(
+                          if (parentContext.mounted) {
+                            Navigator.of(parentContext, rootNavigator: true).pop();
+                            Navigator.of(parentContext).pushAndRemoveUntil(
                               MaterialPageRoute(
                                 builder: (context) => const OnboardingRouter(),
                               ),
@@ -325,9 +326,9 @@ class SettingsScreen extends ConsumerWidget {
                             );
                           }
                         } catch (e) {
-                          if (navContext.mounted) {
-                            Navigator.of(navContext, rootNavigator: true).pop();
-                            ScaffoldMessenger.of(navContext).showSnackBar(
+                          if (parentContext.mounted) {
+                            Navigator.of(parentContext, rootNavigator: true).pop();
+                            ScaffoldMessenger.of(parentContext).showSnackBar(
                               SnackBar(
                                 content: Text(e.toString()),
                                 backgroundColor: Colors.redAccent,
@@ -443,9 +444,9 @@ class SettingsScreen extends ConsumerWidget {
             );
           }
 
-          final validPics = user.profilePictures
-              .where((pic) => pic.isNotEmpty)
-              .toList();
+          final profilePic = user.profilePicture;
+          final posts = user.posts;
+          final totalPhotosCount = (profilePic.isNotEmpty ? 1 : 0) + posts.length;
           final likesAsync = ref.watch(
             receivedLikesStreamProvider(currentUserId: user.uid),
           );
@@ -468,18 +469,16 @@ class SettingsScreen extends ConsumerWidget {
                       aspectRatio: 4 / 5,
                       child: GestureDetector(
                         onTap: () {
-                          if (validPics.isNotEmpty) {
+                          if (profilePic.isNotEmpty) {
                             showFullScreenPhotoViewer(
                               context,
-                              validPics,
+                              [profilePic],
                               initialIndex: 0,
                             );
                           }
                         },
-                        child: Image(
-                          image: getUserImageProvider(
-                            validPics.isNotEmpty ? validPics[0] : '',
-                          ),
+                        child: getUserImageWidget(
+                          profilePic,
                           fit: BoxFit.cover,
                           width: double.infinity,
                         ),
@@ -558,7 +557,7 @@ class SettingsScreen extends ConsumerWidget {
                     children: [
                       _buildFunStatCard(
                         'Photos',
-                        validPics.length,
+                        totalPhotosCount,
                         Icons.photo_library_rounded,
                         const Color(0xFFC77DFF),
                       ),
@@ -600,9 +599,24 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 32),
 
-                // Remaining photos as posts
-                if (validPics.length > 1)
-                  for (int i = 1; i < validPics.length; i++)
+                // Posts Section
+                if (posts.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Posts',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 20,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  for (int i = 0; i < posts.length; i++)
                     Padding(
                       padding: const EdgeInsets.only(
                         bottom: 24,
@@ -616,11 +630,11 @@ class SettingsScreen extends ConsumerWidget {
                           child: GestureDetector(
                             onTap: () => showFullScreenPhotoViewer(
                               context,
-                              validPics,
+                              posts,
                               initialIndex: i,
                             ),
-                            child: Image(
-                              image: getUserImageProvider(validPics[i]),
+                            child: getUserImageWidget(
+                              posts[i],
                               fit: BoxFit.cover,
                               width: double.infinity,
                             ),
@@ -628,6 +642,7 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                       ),
                     ),
+                ],
               ],
             ),
           );

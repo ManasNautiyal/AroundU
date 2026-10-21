@@ -357,12 +357,20 @@ class AuthRepository {
           }
         }
 
-        // Record/merge email and provider on the profile document
+        // Record/merge email and provider on the profile document.
+        // For brand-new users, do NOT write the Google display name here so
+        // the profile stub stays incomplete and the router shows the
+        // ProfileSetupScreen. Returning users already have a 'name' field
+        // in Firestore so merge: true keeps it intact.
+        final isNewUser =
+            userCredential.additionalUserInfo?.isNewUser ?? false;
         final sanitizedGoogleName = authUser.displayName?.trim();
         await _firestore.collection('users').doc(authUser.uid).set({
           'email': cleanEmail,
           'authProvider': 'google.com',
-          if (sanitizedGoogleName != null && sanitizedGoogleName.isNotEmpty)
+          if (!isNewUser &&
+              sanitizedGoogleName != null &&
+              sanitizedGoogleName.isNotEmpty)
             'name': sanitizedGoogleName,
         }, SetOptions(merge: true));
       }

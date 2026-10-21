@@ -45,14 +45,29 @@ class LocationService {
     try {
       return await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
-        timeLimit: const Duration(seconds: 12),
+        timeLimit: const Duration(seconds: 10),
       );
     } catch (_) {
       // Fallback to medium accuracy (uses cell tower / WiFi) if GPS takes too long indoors
-      return await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.medium,
-        timeLimit: const Duration(seconds: 5),
-      );
+      try {
+        return await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.medium,
+          timeLimit: const Duration(seconds: 5),
+        );
+      } catch (_) {
+        // Fallback to last known position if cached on device
+        try {
+          final lastKnown = await Geolocator.getLastKnownPosition();
+          if (lastKnown != null) {
+            return lastKnown;
+          }
+        } catch (_) {}
+        // Final fallback to low accuracy
+        return await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.low,
+          timeLimit: const Duration(seconds: 5),
+        );
+      }
     }
   }
 
@@ -120,6 +135,11 @@ LocationService locationService(LocationServiceRef ref) {
 
 @riverpod
 Stream<Position> userPosition(UserPositionRef ref) async* {
+  final isLocationOk =
+      ref.watch(locationPermissionAndServiceStatusProvider).valueOrNull ?? false;
+  if (!isLocationOk) {
+    return;
+  }
   final locService = ref.watch(locationServiceProvider);
 
   // 1. Try to emit an initial position quickly

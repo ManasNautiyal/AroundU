@@ -108,7 +108,12 @@ class OnboardingRouter extends ConsumerWidget {
           return const LoginScreen();
         }
 
-        if (!user.emailVerified) {
+        // Skip email verification for Google (OAuth) users — their email
+        // is inherently verified by Google. Firebase Auth may not always
+        // mark emailVerified=true for Google accounts.
+        final isGoogleUser = user.providerData
+            .any((p) => p.providerId == 'google.com');
+        if (!user.emailVerified && !isGoogleUser) {
           return EmailVerificationScreen(email: user.email ?? '');
         }
 
@@ -135,10 +140,11 @@ class OnboardingRouter extends ConsumerWidget {
                     (userModel.isGhostMode &&
                         userModel.bio == 'This account has been deleted.'));
 
-            // Valid returning profile: exists, has a non-empty name, and not scrubbed
+            // Valid returning profile: exists, has a non-empty name AND bio, and not scrubbed
             final hasValidProfile =
                 userModel != null &&
                 userModel.name.trim().isNotEmpty &&
+                userModel.bio.trim().isNotEmpty &&
                 !isScrubbed;
 
             if (hasValidProfile) {

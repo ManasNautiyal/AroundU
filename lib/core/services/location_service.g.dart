@@ -23,7 +23,7 @@ final locationServiceProvider = AutoDisposeProvider<LocationService>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef LocationServiceRef = AutoDisposeProviderRef<LocationService>;
-String _$userPositionHash() => r'2d73a11d6e54a60c366f6ef83a665d1dd3bc5104';
+String _$userPositionHash() => r'eb7925909bb9be8bb14f7b6e5b21d0d73b5e1add';
 
 /// See also [userPosition].
 @ProviderFor(userPosition)

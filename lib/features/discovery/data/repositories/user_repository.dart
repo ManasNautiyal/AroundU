@@ -28,6 +28,7 @@ class UserRepository {
     List<String> profilePictures = const [],
     String? email,
     String? authProvider,
+    Map<String, dynamic>? location,
   }) async {
     final sanitizedName = name.trim();
     final sanitizedBio = bio.trim();
@@ -53,6 +54,7 @@ class UserRepository {
       profilePictures: profilePictures,
       isGhostMode: false,
       lastActive: DateTime.now(),
+      location: location,
       email: email?.trim().toLowerCase(),
       authProvider: authProvider,
     );
@@ -220,54 +222,5 @@ Future<UserModel?> currentUserModel(CurrentUserModelRef ref) async {
   if (user == null) return null;
 
   final userRepo = ref.watch(userRepositoryProvider);
-  UserModel? profile =
-      await userRepo.getUserProfile(user.uid, forceServer: true);
-
-  // If this account is already registered in Firebase Auth, but Firestore doesn't
-  // have a profile with a valid name (e.g. only an auth reservation stub exists):
-  // Auto-provision their profile using their Firebase Auth details so they are never
-  // wrongfully directed to the profile creation page upon signing in.
-  if (profile == null ||
-      (profile.name.trim().isEmpty && !profile.isAccountDeleted)) {
-    String fallbackName = '';
-    if (user.displayName != null && user.displayName!.trim().isNotEmpty) {
-      fallbackName = user.displayName!.trim();
-    } else if (user.email != null && user.email!.contains('@')) {
-      fallbackName = user.email!.split('@').first;
-    }
-    if (fallbackName.isEmpty) {
-      fallbackName = 'User';
-    }
-
-    final isGoogle =
-        user.providerData.any((p) => p.providerId == 'google.com');
-    final pfp = user.photoURL != null && user.photoURL!.isNotEmpty
-        ? [user.photoURL!]
-        : <String>[];
-
-    try {
-      await userRepo.createUserProfile(
-        uid: user.uid,
-        name: fallbackName,
-        bio: 'Hey there! I am using AroundU.',
-        profilePictures: pfp,
-        email: user.email?.trim().toLowerCase(),
-        authProvider: isGoogle ? 'google.com' : 'password',
-      );
-      profile = await userRepo.getUserProfile(user.uid, forceServer: true);
-    } catch (_) {
-      profile = UserModel(
-        uid: user.uid,
-        name: fallbackName,
-        bio: 'Hey there! I am using AroundU.',
-        profilePictures: pfp,
-        isGhostMode: false,
-        lastActive: DateTime.now(),
-        email: user.email?.trim().toLowerCase(),
-        authProvider: isGoogle ? 'google.com' : 'password',
-      );
-    }
-  }
-
-  return profile;
+  return await userRepo.getUserProfile(user.uid, forceServer: true);
 }

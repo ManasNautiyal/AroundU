@@ -106,9 +106,7 @@ class _BlockedUserTile extends ConsumerWidget {
     return userAsync.when(
       data: (user) {
         final name = user?.name ?? 'Blocked User';
-        final avatarUrl = user?.profilePictures.isNotEmpty == true
-            ? user!.profilePictures.first
-            : '';
+        final avatarUrl = user?.profilePicture ?? '';
 
         return ListTile(
           contentPadding: const EdgeInsets.symmetric(vertical: 8),

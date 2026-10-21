@@ -91,13 +91,8 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay>
 
     final currentUserAsync = ref.watch(currentUserModelProvider);
     final currentUser = currentUserAsync.valueOrNull;
-    final currentUserImageUrl = currentUser?.profilePictures.isNotEmpty == true
-        ? currentUser!.profilePictures[0]
-        : '';
-
-    final matchedUserImageUrl = matchedUser.profilePictures.isNotEmpty
-        ? matchedUser.profilePictures[0]
-        : '';
+    final currentUserImageUrl = currentUser?.profilePicture ?? '';
+    final matchedUserImageUrl = matchedUser.profilePicture;
 
     return Scaffold(
       backgroundColor: Colors.transparent,

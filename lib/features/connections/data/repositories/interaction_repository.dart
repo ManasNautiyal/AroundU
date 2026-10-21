@@ -203,6 +203,10 @@ class InteractionRepository {
       'text': request.introMessage,
       'timestamp': FieldValue.serverTimestamp(),
       'isRead': false,
+      'type': 'text',
+      'reactions': {},
+      'isDeleted': false,
+      'isStarred': false,
     });
 
     // 3. Delete connection request

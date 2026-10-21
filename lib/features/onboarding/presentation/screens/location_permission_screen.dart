@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/location_service.dart';
 import '../controllers/onboarding_providers.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
+import '../../../discovery/data/repositories/discovery_repository.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 
 class LocationPermissionScreen extends ConsumerStatefulWidget {
@@ -76,12 +77,30 @@ class _LocationPermissionScreenState
     } catch (_) {}
   }
 
-  void _onPermissionGranted() {
+  Future<void> _onPermissionGranted() async {
     _pollingTimer?.cancel();
     ref.invalidate(locationPermissionAndServiceStatusProvider);
     ref.invalidate(userPositionProvider);
 
-    ref.read(onboardingStepProvider.notifier).setStep(3);
+    final uid = ref.read(authRepositoryProvider).currentUser?.uid;
+    if (uid != null) {
+      try {
+        final pos = await ref
+            .read(locationServiceProvider)
+            .getCurrentPosition()
+            .timeout(const Duration(seconds: 4));
+        await ref.read(discoveryRepositoryProvider).updateUserLocation(
+          uid: uid,
+          latitude: pos.latitude,
+          longitude: pos.longitude,
+        );
+        ref.invalidate(currentUserModelProvider);
+      } catch (_) {}
+    }
+
+    if (mounted) {
+      ref.read(onboardingStepProvider.notifier).setStep(3);
+    }
   }
 
   Future<void> _requestLocationPermission() async {

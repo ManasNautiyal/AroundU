@@ -1,7 +1,9 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../data/repositories/user_repository.dart';
+import '../../data/repositories/discovery_repository.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../../core/services/location_service.dart';
 
 part 'discovery_providers.g.dart';
 
@@ -19,6 +21,21 @@ class GhostModeController extends _$GhostModeController {
     final uid = ref.read(authRepositoryProvider).currentUser?.uid;
     if (uid != null) {
       await ref.read(userRepositoryProvider).updateGhostMode(uid, enabled);
+      if (!enabled) {
+        // When disabling ghost mode, restore user location immediately
+        try {
+          final pos = await ref
+              .read(locationServiceProvider)
+              .getCurrentPosition()
+              .timeout(const Duration(seconds: 4));
+          await ref.read(discoveryRepositoryProvider).updateUserLocation(
+            uid: uid,
+            latitude: pos.latitude,
+            longitude: pos.longitude,
+          );
+          ref.invalidate(currentUserModelProvider);
+        } catch (_) {}
+      }
     }
   }
 

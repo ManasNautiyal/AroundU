@@ -6,7 +6,7 @@ part of 'user_providers.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$userProfileHash() => r'b0e3b14e4c094839949316087cec9106802bf392';
+String _$userProfileHash() => r'6e044f6b313f59a18e24e25db1bc5800fbf9ce95';
 
 /// Copied from Dart SDK
 class _SystemHash {

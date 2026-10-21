@@ -91,7 +91,9 @@ class UserModel {
 
   /// The main profile avatar image URL (or base64). Returns '' if deleted or not set.
   String get profilePicture =>
-      (!isAccountDeleted && profilePictures.isNotEmpty)
+      (!isAccountDeleted &&
+              profilePictures.isNotEmpty &&
+              profilePictures[0].trim().isNotEmpty)
           ? profilePictures[0]
           : '';
 
@@ -122,6 +124,12 @@ class NearbyUser {
       return "Within 200m";
     } else if (distanceInMeters <= 300) {
       return "Within 300m";
+    } else if (distanceInMeters <= 500) {
+      return "Within 500m";
+    } else if (distanceInMeters <= 750) {
+      return "Within 750m";
+    } else if (distanceInMeters <= 1000) {
+      return "Within 1km";
     }
     return "Nearby";
   }

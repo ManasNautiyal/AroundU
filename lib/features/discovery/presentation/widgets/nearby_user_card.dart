@@ -29,10 +29,8 @@ class NearbyUserCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = nearbyUser.user;
 
-    // Use primary photo (index 0) or fallback to empty string
-    final primaryPhoto = user.profilePictures.isNotEmpty
-        ? user.profilePictures[0]
-        : '';
+    // Use primary photo or fallback to empty string (default avatar)
+    final primaryPhoto = user.profilePicture;
 
     return GestureDetector(
       onTap: onTap ?? () => _showProfileDetail(context),

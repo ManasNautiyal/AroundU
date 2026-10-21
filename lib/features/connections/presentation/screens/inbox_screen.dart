@@ -1047,9 +1047,7 @@ class MessageRequestTile extends ConsumerWidget {
         if (user == null) {
           return const SizedBox.shrink();
         }
-        final avatarUrl = user.profilePictures.isNotEmpty
-            ? user.profilePictures[0]
-            : '';
+        final avatarUrl = user.profilePicture;
         return Material(
           color: Colors.transparent,
           child: Padding(
@@ -1376,9 +1374,7 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
           return const SizedBox.shrink();
         }
 
-        final avatarUrl = sender.profilePictures.isNotEmpty
-            ? sender.profilePictures[0]
-            : '';
+        final avatarUrl = sender.profilePicture;
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -1551,9 +1547,7 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
           return const SizedBox.shrink();
         }
 
-        final avatarUrl = receiver.profilePictures.isNotEmpty
-            ? receiver.profilePictures[0]
-            : '';
+        final avatarUrl = receiver.profilePicture;
 
         return Column(
           mainAxisSize: MainAxisSize.min,
