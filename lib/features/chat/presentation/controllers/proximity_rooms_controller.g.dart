@@ -6,7 +6,7 @@ part of 'proximity_rooms_controller.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$proximityRoomsHash() => r'71905497a9b51adae8c7c9e103e297be85ce5972';
+String _$proximityRoomsHash() => r'58af2c3fca149db90699127a417e72ec2bac17ac';
 
 /// See also [proximityRooms].
 @ProviderFor(proximityRooms)

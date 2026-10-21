@@ -13,15 +13,14 @@ Stream<List<ProximityRoomModel>> proximityRooms(ProximityRoomsRef ref) {
   final positionAsync = ref.watch(userPositionProvider);
   final currentUserId = ref.watch(authRepositoryProvider).currentUser?.uid;
 
-  return positionAsync.when(
-    data: (position) {
-      return chatRepo.getNearbyProximityRooms(
-        latitude: position.latitude,
-        longitude: position.longitude,
-        currentUserId: currentUserId,
-      );
-    },
-    error: (err, stack) => Stream.value([]),
-    loading: () => Stream.value([]),
+  final position = positionAsync.valueOrNull;
+  if (position == null) {
+    return Stream.value([]);
+  }
+
+  return chatRepo.getNearbyProximityRooms(
+    latitude: position.latitude,
+    longitude: position.longitude,
+    currentUserId: currentUserId,
   );
 }

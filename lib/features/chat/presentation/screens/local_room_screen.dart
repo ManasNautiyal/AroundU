@@ -191,20 +191,25 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     });
 
     final positionAsync = ref.watch(userPositionProvider);
-    final isInRange = positionAsync.maybeWhen(
-      data: (position) {
-        final geopoint = widget.room.location['geopoint'] as GeoPoint?;
-        if (geopoint == null) return false;
+    final position = positionAsync.valueOrNull;
+    bool isInRange = true;
+    if (position != null) {
+      final geopoint = widget.room.location['geopoint'] as GeoPoint?;
+      if (geopoint != null) {
         final distance = Geolocator.distanceBetween(
           position.latitude,
           position.longitude,
           geopoint.latitude,
           geopoint.longitude,
         );
-        return distance <= widget.room.radiusInMeters;
-      },
-      orElse: () => true,
-    );
+        isInRange = distance <= widget.room.radiusInMeters;
+        if (!isInRange) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _handleOutOfRange(isCreator);
+          });
+        }
+      }
+    }
 
     final isInRoom = isInRange;
     final messagesAsync = ref.watch(
