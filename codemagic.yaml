@@ -1,0 +1,36 @@
+workflows:
+  ios-simulator:
+    name: iOS Simulator Build for Appetize
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get Flutter dependencies
+        script: |
+          flutter packages pub get
+      - name: Install CocoaPods
+        script: |
+          cd ios
+          pod install --repo-update
+          cd ..
+      - name: Build for iOS Simulator
+        script: |
+          # Build unsigned debug bundle targeted specifically for x86_64 / arm64 iOS Simulators
+          flutter build ios --simulator --debug --no-codesign
+      - name: Package Simulator App for Appetize
+        script: |
+          # Appetize requires the archive to contain Runner.app at the zip root
+          cd build/ios/iphonesimulator
+          zip -r -X app.zip Runner.app
+    artifacts:
+      - build/ios/iphonesimulator/app.zip
+    publishing:
+      email:
+        recipients:
+          - manasnautiyal12@gmail.com
+        notify:
+          failure: true
+          success: true
