@@ -140,11 +140,10 @@ class OnboardingRouter extends ConsumerWidget {
                     (userModel.isGhostMode &&
                         userModel.bio == 'This account has been deleted.'));
 
-            // Valid returning profile: exists, has a non-empty name AND bio, and not scrubbed
+            // Valid returning profile: exists, has a non-empty name, and not scrubbed
             final hasValidProfile =
                 userModel != null &&
                 userModel.name.trim().isNotEmpty &&
-                userModel.bio.trim().isNotEmpty &&
                 !isScrubbed;
 
             if (hasValidProfile) {

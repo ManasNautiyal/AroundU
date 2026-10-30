@@ -203,12 +203,13 @@ class AuthRepository {
           }
         }
 
-        // Record the email, name, and provider reservation immediately on the newly created user doc
+        // Record the email and provider reservation immediately on the newly created user doc.
+        // Do NOT write the name here — the stub must stay incomplete (no 'name' key) so the
+        // OnboardingRouter's hasValidProfile check correctly sends new users to ProfileSetupScreen.
+        // The name is preserved on the Firebase Auth user via updateDisplayName above.
         await _firestore.collection('users').doc(newUser.uid).set({
           'email': cleanEmail,
           'authProvider': 'password',
-          if (sanitizedName != null && sanitizedName.isNotEmpty)
-            'name': sanitizedName,
         }, SetOptions(merge: true));
       }
 
