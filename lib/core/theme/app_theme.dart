@@ -167,16 +167,16 @@ class AppTheme {
         backgroundColor: offBlack,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        height: 68,
+        height: 60,
         indicatorColor: white,
         indicatorShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
         ),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: black, size: 22);
+            return const IconThemeData(color: black, size: 24);
           }
-          return const IconThemeData(color: textSecondary, size: 22);
+          return const IconThemeData(color: textSecondary, size: 24);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {

@@ -62,6 +62,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
           Container(height: 0.5, color: Colors.white.withValues(alpha: 0.08)),
           NavigationBar(
             selectedIndex: _currentIndex,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
             onDestinationSelected: (index) {
               setState(() {
                 _currentIndex = index;
@@ -71,22 +72,22 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
               NavigationDestination(
                 icon: Icon(Icons.explore_outlined),
                 selectedIcon: Icon(Icons.explore_rounded),
-                label: 'Discover',
+                label: '',
               ),
               NavigationDestination(
                 icon: Icon(Icons.chat_bubble_outline_rounded),
                 selectedIcon: Icon(Icons.chat_bubble_rounded),
-                label: 'Chats',
+                label: '',
               ),
               NavigationDestination(
                 icon: Icon(Icons.favorite_outline_rounded),
                 selectedIcon: Icon(Icons.favorite_rounded),
-                label: 'People',
+                label: '',
               ),
               NavigationDestination(
                 icon: Icon(Icons.person_outline_rounded),
                 selectedIcon: Icon(Icons.person_rounded),
-                label: 'Profile',
+                label: '',
               ),
             ],
           ),
