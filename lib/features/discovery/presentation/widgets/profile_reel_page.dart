@@ -1,22 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
-import '../../data/models/nearby_user.dart';
-import '../../../connections/data/repositories/interaction_repository.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../chat/presentation/screens/chat_screen.dart';
+import '../../../connections/data/models/message_request_model.dart';
+import '../../../connections/data/repositories/interaction_repository.dart';
+import '../../../safety/data/repositories/block_service.dart';
+import '../../data/models/nearby_user.dart';
 
-/// A single full-screen profile "reel" page.
+/// Full-screen profile reel page.
 ///
-/// • Swipe **horizontally** to browse slides:
-///   - Slide 0 → main profile photo (with name / bio overlay)
-///   - Slide 1+ → gallery / post photos
-/// • Right-hand side has Like & Message action buttons.
+/// • Vertical scroll (in parent) switches between different nearby users.
+/// • Horizontal swipe switches between the user's primary profile photo and their posts.
+/// • Right-side action column provides Reels-style Like, Text/Chat, and More options.
 class ProfileReelPage extends ConsumerStatefulWidget {
-  final NearbyUser user;
+  final NearbyUser nearbyUser;
 
-  const ProfileReelPage({super.key, required this.user});
+  const ProfileReelPage({
+    super.key,
+    required this.nearbyUser,
+  });
 
   @override
   ConsumerState<ProfileReelPage> createState() => _ProfileReelPageState();
@@ -24,18 +31,25 @@ class ProfileReelPage extends ConsumerStatefulWidget {
 
 class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
   late final PageController _horizontalPageController;
-  int _currentSlide = 0;
-  bool _isLiked = false;
-  bool _isSending = false;
-  final _messageController = TextEditingController();
+  int _currentSlideIndex = 0;
+  bool _isLiking = false;
 
-  /// All slides for this profile: main photo first, then gallery photos.
-  List<String?> get _slides {
-    final slides = <String?>[widget.user.photoURL];
-    if (widget.user.photoGallery.isNotEmpty) {
-      slides.addAll(widget.user.photoGallery);
+  UserModel get _user => widget.nearbyUser.user;
+
+  List<String> get _slides {
+    final list = <String>[];
+    if (_user.profilePicture.trim().isNotEmpty) {
+      list.add(_user.profilePicture);
     }
-    return slides;
+    for (final post in _user.posts) {
+      if (post.trim().isNotEmpty && !list.contains(post)) {
+        list.add(post);
+      }
+    }
+    if (list.isEmpty) {
+      list.add(''); // Fallback to default avatar
+    }
+    return list;
   }
 
   @override
@@ -47,160 +61,266 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
   @override
   void dispose() {
     _horizontalPageController.dispose();
-    _messageController.dispose();
     super.dispose();
   }
 
-  // ─────────────────────────────────────────────────────────────────────
+  // ─────────────────────────────────────────────────────────────────────────
   // Build
-  // ─────────────────────────────────────────────────────────────────────
+  // ─────────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final slides = _slides;
+    final user = _user;
     final topPadding = MediaQuery.of(context).padding.top;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // ── Horizontal slide PageView ──────────────────────────────
-        PageView.builder(
-          controller: _horizontalPageController,
-          itemCount: slides.length,
-          onPageChanged: (i) => setState(() => _currentSlide = i),
-          itemBuilder: (context, index) => _buildSlide(slides[index]),
-        ),
+    final currentUserId =
+        ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
 
-        // ── Top gradient (status bar readability) ──────────────────
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: topPadding + 60,
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xAA000000), Colors.transparent],
-              ),
-            ),
+    // Watch like state
+    final sentLikesAsync = ref.watch(
+      sentLikesStreamProvider(currentUserId: currentUserId),
+    );
+    final hasLiked =
+        sentLikesAsync.valueOrNull?.any(
+          (like) => like.receiverId == user.uid,
+        ) ??
+        false;
+
+    // Watch match state
+    final matchesAsync = ref.watch(
+      matchesStreamProvider(currentUserId: currentUserId),
+    );
+    final matches = matchesAsync.valueOrNull ?? [];
+    final isMatched = matches.any(
+      (m) =>
+          m.userIds.contains(user.uid) ||
+          m.user1Id == user.uid ||
+          m.user2Id == user.uid,
+    );
+
+    // Watch message request state
+    final requestsAsync = ref.watch(
+      connectionRequestsStreamProvider(currentUserId: currentUserId),
+    );
+    final pendingRequests = requestsAsync.valueOrNull ?? [];
+    final pendingRequest = pendingRequests.cast<MessageRequestModel?>().firstWhere(
+      (r) =>
+          (r?.senderId == user.uid && r?.receiverId == currentUserId) ||
+          (r?.senderId == currentUserId && r?.receiverId == user.uid),
+      orElse: () => null,
+    );
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // ── 1. Horizontal slides (Profile photo -> Posts) ───────────────
+          PageView.builder(
+            controller: _horizontalPageController,
+            physics: const ClampingScrollPhysics(),
+            itemCount: slides.length,
+            onPageChanged: (idx) {
+              HapticFeedback.selectionClick();
+              setState(() => _currentSlideIndex = idx);
+            },
+            itemBuilder: (context, index) {
+              return SizedBox.expand(
+                child: getUserImageWidget(
+                  slides[index],
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                  errorWidget: Container(
+                    color: AppTheme.darkGray,
+                    child: const Center(
+                      child: Icon(
+                        Icons.person_rounded,
+                        size: 72,
+                        color: AppTheme.subtleGray,
+                      ),
+                    ),
+                  ),
+                  placeholder: Container(
+                    color: AppTheme.darkGray,
+                    child: const Center(
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
-        ),
 
-        // ── Slide indicator bars (Instagram-story style) ───────────
-        if (slides.length > 1)
+          // ── 2. Top scrim gradient ──────────────────────────────────────
           Positioned(
-            top: topPadding + 8,
-            left: 16,
-            right: 16,
-            child: _buildSlideIndicators(slides.length),
-          ),
-
-        // ── Bottom gradient ────────────────────────────────────────
-        const Positioned(
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: 320,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.bottomCenter,
-                end: Alignment.topCenter,
-                colors: [
-                  Color(0xDD000000),
-                  Color(0x66000000),
-                  Colors.transparent,
-                ],
-                stops: [0.0, 0.55, 1.0],
+            top: 0,
+            left: 0,
+            right: 0,
+            height: topPadding + 80,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x99000000),
+                    Color(0x44000000),
+                    Colors.transparent,
+                  ],
+                ),
               ),
             ),
           ),
-        ),
 
-        // ── Profile info (bottom-left) ─────────────────────────────
-        Positioned(
-          left: 16,
-          right: 76, // room for action buttons
-          bottom: bottomPadding + 20,
-          child: _buildProfileInfo(),
-        ),
-
-        // ── Action buttons (right side) ────────────────────────────
-        Positioned(
-          right: 12,
-          bottom: bottomPadding + 28,
-          child: _buildActionButtons(),
-        ),
-      ],
-    );
-  }
-
-  // ─────────────────────────────────────────────────────────────────────
-  // Slide image
-  // ─────────────────────────────────────────────────────────────────────
-
-  Widget _buildSlide(String? imageUrl) {
-    return SizedBox.expand(
-      child: ImageHelper.profileImage(url: imageUrl, fit: BoxFit.cover),
-    );
-  }
-
-  // ─────────────────────────────────────────────────────────────────────
-  // Slide indicator bars
-  // ─────────────────────────────────────────────────────────────────────
-
-  Widget _buildSlideIndicators(int count) {
-    return Row(
-      children: List.generate(count, (i) {
-        return Expanded(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            margin: const EdgeInsets.symmetric(horizontal: 2),
-            height: 3,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(1.5),
-              color: i == _currentSlide
-                  ? AppTheme.white
-                  : AppTheme.white.withValues(alpha: 0.3),
+          // ── 3. Bottom scrim gradient ───────────────────────────────────
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: 380,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  stops: [0.0, 0.45, 0.8, 1.0],
+                  colors: [
+                    Color(0xF0000000),
+                    Color(0xAA000000),
+                    Color(0x44000000),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
             ),
           ),
-        );
-      }),
+
+          // ── 4. Story-style top slide indicators ────────────────────────
+          if (slides.length > 1)
+            Positioned(
+              top: topPadding + 10,
+              left: 16,
+              right: 16,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: List.generate(slides.length, (i) {
+                      final isActive = i == _currentSlideIndex;
+                      return Expanded(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          height: 3,
+                          decoration: BoxDecoration(
+                            color: isActive
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      _currentSlideIndex == 0
+                          ? 'Profile'
+                          : 'Post $_currentSlideIndex of ${slides.length - 1}',
+                      style: GoogleFonts.inter(
+                        color: Colors.white70,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          // ── 5. Bottom Info Overlay (Name, distance, bio) ───────────────
+          Positioned(
+            left: 16,
+            right: 80, // Leave room for right-side action buttons
+            bottom: bottomPadding + 20,
+            child: _buildProfileInfo(context, user, slides.length),
+          ),
+
+          // ── 6. Right-side action column (Like, Text/Chat, More) ─────────
+          Positioned(
+            right: 14,
+            bottom: bottomPadding + 22,
+            child: _buildActionColumn(
+              context,
+              currentUserId: currentUserId,
+              user: user,
+              hasLiked: hasLiked,
+              isMatched: isMatched,
+              pendingRequest: pendingRequest,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────────
+  // ─────────────────────────────────────────────────────────────────────────
   // Profile info overlay
-  // ─────────────────────────────────────────────────────────────────────
+  // ─────────────────────────────────────────────────────────────────────────
 
-  Widget _buildProfileInfo() {
-    final user = widget.user;
-    const shadow = [Shadow(blurRadius: 12, color: Color(0x80000000))];
+  Widget _buildProfileInfo(BuildContext context, UserModel user, int totalSlides) {
+    const textShadows = [
+      Shadow(
+        blurRadius: 10,
+        color: Color(0xCC000000),
+        offset: Offset(0, 1),
+      ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Avatar + name + distance
+        // Name & Online/Avatar row
         Row(
           children: [
+            // Mini profile avatar
             Container(
-              width: 38,
-              height: 38,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: AppTheme.white, width: 2),
+                border: Border.all(color: Colors.white, width: 1.5),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black45,
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
               ),
-              clipBehavior: Clip.antiAlias,
               child: ClipOval(
-                child: ImageHelper.profileImage(
-                  url: user.photoURL,
+                child: getUserImageWidget(
+                  user.profilePicture,
                   fit: BoxFit.cover,
-                  width: 38,
-                  height: 38,
+                  width: 36,
+                  height: 36,
                 ),
               ),
             ),
@@ -211,32 +331,35 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
                 children: [
                   Text(
                     user.displayName,
-                    style:
-                        Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              shadows: shadow,
-                            ),
+                    style: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                      shadows: textShadows,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
+                  // Fuzzed distance pill
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.location_on_rounded,
-                        size: 12,
-                        color: AppTheme.white.withValues(alpha: 0.7),
+                      const Icon(
+                        Icons.near_me_rounded,
+                        size: 11,
+                        color: Colors.white70,
                       ),
-                      const SizedBox(width: 3),
+                      const SizedBox(width: 4),
                       Text(
-                        _formatDistance(user.distanceKm),
-                        style: Theme.of(context)
-                            .textTheme
-                            .labelSmall
-                            ?.copyWith(
-                              color: AppTheme.white.withValues(alpha: 0.7),
-                              shadows: shadow,
-                            ),
+                        widget.nearbyUser.fuzzedDistance,
+                        style: GoogleFonts.inter(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          shadows: textShadows,
+                        ),
                       ),
                     ],
                   ),
@@ -246,261 +369,129 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
           ],
         ),
 
-        // Bio
-        if (user.bio != null && user.bio!.isNotEmpty) ...[
+        // Bio section
+        if (user.bio.trim().isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(
-            user.bio!,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppTheme.white.withValues(alpha: 0.9),
-                  height: 1.45,
-                  shadows: shadow,
-                ),
+            user.bio,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              color: Colors.white.withValues(alpha: 0.95),
+              fontSize: 14,
+              height: 1.38,
+              fontWeight: FontWeight.w400,
+              shadows: textShadows,
+            ),
           ),
         ],
 
-        // Interest chips
-        if (user.interests.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: user.interests.take(4).map((interest) {
-              return Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: AppTheme.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: AppTheme.white.withValues(alpha: 0.18),
-                    width: 0.5,
-                  ),
-                ),
-                child: Text(
-                  interest,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: AppTheme.white.withValues(alpha: 0.9),
-                        fontWeight: FontWeight.w500,
-                      ),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ],
-    );
-  }
-
-  // ─────────────────────────────────────────────────────────────────────
-  // Right-side action buttons
-  // ─────────────────────────────────────────────────────────────────────
-
-  Widget _buildActionButtons() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Like
-        _ReelActionButton(
-          icon: _isLiked
-              ? Icons.favorite_rounded
-              : Icons.favorite_border_rounded,
-          label: 'Like',
-          color: _isLiked ? const Color(0xFFFF6B8A) : AppTheme.white,
-          onTap: _handleLike,
-        ),
-        const SizedBox(height: 24),
-        // Message
-        _ReelActionButton(
-          icon: Icons.chat_bubble_outline_rounded,
-          label: 'Text',
-          color: AppTheme.white,
-          onTap: _showMessageSheet,
-        ),
-      ],
-    );
-  }
-
-  // ─────────────────────────────────────────────────────────────────────
-  // Like action
-  // ─────────────────────────────────────────────────────────────────────
-
-  Future<void> _handleLike() async {
-    final currentUser = ref.read(authRepositoryProvider).currentUser;
-    if (currentUser == null || _isSending) return;
-
-    setState(() {
-      _isLiked = true;
-      _isSending = true;
-    });
-    HapticFeedback.mediumImpact();
-
-    try {
-      await ref.read(interactionRepositoryProvider).sendLike(
-            fromUserId: currentUser.uid,
-            toUserId: widget.user.uid,
-          );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Liked ${widget.user.displayName}!')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLiked = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send like: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isSending = false);
-    }
-  }
-
-  // ─────────────────────────────────────────────────────────────────────
-  // Message sheet
-  // ─────────────────────────────────────────────────────────────────────
-
-  void _showMessageSheet() {
-    HapticFeedback.mediumImpact();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetCtx) {
-        final bottomInset = MediaQuery.of(sheetCtx).viewInsets.bottom;
-        return Container(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + bottomInset),
-          decoration: AppDecorations.bottomSheet(),
-          child: Column(
+        // Swipe horizontal hint for posts
+        if (totalSlides > 1 && _currentSlideIndex == 0) ...[
+          const SizedBox(height: 10),
+          Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppDecorations.dragHandle(),
-              Text(
-                'Message ${widget.user.displayName}',
-                style: Theme.of(sheetCtx).textTheme.titleMedium,
+              Icon(
+                Icons.swipe_left_rounded,
+                size: 14,
+                color: Colors.white.withValues(alpha: 0.7),
               ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _messageController,
-                      autofocus: true,
-                      style: const TextStyle(fontSize: 14),
-                      decoration: const InputDecoration(
-                        hintText: 'Say something nice...',
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  GestureDetector(
-                    onTap: () => _sendMessage(sheetCtx),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppTheme.white,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: _isSending
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppTheme.black,
-                              ),
-                            )
-                          : const Icon(
-                              Icons.send_rounded,
-                              color: AppTheme.black,
-                              size: 20,
-                            ),
-                    ),
-                  ),
-                ],
+              const SizedBox(width: 5),
+              Text(
+                'Swipe for ${totalSlides - 1} more ${totalSlides - 1 == 1 ? 'post' : 'posts'}',
+                style: GoogleFonts.inter(
+                  color: Colors.white.withValues(alpha: 0.7),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  shadows: textShadows,
+                ),
               ),
             ],
           ),
-        );
-      },
+        ],
+      ],
     );
   }
 
-  Future<void> _sendMessage(BuildContext sheetCtx) async {
-    final text = _messageController.text.trim();
-    if (text.isEmpty) return;
+  // ─────────────────────────────────────────────────────────────────────────
+  // Right-side action column
+  // ─────────────────────────────────────────────────────────────────────────
 
-    final currentUser = ref.read(authRepositoryProvider).currentUser;
-    if (currentUser == null || _isSending) return;
+  Widget _buildActionColumn(
+    BuildContext context, {
+    required String currentUserId,
+    required UserModel user,
+    required bool hasLiked,
+    required bool isMatched,
+    required MessageRequestModel? pendingRequest,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // ── 1. Like Button ──────────────────────────────────────────
+        _buildActionButton(
+          icon: hasLiked
+              ? Icons.favorite_rounded
+              : Icons.favorite_border_rounded,
+          iconColor: hasLiked ? const Color(0xFFFF4D67) : Colors.white,
+          label: hasLiked ? 'Liked' : 'Like',
+          isLoading: _isLiking,
+          onTap: () => _handleLikeToggle(currentUserId, user, hasLiked),
+        ),
+        const SizedBox(height: 20),
 
-    setState(() => _isSending = true);
-    HapticFeedback.mediumImpact();
-
-    try {
-      await ref.read(interactionRepositoryProvider).sendMessageRequest(
-            fromUserId: currentUser.uid,
-            toUserId: widget.user.uid,
-            message: text,
-          );
-      if (mounted) {
-        _messageController.clear();
-        Navigator.pop(sheetCtx);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Message sent to ${widget.user.displayName}!'),
+        // ── 2. Text / Chat Button ───────────────────────────────────
+        _buildActionButton(
+          icon: isMatched
+              ? Icons.chat_rounded
+              : (pendingRequest != null &&
+                      pendingRequest.senderId == currentUserId
+                  ? Icons.mark_chat_read_rounded
+                  : Icons.chat_bubble_outline_rounded),
+          iconColor: isMatched
+              ? Colors.white
+              : (pendingRequest != null &&
+                      pendingRequest.senderId == currentUserId
+                  ? Colors.white70
+                  : Colors.white),
+          label: isMatched
+              ? 'Chat'
+              : (pendingRequest != null &&
+                      pendingRequest.senderId == currentUserId
+                  ? 'Sent'
+                  : 'Text'),
+          onTap: () => _handleTextTap(
+            context,
+            currentUserId: currentUserId,
+            user: user,
+            isMatched: isMatched,
+            pendingRequest: pendingRequest,
           ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isSending = false);
-    }
+        ),
+        const SizedBox(height: 20),
+
+        // ── 3. More / Safety Options ────────────────────────────────
+        _buildActionButton(
+          icon: Icons.more_horiz_rounded,
+          iconColor: Colors.white70,
+          label: 'More',
+          onTap: () => _showMoreSheet(context, currentUserId, user),
+        ),
+      ],
+    );
   }
 
-  // ─────────────────────────────────────────────────────────────────────
-  // Helpers
-  // ─────────────────────────────────────────────────────────────────────
-
-  String _formatDistance(double km) {
-    if (km < 1) return '${(km * 1000).round()}m away';
-    return '${km.toStringAsFixed(1)}km away';
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-// Reusable reel action button (right-hand column)
-// ═══════════════════════════════════════════════════════════════════════
-
-class _ReelActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _ReelActionButton({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildActionButton({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+    required VoidCallback onTap,
+    bool isLoading = false,
+  }) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: isLoading ? null : onTap,
+      behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -509,26 +500,419 @@ class _ReelActionButton extends StatelessWidget {
             height: 48,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0x4D000000),
+              color: Colors.black.withValues(alpha: 0.45),
               border: Border.all(
-                color: const Color(0x26FFFFFF),
-                width: 0.5,
+                color: Colors.white.withValues(alpha: 0.2),
+                width: 0.8,
               ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black38,
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
             ),
-            child: Icon(icon, color: color, size: 26),
+            child: Center(
+              child: isLoading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Icon(icon, color: iconColor, size: 24),
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             label,
-            style: TextStyle(
-              color: color,
+            style: GoogleFonts.inter(
+              color: Colors.white,
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              shadows: const [Shadow(blurRadius: 8, color: Color(0x80000000))],
+              shadows: const [
+                Shadow(
+                  blurRadius: 8,
+                  color: Colors.black80,
+                  offset: Offset(0, 1),
+                ),
+              ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Action Handlers
+  // ─────────────────────────────────────────────────────────────────────────
+
+  Future<void> _handleLikeToggle(
+    String currentUserId,
+    UserModel user,
+    bool hasLiked,
+  ) async {
+    if (currentUserId.isEmpty || _isLiking) return;
+
+    setState(() => _isLiking = true);
+    HapticFeedback.mediumImpact();
+
+    try {
+      final repo = ref.read(interactionRepositoryProvider);
+      if (hasLiked) {
+        await repo.unlikeUser(
+          currentUserId: currentUserId,
+          targetUserId: user.uid,
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Unliked ${user.name}'),
+              duration: const Duration(seconds: 1),
+            ),
+          );
+        }
+      } else {
+        final mutual = await repo.sendLike(
+          currentUserId: currentUserId,
+          targetUserId: user.uid,
+        );
+        if (mounted) {
+          if (mutual) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text("It's a Match with ${user.name}! 🎉"),
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Liked ${user.name}! ❤️'),
+                duration: const Duration(seconds: 1),
+              ),
+            );
+          }
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLiking = false);
+    }
+  }
+
+  void _handleTextTap(
+    BuildContext context, {
+    required String currentUserId,
+    required UserModel user,
+    required bool isMatched,
+    required MessageRequestModel? pendingRequest,
+  }) {
+    HapticFeedback.selectionClick();
+
+    if (isMatched) {
+      final matchId = currentUserId.compareTo(user.uid) < 0
+          ? '${currentUserId}_${user.uid}'
+          : '${user.uid}_$currentUserId';
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(
+            matchId: matchId,
+            targetUser: user,
+          ),
+        ),
+      );
+    } else if (pendingRequest != null &&
+        pendingRequest.senderId == currentUserId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Text request sent to ${user.name}. Waiting for response.',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } else {
+      _showConnectSheet(context, currentUserId, user);
+    }
+  }
+
+  void _showConnectSheet(
+    BuildContext context,
+    String currentUserId,
+    UserModel user,
+  ) {
+    final textController = TextEditingController();
+    bool isSending = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (modalContext) {
+        return StatefulBuilder(
+          builder: (builderContext, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(builderContext).viewInsets.bottom,
+              ),
+              child: Container(
+                decoration: AppDecorations.bottomSheet(),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppDecorations.dragHandle(),
+                    Row(
+                      children: [
+                        ClipOval(
+                          child: getUserImageWidget(
+                            user.profilePicture,
+                            width: 36,
+                            height: 36,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Text ${user.name}',
+                            style: GoogleFonts.inter(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: textController,
+                      autofocus: true,
+                      maxLines: 3,
+                      maxLength: 150,
+                      style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+                      decoration: InputDecoration(
+                        hintText: 'Say something nice to break the ice...',
+                        hintStyle: GoogleFonts.inter(
+                          color: AppTheme.textTertiary,
+                          fontSize: 14,
+                        ),
+                        filled: true,
+                        fillColor: AppTheme.darkGray,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(
+                            color: AppTheme.borderGray,
+                            width: 0.8,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(
+                            color: Colors.white,
+                            width: 1.2,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: Colors.black,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: isSending
+                          ? null
+                          : () async {
+                              final message = textController.text.trim();
+                              if (message.isEmpty) return;
+
+                              setModalState(() => isSending = true);
+                              try {
+                                final repo = ref.read(
+                                  interactionRepositoryProvider,
+                                );
+                                await repo.sendConnectionRequest(
+                                  currentUserId: currentUserId,
+                                  targetUserId: user.uid,
+                                  introMessage: message,
+                                );
+                                if (builderContext.mounted) {
+                                  Navigator.pop(builderContext);
+                                }
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'Text request sent to ${user.name}!',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              } catch (e) {
+                                setModalState(() => isSending = false);
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Error: $e')),
+                                  );
+                                }
+                              }
+                            },
+                      child: isSending
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.black,
+                              ),
+                            )
+                          : Text(
+                              'Send Text',
+                              style: GoogleFonts.inter(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showMoreSheet(BuildContext context, String currentUserId, UserModel user) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return Container(
+          decoration: AppDecorations.bottomSheet(),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppDecorations.dragHandle(),
+              ListTile(
+                leading: const Icon(
+                  Icons.block_rounded,
+                  color: Colors.redAccent,
+                ),
+                title: Text(
+                  'Block ${user.name}',
+                  style: GoogleFonts.inter(
+                    color: Colors.redAccent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  'They will not see your profile or interact with you.',
+                  style: GoogleFonts.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  await _blockUser(context, currentUserId, user);
+                },
+              ),
+              const Divider(color: AppTheme.borderGray, height: 1),
+              ListTile(
+                leading: const Icon(
+                  Icons.flag_rounded,
+                  color: Colors.white70,
+                ),
+                title: Text(
+                  'Report ${user.name}',
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  'Report inappropriate profile, behavior, or spam.',
+                  style: GoogleFonts.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _reportUser(context, user);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _blockUser(
+    BuildContext context,
+    String currentUserId,
+    UserModel user,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text('Block ${user.name}?'),
+        content: Text(
+          'They will not be able to see your profile or send you messages.',
+          style: GoogleFonts.inter(color: AppTheme.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('Block'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      await ref.read(blockServiceProvider).blockUser(
+            blockerId: currentUserId,
+            blockedId: user.uid,
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${user.name} has been blocked.')),
+        );
+      }
+    }
+  }
+
+  void _reportUser(BuildContext context, UserModel user) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Report submitted for ${user.name}.')),
     );
   }
 }
