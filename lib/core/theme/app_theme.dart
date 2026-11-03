@@ -307,7 +307,11 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: darkGray,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: borderGray, width: 0.8),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         titleTextStyle: GoogleFonts.inter(
           color: white,
           fontSize: 18,
@@ -320,17 +324,36 @@ class AppTheme {
         ),
       ),
 
+      // ── Popup Menu ────────────────────────────────────────────
+      popupMenuTheme: PopupMenuThemeData(
+        color: darkGray,
+        surfaceTintColor: Colors.transparent,
+        elevation: 8,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: borderGray, width: 0.8),
+        ),
+        textStyle: GoogleFonts.inter(
+          color: white,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+
       // ── Snackbar ──────────────────────────────────────────────
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: white,
+        backgroundColor: darkGray,
         contentTextStyle: GoogleFonts.inter(
-          color: black,
+          color: white,
           fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: borderGray, width: 0.8),
+        ),
+        elevation: 8,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       ),
 
@@ -446,4 +469,141 @@ class AppDecorations {
     borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     border: Border(top: BorderSide(color: AppTheme.borderGray, width: 0.8)),
   );
+}
+
+/// Standardized button styles for consistent actions across screens
+class AppButtons {
+  AppButtons._();
+
+  /// Primary action button style (Pure white fill, black text, rounded 16)
+  static ButtonStyle primary({
+    double borderRadius = 16,
+    EdgeInsetsGeometry? padding,
+    double fontSize = 14,
+  }) =>
+      FilledButton.styleFrom(
+        backgroundColor: AppTheme.white,
+        foregroundColor: AppTheme.black,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(borderRadius),
+        ),
+        padding: padding ?? const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+        textStyle: GoogleFonts.inter(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.2,
+        ),
+      );
+
+  /// Secondary action button style (Outlined with borderGray, white text, rounded 16)
+  static ButtonStyle secondary({
+    double borderRadius = 16,
+    EdgeInsetsGeometry? padding,
+    double fontSize = 14,
+  }) =>
+      OutlinedButton.styleFrom(
+        foregroundColor: AppTheme.white,
+        side: const BorderSide(color: AppTheme.borderGray, width: 1.2),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(borderRadius),
+        ),
+        padding: padding ?? const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+        textStyle: GoogleFonts.inter(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.2,
+        ),
+      );
+
+  /// Destructive action button style (Red accent fill, white text, rounded 16)
+  static ButtonStyle destructive({
+    double borderRadius = 16,
+    EdgeInsetsGeometry? padding,
+    double fontSize = 14,
+  }) =>
+      FilledButton.styleFrom(
+        backgroundColor: const Color(0xFFFF4D4D),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(borderRadius),
+        ),
+        padding: padding ?? const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+        textStyle: GoogleFonts.inter(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.2,
+        ),
+      );
+}
+
+/// Standardized dialog helpers for consistent modal popups across the app
+class AppDialogs {
+  AppDialogs._();
+
+  /// Displays a consistent, modern confirmation dialog matching the app's dark luxury theme.
+  static Future<bool?> showConfirmDialog({
+    required BuildContext context,
+    required String title,
+    required String content,
+    String cancelText = 'Cancel',
+    String confirmText = 'Confirm',
+    bool isDestructive = false,
+  }) {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.darkGray,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        title: Text(
+          title,
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.w700,
+            color: isDestructive ? const Color(0xFFFF6B6B) : Colors.white,
+            fontSize: 18,
+          ),
+        ),
+        content: Text(
+          content,
+          style: GoogleFonts.inter(
+            color: AppTheme.textSecondary,
+            fontSize: 14,
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              cancelText,
+              style: GoogleFonts.inter(
+                color: AppTheme.textSecondary,
+                fontWeight: FontWeight.w500,
+                fontSize: 14,
+              ),
+            ),
+          ),
+          FilledButton(
+            style: isDestructive
+                ? AppButtons.destructive(borderRadius: 14)
+                : AppButtons.primary(borderRadius: 14),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              confirmText,
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

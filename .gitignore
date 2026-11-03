@@ -57,3 +57,6 @@ firebase-key.json
 /android/.kotlin/
 
 
+.env
+functions/.env
+.env.*

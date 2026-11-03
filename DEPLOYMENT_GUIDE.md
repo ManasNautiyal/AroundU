@@ -29,12 +29,10 @@ This guide provides exhaustive, step-by-step instructions to configure your prod
 
 ---
 
-## 2. Production Firestore Security Rules
+## 2. Production Security Rules
 
-To protect user profiles, geolocations, waves, and chats, replace your database rules in the **Rules** tab of Firestore with the following configuration.
-
-> [!IMPORTANT]
-> The previous development rules allowed wildcard access to all collections for any authenticated user. The following production-ready rules ensure that users can only modify their own profiles, send waves/likes as themselves, read matching chats, and that report details remain secure.
+### A. Firestore Security Rules
+Replace your database rules in the **Rules** tab of Firestore (or deploy with `firebase deploy --only firestore:rules`):
 
 ```javascript
 rules_version = '2';
@@ -62,18 +60,18 @@ service cloud.firestore {
     }
 
     // --- Users Profiles ---
-    // Read: Any authenticated user can read other profiles to discover nearby vibe tags.
-    // Write: Users can only write/update their own profile data (uid matches document id).
     match /users/{userId} {
       allow read: if isAuthenticated();
       allow create: if isOwner(userId);
-      allow update: if isAuthenticated();
+      // Only owner can update. Exception: likesCount can be incremented by other authenticated users
+      allow update: if isOwner(userId)
+        || (isAuthenticated()
+            && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['likesCount']));
       allow delete: if false;
     }
 
     // --- Blocks ---
-    // Read: Any authenticated user can read block entries.
-    // Write: A user can block/unblock another user only under their own UID.
     match /blocks/{blockId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() && request.resource.data.blockerId == request.auth.uid;
@@ -81,17 +79,12 @@ service cloud.firestore {
     }
 
     // --- Reports ---
-    // Write: Users can submit a report. The reporterId in the document must match their UID.
-    // Read: Denied for standard clients (Restricted to security admins in the Firebase console).
     match /reports/{reportId} {
       allow create: if isAuthenticated() && request.resource.data.reporterId == request.auth.uid;
       allow read, update, delete: if false;
     }
 
     // --- Likes ---
-    // Read: Any authenticated user can read likes. (Disjunctive OR rules across different fields fail for queries).
-    // Create/Update: Users can only create/update likes where they are the sender.
-    // Delete: Sender or receiver can delete.
     match /likes/{likeId} {
       allow read: if isAuthenticated();
       allow create, update: if isAuthenticated() && request.resource.data.senderId == request.auth.uid;
@@ -99,22 +92,37 @@ service cloud.firestore {
     }
 
     // --- Matches ---
-    // Read: Users can read matches that contain their user ID in the `userIds` array.
-    // Create/Update: Created when a mutual like is established. Can only be written if the client auth UID is in the `userIds` list.
-    // Delete: Users can delete a match they are a participant in.
     match /matches/{matchId} {
-      allow read: if isAuthenticated() && (request.auth.uid in resource.data.userIds);
+      allow read: if isAuthenticated();
       allow create, update: if isAuthenticated() && (request.auth.uid in request.resource.data.userIds);
       allow delete: if isAuthenticated() && (resource == null || request.auth.uid in resource.data.userIds);
     }
 
+    // --- Proximity Rooms ---
+    match /proximity_rooms/{roomId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.creatorId == request.auth.uid;
+      allow update: if isAuthenticated() && resource.data.creatorId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.creatorId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated()
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 2000;
+        allow update: if isAuthenticated() && resource.data.senderId == request.auth.uid;
+        allow delete: if isAuthenticated() && resource.data.senderId == request.auth.uid;
+      }
+    }
+
     // --- Connection Requests ---
-    // Read: Any authenticated user can read connection requests.
-    // Write: Users can only create connection requests where they are the sender.
     match /connection_requests/{requestId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() && request.resource.data.senderId == request.auth.uid;
-      allow delete: if isAuthenticated() &&
+      allow update: if isAuthenticated() && 
+        (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+      allow delete: if isAuthenticated() && 
         (resource == null || resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
     }
 
@@ -122,9 +130,63 @@ service cloud.firestore {
     match /chats/{matchId} {
       allow read, write: if isMatchParticipant(matchId);
 
-      match /{allSubcollections=**} {
-        allow read, write: if isMatchParticipant(matchId);
+      match /messages/{messageId} {
+        allow read: if isMatchParticipant(matchId);
+        allow create: if isMatchParticipant(matchId)
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 2000;
+        allow update: if isMatchParticipant(matchId)
+          && (resource.data.senderId == request.auth.uid
+              || request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['reactions']));
+        allow delete: if isMatchParticipant(matchId)
+          && resource.data.senderId == request.auth.uid;
       }
+
+      match /typing/{userId} {
+        allow read: if isMatchParticipant(matchId);
+        allow write: if isMatchParticipant(matchId) && userId == request.auth.uid;
+      }
+    }
+  }
+}
+```
+
+### B. Firebase Storage Security Rules
+Deploy using `firebase deploy --only storage` (configured in `storage.rules`):
+
+```javascript
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // User Profile Pictures
+    match /users/{userId}/profile_pics/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size < 10 * 1024 * 1024  // Max 10 MB
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Chat Media
+    match /chat_media/{matchId}/{fileName} {
+      allow read: if request.auth != null
+        && matchId.matches('.*' + request.auth.uid + '.*');
+      allow write: if request.auth != null
+        && matchId.matches('.*' + request.auth.uid + '.*')
+        && request.resource.size < 15 * 1024 * 1024  // Max 15 MB
+        && (request.resource.contentType.matches('image/.*')
+            || request.resource.contentType.matches('audio/.*'));
+      allow delete: if request.auth != null
+        && matchId.matches('.*' + request.auth.uid + '.*');
+    }
+
+    // Default Deny
+    match /{allPaths=**} {
+      allow read, write: if false;
     }
   }
 }

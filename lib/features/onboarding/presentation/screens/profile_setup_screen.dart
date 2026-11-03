@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../discovery/data/repositories/user_repository.dart';
 import '../controllers/onboarding_providers.dart';
 import '../../../../core/widgets/image_helper.dart';
 
@@ -76,9 +77,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 70,
-        maxWidth: 600,
-        maxHeight: 600,
+        imageQuality: 65,
+        maxWidth: 480,
+        maxHeight: 480,
       );
       if (image != null) {
         ref
@@ -89,7 +90,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Could not access gallery: $e')));
+        ).showSnackBar(const SnackBar(content: Text('Unable to open your photo gallery. Please check app permissions in Settings.')));
       }
     }
   }
@@ -98,7 +99,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     final currentPosts = ref.read(onboardingControllerProvider).posts;
     if (currentPosts.length >= 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Maximum 6 posts allowed.')),
+        const SnackBar(content: Text('You can add up to 6 photos.')),
       );
       return;
     }
@@ -106,9 +107,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 70,
-        maxWidth: 600,
-        maxHeight: 600,
+        imageQuality: 65,
+        maxWidth: 480,
+        maxHeight: 480,
       );
       if (image != null) {
         ref.read(onboardingControllerProvider.notifier).addPost(image.path);
@@ -117,7 +118,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Could not access gallery: $e')));
+        ).showSnackBar(const SnackBar(content: Text('Unable to open your photo gallery. Please check app permissions in Settings.')));
       }
     }
   }
@@ -130,11 +131,23 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       }
     } catch (e) {
       if (mounted) {
-        String errorMsg = e.toString();
-        if (errorMsg.contains(']')) {
-          errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
-        } else if (errorMsg.startsWith('Exception:')) {
-          errorMsg = errorMsg.replaceFirst('Exception:', '').trim();
+        String errorMsg;
+        if (e is UserProfileValidationException) {
+          errorMsg = e.message;
+        } else {
+          errorMsg = e.toString();
+          if (errorMsg.contains(']')) {
+            errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
+          } else if (errorMsg.startsWith('Exception:')) {
+            errorMsg = errorMsg.replaceFirst('Exception:', '').trim();
+          }
+          if (errorMsg.isEmpty ||
+              errorMsg.contains('PlatformException') ||
+              errorMsg.contains('FirebaseException') ||
+              errorMsg.contains('SocketException')) {
+            errorMsg =
+                'Could not save your profile right now. Please check your connection and try again.';
+          }
         }
         ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -153,15 +166,23 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppTheme.darkGray,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         title: Row(
           children: [
             const Icon(Icons.check_circle_rounded, color: Color(0xFF6BCB77)),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Text(
               'Profile Created!',
               style: GoogleFonts.inter(
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
+                fontSize: 18,
               ),
             ),
           ],
@@ -172,6 +193,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         ),
         actions: [
           FilledButton(
+            style: AppButtons.primary(borderRadius: 14),
             onPressed: () {
               Navigator.pop(dialogContext);
               ref.read(onboardingStepProvider.notifier).setStep(2);

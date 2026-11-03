@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -32,7 +34,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
   ReplyToModel? _replyTo;
+  bool _isSending = false;
   bool _lastTypingState = false; // Track previous typing state to avoid redundant writes
+  Timer? _typingTimer; // Auto-clear typing indicator after inactivity
 
   @override
   void initState() {
@@ -47,7 +51,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   void _onTextChanged() {
     final isTyping = _messageController.text.trim().isNotEmpty;
+
+    // Reset the auto-off timer on every keystroke
+    _typingTimer?.cancel();
+    if (isTyping) {
+      // Auto-clear typing after 5 seconds of inactivity
+      _typingTimer = Timer(const Duration(seconds: 5), () {
+        _setTyping(false);
+      });
+    }
+
     // Only write to Firestore when the typing state actually changes
+    if (isTyping == _lastTypingState) return;
+    _setTyping(isTyping);
+  }
+
+  void _setTyping(bool isTyping) {
     if (isTyping == _lastTypingState) return;
     _lastTypingState = isTyping;
     final currentUserId =
@@ -63,6 +82,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   void dispose() {
+    _typingTimer?.cancel();
     final currentUserId =
         ref.read(authRepositoryProvider).currentUser?.uid ?? '';
     if (currentUserId.isNotEmpty) {
@@ -84,29 +104,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ref.read(authRepositoryProvider).currentUser?.uid ?? '';
     if (currentUserId.isEmpty) return;
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AppDialogs.showConfirmDialog(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: Text(
-          'Block ${widget.targetUser.name}?',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white),
-        ),
-        content: Text(
+      title: 'Block ${widget.targetUser.name}?',
+      content:
           'They will not be able to message you or see you nearby. You can unblock them anytime in Settings.',
-          style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () => Navigator.pop(dialogCtx, true),
-            child: const Text('Block'),
-          ),
-        ],
-      ),
+      cancelText: 'Cancel',
+      confirmText: 'Block',
+      isDestructive: true,
     );
 
     if (confirmed == true && mounted) {
@@ -137,9 +142,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: AppTheme.darkGray,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           title: Text(
             'Report ${widget.targetUser.name}',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white),
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+              fontSize: 18,
+            ),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -153,6 +169,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ...reasons.map((r) => RadioListTile<String>(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
+                    activeColor: Colors.white,
                     title: Text(r, style: GoogleFonts.inter(color: Colors.white, fontSize: 13)),
                     value: r,
                     // ignore: deprecated_member_use
@@ -167,9 +184,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogCtx, false),
-              child: const Text('Cancel'),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.inter(
+                  color: AppTheme.textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
             FilledButton(
+              style: AppButtons.primary(borderRadius: 14),
               onPressed: selectedReason == null
                   ? null
                   : () => Navigator.pop(dialogCtx, true),
@@ -180,12 +204,37 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
     );
 
-    if (reported == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Report submitted. Thank you for keeping AroundU safe.'),
-        ),
-      );
+    if (reported == true && selectedReason != null && mounted) {
+      final currentUserId =
+          ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+      if (currentUserId.isNotEmpty) {
+        try {
+          await FirebaseFirestore.instance.collection('reports').add({
+            'reporterId': currentUserId,
+            'reportedUserId': widget.targetUser.uid,
+            'reportedUserName': widget.targetUser.name,
+            'reason': selectedReason,
+            'context': 'chat',
+            'matchId': widget.matchId,
+            'timestamp': FieldValue.serverTimestamp(),
+          });
+          // Auto-block for immediate safety
+          await ref.read(blockServiceProvider).blockUser(
+                blockerId: currentUserId,
+                blockedId: widget.targetUser.uid,
+              );
+        } catch (_) {}
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Report submitted. The user has been blocked for your safety.',
+            ),
+          ),
+        );
+        Navigator.pop(context); // Leave chat after blocking
+      }
     }
   }
 
@@ -207,9 +256,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     String? mediaUrl,
     int? durationSeconds,
   }) async {
+    if (_isSending) return;
     final text = _messageController.text.trim();
     if (text.isEmpty && type == MessageType.text && mediaUrl == null) return;
 
+    _isSending = true;
     _messageController.clear();
     final replyPayload = _replyTo;
     setState(() {
@@ -235,7 +286,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Could not send message: $e')));
+        ).showSnackBar(const SnackBar(content: Text('Your message couldn\'t be sent. Please check your connection and try again.')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSending = false);
+      } else {
+        _isSending = false;
       }
     }
   }
@@ -407,7 +464,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   );
                 },
                 error: (err, stack) =>
-                    Center(child: Text('Error loading messages: $err')),
+                    Center(child: Text('We couldn\'t load messages right now. Please try again.')),
                 loading: () => const Center(child: CircularProgressIndicator()),
               ),
             ),

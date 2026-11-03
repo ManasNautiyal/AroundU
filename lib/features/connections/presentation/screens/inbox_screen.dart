@@ -16,7 +16,6 @@ import '../../../discovery/presentation/controllers/user_providers.dart';
 import '../../../chat/data/models/proximity_room_model.dart';
 import 'package:intl/intl.dart';
 import '../../../chat/data/repositories/chat_repository.dart';
-import '../../../chat/data/models/message_model.dart';
 import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
 import '../../../chat/presentation/widgets/create_room_sheet.dart';
 
@@ -188,7 +187,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             theme,
                           ),
                           error: (err, _) => Center(
-                            child: Text('Error loading messages: $err'),
+                            child: Text('We couldn\'t load your messages. Pull down to try again.'),
                           ),
                           loading: () =>
                               const Center(child: CircularProgressIndicator()),
@@ -198,7 +197,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           data: (roomsList) =>
                               _buildProximityRoomsList(roomsList, theme),
                           error: (err, _) => Center(
-                            child: Text('Error loading chatrooms: $err'),
+                            child: Text('We couldn\'t load chat rooms. Pull down to try again.'),
                           ),
                           loading: () =>
                               const Center(child: CircularProgressIndicator()),
@@ -298,7 +297,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             theme,
                           ),
                           error: (err, _) =>
-                              Center(child: Text('Error loading likes: $err')),
+                              Center(child: Text('We couldn\'t load your likes. Pull down to try again.')),
                           loading: () =>
                               const Center(child: CircularProgressIndicator()),
                         )
@@ -306,7 +305,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           data: (likes) =>
                               _buildSentLikesList(likes, currentUserId, theme),
                           error: (err, _) => Center(
-                            child: Text('Error loading sent likes: $err'),
+                            child: Text('We couldn\'t load your sent likes. Pull down to try again.'),
                           ),
                           loading: () =>
                               const Center(child: CircularProgressIndicator()),
@@ -362,7 +361,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 data: (connections) =>
                     _buildMessagesList(connections, currentUserId, theme),
                 error: (err, _) =>
-                    Center(child: Text('Error loading messages: $err')),
+                    Center(child: Text('We couldn\'t load your messages. Pull down to try again.')),
                 loading: () => const Center(child: CircularProgressIndicator()),
               ),
 
@@ -609,24 +608,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   ),
                   tooltip: 'Delete Room',
                   onPressed: () async {
-                    final confirm = await showDialog<bool>(
+                    final confirm = await AppDialogs.showConfirmDialog(
                       context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('Delete Proximity Room?'),
-                        content: Text(
-                          'Are you sure you want to delete "${room.name}"?',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('Cancel'),
-                          ),
-                          ElevatedButton(
-                            onPressed: () => Navigator.pop(ctx, true),
-                            child: const Text('Delete'),
-                          ),
-                        ],
-                      ),
+                      title: 'Delete Chat Zone?',
+                      content: 'Are you sure you want to delete "${room.name}"?',
+                      cancelText: 'Cancel',
+                      confirmText: 'Delete',
+                      isDestructive: true,
                     );
                     if (confirm == true) {
                       await ref
@@ -809,15 +797,60 @@ class MatchTile extends ConsumerWidget {
         ? connection.user2Id
         : connection.user1Id;
     final userAsync = ref.watch(userProfileProvider(targetUserId));
-    final messagesAsync = ref.watch(
-      messagesStreamProvider(matchId: connection.id),
-    );
 
-    final messages = messagesAsync.valueOrNull ?? [];
-    final lastMessage = messages.isNotEmpty ? messages.first : null;
-    final unreadCount = messages
-        .where((m) => m.senderId != currentUserId && !m.isRead)
-        .length;
+    // Prefer the denormalized lastMessage preview from the match document.
+    // Only fall back to the full subcollection stream for legacy matches
+    // that haven't sent a message since the denormalization was added.
+    final preview = connection.lastMessage;
+    final bool hasPreview = preview != null;
+
+    // Only open the expensive subcollection stream when no denormalized preview exists
+    final messagesAsync = hasPreview
+        ? null
+        : ref.watch(messagesStreamProvider(matchId: connection.id));
+
+    final messages = messagesAsync?.valueOrNull ?? [];
+    final fallbackLastMsg = messages.isNotEmpty ? messages.first : null;
+
+    // Compute display values from whichever source is available
+    final String? lastMsgText;
+    final String? lastMsgSenderId;
+    final DateTime? lastMsgTimestamp;
+    final bool lastMsgIsRead;
+    final String lastMsgType;
+    final bool hasUnread;
+
+    if (hasPreview) {
+      lastMsgText = preview.text;
+      lastMsgSenderId = preview.senderId;
+      lastMsgTimestamp = preview.timestamp;
+      lastMsgIsRead = preview.isRead;
+      lastMsgType = preview.type;
+      hasUnread = !preview.isRead && preview.senderId != currentUserId;
+    } else if (fallbackLastMsg != null) {
+      lastMsgText = fallbackLastMsg.isDeleted
+          ? 'This message was deleted'
+          : fallbackLastMsg.text;
+      lastMsgSenderId = fallbackLastMsg.senderId;
+      lastMsgTimestamp = fallbackLastMsg.timestamp;
+      lastMsgIsRead = fallbackLastMsg.isRead;
+      lastMsgType = fallbackLastMsg.type.name;
+      hasUnread = messages
+          .where((m) => m.senderId != currentUserId && !m.isRead)
+          .isNotEmpty;
+    } else {
+      lastMsgText = null;
+      lastMsgSenderId = null;
+      lastMsgTimestamp = null;
+      lastMsgIsRead = true;
+      lastMsgType = 'text';
+      hasUnread = false;
+    }
+
+    final isOutgoing = lastMsgSenderId != null && lastMsgSenderId == currentUserId;
+    final formattedTime = lastMsgTimestamp != null
+        ? DateFormat('h:mm a').format(lastMsgTimestamp)
+        : '';
 
     return userAsync.when(
       data: (user) {
@@ -834,11 +867,6 @@ class MatchTile extends ConsumerWidget {
             );
         final displayName = isDeleted ? 'Deleted User' : effectiveUser.name;
         final avatarUrl = isDeleted ? '' : effectiveUser.profilePicture;
-        final isOutgoing =
-            lastMessage != null && lastMessage.senderId == currentUserId;
-        final formattedTime = lastMessage != null
-            ? DateFormat('h:mm a').format(lastMessage.timestamp)
-            : '';
 
         return Material(
           color: Colors.transparent,
@@ -873,7 +901,7 @@ class MatchTile extends ConsumerWidget {
                               child: Text(
                                 displayName,
                                 style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: unreadCount > 0
+                                  fontWeight: hasUnread
                                       ? FontWeight.bold
                                       : FontWeight.w600,
                                   color: isDeleted ? AppTheme.textSecondary : null,
@@ -886,10 +914,10 @@ class MatchTile extends ConsumerWidget {
                               Text(
                                 formattedTime,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: unreadCount > 0
+                                  color: hasUnread
                                       ? theme.colorScheme.primary
                                       : theme.colorScheme.onSurfaceVariant,
-                                  fontWeight: unreadCount > 0
+                                  fontWeight: hasUnread
                                       ? FontWeight.bold
                                       : FontWeight.normal,
                                   fontSize: 11,
@@ -904,7 +932,7 @@ class MatchTile extends ConsumerWidget {
                               Icon(
                                 Icons.done_all_rounded,
                                 size: 16,
-                                color: lastMessage.isRead
+                                color: lastMsgIsRead
                                     ? Colors.blue
                                     : theme.colorScheme.onSurfaceVariant
                                           .withValues(alpha: 0.6),
@@ -913,23 +941,19 @@ class MatchTile extends ConsumerWidget {
                             ],
                             Expanded(
                               child: Text(
-                                lastMessage != null
-                                    ? (lastMessage.isDeleted
-                                          ? 'This message was deleted'
-                                          : (lastMessage.type ==
-                                                    MessageType.image
-                                                ? '📷 Photo'
-                                                : (lastMessage.type ==
-                                                          MessageType.voiceNote
-                                                      ? '🎤 Voice Note'
-                                                      : lastMessage.text)))
+                                lastMsgText != null
+                                    ? (lastMsgType == 'image'
+                                            ? '📷 Photo'
+                                            : (lastMsgType == 'voiceNote'
+                                                ? '🎤 Voice Note'
+                                                : lastMsgText))
                                     : 'Start chatting...',
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: unreadCount > 0
+                                  color: hasUnread
                                       ? theme.colorScheme.onSurface
                                       : theme.colorScheme.onSurfaceVariant
                                             .withValues(alpha: 0.7),
-                                  fontWeight: unreadCount > 0
+                                  fontWeight: hasUnread
                                       ? FontWeight.w600
                                       : FontWeight.normal,
                                   fontSize: 13.5,
@@ -938,24 +962,14 @@ class MatchTile extends ConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (unreadCount > 0) ...[
+                            if (hasUnread) ...[
                               const SizedBox(width: 8),
                               Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
+                                width: 10,
+                                height: 10,
                                 decoration: const BoxDecoration(
                                   color: Colors.green,
                                   shape: BoxShape.circle,
-                                ),
-                                child: Text(
-                                  '$unreadCount',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                  ),
                                 ),
                               ),
                             ],
@@ -1119,8 +1133,9 @@ class MessageRequestTile extends ConsumerWidget {
                     if (isOutgoing) ...[
                       // Cancel Sent Request Button
                       SizedBox(
-                        height: 52,
+                        height: 44,
                         child: OutlinedButton.icon(
+                          style: AppButtons.secondary(borderRadius: 14, fontSize: 13),
                           onPressed: () async {
                             final repo = ref.read(
                               interactionRepositoryProvider,
@@ -1147,7 +1162,7 @@ class MessageRequestTile extends ConsumerWidget {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      'Error cancelling request: $e',
+                                      'Couldn\'t cancel this request. Please try again.',
                                     ),
                                     backgroundColor: Colors.redAccent,
                                     duration: const Duration(seconds: 4),
@@ -1157,11 +1172,11 @@ class MessageRequestTile extends ConsumerWidget {
                             }
                           },
                           icon: const Icon(Icons.close, size: 16),
-                          label: const Text(
+                          label: Text(
                             'Cancel Request',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -1169,8 +1184,9 @@ class MessageRequestTile extends ConsumerWidget {
                     ] else ...[
                       // Decline Button
                       SizedBox(
-                        height: 52,
+                        height: 44,
                         child: OutlinedButton.icon(
+                          style: AppButtons.secondary(borderRadius: 14, fontSize: 13),
                           onPressed: () async {
                             final repo = ref.read(
                               interactionRepositoryProvider,
@@ -1197,7 +1213,7 @@ class MessageRequestTile extends ConsumerWidget {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      'Error declining request: $e',
+                                      'Couldn\'t decline this request. Please try again.',
                                     ),
                                     backgroundColor: Colors.redAccent,
                                     duration: const Duration(seconds: 4),
@@ -1207,11 +1223,11 @@ class MessageRequestTile extends ConsumerWidget {
                             }
                           },
                           icon: const Icon(Icons.close, size: 16),
-                          label: const Text(
+                          label: Text(
                             'Decline',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -1219,8 +1235,9 @@ class MessageRequestTile extends ConsumerWidget {
                       const SizedBox(width: 12),
                       // Accept Button
                       SizedBox(
-                        height: 52,
-                        child: ElevatedButton.icon(
+                        height: 44,
+                        child: FilledButton.icon(
+                          style: AppButtons.primary(borderRadius: 14, fontSize: 13),
                           onPressed: () async {
                             final repo = ref.read(
                               interactionRepositoryProvider,
@@ -1252,7 +1269,7 @@ class MessageRequestTile extends ConsumerWidget {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      'Error accepting request: $e',
+                                      'Couldn\'t accept this request. Please try again.',
                                     ),
                                     backgroundColor: Colors.redAccent,
                                     duration: const Duration(seconds: 4),
@@ -1262,11 +1279,11 @@ class MessageRequestTile extends ConsumerWidget {
                             }
                           },
                           icon: const Icon(Icons.check, size: 16),
-                          label: const Text(
+                          label: Text(
                             'Accept',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -1417,7 +1434,8 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                   if (!hasLikedBack)
                     SizedBox(
                       height: 44,
-                      child: ElevatedButton.icon(
+                      child: FilledButton.icon(
+                        style: AppButtons.primary(borderRadius: 14, fontSize: 13),
                         onPressed: _isLiking
                             ? null
                             : () async {
@@ -1443,7 +1461,7 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
-                                        content: Text('Could not like back: $e'),
+                                        content: Text('Couldn\'t like ${sender.name}. Please try again.'),
                                         backgroundColor: Colors.redAccent,
                                       ),
                                     );
@@ -1460,15 +1478,15 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                                 height: 14,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: Colors.black,
                                 ),
                               )
                             : const Icon(Icons.favorite_rounded, size: 14),
                         label: Text(
                           _isLiking ? 'Liking...' : 'Like Back',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -1476,14 +1494,21 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                   else
                     SizedBox(
                       height: 44,
-                      child: ElevatedButton.icon(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.subtleGray,
+                          foregroundColor: AppTheme.textSecondary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
                         onPressed: null,
                         icon: const Icon(Icons.check_circle_rounded, size: 14),
-                        label: const Text(
+                        label: Text(
                           'Connected',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -1590,6 +1615,7 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
                   SizedBox(
                     height: 44,
                     child: OutlinedButton.icon(
+                      style: AppButtons.secondary(borderRadius: 14, fontSize: 13),
                       onPressed: _isUnliking
                           ? null
                           : () async {
@@ -1609,7 +1635,7 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text('Could not unlike: $e'),
+                                      content: Text('Couldn\'t unlike ${receiver.name}. Please try again.'),
                                       backgroundColor: Colors.redAccent,
                                     ),
                                   );
@@ -1629,7 +1655,10 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
                           : const Icon(Icons.close_rounded, size: 14),
                       label: Text(
                         _isUnliking ? 'Unliking...' : 'Unlike',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -25,7 +26,23 @@ class DiscoveryRepository {
     }
   }
 
-  /// Updates the user's location in Firestore as a GeoPoint with GeoHash.
+  /// Fuzzes raw GPS coordinates to snap to a ~150-meter grid.
+  /// This prevents exact real-time tracking, trilateration, or home/office pinpointing
+  /// by malicious actors querying raw Firestore documents (SEC-01).
+  static GeoPoint fuzzCoordinates(double latitude, double longitude) {
+    const double stepDegrees = 0.00135; // ~150 meters
+    final fuzzedLat = (latitude / stepDegrees).round() * stepDegrees;
+    final latRad = latitude * (math.pi / 180.0);
+    final cosLat = math.cos(latRad).abs();
+    final lngStep = cosLat > 0.05 ? (stepDegrees / cosLat) : stepDegrees;
+    final fuzzedLng = (longitude / lngStep).round() * lngStep;
+    return GeoPoint(
+      double.parse(fuzzedLat.toStringAsFixed(6)),
+      double.parse(fuzzedLng.toStringAsFixed(6)),
+    );
+  }
+
+  /// Updates the user's location in Firestore as a privacy-fuzzed GeoPoint with GeoHash.
   Future<void> updateUserLocation({
     required String uid,
     required double latitude,
@@ -33,14 +50,15 @@ class DiscoveryRepository {
   }) async {
     if (!_isFirebaseInitialized) return;
     try {
-      final geoFirePoint = GeoFirePoint(GeoPoint(latitude, longitude));
+      final fuzzedPoint = fuzzCoordinates(latitude, longitude);
+      final geoFirePoint = GeoFirePoint(fuzzedPoint);
       await _firestore.collection('users').doc(uid).set({
         'location': geoFirePoint.data,
       }, SetOptions(merge: true));
 
       // Location updated successfully
     } catch (e) {
-      debugPrint('DEBUG: Failed to update user location: $e');
+      debugPrint('Could not update user location: $e');
     }
   }
 
@@ -52,7 +70,7 @@ class DiscoveryRepository {
         'lastActive': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e) {
-      debugPrint('DEBUG: Failed to update lastActive: $e');
+      debugPrint('Could not update active status: $e');
     }
   }
 
@@ -135,8 +153,7 @@ class DiscoveryRepository {
             return nearbyList;
           });
     } catch (e) {
-      // ignore: avoid_print
-      print('DEBUG: Failed to query users: $e');
+      debugPrint('Could not search for nearby people: $e');
       return Stream.value([]);
     }
   }

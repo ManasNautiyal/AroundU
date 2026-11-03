@@ -123,33 +123,19 @@ class _BlockedUserTile extends ConsumerWidget {
             ),
           ),
           trailing: OutlinedButton(
-            style: OutlinedButton.styleFrom(
+            style: AppButtons.secondary(
+              borderRadius: 12,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              side: const BorderSide(color: AppTheme.borderGray),
+              fontSize: 12,
             ),
             onPressed: () async {
-              final confirmed = await showDialog<bool>(
+              final confirmed = await AppDialogs.showConfirmDialog(
                 context: context,
-                builder: (ctx) => AlertDialog(
-                  title: Text('Unblock $name?'),
-                  content: Text(
+                title: 'Unblock $name?',
+                content:
                     'They will be able to see you on the radar and send connection requests again.',
-                    style: GoogleFonts.inter(
-                      color: AppTheme.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Cancel'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Unblock'),
-                    ),
-                  ],
-                ),
+                cancelText: 'Cancel',
+                confirmText: 'Unblock',
               );
 
               if (confirmed == true && context.mounted) {

@@ -1,11 +1,11 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geoflutterfire_plus/geoflutterfire_plus.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/services/location_service.dart';
+import '../../../../core/services/storage_service.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../discovery/data/repositories/discovery_repository.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
-import '../../../../core/widgets/image_helper.dart';
 
 part 'onboarding_providers.g.dart';
 
@@ -141,27 +141,18 @@ class OnboardingController extends _$OnboardingController {
       final uid = authRepo.currentUser?.uid;
 
       if (uid == null) {
-        throw UserProfileValidationException('No authenticated user found');
+        throw UserProfileValidationException('Please sign in to finish setting up your profile.');
       }
 
-      // Helper function to process an image slot
+      final storageSvc = ref.read(storageServiceProvider);
+
+      // Process image upload via StorageService (Cloudflare R2 -> Firebase Storage -> Base64 fallback)
       Future<String> uploadOrEncode(String path, String slot) async {
-        if (path.startsWith('http://') ||
-            path.startsWith('https://') ||
-            path.startsWith('base64:')) {
-          return path;
-        }
-        try {
-          return await userRepo
-              .uploadProfilePicture(
-                uid: uid,
-                localPath: path,
-                slot: '${slot}_${DateTime.now().millisecondsSinceEpoch}',
-              )
-              .timeout(const Duration(seconds: 7));
-        } catch (_) {
-          return await compressAndEncodeImage(path);
-        }
+        return await storageSvc.uploadImage(
+          filePath: path,
+          folder: 'profiles',
+          fileName: '${uid}_$slot.jpg',
+        );
       }
 
       // Profile Picture
@@ -204,7 +195,11 @@ class OnboardingController extends _$OnboardingController {
           final pos = await locService.getCurrentPosition().timeout(
             const Duration(seconds: 4),
           );
-          final geoFirePoint = GeoFirePoint(GeoPoint(pos.latitude, pos.longitude));
+          final fuzzedPoint = DiscoveryRepository.fuzzCoordinates(
+            pos.latitude,
+            pos.longitude,
+          );
+          final geoFirePoint = GeoFirePoint(fuzzedPoint);
           locationData = geoFirePoint.data;
         }
       } catch (_) {}

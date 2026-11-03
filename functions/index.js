@@ -113,3 +113,131 @@ exports.onUserDeleted = functions.auth.user().onDelete(async (user) => {
     console.error(`[onUserDeleted] Error cleaning up data for user ${uid}:`, error);
   }
 });
+
+/**
+ * Triggered automatically when a new like is created.
+ * Safely increments the receiver's likesCount in the trusted backend environment.
+ */
+exports.onLikeCreated = functions.firestore
+  .document("likes/{likeId}")
+  .onCreate(async (snap) => {
+    const data = snap.data();
+    if (!data || !data.receiverId) return null;
+    const userRef = db.collection("users").doc(data.receiverId);
+    try {
+      await userRef.update({
+        likesCount: admin.firestore.FieldValue.increment(1),
+      });
+      console.log(`[onLikeCreated] Incremented likesCount for ${data.receiverId}`);
+    } catch (err) {
+      console.error(`[onLikeCreated] Error incrementing likesCount for ${data.receiverId}:`, err);
+    }
+    return null;
+  });
+
+/**
+ * Triggered automatically when a like is removed.
+ * Safely decrements the receiver's likesCount without letting it fall below zero.
+ */
+exports.onLikeDeleted = functions.firestore
+  .document("likes/{likeId}")
+  .onDelete(async (snap) => {
+    const data = snap.data();
+    if (!data || !data.receiverId) return null;
+    const userRef = db.collection("users").doc(data.receiverId);
+    try {
+      await db.runTransaction(async (transaction) => {
+        const userDoc = await transaction.get(userRef);
+        if (userDoc.exists) {
+          const currentCount = userDoc.data().likesCount || 0;
+          const newCount = Math.max(0, currentCount - 1);
+          transaction.update(userRef, { likesCount: newCount });
+        }
+      });
+      console.log(`[onLikeDeleted] Decremented likesCount for ${data.receiverId}`);
+    } catch (err) {
+      console.error(`[onLikeDeleted] Error decrementing likesCount for ${data.receiverId}:`, err);
+    }
+    return null;
+  });
+
+/**
+ * Callable Cloud Function: getR2UploadUrl
+ * Generates an S3-compatible presigned PUT URL for Cloudflare R2 object storage.
+ * Eliminates all Google Cloud Storage egress fees ($0 egress on R2).
+ *
+ * Configured via environment variables:
+ * - R2_ACCOUNT_ID
+ * - R2_ACCESS_KEY_ID
+ * - R2_SECRET_ACCESS_KEY
+ * - R2_BUCKET_NAME (default: 'aroundu-media')
+ * - R2_PUBLIC_DOMAIN (e.g. 'media.aroundu.app' or 'pub-<hash>.r2.dev')
+ */
+exports.getR2UploadUrl = functions.https.onCall(async (data, context) => {
+  if (!context.auth) {
+    throw new functions.https.HttpsError(
+      "unauthenticated",
+      "Authentication is required to request upload credentials."
+    );
+  }
+
+  const accountId = process.env.R2_ACCOUNT_ID;
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID;
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
+  const bucketName = process.env.R2_BUCKET_NAME || "aroundu-media";
+  const publicDomain = process.env.R2_PUBLIC_DOMAIN;
+
+  // If R2 credentials are not set, inform client to use Firebase Storage fallback
+  if (!accountId || !accessKeyId || !secretAccessKey) {
+    return {
+      storageProvider: "firebase_storage",
+      message: "R2 credentials not configured. Use Firebase Storage fallback.",
+    };
+  }
+
+  const uid = context.auth.uid;
+  const folder = (data.folder || "profiles").replace(/[^a-zA-Z0-9_-]/g, "");
+  const rawFileName = (data.fileName || `${Date.now()}.jpg`).replace(/[^a-zA-Z0-9_.-]/g, "");
+  const key = `${folder}/${uid}/${rawFileName}`;
+  const contentType = data.contentType || "image/jpeg";
+
+  try {
+    const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
+    const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
+
+    const s3 = new S3Client({
+      region: "auto",
+      endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId: accessKeyId,
+        secretAccessKey: secretAccessKey,
+      },
+    });
+
+    const command = new PutObjectCommand({
+      Bucket: bucketName,
+      Key: key,
+      ContentType: contentType,
+    });
+
+    // 10-minute expiry for upload window
+    const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 600 });
+    const publicUrl = publicDomain
+      ? `https://${publicDomain}/${key}`
+      : `https://${bucketName}.${accountId}.r2.cloudflarestorage.com/${key}`;
+
+    return {
+      storageProvider: "cloudflare_r2",
+      uploadUrl,
+      publicUrl,
+      key,
+    };
+  } catch (error) {
+    console.error("[getR2UploadUrl] Error generating presigned URL:", error);
+    return {
+      storageProvider: "firebase_storage",
+      error: error.message,
+    };
+  }
+});
+

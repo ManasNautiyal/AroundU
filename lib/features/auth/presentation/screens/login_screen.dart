@@ -215,8 +215,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                 );
                               } catch (e) {
                                 if (statefulContext.mounted) {
+                                  final msg = e is AuthException
+                                      ? e.message
+                                      : 'Could not send reset link. Please check your email and try again.';
                                   _showSnack(
-                                    'Failed: ${e.toString()}',
+                                    msg,
                                     isError: true,
                                   );
                                 }
@@ -318,7 +321,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       _showSnack('Welcome back!');
     } catch (e) {
       _shakeForm();
-      String errorMsg = e is AuthException ? e.message : e.toString();
+      String errorMsg = e is AuthException
+          ? e.message
+          : 'Unable to sign in. Please check your connection and try again.';
       if (errorMsg.contains(']')) {
         errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
       }
@@ -343,7 +348,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       _showSnack('Google Login successful!');
     } catch (e) {
       _shakeForm();
-      String errorMsg = e is AuthException ? e.message : e.toString();
+      String errorMsg = e is AuthException
+          ? e.message
+          : 'Google sign-in could not be completed. Please try again.';
       if (errorMsg.contains(']')) {
         errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
       }
@@ -355,9 +362,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     }
   }
 
-  Future<void> _handleSocialLogin(String provider) async {
-    _showSnack('$provider Sign-In is not configured yet.');
+  Future<void> _handleAppleSignIn() async {
+    setState(() => _isLoading = true);
+    try {
+      final authRepo = ref.read(authRepositoryProvider);
+      await authRepo.signInWithApple();
+      _showSnack('Apple Login successful!');
+    } catch (e) {
+      _shakeForm();
+      String errorMsg = e is AuthException
+          ? e.message
+          : 'Apple sign-in could not be completed. Please try again.';
+      if (errorMsg.contains(']')) {
+        errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
+      }
+      _showSnack(errorMsg, isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -487,7 +513,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 FilledButton.icon(
                   onPressed: _isLoading
                       ? null
-                      : () => _handleSocialLogin('Apple'),
+                      : _handleAppleSignIn,
                   icon: const Icon(Icons.apple, size: 22, color: Colors.black),
                   label: Text(
                     'Continue with Apple',

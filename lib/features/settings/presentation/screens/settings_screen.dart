@@ -189,35 +189,12 @@ class SettingsScreen extends ConsumerWidget {
                       // the bottom sheet to avoid using a deactivated context.
                       final parentContext = context;
                       Navigator.pop(modalContext);
-                      final confirm = await showDialog<bool>(
+                      final confirm = await AppDialogs.showConfirmDialog(
                         context: parentContext,
-                        builder: (dialogContext) => AlertDialog(
-                          title: Text(
-                            'Log Out',
-                            style: GoogleFonts.inter(
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          content: Text(
-                            'Are you sure you want to log out of AroundU?',
-                            style: GoogleFonts.inter(
-                              color: AppTheme.textSecondary,
-                            ),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () =>
-                                  Navigator.pop(dialogContext, false),
-                              child: const Text('Cancel'),
-                            ),
-                            FilledButton(
-                              onPressed: () =>
-                                  Navigator.pop(dialogContext, true),
-                              child: const Text('Log Out'),
-                            ),
-                          ],
-                        ),
+                        title: 'Log Out',
+                        content: 'Are you sure you want to log out of AroundU?',
+                        cancelText: 'Cancel',
+                        confirmText: 'Log Out',
                       );
 
                       if (confirm == true) {
@@ -243,45 +220,20 @@ class SettingsScreen extends ConsumerWidget {
                   // Delete Account Button (Required by Apple & Google Play)
                   TextButton.icon(
                     style: TextButton.styleFrom(
-                      foregroundColor: Colors.redAccent,
+                      foregroundColor: const Color(0xFFFF6B6B),
                     ),
                     onPressed: () async {
                       // Capture parent context before popping bottom sheet
                       final parentContext = context;
                       Navigator.pop(modalContext);
-                      final confirm = await showDialog<bool>(
+                      final confirm = await AppDialogs.showConfirmDialog(
                         context: parentContext,
-                        builder: (dialogContext) => AlertDialog(
-                          backgroundColor: AppTheme.darkGray,
-                          title: Text(
-                            'Delete Account?',
-                            style: GoogleFonts.inter(
-                              fontWeight: FontWeight.w700,
-                              color: Colors.redAccent,
-                            ),
-                          ),
-                          content: Text(
+                        title: 'Delete Account?',
+                        content:
                             'This will permanently delete your profile, matches, chat history, and all associated data. This action cannot be undone.',
-                            style: GoogleFonts.inter(
-                              color: AppTheme.textSecondary,
-                            ),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () =>
-                                  Navigator.pop(dialogContext, false),
-                              child: const Text('Cancel'),
-                            ),
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.redAccent,
-                              ),
-                              onPressed: () =>
-                                  Navigator.pop(dialogContext, true),
-                              child: const Text('Delete Permanently'),
-                            ),
-                          ],
-                        ),
+                        cancelText: 'Cancel',
+                        confirmText: 'Delete Permanently',
+                        isDestructive: true,
                       );
 
                       if (confirm == true) {
@@ -291,8 +243,16 @@ class SettingsScreen extends ConsumerWidget {
                         showDialog(
                           context: parentContext,
                           barrierDismissible: false,
-                          builder: (context) => const Center(
-                            child: CircularProgressIndicator(color: Colors.white),
+                          builder: (context) => Center(
+                            child: Container(
+                              padding: const EdgeInsets.all(24),
+                              decoration: AppDecorations.card(borderRadius: 20),
+                              child: const CircularProgressIndicator(
+                                strokeWidth: 3,
+                                valueColor:
+                                    AlwaysStoppedAnimation(Colors.white),
+                              ),
+                            ),
                           ),
                         );
 
@@ -330,7 +290,7 @@ class SettingsScreen extends ConsumerWidget {
                             Navigator.of(parentContext, rootNavigator: true).pop();
                             ScaffoldMessenger.of(parentContext).showSnackBar(
                               SnackBar(
-                                content: Text(e.toString()),
+                                content: const Text('Something went wrong while deleting your account. Please try again later.'),
                                 backgroundColor: Colors.redAccent,
                               ),
                             );
@@ -438,7 +398,7 @@ class SettingsScreen extends ConsumerWidget {
           if (user == null) {
             return Center(
               child: Text(
-                'No profile found. Please register.',
+                'No profile found. Please sign in again.',
                 style: GoogleFonts.inter(color: AppTheme.textSecondary),
               ),
             );
@@ -650,7 +610,7 @@ class SettingsScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(
           child: Text(
-            'Error loading profile: $err',
+            'We couldn\'t load your profile. Pull down to try again.',
             style: GoogleFonts.inter(color: const Color(0xFFFF6B6B)),
           ),
         ),

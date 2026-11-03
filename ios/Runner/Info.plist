@@ -8,6 +8,10 @@
 	<string>AroundU requires background location access to keep you visible to nearby users and receive notifications when crossing paths.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>AroundU requires background location access to keep you visible to nearby users and receive notifications when crossing paths.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>AroundU requires access to your photo library to select profile and chat pictures.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>AroundU requires access to your camera to capture profile photos.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

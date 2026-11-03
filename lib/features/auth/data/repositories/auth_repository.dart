@@ -51,18 +51,6 @@ class AuthRepository {
           e.code == 'wrong-password' ||
           e.code == 'invalid-credential') {
         try {
-          // ignore: deprecated_member_use
-          final methods = await _auth.fetchSignInMethodsForEmail(cleanEmail);
-          if (methods.contains('google.com') && !methods.contains('password')) {
-            throw AuthException(
-              'This account was registered using Google. Please tap "Continue with Google" to sign in.',
-            );
-          }
-        } catch (checkErr) {
-          if (checkErr is AuthException) rethrow;
-        }
-
-        try {
           final query = await _firestore
               .collection('users')
               .where('email', isEqualTo: cleanEmail)
@@ -88,7 +76,9 @@ class AuthRepository {
     } on AuthException {
       rethrow;
     } catch (e) {
-      throw AuthException(e.toString());
+      throw AuthException(
+        'Unable to sign in right now. Please check your connection and try again.',
+      );
     }
   }
 
@@ -100,26 +90,7 @@ class AuthRepository {
     final cleanEmail = email.trim().toLowerCase();
     final sanitizedName = name?.trim();
     try {
-      // 1. Pre-check: Check if this email is already known to Firebase Auth under Google
-      try {
-        // ignore: deprecated_member_use
-        final methods = await _auth.fetchSignInMethodsForEmail(cleanEmail);
-        if (methods.isNotEmpty) {
-          if (methods.contains('google.com')) {
-            throw AuthException(
-              'An account already exists with this email address using Google. Please tap "Continue with Google" to sign in.',
-            );
-          } else {
-            throw AuthException(
-              'An account already exists with this email address. Please sign in instead.',
-            );
-          }
-        }
-      } catch (e) {
-        if (e is AuthException) rethrow;
-      }
-
-      // 2. Pre-check: Check Firestore for existing user profiles associated with this email
+      // 1. Pre-check: Check Firestore for existing user profiles associated with this email
       try {
         final existingQuery = await _firestore
             .collection('users')
@@ -203,13 +174,23 @@ class AuthRepository {
           }
         }
 
-        // Record the email and provider reservation immediately on the newly created user doc.
-        // Do NOT write the name here — the stub must stay incomplete (no 'name' key) so the
-        // OnboardingRouter's hasValidProfile check correctly sends new users to ProfileSetupScreen.
-        // The name is preserved on the Firebase Auth user via updateDisplayName above.
-        await _firestore.collection('users').doc(newUser.uid).set({
+        // SEC-02: Isolate sensitive PII in the protected private subcollection
+        await _firestore
+            .collection('users')
+            .doc(newUser.uid)
+            .collection('private')
+            .doc('account')
+            .set({
           'email': cleanEmail,
           'authProvider': 'password',
+          'createdAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+
+        // Create root profile stub without exposing email PII to public reads
+        await _firestore.collection('users').doc(newUser.uid).set({
+          'createdAt': FieldValue.serverTimestamp(),
+          'email': FieldValue.delete(),
+          'authProvider': FieldValue.delete(),
         }, SetOptions(merge: true));
       }
 
@@ -224,7 +205,9 @@ class AuthRepository {
     } on AuthException {
       rethrow;
     } catch (e) {
-      throw AuthException(e.toString());
+      throw AuthException(
+        'Unable to create your account right now. Please check your connection and try again.',
+      );
     }
   }
 
@@ -253,7 +236,9 @@ class AuthRepository {
       }
       throw AuthException(_getFriendlyErrorMessage(e));
     } catch (e) {
-      throw AuthException(e.toString());
+      throw AuthException(
+        'Something went wrong while deleting your account. Please try again later.',
+      );
     }
   }
 
@@ -263,7 +248,9 @@ class AuthRepository {
     } on FirebaseAuthException catch (e) {
       throw AuthException(_getFriendlyErrorMessage(e));
     } catch (e) {
-      throw AuthException(e.toString());
+      throw AuthException(
+        'Unable to send password reset email. Please try again later.',
+      );
     }
   }
 
@@ -358,17 +345,25 @@ class AuthRepository {
           }
         }
 
-        // Record/merge email and provider on the profile document.
-        // For brand-new users, do NOT write the Google display name here so
-        // the profile stub stays incomplete and the router shows the
-        // ProfileSetupScreen. Returning users already have a 'name' field
-        // in Firestore so merge: true keeps it intact.
+        // SEC-02: Record email and provider in the private subcollection
+        await _firestore
+            .collection('users')
+            .doc(authUser.uid)
+            .collection('private')
+            .doc('account')
+            .set({
+          'email': cleanEmail,
+          'authProvider': 'google.com',
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+
+        // For root document: purge email/authProvider and save name if returning user
         final isNewUser =
             userCredential.additionalUserInfo?.isNewUser ?? false;
         final sanitizedGoogleName = authUser.displayName?.trim();
         await _firestore.collection('users').doc(authUser.uid).set({
-          'email': cleanEmail,
-          'authProvider': 'google.com',
+          'email': FieldValue.delete(),
+          'authProvider': FieldValue.delete(),
           if (!isNewUser &&
               sanitizedGoogleName != null &&
               sanitizedGoogleName.isNotEmpty)
@@ -397,7 +392,65 @@ class AuthRepository {
       try {
         await googleSignIn.signOut();
       } catch (_) {}
-      throw AuthException(e.toString());
+      throw AuthException(
+        'Google sign-in could not be completed. Please try again.',
+      );
+    }
+  }
+
+  /// Sign in using Apple Account (SEC-09 App Store compliance).
+  Future<UserCredential> signInWithApple() async {
+    final appleProvider = OAuthProvider('apple.com');
+    appleProvider.addScope('email');
+    appleProvider.addScope('name');
+
+    try {
+      final userCredential = await _auth.signInWithProvider(appleProvider);
+      final authUser = userCredential.user;
+      if (authUser != null) {
+        final cleanEmail = authUser.email?.trim().toLowerCase();
+        if (cleanEmail != null && cleanEmail.isNotEmpty) {
+          // Store email and authProvider in private subcollection
+          await _firestore
+              .collection('users')
+              .doc(authUser.uid)
+              .collection('private')
+              .doc('account')
+              .set({
+            'email': cleanEmail,
+            'authProvider': 'apple.com',
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
+
+        final isNewUser =
+            userCredential.additionalUserInfo?.isNewUser ?? false;
+        final sanitizedAppleName = authUser.displayName?.trim();
+        await _firestore.collection('users').doc(authUser.uid).set({
+          'email': FieldValue.delete(),
+          'authProvider': FieldValue.delete(),
+          if (!isNewUser &&
+              sanitizedAppleName != null &&
+              sanitizedAppleName.isNotEmpty)
+            'name': sanitizedAppleName,
+        }, SetOptions(merge: true));
+      }
+
+      return userCredential;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'account-exists-with-different-credential' ||
+          e.code == 'email-already-in-use') {
+        throw AuthException(
+          'An account already exists with this email address using another sign-in method. Please sign in with your email and password.',
+        );
+      }
+      throw AuthException(_getFriendlyErrorMessage(e));
+    } on AuthException {
+      rethrow;
+    } catch (e) {
+      throw AuthException(
+        'Apple sign-in could not be completed. Please try again.',
+      );
     }
   }
 
@@ -428,7 +481,9 @@ class AuthRepository {
         timeout: const Duration(seconds: 60),
       );
     } catch (e) {
-      throw AuthException(e.toString());
+      throw AuthException(
+        'Could not send verification code. Please check your phone number and try again.',
+      );
     }
   }
 
@@ -446,7 +501,9 @@ class AuthRepository {
     } on FirebaseAuthException catch (e) {
       throw AuthException(_getFriendlyErrorMessage(e));
     } catch (e) {
-      throw AuthException(e.toString());
+      throw AuthException(
+        'Verification code could not be verified. Please try again.',
+      );
     }
   }
 
@@ -473,7 +530,11 @@ class AuthRepository {
       case 'too-many-requests':
         return 'Too many login attempts. Please try again later.';
       default:
-        return e.message ?? 'An unexpected authentication error occurred.';
+        final msg = e.message;
+        if (msg != null && !msg.startsWith('[') && !msg.contains('Exception')) {
+          return msg;
+        }
+        return 'Something went wrong. Please check your connection and try again.';
     }
   }
 }

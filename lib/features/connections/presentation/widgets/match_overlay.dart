@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../discovery/data/models/nearby_user.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
 
 class MatchOverlay extends ConsumerStatefulWidget {
@@ -243,17 +244,22 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay>
                   const SizedBox(height: 56),
 
                   // Action Button 1: Send Message
-                  FilledButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      widget.onSendMessage();
-                    },
-                    icon: const Icon(Icons.chat_bubble_rounded, size: 20),
-                    label: Text(
-                      'Send a Message',
-                      style: GoogleFonts.inter(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton.icon(
+                      style: AppButtons.primary(borderRadius: 16),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        widget.onSendMessage();
+                      },
+                      icon: const Icon(Icons.chat_bubble_rounded, size: 20),
+                      label: Text(
+                        'Send a Message',
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -261,17 +267,22 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay>
                   const SizedBox(height: 14),
 
                   // Action Button 2: Keep Looking
-                  OutlinedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      widget.onKeepLooking();
-                    },
-                    child: Text(
-                      'Keep Looking',
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: OutlinedButton(
+                      style: AppButtons.secondary(borderRadius: 16),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        widget.onKeepLooking();
+                      },
+                      child: Text(
+                        'Keep Looking',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),

@@ -112,7 +112,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not send message: $e')),
+          SnackBar(content: const Text('Your message couldn\'t be sent. Please check your connection and try again.')),
         );
       }
     } finally {
@@ -130,24 +130,14 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   }
 
   Future<void> _confirmDeleteRoom() async {
-    final confirm = await showDialog<bool>(
+    final confirm = await AppDialogs.showConfirmDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Proximity Room?'),
-        content: Text(
-          'Are you sure you want to delete "${widget.room.name}"? This action will permanently remove the room for everyone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      title: 'Delete Chat Zone?',
+      content:
+          'Are you sure you want to delete "${widget.room.name}"? This will permanently close the chat room for everyone nearby.',
+      cancelText: 'Cancel',
+      confirmText: 'Delete',
+      isDestructive: true,
     );
 
     if (confirm == true && mounted) {
@@ -326,7 +316,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                       loading: () =>
                           const Center(child: CircularProgressIndicator()),
                       error: (err, _) =>
-                          Center(child: Text('Error loading messages: $err')),
+                          Center(child: Text('We couldn\'t load messages right now. Please try again.')),
                     ),
             ),
 

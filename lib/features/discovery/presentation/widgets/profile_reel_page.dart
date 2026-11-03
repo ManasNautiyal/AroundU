@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +34,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
   late final PageController _horizontalPageController;
   int _currentSlideIndex = 0;
   bool _isLiking = false;
+  bool? _optimisticLike;
 
   UserModel get _user => widget.nearbyUser.user;
 
@@ -82,11 +84,12 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
     final sentLikesAsync = ref.watch(
       sentLikesStreamProvider(currentUserId: currentUserId),
     );
-    final hasLiked =
+    final streamHasLiked =
         sentLikesAsync.valueOrNull?.any(
           (like) => like.receiverId == user.uid,
         ) ??
         false;
+    final hasLiked = _optimisticLike ?? streamHasLiked;
 
     // Watch match state
     final matchesAsync = ref.watch(
@@ -536,7 +539,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
               shadows: const [
                 Shadow(
                   blurRadius: 8,
-                  color: Colors.black80,
+                  color: Colors.black,
                   offset: Offset(0, 1),
                 ),
               ],
@@ -558,7 +561,11 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
   ) async {
     if (currentUserId.isEmpty || _isLiking) return;
 
-    setState(() => _isLiking = true);
+    final targetLiked = !hasLiked;
+    setState(() {
+      _optimisticLike = targetLiked;
+      _isLiking = true;
+    });
     HapticFeedback.mediumImpact();
 
     try {
@@ -601,12 +608,18 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
       }
     } catch (e) {
       if (mounted) {
+        setState(() => _optimisticLike = null); // Rollback on error
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
+          const SnackBar(content: Text('Something went wrong. Please try again.')),
         );
       }
     } finally {
-      if (mounted) setState(() => _isLiking = false);
+      if (mounted) {
+        setState(() {
+          _isLiking = false;
+          _optimisticLike = null;
+        });
+      }
     }
   }
 
@@ -757,7 +770,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
                                 if (builderContext.mounted) {
                                   Navigator.pop(builderContext);
                                 }
-                                if (mounted) {
+                                if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
@@ -768,9 +781,9 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
                                 }
                               } catch (e) {
                                 setModalState(() => isSending = false);
-                                if (mounted) {
+                                if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Error: $e')),
+                                    const SnackBar(content: Text('Couldn\'t send your message. Please try again.')),
                                   );
                                 }
                               }
@@ -875,34 +888,22 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
     String currentUserId,
     UserModel user,
   ) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AppDialogs.showConfirmDialog(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: Text('Block ${user.name}?'),
-        content: Text(
+      title: 'Block ${user.name}?',
+      content:
           'They will not be able to see your profile or send you messages.',
-          style: GoogleFonts.inter(color: AppTheme.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () => Navigator.pop(dialogCtx, true),
-            child: const Text('Block'),
-          ),
-        ],
-      ),
+      cancelText: 'Cancel',
+      confirmText: 'Block',
+      isDestructive: true,
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed == true && context.mounted) {
       await ref.read(blockServiceProvider).blockUser(
             blockerId: currentUserId,
             blockedId: user.uid,
           );
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('${user.name} has been blocked.')),
         );
@@ -911,8 +912,92 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
   }
 
   void _reportUser(BuildContext context, UserModel user) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Report submitted for ${user.name}.')),
+    final currentUserId =
+        ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+    if (currentUserId.isEmpty) return;
+
+    final reasons = [
+      'Inappropriate profile content',
+      'Harassment or bullying',
+      'Spam or scam',
+      'Fake profile / catfishing',
+      'Underage user',
+      'Other',
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.darkGray,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Report ${user.name}',
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+              ),
+              const Divider(color: AppTheme.borderGray, height: 1),
+              ...reasons.map(
+                (reason) => ListTile(
+                  title: Text(
+                    reason,
+                    style: GoogleFonts.inter(color: Colors.white),
+                  ),
+                  onTap: () async {
+                    Navigator.pop(sheetContext);
+                    try {
+                      await FirebaseFirestore.instance
+                          .collection('reports')
+                          .add({
+                        'reporterId': currentUserId,
+                        'reportedUserId': user.uid,
+                        'reportedUserName': user.name,
+                        'reason': reason,
+                        'timestamp': FieldValue.serverTimestamp(),
+                      });
+                      // Also block the reported user for immediate safety
+                      await ref.read(blockServiceProvider).blockUser(
+                            blockerId: currentUserId,
+                            blockedId: user.uid,
+                          );
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              '${user.name} has been reported and blocked.',
+                            ),
+                          ),
+                        );
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Could not submit report. Please try again.',
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

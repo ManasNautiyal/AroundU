@@ -123,9 +123,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Failed to resend: ${e.toString()}',
-              style: const TextStyle(
+            content: const Text(
+              'Could not resend verification email right now. Please wait a moment and try again.',
+              style: TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w500,
               ),
@@ -263,7 +263,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
               if (!_isVerified) ...[
                 SizedBox(
                   width: double.infinity,
+                  height: 52,
                   child: OutlinedButton.icon(
+                    style: AppButtons.secondary(borderRadius: 16),
                     onPressed: (_resendCooldown > 0 || _isResending)
                         ? null
                         : _resendVerification,

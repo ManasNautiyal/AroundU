@@ -39,7 +39,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
 
       final position = positionAsync.valueOrNull;
       if (position == null) {
-        throw Exception('Location not available. Please wait for GPS lock.');
+        throw Exception('Your location isn\'t available yet. Please wait a moment and try again.');
       }
 
       await ref
@@ -66,7 +66,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: ${e.toString()}'),
+            content: Text('Couldn\'t create the chat zone. Please try again.'),
             backgroundColor: const Color(0xFFFF6B6B),
           ),
         );
@@ -180,6 +180,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
             ),
             const SizedBox(height: 24),
             FilledButton(
+              style: AppButtons.primary(borderRadius: 16),
               onPressed: _isLoading ? null : _createRoom,
               child: _isLoading
                   ? const SizedBox(

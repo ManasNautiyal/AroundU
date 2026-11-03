@@ -10,17 +10,16 @@ part 'proximity_rooms_controller.g.dart';
 @riverpod
 Stream<List<ProximityRoomModel>> proximityRooms(ProximityRoomsRef ref) {
   final chatRepo = ref.watch(chatRepositoryProvider);
-  final positionAsync = ref.watch(userPositionProvider);
+  final queryCenter = ref.watch(geoQueryCenterProvider);
   final currentUserId = ref.watch(authRepositoryProvider).currentUser?.uid;
 
-  final position = positionAsync.valueOrNull;
-  if (position == null) {
+  if (queryCenter == null) {
     return Stream.value([]);
   }
 
   return chatRepo.getNearbyProximityRooms(
-    latitude: position.latitude,
-    longitude: position.longitude,
+    latitude: queryCenter.latitude,
+    longitude: queryCenter.longitude,
     currentUserId: currentUserId,
   );
 }

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -10,6 +10,7 @@ import '../models/message_model.dart';
 import '../models/proximity_room_model.dart';
 import '../../../discovery/presentation/controllers/user_providers.dart';
 import '../../../../core/services/location_service.dart';
+import '../../../../core/widgets/image_helper.dart';
 import 'package:geolocator/geolocator.dart';
 
 part 'chat_repository.g.dart';
@@ -19,23 +20,21 @@ class ChatRepository {
 
   ChatRepository(this._firestore);
 
-  /// Uploads a chat image to Firebase Storage and returns its download URL.
+  /// Encodes a chat image to Base64 for direct Firestore messaging without requiring Object Storage.
   Future<String> uploadChatImage({
     required String matchId,
     required File file,
   }) async {
-    final fileName =
-        '${DateTime.now().millisecondsSinceEpoch}_${file.path.split('/').last.split('\\').last}';
-    final ref = FirebaseStorage.instance
-        .ref()
-        .child('chat_media')
-        .child(matchId)
-        .child(fileName);
-    final snapshot = await ref.putFile(file);
-    return await snapshot.ref.getDownloadURL();
+    return await compressAndEncodeImage(
+      file.path,
+      maxDimension: 480,
+      quality: 65,
+    );
   }
 
   /// Sends a chat message with optional media, reply, or voice note parameters.
+  /// Also denormalizes a lastMessage preview onto the match document so the
+  /// Inbox list can render chat previews without opening subcollection streams.
   Future<void> sendMessage({
     required String matchId,
     required String senderId,
@@ -45,9 +44,13 @@ class ChatRepository {
     int? durationSeconds,
     ReplyToModel? replyTo,
   }) async {
+    // Security M1: Cap message text at 2000 characters
+    final sanitizedText =
+        text.length > 2000 ? text.substring(0, 2000) : text;
+
     final messageData = {
       'senderId': senderId,
-      'text': text,
+      'text': sanitizedText,
       'timestamp': FieldValue.serverTimestamp(),
       'isRead': false,
       'type': type.name,
@@ -70,12 +73,22 @@ class ChatRepository {
     batch.set(messageRef, messageData);
 
     final matchRef = _firestore.collection('matches').doc(matchId);
-    batch.update(matchRef, {'timestamp': FieldValue.serverTimestamp()});
+    batch.update(matchRef, {
+      'timestamp': FieldValue.serverTimestamp(),
+      'lastMessage': {
+        'text': sanitizedText,
+        'senderId': senderId,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isRead': false,
+        'type': type.name,
+      },
+    });
 
     await batch.commit();
   }
 
   /// Mark all unread messages from the other user as read.
+  /// Also updates the denormalized lastMessage.isRead on the match document.
   Future<void> markMessagesAsRead({
     required String matchId,
     required String currentUserId,
@@ -96,6 +109,9 @@ class ChatRepository {
       }
     }
     if (hasUpdates) {
+      // Also mark denormalized preview as read
+      final matchRef = _firestore.collection('matches').doc(matchId);
+      batch.update(matchRef, {'lastMessage.isRead': true});
       await batch.commit();
     }
   }
@@ -152,6 +168,20 @@ class ChatRepository {
               .doc(matchId)
               .collection('messages')
               .doc(messageId);
+
+    // Security M3: Sender verification before deleting
+    final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+    if (currentUserId != null) {
+      final docSnap = await docRef.get();
+      if (!docSnap.exists) return;
+      final senderId = docSnap.data()?['senderId'];
+      if (senderId != null && senderId != currentUserId) {
+        debugPrint(
+          'Security warning: User $currentUserId cannot delete message sent by $senderId',
+        );
+        return;
+      }
+    }
 
     await docRef.update({
       'text': 'This message was deleted',
@@ -255,9 +285,13 @@ class ChatRepository {
     int? durationSeconds,
     ReplyToModel? replyTo,
   }) async {
+    // Security M1: Cap message text at 2000 characters
+    final sanitizedText =
+        text.length > 2000 ? text.substring(0, 2000) : text;
+
     final messageData = {
       'senderId': senderId,
-      'text': text,
+      'text': sanitizedText,
       'timestamp': FieldValue.serverTimestamp(),
       'type': type.name,
       'mediaUrl': ?mediaUrl,
@@ -282,9 +316,15 @@ class ChatRepository {
     required double longitude,
     double radiusInMeters = 100.0,
   }) async {
+    // Security L2: Sanitize room name and enforce 50-char limit
+    final trimmed = name.trim();
+    final sanitizedName = trimmed.length > 50
+        ? trimmed.substring(0, 50)
+        : (trimmed.isEmpty ? 'Chat Zone' : trimmed);
+
     final geoFirePoint = GeoFirePoint(GeoPoint(latitude, longitude));
     final roomData = {
-      'name': name,
+      'name': sanitizedName,
       'creatorId': creatorId,
       'location': {
         'geohash': geoFirePoint.geohash,
@@ -302,8 +342,7 @@ class ChatRepository {
     try {
       await _firestore.collection('proximity_rooms').doc(roomId).delete();
     } catch (e) {
-      // ignore: avoid_print
-      print('DEBUG: Error deleting proximity room: $e');
+      debugPrint('Could not close chat zone: $e');
     }
   }
 

@@ -18,6 +18,7 @@ import '../../features/discovery/data/models/nearby_user.dart';
 /// and updating dynamically as the user moves.
 final locationTrackerProvider = Provider<void>((ref) {
   Position? lastWrittenPosition;
+  DateTime? lastWriteTime;
 
   Future<void> writeLocation(Position position, {bool force = false}) async {
     final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid;
@@ -42,11 +43,32 @@ final locationTrackerProvider = Provider<void>((ref) {
         position.latitude,
         position.longitude,
       );
-      if (distance < 10) {
-        return; // Skip write — not enough movement (don't spam logs)
+      final now = DateTime.now();
+      final secondsSinceLastWrite =
+          lastWriteTime == null ? 999 : now.difference(lastWriteTime!).inSeconds;
+
+      // Cost & Battery Optimization:
+      // High-efficiency location throttling to prevent unnecessary Firestore writes (Cost Reduction Tier).
+      // Since coordinates are fuzzed to a ~150m grid anyway (SEC-01), micro-movements (< 100m)
+      // do not change the discovery geohash cell.
+      // - Skip write if user moved < 100m, unless 10 minutes (600s) have passed for heartbeat.
+      // - Debounce moving updates to at most once every 3 minutes (180s) unless moved > 300m.
+      final isSubstantialMove = distance >= 100;
+      final isSignificantTransit = distance >= 300;
+      final isHeartbeatDue = secondsSinceLastWrite >= 600;
+
+      if (!isHeartbeatDue) {
+        if (!isSubstantialMove) {
+          // Micro-movement within current fuzzed grid cell — skip write
+          return;
+        }
+        if (secondsSinceLastWrite < 180 && !isSignificantTransit) {
+          // Debounce transit: wait at least 3 minutes between writes unless moved > 300m
+          return;
+        }
       }
       debugPrint(
-        'LOCATION_TRACKER: Moved ${distance.toStringAsFixed(1)}m, writing to Firestore',
+        'LOCATION_TRACKER: Moved ${distance.toStringAsFixed(1)}m (${secondsSinceLastWrite}s), writing throttled location to Firestore',
       );
     } else {
       debugPrint(
@@ -63,6 +85,7 @@ final locationTrackerProvider = Provider<void>((ref) {
             longitude: position.longitude,
           );
       lastWrittenPosition = position;
+      lastWriteTime = DateTime.now();
       if (isLocationMissing) {
         ref.invalidate(currentUserModelProvider);
       }

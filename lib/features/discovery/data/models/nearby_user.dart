@@ -76,8 +76,8 @@ class UserModel {
       'lastActive': Timestamp.fromDate(lastActive),
       if (location != null && !isDeleted) 'location': location,
       'likesCount': likesCount,
-      if (email != null) 'email': email,
-      if (authProvider != null) 'authProvider': authProvider,
+      // Note: Sensitive PII (email, authProvider) is stored strictly in the
+      // private subcollection (/users/{uid}/private/account) per SEC-02 to prevent public harvesting.
       'isDeleted': isDeleted,
     };
   }

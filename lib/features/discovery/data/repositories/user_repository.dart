@@ -47,6 +47,7 @@ class UserRepository {
       throw UserProfileValidationException('Bio cannot exceed 150 characters.');
     }
 
+    final cleanEmail = email?.trim().toLowerCase();
     final userModel = UserModel(
       uid: uid,
       name: sanitizedName,
@@ -55,13 +56,35 @@ class UserRepository {
       isGhostMode: false,
       lastActive: DateTime.now(),
       location: location,
-      email: email?.trim().toLowerCase(),
+      email: cleanEmail,
       authProvider: authProvider,
     );
+    // Write public profile fields to the root document
+    final publicData = userModel.toMap();
+    // Ensure any legacy email/authProvider fields on root are purged
+    publicData['email'] = FieldValue.delete();
+    publicData['authProvider'] = FieldValue.delete();
+
     await _firestore
         .collection('users')
         .doc(uid)
-        .set(userModel.toMap(), SetOptions(merge: true));
+        .set(publicData, SetOptions(merge: true));
+
+    // SEC-02: Isolate sensitive PII in the protected private subcollection
+    if (cleanEmail != null || authProvider != null) {
+      final accountData = <String, dynamic>{
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (cleanEmail != null) accountData['email'] = cleanEmail;
+      if (authProvider != null) accountData['authProvider'] = authProvider;
+
+      await _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('private')
+          .doc('account')
+          .set(accountData, SetOptions(merge: true));
+    }
   }
 
   Future<void> updateUserProfile({
@@ -115,7 +138,8 @@ class UserRepository {
                   data['fullName']) as String?)
               ?.trim();
           if (name != null && name.isNotEmpty) {
-            return UserModel.fromMap(data, uid);
+            final model = UserModel.fromMap(data, uid);
+            return await _populatePrivateAccountData(model, uid);
           }
         }
       } catch (_) {
@@ -138,7 +162,8 @@ class UserRepository {
                 data['fullName']) as String?)
             ?.trim();
         if (name != null && name.isNotEmpty) {
-          return UserModel.fromMap(data, uid);
+          final model = UserModel.fromMap(data, uid);
+          return await _populatePrivateAccountData(model, uid);
         }
       }
     } catch (_) {
@@ -150,11 +175,41 @@ class UserRepository {
       final doc = await _firestore.collection('users').doc(uid).get();
       if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
-        return UserModel.fromMap(data, uid);
+        final model = UserModel.fromMap(data, uid);
+        return await _populatePrivateAccountData(model, uid);
       }
     } catch (_) {}
 
     return null;
+  }
+
+  /// Helper to safely load private account details (SEC-02) for the authorized user.
+  Future<UserModel> _populatePrivateAccountData(UserModel model, String uid) async {
+    try {
+      final privateDoc = await _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('private')
+          .doc('account')
+          .get();
+      if (privateDoc.exists && privateDoc.data() != null) {
+        final pData = privateDoc.data()!;
+        return UserModel(
+          uid: model.uid,
+          name: model.name,
+          bio: model.bio,
+          profilePictures: model.profilePictures,
+          isGhostMode: model.isGhostMode,
+          lastActive: model.lastActive,
+          location: model.location,
+          likesCount: model.likesCount,
+          email: pData['email'] as String? ?? model.email,
+          authProvider: pData['authProvider'] as String? ?? model.authProvider,
+          isDeleted: model.isDeleted,
+        );
+      }
+    } catch (_) {}
+    return model;
   }
 
   /// Uploads a profile picture to Firebase Storage and returns its download URL.
@@ -165,7 +220,7 @@ class UserRepository {
   }) async {
     final file = File(localPath);
     if (!await file.exists()) {
-      throw Exception('Selected profile picture file does not exist on device: $localPath');
+      throw Exception("The selected photo couldn't be found. Please try choosing a different one.");
     }
     final ref = _storage
         .ref()
@@ -204,6 +259,15 @@ class UserRepository {
       'likesCount': 0,
       'lastActive': FieldValue.serverTimestamp(),
     });
+    // Securely delete private PII data (SEC-02)
+    try {
+      await _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('private')
+          .doc('account')
+          .delete();
+    } catch (_) {}
   }
 }
 

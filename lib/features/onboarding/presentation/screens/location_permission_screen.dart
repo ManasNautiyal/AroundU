@@ -141,7 +141,7 @@ class _LocationPermissionScreenState
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
+        ).showSnackBar(const SnackBar(content: Text('Something went wrong while requesting location access. Please try again.')));
       }
     } finally {
       if (mounted) {
@@ -154,11 +154,19 @@ class _LocationPermissionScreenState
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppTheme.darkGray,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         title: Text(
           'Location Services Disabled',
           style: GoogleFonts.inter(
             fontWeight: FontWeight.w700,
             color: Colors.white,
+            fontSize: 18,
           ),
         ),
         content: Text(
@@ -168,9 +176,16 @@ class _LocationPermissionScreenState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.inter(
+                color: AppTheme.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
           FilledButton(
+            style: AppButtons.primary(borderRadius: 14),
             onPressed: () async {
               Navigator.pop(dialogContext);
               await Geolocator.openLocationSettings();
@@ -186,11 +201,19 @@ class _LocationPermissionScreenState
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppTheme.darkGray,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         title: Text(
           'Permission Permanently Denied',
           style: GoogleFonts.inter(
             fontWeight: FontWeight.w700,
             color: Colors.white,
+            fontSize: 18,
           ),
         ),
         content: Text(
@@ -200,9 +223,16 @@ class _LocationPermissionScreenState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.inter(
+                color: AppTheme.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
           FilledButton(
+            style: AppButtons.primary(borderRadius: 14),
             onPressed: () async {
               Navigator.pop(dialogContext);
               await Geolocator.openAppSettings();
@@ -219,11 +249,19 @@ class _LocationPermissionScreenState
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppTheme.darkGray,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         title: Text(
           'Always-On Location Recommended',
           style: GoogleFonts.inter(
             fontWeight: FontWeight.w700,
             color: Colors.white,
+            fontSize: 18,
           ),
         ),
         content: Text(
@@ -236,9 +274,16 @@ class _LocationPermissionScreenState
               Navigator.pop(dialogContext);
               _onPermissionGranted();
             },
-            child: const Text('Keep "While Using"'),
+            child: Text(
+              'Keep "While Using"',
+              style: GoogleFonts.inter(
+                color: AppTheme.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
           FilledButton(
+            style: AppButtons.primary(borderRadius: 14),
             onPressed: () async {
               Navigator.pop(dialogContext);
               await Geolocator.openAppSettings();
@@ -254,11 +299,19 @@ class _LocationPermissionScreenState
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppTheme.darkGray,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         title: Text(
           'Location Access Required',
           style: GoogleFonts.inter(
             fontWeight: FontWeight.w700,
             color: Colors.white,
+            fontSize: 18,
           ),
         ),
         content: Text(
@@ -271,9 +324,16 @@ class _LocationPermissionScreenState
               Navigator.pop(dialogContext);
               await Geolocator.openAppSettings();
             },
-            child: const Text('Open Settings'),
+            child: Text(
+              'Open Settings',
+              style: GoogleFonts.inter(
+                color: AppTheme.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
           FilledButton(
+            style: AppButtons.primary(borderRadius: 14),
             onPressed: () {
               Navigator.pop(dialogContext);
               _requestLocationPermission();

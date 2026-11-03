@@ -147,7 +147,7 @@ class OnboardingRouter extends ConsumerWidget {
                 !isScrubbed;
 
             if (hasValidProfile) {
-              // Backfill email and provider asynchronously if not already stored
+              // SEC-02: Backfill email and provider in the private subcollection, and ensure root is purged
               if (user.email != null &&
                   user.email!.isNotEmpty &&
                   (userModel.email == null || userModel.email!.isEmpty)) {
@@ -156,10 +156,23 @@ class OnboardingRouter extends ConsumerWidget {
                 FirebaseFirestore.instance
                     .collection('users')
                     .doc(user.uid)
+                    .collection('private')
+                    .doc('account')
                     .set({
                       'email': user.email!.trim().toLowerCase(),
                       'authProvider': isGoogle ? 'google.com' : 'password',
+                      'updatedAt': FieldValue.serverTimestamp(),
                     }, SetOptions(merge: true))
+                    .catchError((_) {});
+
+                // Ensure legacy email is removed from public root document
+                FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(user.uid)
+                    .update({
+                      'email': FieldValue.delete(),
+                      'authProvider': FieldValue.delete(),
+                    })
                     .catchError((_) {});
               }
               // ── Returning user with a valid profile ──
@@ -211,7 +224,10 @@ class OnboardingRouter extends ConsumerWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('Failed to load profile: $error'),
+                  const Text(
+                    'We couldn\'t load your profile right now.\nPlease check your connection and try again.',
+                    textAlign: TextAlign.center,
+                  ),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => ref.refresh(currentUserModelProvider),
@@ -225,7 +241,14 @@ class OnboardingRouter extends ConsumerWidget {
       },
       loading: () => const LoadingScreen(),
       error: (error, stack) =>
-          Scaffold(body: Center(child: Text('Authentication error: $error'))),
+          const Scaffold(
+            body: Center(
+              child: Text(
+                'Something went wrong while signing you in.\nPlease restart the app and try again.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
     );
   }
 }

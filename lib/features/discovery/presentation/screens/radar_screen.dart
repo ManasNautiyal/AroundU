@@ -6,9 +6,9 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/services/location_service.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/image_helper.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/widgets/create_room_sheet.dart';
-import '../../data/models/nearby_user.dart';
 import '../../data/repositories/discovery_repository.dart';
 import '../widgets/profile_reel_page.dart';
 
@@ -55,6 +55,16 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     ref.invalidate(nearbyUsersProvider(currentUserId: currentUserId));
   }
 
+  void _precacheNextProfile(int currentIndex, List<dynamic> users) {
+    if (currentIndex + 1 < users.length) {
+      final nextUser = users[currentIndex + 1].user;
+      precacheUserImages(context, [
+        nextUser.profilePicture,
+        ...nextUser.posts,
+      ]);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -93,20 +103,39 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
               if (users.isEmpty) {
                 return _buildEmptyState(currentUserId);
               }
-              return PageView.builder(
-                controller: _verticalPageController,
-                scrollDirection: Axis.vertical,
-                physics: const ClampingScrollPhysics(),
-                itemCount: users.length,
-                onPageChanged: (idx) {
-                  HapticFeedback.selectionClick();
+
+              // Warm up cache for the 2nd profile if first opening
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && users.length > 1) {
+                  _precacheNextProfile(0, users);
+                }
+              });
+
+              return RefreshIndicator(
+                color: Colors.white,
+                backgroundColor: AppTheme.darkGray,
+                onRefresh: () async {
+                  _refreshDiscovery(currentUserId);
+                  await Future.delayed(const Duration(milliseconds: 600));
                 },
-                itemBuilder: (context, index) {
-                  return ProfileReelPage(
-                    key: ValueKey(users[index].user.uid),
-                    nearbyUser: users[index],
-                  );
-                },
+                child: PageView.builder(
+                  controller: _verticalPageController,
+                  scrollDirection: Axis.vertical,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: ClampingScrollPhysics(),
+                  ),
+                  itemCount: users.length,
+                  onPageChanged: (idx) {
+                    HapticFeedback.selectionClick();
+                    _precacheNextProfile(idx, users);
+                  },
+                  itemBuilder: (context, index) {
+                    return ProfileReelPage(
+                      key: ValueKey(users[index].user.uid),
+                      nearbyUser: users[index],
+                    );
+                  },
+                ),
               );
             },
           ),
@@ -125,23 +154,23 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                 child: Row(
                   children: [
                     // App Logo
-                    Image.asset(
-                      'assets/logo/app_icon.png',
-                      height: 24,
-                      fit: BoxFit.contain,
-                    ),
-                    const SizedBox(width: 8),
+                    // Image.asset(
+                    //   'assets/logo/app_icon.png',
+                    //   height: 24,
+                    //   fit: BoxFit.contain,
+                    // ),
+                    const SizedBox(width: 1),
                     Text(
-                      'AroundU',
+                      'Discover',
                       style: GoogleFonts.inter(
                         color: Colors.white,
-                        fontSize: 17,
+                        fontSize: 20,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.4,
                         shadows: const [
                           Shadow(
                             blurRadius: 8,
-                            color: Colors.black80,
+                            color: Colors.black,
                             offset: Offset(0, 1),
                           ),
                         ],
@@ -330,7 +359,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
             ),
             const SizedBox(height: 24),
             Text(
-              'No One in 500m',
+              'No One is AroundU',
               style: GoogleFonts.inter(
                 color: Colors.white,
                 fontSize: 20,
@@ -395,7 +424,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     IconData iconData = Icons.location_off_rounded;
     String title = 'Location Error';
     String description =
-        'Failed to load nearby profiles. Please ensure location is enabled and permissions are granted.';
+        "We couldn't find people nearby right now. Please make sure your location is turned on and try again.";
     String primaryBtnLabel = 'Retry';
     VoidCallback primaryBtnAction = () => _refreshDiscovery(currentUserId);
     Widget? secondaryBtn;
@@ -482,14 +511,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
             ),
             const SizedBox(height: 24),
             FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: Colors.black,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
+              style: AppButtons.primary(borderRadius: 16),
               onPressed: primaryBtnAction,
               child: Text(
                 primaryBtnLabel,

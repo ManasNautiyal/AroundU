@@ -83,29 +83,29 @@ class LocationService {
     if (defaultTargetPlatform == TargetPlatform.android) {
       return AndroidSettings(
         accuracy: LocationAccuracy.high,
-        distanceFilter: 10, // Update location whenever moved 10 meters
+        distanceFilter: 15, // 15m filter ignores GPS drift while stationary
         intervalDuration: const Duration(
-          seconds: 10,
-        ), // Check interval (10 seconds) for real-time proximity
+          seconds: 15,
+        ), // 15 seconds interval balances real-time proximity with battery life
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationText:
               "AroundU is running in the background to discover nearby connections.",
           notificationTitle: "AroundU active nearby",
-          enableWakeLock: true,
+          enableWakeLock: false, // Save battery by allowing deep sleep
         ),
       );
     } else if (defaultTargetPlatform == TargetPlatform.iOS) {
       return AppleSettings(
         accuracy: LocationAccuracy.high,
-        distanceFilter: 10,
-        activityType: ActivityType.fitness,
-        pauseLocationUpdatesAutomatically: false,
+        distanceFilter: 15,
+        activityType: ActivityType.other,
+        pauseLocationUpdatesAutomatically: true,
         showBackgroundLocationIndicator: true,
       );
     }
     return const LocationSettings(
       accuracy: LocationAccuracy.high,
-      distanceFilter: 10,
+      distanceFilter: 15,
     );
   }
 }
@@ -113,19 +113,22 @@ class LocationService {
 class LocationServiceDisabledException implements Exception {
   const LocationServiceDisabledException();
   @override
-  String toString() => 'Location services are disabled.';
+  String toString() =>
+      'Location is turned off on your device. Please turn it on to find people nearby.';
 }
 
 class LocationPermissionDeniedException implements Exception {
   const LocationPermissionDeniedException();
   @override
-  String toString() => 'Location permission was denied.';
+  String toString() =>
+      'Location permission was denied. Please allow location access to discover nearby profiles.';
 }
 
 class LocationPermissionDeniedForeverException implements Exception {
   const LocationPermissionDeniedForeverException();
   @override
-  String toString() => 'Location permissions are permanently denied.';
+  String toString() =>
+      'Location permission is permanently denied. Please enable it in your device settings.';
 }
 
 @riverpod

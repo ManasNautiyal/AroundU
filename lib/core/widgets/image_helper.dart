@@ -2,7 +2,45 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+
+/// In-memory LRU cache for decoded Base64 image bytes to prevent repeated
+/// synchronous decoding on the UI thread during scrolling/rebuilding.
+class _Base64ImageCache {
+  static const int _maxEntries = 80;
+  static final Map<String, Uint8List> _cache = {};
+
+  static Uint8List? get(String key) => _cache[key];
+
+  static void set(String key, Uint8List bytes) {
+    if (_cache.length >= _maxEntries) {
+      // Evict oldest entry (LinkedHashMap maintains insertion order)
+      _cache.remove(_cache.keys.first);
+    }
+    _cache[key] = bytes;
+  }
+
+  static Uint8List decodeAndCache(String base64String) {
+    final cached = get(base64String);
+    if (cached != null) return cached;
+    final bytes = base64Decode(base64String);
+    set(base64String, bytes);
+    return bytes;
+  }
+}
+
+/// Precaches a list of image URLs or Base64 payloads into Flutter's image cache.
+void precacheUserImages(BuildContext context, Iterable<String> urls) {
+  for (final url in urls) {
+    final clean = url.trim();
+    if (clean.isNotEmpty) {
+      try {
+        precacheImage(getUserImageProvider(clean), context);
+      } catch (_) {}
+    }
+  }
+}
 
 /// Dynamically resolves a string containing a photo (URL, Base64, or Local File path)
 /// to a Flutter [ImageProvider].
@@ -15,16 +53,16 @@ ImageProvider getUserImageProvider(String url) {
   if (cleanUrl.startsWith('data:image/') && cleanUrl.contains('base64,')) {
     final base64String = cleanUrl.split('base64,').last;
     try {
-      return MemoryImage(base64Decode(base64String));
+      return MemoryImage(_Base64ImageCache.decodeAndCache(base64String));
     } catch (_) {}
   } else if (cleanUrl.startsWith('base64:')) {
     final base64String = cleanUrl.substring(7);
     try {
-      return MemoryImage(base64Decode(base64String));
+      return MemoryImage(_Base64ImageCache.decodeAndCache(base64String));
     } catch (_) {}
   } else if (cleanUrl.startsWith('http://') ||
       cleanUrl.startsWith('https://')) {
-    return NetworkImage(cleanUrl);
+    return CachedNetworkImageProvider(cleanUrl);
   }
 
   // Local File check for pickImage output
@@ -40,10 +78,10 @@ ImageProvider getUserImageProvider(String url) {
 
   // Fallback try base64 decode if raw string
   try {
-    return MemoryImage(base64Decode(cleanUrl));
+    return MemoryImage(_Base64ImageCache.decodeAndCache(cleanUrl));
   } catch (_) {}
 
-  return NetworkImage(cleanUrl);
+  return CachedNetworkImageProvider(cleanUrl);
 }
 
 /// Dynamically resolves a string containing a photo to an [Image] or network image [Widget].
@@ -69,7 +107,7 @@ Widget getUserImageWidget(
     final base64String = cleanUrl.split('base64,').last;
     try {
       return Image.memory(
-        base64Decode(base64String),
+        _Base64ImageCache.decodeAndCache(base64String),
         fit: fit,
         width: width,
         height: height,
@@ -79,7 +117,7 @@ Widget getUserImageWidget(
     final base64String = cleanUrl.substring(7);
     try {
       return Image.memory(
-        base64Decode(base64String),
+        _Base64ImageCache.decodeAndCache(base64String),
         fit: fit,
         width: width,
         height: height,
@@ -87,20 +125,25 @@ Widget getUserImageWidget(
     } catch (_) {}
   } else if (cleanUrl.startsWith('http://') ||
       cleanUrl.startsWith('https://')) {
-    return Image.network(
-      cleanUrl,
+    return CachedNetworkImage(
+      imageUrl: cleanUrl,
       fit: fit,
       width: width,
       height: height,
-      loadingBuilder: placeholder != null
-          ? (context, child, loadingProgress) {
-              if (loadingProgress == null) return child;
-              return placeholder;
-            }
-          : null,
-      errorBuilder: errorWidget != null
-          ? (context, error, stackTrace) => errorWidget
-          : null,
+      memCacheWidth: width != null && width.isFinite ? (width * 2).toInt() : 800,
+      memCacheHeight: height != null && height.isFinite ? (height * 2).toInt() : 800,
+      placeholder: placeholder != null
+          ? (context, url) => placeholder
+          : (context, url) => Container(color: Colors.grey.shade900),
+      errorWidget: errorWidget != null
+          ? (context, url, error) => errorWidget
+          : (context, url, error) => Image.asset(
+                'assets/images/default_avatar.png',
+                fit: fit,
+                width: width,
+                height: height,
+              ),
+      fadeInDuration: const Duration(milliseconds: 200),
     );
   }
 
@@ -116,21 +159,26 @@ Widget getUserImageWidget(
 
   try {
     return Image.memory(
-      base64Decode(cleanUrl),
+      _Base64ImageCache.decodeAndCache(cleanUrl),
       fit: fit,
       width: width,
       height: height,
     );
   } catch (_) {}
 
-  return Image.network(
-    cleanUrl,
+  return CachedNetworkImage(
+    imageUrl: cleanUrl,
     fit: fit,
     width: width,
     height: height,
-    errorBuilder: errorWidget != null
-        ? (context, error, stackTrace) => errorWidget
-        : null,
+    errorWidget: errorWidget != null
+        ? (context, url, error) => errorWidget
+        : (context, url, error) => Image.asset(
+              'assets/images/default_avatar.png',
+              fit: fit,
+              width: width,
+              height: height,
+            ),
   );
 }
 
@@ -139,16 +187,17 @@ Widget getUserImageWidget(
 /// to keep Firestore documents well under the 1 MB document limit and Android's 2 MB CursorWindow limit.
 Future<String> compressAndEncodeImage(
   String path, {
-  int maxDimension = 720,
+  int maxDimension = 600,
   int quality = 80,
 }) async {
   final file = File(path);
   final bytes = await file.readAsBytes();
 
-  // If the image is already compact (<= 150 KB, e.g. compressed JPEG from ImagePicker),
+  // If the image is already compact (<= 100 KB, e.g. compressed JPEG from ImagePicker),
   // retain its high visual quality directly without unnecessary re-encoding.
-  if (bytes.length <= 150 * 1024) {
+  if (bytes.length <= 100 * 1024) {
     final String base64String = base64Encode(bytes);
+    _Base64ImageCache.set(base64String, bytes);
     return 'base64:$base64String';
   }
 
@@ -187,11 +236,12 @@ Future<String> compressAndEncodeImage(
     format: ui.ImageByteFormat.png,
   );
   if (byteData == null) {
-    throw Exception('Failed to compress image');
+    throw Exception('Could not prepare the photo. Please try choosing a different one.');
   }
 
   final Uint8List pngBytes = byteData.buffer.asUint8List();
   final String base64String = base64Encode(pngBytes);
+  _Base64ImageCache.set(base64String, pngBytes);
   return 'base64:$base64String';
 }
 

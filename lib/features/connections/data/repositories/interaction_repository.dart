@@ -18,6 +18,16 @@ class InteractionRepository {
     required String currentUserId,
     required String targetUserId,
   }) async {
+    // Security: Prevent self-liking and invalid IDs
+    if (currentUserId == targetUserId ||
+        currentUserId.trim().isEmpty ||
+        targetUserId.trim().isEmpty) {
+      debugPrint(
+        'Security warning: Invalid sendLike parameters ($currentUserId -> $targetUserId)',
+      );
+      return false;
+    }
+
     // 1. Write Like
     final likeRef = _firestore
         .collection('likes')
@@ -28,14 +38,8 @@ class InteractionRepository {
       'timestamp': FieldValue.serverTimestamp(),
     });
 
-    // Increment target user's likesCount (best effort)
-    try {
-      await _firestore.collection('users').doc(targetUserId).update({
-        'likesCount': FieldValue.increment(1),
-      });
-    } catch (e) {
-      debugPrint('sendLike: Could not increment likesCount: $e');
-    }
+    // Note: likesCount increment is handled safely by the onLikeCreated Cloud Function trigger
+    // to prevent client-side tampering and maintain data integrity.
 
     // 2. Check if mutual like exists
     final mutualLikeDoc = await _firestore
@@ -87,16 +91,32 @@ class InteractionRepository {
     required String targetUserId,
     required String introMessage,
   }) async {
+    // Security: Prevent self-requests and empty IDs
+    if (currentUserId == targetUserId ||
+        currentUserId.trim().isEmpty ||
+        targetUserId.trim().isEmpty) {
+      throw ArgumentError('Cannot send a connection request to yourself.');
+    }
+
+    // Security M1: Cap intro message at 500 characters
+    final trimmedIntro = introMessage.trim();
+    final sanitizedIntro = trimmedIntro.length > 500
+        ? trimmedIntro.substring(0, 500)
+        : trimmedIntro;
+    if (sanitizedIntro.isEmpty) {
+      throw ArgumentError('Intro message cannot be empty.');
+    }
+
     final requestId = '${currentUserId}_$targetUserId';
     final docRef = _firestore.collection('connection_requests').doc(requestId);
     final existing = await docRef.get();
     if (existing.exists) {
-      throw Exception('A connection request to this user has already been sent.');
+      throw Exception("You've already sent a text request to this person.");
     }
     await docRef.set({
       'senderId': currentUserId,
       'receiverId': targetUserId,
-      'introMessage': introMessage,
+      'introMessage': sanitizedIntro,
       'timestamp': FieldValue.serverTimestamp(),
     });
   }
@@ -235,21 +255,8 @@ class InteractionRepository {
     if (likeDoc.exists) {
       await likeRef.delete();
 
-      // Decrement target user's likesCount safely without going negative
-      try {
-        final userDocRef = _firestore.collection('users').doc(targetUserId);
-        await _firestore.runTransaction((tx) async {
-          final snap = await tx.get(userDocRef);
-          if (snap.exists) {
-            final currentLikes =
-                (snap.data()?['likesCount'] as num?)?.toInt() ?? 0;
-            final newLikes = (currentLikes - 1).clamp(0, 999999);
-            tx.update(userDocRef, {'likesCount': newLikes});
-          }
-        });
-      } catch (e) {
-        debugPrint('unlikeUser: Could not decrement likesCount: $e');
-      }
+      // Note: likesCount decrement is handled safely by the onLikeDeleted Cloud Function trigger
+      // to prevent client-side tampering and maintain data integrity.
     }
 
     // Also delete the match if it exists

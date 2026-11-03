@@ -19,9 +19,14 @@ import firebase_admin
 from firebase_admin import credentials, firestore, auth, storage
 
 
-def init_firebase(key_path="firebase-key.json"):
+def init_firebase(key_path=None):
+    if not key_path:
+        key_path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "firebase-key.json")
     if not os.path.exists(key_path):
-        raise FileNotFoundError(f"Service account key not found at {key_path}")
+        raise FileNotFoundError(
+            f"Service account key not found at '{key_path}'. "
+            "Please specify via --key <path> or set the GOOGLE_APPLICATION_CREDENTIALS environment variable."
+        )
     cred = credentials.Certificate(key_path)
     try:
         app = firebase_admin.get_app()
@@ -118,7 +123,11 @@ def purge_user_data(db, uid, dry_run=False):
 
 def main():
     parser = argparse.ArgumentParser(description="Clean up Firestore data for deleted Auth users.")
-    parser.add_argument("--key", default="firebase-key.json", help="Path to service account JSON key.")
+    parser.add_argument(
+        "--key",
+        default=os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "firebase-key.json"),
+        help="Path to service account JSON key (or set GOOGLE_APPLICATION_CREDENTIALS env var).",
+    )
     parser.add_argument("--uid", default=None, help="Specific UID to purge.")
     parser.add_argument("--execute", action="store_true", help="Perform actual deletion (default is dry-run).")
     parser.add_argument("--dry-run", action="store_true", default=False, help="Simulate without deleting.")

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../data/models/message_model.dart';
 
 class MessageReactionBar extends StatelessWidget {
@@ -54,13 +56,12 @@ class MessageReactionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cardBg = theme.colorScheme.surface;
-    final isDark = theme.brightness == Brightness.dark;
+    const cardBg = AppTheme.darkGray;
+    const borderBg = AppTheme.borderGray;
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -70,9 +71,10 @@ class MessageReactionBar extends StatelessWidget {
               decoration: BoxDecoration(
                 color: cardBg,
                 borderRadius: BorderRadius.circular(32),
+                border: Border.all(color: borderBg, width: 0.8),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.12),
+                    color: Colors.black.withValues(alpha: 0.4),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   ),
@@ -96,7 +98,7 @@ class MessageReactionBar extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? theme.colorScheme.primary.withValues(alpha: 0.2)
+                            ? Colors.white.withValues(alpha: 0.15)
                             : Colors.transparent,
                         shape: BoxShape.circle,
                       ),
@@ -106,16 +108,17 @@ class MessageReactionBar extends StatelessWidget {
                 }).toList(),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
             // Actions Container
             Container(
               decoration: BoxDecoration(
                 color: cardBg,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: borderBg, width: 0.8),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.1),
+                    color: Colors.black.withValues(alpha: 0.35),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -124,8 +127,15 @@ class MessageReactionBar extends StatelessWidget {
               child: Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.reply_rounded),
-                    title: const Text('Reply'),
+                    leading: const Icon(Icons.reply_rounded, color: Colors.white70),
+                    title: Text(
+                      'Reply',
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w500,
+                        fontSize: 15,
+                      ),
+                    ),
                     onTap: () {
                       Navigator.pop(context);
                       onReply();
@@ -133,8 +143,15 @@ class MessageReactionBar extends StatelessWidget {
                   ),
                   if (!message.isDeleted)
                     ListTile(
-                      leading: const Icon(Icons.copy_rounded),
-                      title: const Text('Copy Text'),
+                      leading: const Icon(Icons.copy_rounded, color: Colors.white70),
+                      title: Text(
+                        'Copy Text',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w500,
+                          fontSize: 15,
+                        ),
+                      ),
                       onTap: () {
                         Clipboard.setData(ClipboardData(text: message.text));
                         Navigator.pop(context);
@@ -152,10 +169,15 @@ class MessageReactionBar extends StatelessWidget {
                         message.isStarred
                             ? Icons.star_rounded
                             : Icons.star_outline_rounded,
-                        color: message.isStarred ? Colors.amber : null,
+                        color: message.isStarred ? Colors.amber : Colors.white70,
                       ),
                       title: Text(
                         message.isStarred ? 'Unstar Message' : 'Star Message',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w500,
+                          fontSize: 15,
+                        ),
                       ),
                       onTap: () {
                         Navigator.pop(context);
@@ -166,11 +188,15 @@ class MessageReactionBar extends StatelessWidget {
                     ListTile(
                       leading: const Icon(
                         Icons.delete_outline_rounded,
-                        color: Colors.redAccent,
+                        color: Color(0xFFFF6B6B),
                       ),
-                      title: const Text(
+                      title: Text(
                         'Delete Message',
-                        style: TextStyle(color: Colors.redAccent),
+                        style: GoogleFonts.inter(
+                          color: const Color(0xFFFF6B6B),
+                          fontWeight: FontWeight.w500,
+                          fontSize: 15,
+                        ),
                       ),
                       onTap: () {
                         Navigator.pop(context);

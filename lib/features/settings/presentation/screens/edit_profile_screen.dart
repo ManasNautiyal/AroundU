@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/services/storage_service.dart';
 import '../../../../core/widgets/image_helper.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -47,9 +48,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 70,
-        maxWidth: 600,
-        maxHeight: 600,
+        imageQuality: 65,
+        maxWidth: 480,
+        maxHeight: 480,
       );
       if (image != null) {
         setState(() {
@@ -60,7 +61,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Could not access gallery: $e')));
+        ).showSnackBar(const SnackBar(content: Text('Unable to open your photo gallery. Please check app permissions in Settings.')));
       }
     }
   }
@@ -74,7 +75,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Future<void> _addPost() async {
     if (_posts.length >= 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Maximum 6 posts allowed.')),
+        const SnackBar(content: Text('You can add up to 6 photos.')),
       );
       return;
     }
@@ -82,9 +83,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 70,
-        maxWidth: 600,
-        maxHeight: 600,
+        imageQuality: 65,
+        maxWidth: 480,
+        maxHeight: 480,
       );
       if (image != null) {
         setState(() {
@@ -95,7 +96,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Could not access gallery: $e')));
+        ).showSnackBar(const SnackBar(content: Text('Unable to open your photo gallery. Please check app permissions in Settings.')));
       }
     }
   }
@@ -116,26 +117,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       final userRepo = ref.read(userRepositoryProvider);
       final user = ref.read(currentUserModelProvider).valueOrNull;
-      if (user == null) throw Exception('No authenticated profile found');
+      if (user == null) throw Exception('Your profile could not be found. Please sign out and sign back in.');
 
-      // Helper function to process an image
+      final storageSvc = ref.read(storageServiceProvider);
+
+      // Process image upload via StorageService (Cloudflare R2 -> Firebase Storage -> Base64 fallback)
       Future<String> uploadOrEncode(String path, String slot) async {
-        if (path.startsWith('http://') ||
-            path.startsWith('https://') ||
-            path.startsWith('base64:')) {
-          return path;
-        }
-        try {
-          return await userRepo
-              .uploadProfilePicture(
-                uid: user.uid,
-                localPath: path,
-                slot: '${slot}_${DateTime.now().millisecondsSinceEpoch}',
-              )
-              .timeout(const Duration(seconds: 7));
-        } catch (_) {
-          return await compressAndEncodeImage(path);
-        }
+        return await storageSvc.uploadImage(
+          filePath: path,
+          folder: 'profiles',
+          fileName: '${user.uid}_$slot.jpg',
+        );
       }
 
       // Profile Picture
@@ -173,7 +165,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           .timeout(
             const Duration(seconds: 10),
             onTimeout: () => throw Exception(
-              'Save timed out. Please check your internet connection and try again.',
+              'Saving is taking too long. Please check your internet connection and try again.',
             ),
           );
 
@@ -190,11 +182,23 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
-        String errorMsg = e.toString();
-        if (errorMsg.contains(']')) {
-          errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
-        } else if (errorMsg.startsWith('Exception:')) {
-          errorMsg = errorMsg.replaceFirst('Exception:', '').trim();
+        String errorMsg;
+        if (e is UserProfileValidationException) {
+          errorMsg = e.message;
+        } else {
+          errorMsg = e.toString();
+          if (errorMsg.contains(']')) {
+            errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
+          } else if (errorMsg.startsWith('Exception:')) {
+            errorMsg = errorMsg.replaceFirst('Exception:', '').trim();
+          }
+          if (errorMsg.isEmpty ||
+              errorMsg.contains('PlatformException') ||
+              errorMsg.contains('FirebaseException') ||
+              errorMsg.contains('SocketException')) {
+            errorMsg =
+                'Could not save your changes. Please check your connection and try again.';
+          }
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -642,10 +646,37 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 const SizedBox(height: 40),
 
                 // 3. Save Button
-                FilledButton.icon(
-                  onPressed: _isSaving ? null : _saveProfile,
-                  icon: const Icon(Icons.check_rounded, size: 22),
-                  label: const Text('Save Profile'),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton(
+                    style: AppButtons.primary(borderRadius: 16),
+                    onPressed: _isSaving ? null : _saveProfile,
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: AppTheme.black,
+                            ),
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.check_rounded, size: 20, color: AppTheme.black),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Save Profile',
+                                style: GoogleFonts.inter(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.black,
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
                 ),
                 const SizedBox(height: 20),
               ],
