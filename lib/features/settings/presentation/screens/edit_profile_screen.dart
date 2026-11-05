@@ -48,9 +48,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 65,
-        maxWidth: 480,
-        maxHeight: 480,
       );
       if (image != null) {
         setState(() {
@@ -83,9 +80,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 65,
-        maxWidth: 480,
-        maxHeight: 480,
       );
       if (image != null) {
         setState(() {
@@ -126,7 +120,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         return await storageSvc.uploadImage(
           filePath: path,
           folder: 'profiles',
-          fileName: '${user.uid}_$slot.jpg',
+          fileName: '${user.uid}_${slot}_${DateTime.now().millisecondsSinceEpoch}.jpg',
         );
       }
 

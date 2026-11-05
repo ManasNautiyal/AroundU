@@ -97,7 +97,12 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   }
 
   Future<void> _handleNewMatch(MatchModel match, String currentUserId) async {
-    final otherUserId = match.userIds.firstWhere((id) => id != currentUserId);
+    final otherUserId = match.userIds.firstWhere(
+      (id) => id != currentUserId,
+      orElse: () => '',
+    );
+    if (otherUserId.isEmpty) return;
+
     final userRepo = ref.read(userRepositoryProvider);
     final matchedUser = await userRepo.getUserProfile(otherUserId);
 

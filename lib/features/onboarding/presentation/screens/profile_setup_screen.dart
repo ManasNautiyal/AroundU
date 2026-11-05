@@ -77,9 +77,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 65,
-        maxWidth: 480,
-        maxHeight: 480,
       );
       if (image != null) {
         ref
@@ -107,9 +104,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 65,
-        maxWidth: 480,
-        maxHeight: 480,
       );
       if (image != null) {
         ref.read(onboardingControllerProvider.notifier).addPost(image.path);

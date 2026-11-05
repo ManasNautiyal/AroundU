@@ -130,8 +130,12 @@ Widget getUserImageWidget(
       fit: fit,
       width: width,
       height: height,
-      memCacheWidth: width != null && width.isFinite ? (width * 2).toInt() : 800,
-      memCacheHeight: height != null && height.isFinite ? (height * 2).toInt() : 800,
+      memCacheWidth: (width != null && width.isFinite && width < 600)
+          ? (width * 2).toInt()
+          : null,
+      memCacheHeight: (height != null && height.isFinite && height < 600)
+          ? (height * 2).toInt()
+          : null,
       placeholder: placeholder != null
           ? (context, url) => placeholder
           : (context, url) => Container(color: Colors.grey.shade900),

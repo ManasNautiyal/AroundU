@@ -119,6 +119,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         blockerId: currentUserId,
         blockedId: widget.targetUser.uid,
       );
+      // Dissolve the match session
+      try {
+        await FirebaseFirestore.instance
+            .collection('matches')
+            .doc(widget.matchId)
+            .delete();
+      } catch (_) {}
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(

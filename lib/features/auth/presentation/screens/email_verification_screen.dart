@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../main.dart';
 
 /// Screen shown after email sign-up, prompting the user to verify their email.
 /// Polls Firebase Auth every 3 seconds to detect verification.
@@ -57,14 +58,19 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
       final refreshedUser = FirebaseAuth.instance.currentUser;
       if (refreshedUser != null && refreshedUser.emailVerified) {
         _pollTimer?.cancel();
-        // Sign out so the user can sign in fresh through the login screen
-        await FirebaseAuth.instance.signOut();
         if (mounted) {
           setState(() => _isVerified = true);
-          // Brief delay to show success state, then pop back to login
-          await Future.delayed(const Duration(seconds: 2));
+          // Brief delay to show success state, then smoothly continue to profile setup
+          await Future.delayed(const Duration(milliseconds: 1500));
           if (mounted) {
-            Navigator.of(context).pop(true); // true = verified
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop(true);
+            } else {
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const OnboardingRouter()),
+                (route) => false,
+              );
+            }
           }
         }
       }
@@ -236,7 +242,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                 duration: const Duration(milliseconds: 300),
                 child: _isVerified
                     ? Text(
-                        'Your account is all set. Redirecting you to sign in…',
+                        'Your account is all set. Continuing to profile setup…',
                         key: const ValueKey('verified_desc'),
                         style: GoogleFonts.inter(
                           color: const Color(0xFF6BCB77),
@@ -313,6 +319,21 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 24),
+                // Logout option for typos
+                TextButton(
+                  onPressed: () async {
+                    _pollTimer?.cancel();
+                    await FirebaseAuth.instance.signOut();
+                  },
+                  child: Text(
+                    'Wrong email? Log out',
+                    style: GoogleFonts.inter(
+                      color: AppTheme.textSecondary,
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ],
 

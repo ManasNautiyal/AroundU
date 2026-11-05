@@ -160,6 +160,8 @@ final locationTrackerProvider = Provider<void>((ref) {
 /// Global provider for observing incoming interactions and triggering local notifications.
 final interactionObserverProvider = Provider.family<void, String>((ref, uid) {
   final startTime = DateTime.now();
+  final Set<String> notifiedLikeIds = {};
+  final Set<String> notifiedRequestIds = {};
 
   // 1. Listen to incoming Likes
   ref.listen<AsyncValue<List<InteractionModel>>>(
@@ -167,7 +169,7 @@ final interactionObserverProvider = Provider.family<void, String>((ref, uid) {
     (previous, next) {
       final likes = next.valueOrNull ?? [];
       for (final like in likes) {
-        if (like.timestamp.isAfter(startTime)) {
+        if (like.timestamp.isAfter(startTime) && notifiedLikeIds.add(like.id)) {
           NotificationService.showNotification(
             id: like.id.hashCode,
             title: 'New Like! ❤️',
@@ -178,13 +180,13 @@ final interactionObserverProvider = Provider.family<void, String>((ref, uid) {
     },
   );
 
-  // 3. Listen to incoming Connection Requests
+  // 2. Listen to incoming Connection Requests
   ref.listen<
     AsyncValue<List<MessageRequestModel>>
   >(connectionRequestsStreamProvider(currentUserId: uid), (previous, next) {
     final requests = next.valueOrNull ?? [];
     for (final request in requests) {
-      if (request.timestamp.isAfter(startTime)) {
+      if (request.timestamp.isAfter(startTime) && notifiedRequestIds.add(request.id)) {
         NotificationService.showNotification(
           id: request.id.hashCode,
           title: 'Connection Request! 📩',

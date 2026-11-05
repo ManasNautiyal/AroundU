@@ -263,15 +263,17 @@ class SettingsScreen extends ConsumerWidget {
                             // 1. Remove all sent and received likes & connection requests
                             await ref
                                 .read(interactionRepositoryProvider)
-                                .removeAllUserLikesAndLiked(currentUid);
+                                .removeAllUserLikesAndLiked(currentUid)
+                                .catchError((_) {});
 
                             // 2. Scrub profile in Firestore (name to Deleted User, clear photos, remove location)
                             await ref
                                 .read(userRepositoryProvider)
-                                .scrubAndDeactivateAccount(currentUid);
+                                .scrubAndDeactivateAccount(currentUid)
+                                .catchError((_) {});
                           }
 
-                          // 3. Delete Firebase Auth account
+                          // 3. Delete Firebase Auth account (triggers backend onUserDeleted Cloud Function for full purge)
                           await ref
                               .read(authRepositoryProvider)
                               .deleteCurrentUser();

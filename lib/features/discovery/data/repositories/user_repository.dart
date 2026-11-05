@@ -61,6 +61,9 @@ class UserRepository {
     );
     // Write public profile fields to the root document
     final publicData = userModel.toMap();
+    // likesCount is strictly managed by backend Cloud Functions (onLikeCreated/onLikeDeleted)
+    // and cannot be modified by client updates per firestore.rules.
+    publicData.remove('likesCount');
     // Ensure any legacy email/authProvider fields on root are purged
     publicData['email'] = FieldValue.delete();
     publicData['authProvider'] = FieldValue.delete();
@@ -256,9 +259,8 @@ class UserRepository {
       'profilePictures': <String>[],
       'isGhostMode': true,
       'isDeleted': true,
-      'likesCount': 0,
       'lastActive': FieldValue.serverTimestamp(),
-    });
+    }, SetOptions(merge: true));
     // Securely delete private PII data (SEC-02)
     try {
       await _firestore

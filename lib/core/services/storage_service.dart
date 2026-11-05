@@ -53,13 +53,23 @@ class StorageService {
     final targetFileName = fileName ??
         '${DateTime.now().millisecondsSinceEpoch}_${file.path.split(Platform.pathSeparator).last}';
 
+    final lowerPath = file.path.toLowerCase();
+    String detectedContentType = 'image/jpeg';
+    if (lowerPath.endsWith('.png')) {
+      detectedContentType = 'image/png';
+    } else if (lowerPath.endsWith('.webp')) {
+      detectedContentType = 'image/webp';
+    } else if (lowerPath.endsWith('.gif')) {
+      detectedContentType = 'image/gif';
+    }
+
     // ── 1. Attempt Cloudflare R2 Upload (Zero Egress Costs) ──
     try {
       final callable = _functions.httpsCallable('getR2UploadUrl');
       final result = await callable.call<Map<String, dynamic>>({
         'folder': folder,
         'fileName': targetFileName,
-        'contentType': 'image/jpeg',
+        'contentType': detectedContentType,
       });
 
       final data = Map<String, dynamic>.from(result.data);
@@ -72,7 +82,7 @@ class StorageService {
         final bytes = await file.readAsBytes();
         final response = await http.put(
           Uri.parse(uploadUrl),
-          headers: {'Content-Type': 'image/jpeg'},
+          headers: {'Content-Type': detectedContentType},
           body: bytes,
         );
 

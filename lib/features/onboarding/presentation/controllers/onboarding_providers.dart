@@ -151,7 +151,7 @@ class OnboardingController extends _$OnboardingController {
         return await storageSvc.uploadImage(
           filePath: path,
           folder: 'profiles',
-          fileName: '${uid}_$slot.jpg',
+          fileName: '${uid}_${slot}_${DateTime.now().millisecondsSinceEpoch}.jpg',
         );
       }
 

@@ -28,6 +28,27 @@ class InteractionRepository {
       return false;
     }
 
+    // Safety: Prevent interactions if either user has blocked the other
+    final blockCheck = await _firestore
+        .collection('blocks')
+        .where(
+          Filter.or(
+            Filter('blockerId', isEqualTo: currentUserId),
+            Filter('blockerId', isEqualTo: targetUserId),
+          ),
+        )
+        .get();
+    final isBlocked = blockCheck.docs.any((d) {
+      final bId = d.data()['blockerId'];
+      final blId = d.data()['blockedId'];
+      return (bId == currentUserId && blId == targetUserId) ||
+          (bId == targetUserId && blId == currentUserId);
+    });
+    if (isBlocked) {
+      debugPrint('Interaction blocked between $currentUserId and $targetUserId');
+      return false;
+    }
+
     // 1. Write Like
     final likeRef = _firestore
         .collection('likes')
@@ -105,6 +126,26 @@ class InteractionRepository {
         : trimmedIntro;
     if (sanitizedIntro.isEmpty) {
       throw ArgumentError('Intro message cannot be empty.');
+    }
+
+    // Safety: Prevent interactions if either user has blocked the other
+    final blockCheck = await _firestore
+        .collection('blocks')
+        .where(
+          Filter.or(
+            Filter('blockerId', isEqualTo: currentUserId),
+            Filter('blockerId', isEqualTo: targetUserId),
+          ),
+        )
+        .get();
+    final isBlocked = blockCheck.docs.any((d) {
+      final bId = d.data()['blockerId'];
+      final blId = d.data()['blockedId'];
+      return (bId == currentUserId && blId == targetUserId) ||
+          (bId == targetUserId && blId == currentUserId);
+    });
+    if (isBlocked) {
+      throw Exception('Cannot send connection request to this user.');
     }
 
     final requestId = '${currentUserId}_$targetUserId';
@@ -201,13 +242,20 @@ class InteractionRepository {
         ? '${request.senderId}_${request.receiverId}'
         : '${request.receiverId}_${request.senderId}';
 
-    // 1. Create match first and await its completion
+    // 1. Create match first and await its completion (with denormalized lastMessage for Inbox preview)
     final matchRef = _firestore.collection('matches').doc(matchId);
     await matchRef.set({
       'user1Id': request.senderId,
       'user2Id': request.receiverId,
       'userIds': [request.senderId, request.receiverId],
       'timestamp': FieldValue.serverTimestamp(),
+      'lastMessage': {
+        'text': request.introMessage,
+        'senderId': request.senderId,
+        'timestamp': FieldValue.serverTimestamp(),
+        'isRead': false,
+        'type': 'text',
+      },
     });
 
     // 2. Add intro message as first chat message and delete connection request
@@ -326,10 +374,11 @@ class InteractionRepository {
   }
 
   /// Deletes all likes sent by this user AND all likes received by this user.
-  /// Also decrements the likesCount on users who received likes from this user.
-  /// Also cleans up connection requests sent and received, plus matches and chats.
+  /// (Decrements on target users' likesCount are automatically handled by the onLikeDeleted Cloud Function).
+  /// Also cleans up connection requests sent and received, plus matches.
   Future<void> removeAllUserLikesAndLiked(String userId) async {
     // 1. Sent likes (where senderId == userId)
+    // Deleting the like doc triggers onLikeDeleted Cloud Function to decrement receiver likesCount safely.
     try {
       final sentLikesSnap = await _firestore
           .collection('likes')
@@ -337,22 +386,7 @@ class InteractionRepository {
           .get();
 
       for (final doc in sentLikesSnap.docs) {
-        final targetUserId = doc.data()['receiverId'] as String?;
         await doc.reference.delete().catchError((_) {});
-        if (targetUserId != null && targetUserId.isNotEmpty) {
-          try {
-            final userDocRef = _firestore.collection('users').doc(targetUserId);
-            await _firestore.runTransaction((tx) async {
-              final snap = await tx.get(userDocRef);
-              if (snap.exists) {
-                final currentLikes =
-                    (snap.data()?['likesCount'] as num?)?.toInt() ?? 0;
-                final newLikes = (currentLikes - 1).clamp(0, 999999);
-                tx.update(userDocRef, {'likesCount': newLikes});
-              }
-            });
-          } catch (_) {}
-        }
       }
     } catch (_) {}
 
@@ -390,23 +424,13 @@ class InteractionRepository {
       }
     } catch (_) {}
 
-    // 5. Matches and chats involving this user
+    // 5. Matches involving this user (full recursive chat/message purge is finalized by onUserDeleted Cloud Function)
     try {
       final matchesSnap = await _firestore
           .collection('matches')
           .where('userIds', arrayContains: userId)
           .get();
       for (final doc in matchesSnap.docs) {
-        final matchId = doc.id;
-        final messagesSnap = await _firestore
-            .collection('chats')
-            .doc(matchId)
-            .collection('messages')
-            .get();
-        for (final msg in messagesSnap.docs) {
-          await msg.reference.delete().catchError((_) {});
-        }
-        await _firestore.collection('chats').doc(matchId).delete().catchError((_) {});
         await doc.reference.delete().catchError((_) {});
       }
     } catch (_) {}

@@ -6,6 +6,19 @@ const db = admin.firestore();
 const storage = admin.storage();
 
 /**
+ * Helper to delete an array of Firestore document references in safe batches (max 400 per batch).
+ */
+async function deleteInBatches(refs) {
+  const chunkSize = 400;
+  for (let i = 0; i < refs.length; i += chunkSize) {
+    const chunk = refs.slice(i, i + chunkSize);
+    const batch = db.batch();
+    chunk.forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
+}
+
+/**
  * Triggered automatically whenever a user is deleted from Firebase Authentication
  * (e.g., deleted via the Firebase Console 'Authentication' tab, Admin SDK, or in-app delete).
  *
@@ -34,11 +47,7 @@ exports.onUserDeleted = functions.auth.user().onDelete(async (user) => {
     receivedLikes.docs.forEach((doc) => likeDocsToDelete.set(doc.id, doc.ref));
 
     if (likeDocsToDelete.size > 0) {
-      const batch = db.batch();
-      for (const ref of likeDocsToDelete.values()) {
-        batch.delete(ref);
-      }
-      await batch.commit();
+      await deleteInBatches(Array.from(likeDocsToDelete.values()));
       console.log(`[onUserDeleted] Deleted ${likeDocsToDelete.size} like documents.`);
     }
 
@@ -53,11 +62,7 @@ exports.onUserDeleted = functions.auth.user().onDelete(async (user) => {
     receivedRequests.docs.forEach((doc) => reqDocsToDelete.set(doc.id, doc.ref));
 
     if (reqDocsToDelete.size > 0) {
-      const batch = db.batch();
-      for (const ref of reqDocsToDelete.values()) {
-        batch.delete(ref);
-      }
-      await batch.commit();
+      await deleteInBatches(Array.from(reqDocsToDelete.values()));
       console.log(`[onUserDeleted] Deleted ${reqDocsToDelete.size} connection request documents.`);
     }
 
@@ -84,11 +89,7 @@ exports.onUserDeleted = functions.auth.user().onDelete(async (user) => {
     receivedBlocks.docs.forEach((doc) => blockDocsToDelete.set(doc.id, doc.ref));
 
     if (blockDocsToDelete.size > 0) {
-      const batch = db.batch();
-      for (const ref of blockDocsToDelete.values()) {
-        batch.delete(ref);
-      }
-      await batch.commit();
+      await deleteInBatches(Array.from(blockDocsToDelete.values()));
       console.log(`[onUserDeleted] Deleted ${blockDocsToDelete.size} block documents.`);
     }
 
@@ -99,13 +100,49 @@ exports.onUserDeleted = functions.auth.user().onDelete(async (user) => {
       console.log(`[onUserDeleted] Deleted user proximity room ${roomDoc.id} and its nested messages.`);
     }
 
-    // 7. Clean up Firebase Storage files under users/{uid}/
+    // 7. Clean up Firebase Storage files under users/{uid}/ and profiles/{uid}/
     try {
       const bucket = storage.bucket();
-      await bucket.deleteFiles({ prefix: `users/${uid}/` });
-      console.log(`[onUserDeleted] Cleaned up Storage files under users/${uid}/.`);
+      await Promise.allSettled([
+        bucket.deleteFiles({ prefix: `users/${uid}/` }),
+        bucket.deleteFiles({ prefix: `profiles/${uid}/` }),
+      ]);
+      console.log(`[onUserDeleted] Cleaned up Storage files under users/${uid}/ and profiles/${uid}/.`);
     } catch (storageErr) {
       console.warn(`[onUserDeleted] Note: Storage cleanup error (or no files found):`, storageErr.message);
+    }
+
+    // 8. Clean up Cloudflare R2 files under profiles/{uid}/
+    if (process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY) {
+      try {
+        const { S3Client, ListObjectsV2Command, DeleteObjectsCommand } = require("@aws-sdk/client-s3");
+        const s3 = new S3Client({
+          region: "auto",
+          endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+          credentials: {
+            accessKeyId: process.env.R2_ACCESS_KEY_ID,
+            secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+          },
+        });
+        const bucketName = process.env.R2_BUCKET_NAME || "aroundu-media";
+        const listCmd = new ListObjectsV2Command({
+          Bucket: bucketName,
+          Prefix: `profiles/${uid}/`,
+        });
+        const listRes = await s3.send(listCmd);
+        if (listRes.Contents && listRes.Contents.length > 0) {
+          const deleteCmd = new DeleteObjectsCommand({
+            Bucket: bucketName,
+            Delete: {
+              Objects: listRes.Contents.map((obj) => ({ Key: obj.Key })),
+            },
+          });
+          await s3.send(deleteCmd);
+          console.log(`[onUserDeleted] Deleted ${listRes.Contents.length} Cloudflare R2 files for user ${uid}.`);
+        }
+      } catch (r2Err) {
+        console.warn(`[onUserDeleted] Cloudflare R2 cleanup notice:`, r2Err.message);
+      }
     }
 
     console.log(`[onUserDeleted] Successfully finished all data cleanup for user ${uid}.`);
@@ -222,8 +259,11 @@ exports.getR2UploadUrl = functions.https.onCall(async (data, context) => {
 
     // 10-minute expiry for upload window
     const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 600 });
-    const publicUrl = publicDomain
-      ? `https://${publicDomain}/${key}`
+    const cleanDomain = publicDomain
+      ? publicDomain.split("#")[0].trim().replace(/^https?:\/\//, "").replace(/\/+$/, "")
+      : null;
+    const publicUrl = cleanDomain
+      ? `https://${cleanDomain}/${key}`
       : `https://${bucketName}.${accountId}.r2.cloudflarestorage.com/${key}`;
 
     return {
@@ -240,4 +280,22 @@ exports.getR2UploadUrl = functions.https.onCall(async (data, context) => {
     };
   }
 });
+
+/**
+ * Triggered automatically when a proximity room document is deleted.
+ * Recursively deletes any remaining messages subcollections to avoid orphaned documents.
+ */
+exports.onProximityRoomDeleted = functions.firestore
+  .document("proximity_rooms/{roomId}")
+  .onDelete(async (snap, context) => {
+    const roomId = context.params.roomId;
+    console.log(`[onProximityRoomDeleted] Proximity room ${roomId} deleted. Cleaning up messages...`);
+    try {
+      await db.recursiveDelete(snap.ref);
+      console.log(`[onProximityRoomDeleted] Successfully cleaned up messages for room ${roomId}.`);
+    } catch (err) {
+      console.error(`[onProximityRoomDeleted] Error cleaning up messages for room ${roomId}:`, err);
+    }
+    return null;
+  });
 

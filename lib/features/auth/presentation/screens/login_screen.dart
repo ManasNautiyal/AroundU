@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/repositories/auth_repository.dart';
-import 'email_verification_screen.dart';
 
 enum AuthMode { signIn, signUp }
 
@@ -271,26 +270,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         final user = authRepo.currentUser;
         if (user != null && !user.emailVerified) {
           await user.sendEmailVerification();
-          if (!mounted) return;
-          // Navigate to the dedicated verification waiting screen
-          final verified = await Navigator.push<bool>(
-            context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  EmailVerificationScreen(email: _emailController.text.trim()),
-            ),
-          );
-          if (mounted) {
-            if (verified == true) {
-              _showSnack('Email verified successfully! You can now sign in.');
-            }
-            setState(() {
-              _authMode = AuthMode.signIn;
-              _nameController.clear();
-              _passwordController.clear();
-              _confirmPasswordController.clear();
-            });
-          }
+          // OnboardingRouter in main.dart automatically renders EmailVerificationScreen
           return;
         }
       } else {
@@ -302,18 +282,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         final user = authRepo.currentUser;
         if (user != null && !user.emailVerified) {
           await user.sendEmailVerification();
-          if (!mounted) return;
-          // Navigate to the verification screen for unverified sign-in attempts too
-          final verified = await Navigator.push<bool>(
-            context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  EmailVerificationScreen(email: _emailController.text.trim()),
-            ),
-          );
-          if (mounted && verified == true) {
-            _showSnack('Email verified! Please sign in again.');
-          }
+          // OnboardingRouter in main.dart automatically renders EmailVerificationScreen
           return;
         }
       }

@@ -18,6 +18,7 @@ import 'package:intl/intl.dart';
 import '../../../chat/data/repositories/chat_repository.dart';
 import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
 import '../../../chat/presentation/widgets/create_room_sheet.dart';
+import '../../../safety/data/repositories/block_service.dart';
 
 class InboxScreen extends ConsumerStatefulWidget {
   final int? selectedTabOverride;
@@ -52,14 +53,41 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final pendingRequestsAsync = ref.watch(
       connectionRequestsStreamProvider(currentUserId: currentUserId),
     );
+    final blockedUsers = ref.watch(
+      blockedUsersStreamProvider(currentUserId: currentUserId),
+    ).valueOrNull ?? const [];
+
+    List<MatchModel> filterBlockedMatches(List<MatchModel> list) {
+      if (blockedUsers.isEmpty) return list;
+      return list.where((m) {
+        final otherId = m.user1Id == currentUserId ? m.user2Id : m.user1Id;
+        return !blockedUsers.contains(otherId);
+      }).toList();
+    }
+
+    List<MessageRequestModel> filterBlockedRequests(List<MessageRequestModel> list) {
+      if (blockedUsers.isEmpty) return list;
+      return list.where((r) {
+        final otherId = r.senderId == currentUserId ? r.receiverId : r.senderId;
+        return !blockedUsers.contains(otherId);
+      }).toList();
+    }
+
+    List<InteractionModel> filterBlockedLikes(List<InteractionModel> list) {
+      if (blockedUsers.isEmpty) return list;
+      return list.where((l) {
+        final otherId = l.senderId == currentUserId ? l.receiverId : l.senderId;
+        return !blockedUsers.contains(otherId);
+      }).toList();
+    }
 
     final decoration = BoxDecoration(color: theme.scaffoldBackgroundColor);
 
     // If split navigation overrides the view, render only the specific tab list
     if (widget.selectedTabOverride != null) {
       if (widget.selectedTabOverride == 0) {
-        final requests = pendingRequestsAsync.valueOrNull ?? [];
-        final connections = activeConnectionsAsync.valueOrNull ?? [];
+        final requests = filterBlockedRequests(pendingRequestsAsync.valueOrNull ?? []);
+        final connections = filterBlockedMatches(activeConnectionsAsync.valueOrNull ?? []);
         final proximityRoomsAsync = ref.watch(proximityRoomsProvider);
         final List<ProximityRoomModel> proximityRooms =
             proximityRoomsAsync.valueOrNull ?? [];
@@ -182,7 +210,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   child: _chatsSubTab == 0
                       ? activeConnectionsAsync.when(
                           data: (connectionsList) => _buildPrimaryMessagesList(
-                            connectionsList,
+                            filterBlockedMatches(connectionsList),
                             currentUserId,
                             theme,
                           ),
@@ -204,7 +232,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                         )
                       : pendingRequestsAsync.when(
                           data: (requestsList) =>
-                              _buildRequestsList(requestsList, theme),
+                              _buildRequestsList(filterBlockedRequests(requestsList), theme),
                           error: (err, _) =>
                               _buildRequestsList(const [], theme),
                           loading: () =>
@@ -246,7 +274,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                         child: ChoiceChip(
                           label: Center(
                             child: Text(
-                              'Likes (${receivedLikesAsync.valueOrNull?.length ?? 0})',
+                              'Likes (${filterBlockedLikes(receivedLikesAsync.valueOrNull ?? []).length})',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -267,7 +295,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                         child: ChoiceChip(
                           label: Center(
                             child: Text(
-                              'Liked (${sentLikesAsync.valueOrNull?.length ?? 0})',
+                              'Liked (${filterBlockedLikes(sentLikesAsync.valueOrNull ?? []).length})',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -292,7 +320,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   child: _showReceivedLikes
                       ? receivedLikesAsync.when(
                           data: (likes) => _buildReceivedLikesList(
-                            likes,
+                            filterBlockedLikes(likes),
                             currentUserId,
                             theme,
                           ),
@@ -303,7 +331,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                         )
                       : sentLikesAsync.when(
                           data: (likes) =>
-                              _buildSentLikesList(likes, currentUserId, theme),
+                              _buildSentLikesList(filterBlockedLikes(likes), currentUserId, theme),
                           error: (err, _) => Center(
                             child: Text('We couldn\'t load your sent likes. Pull down to try again.'),
                           ),
@@ -337,14 +365,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             tabs: [
               Tab(
                 text: activeConnectionsAsync.when(
-                  data: (list) => 'Messages (${list.length})',
+                  data: (list) => 'Messages (${filterBlockedMatches(list).length})',
                   error: (err, stack) => 'Messages (0)',
                   loading: () => 'Messages (...)',
                 ),
               ),
               Tab(
                 text: pendingRequestsAsync.when(
-                  data: (list) => 'Requests (${list.length})',
+                  data: (list) => 'Requests (${filterBlockedRequests(list).length})',
                   error: (err, stack) => 'Requests (0)',
                   loading: () => 'Requests (...)',
                 ),
@@ -359,7 +387,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               // Messages Tab: List of active connections
               activeConnectionsAsync.when(
                 data: (connections) =>
-                    _buildMessagesList(connections, currentUserId, theme),
+                    _buildMessagesList(filterBlockedMatches(connections), currentUserId, theme),
                 error: (err, _) =>
                     Center(child: Text('We couldn\'t load your messages. Pull down to try again.')),
                 loading: () => const Center(child: CircularProgressIndicator()),
@@ -367,7 +395,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
               // Requests Tab: List of pending message requests
               pendingRequestsAsync.when(
-                data: (requests) => _buildRequestsList(requests, theme),
+                data: (requests) => _buildRequestsList(filterBlockedRequests(requests), theme),
                 error: (err, _) => _buildRequestsList(const [], theme),
                 loading: () => const Center(child: CircularProgressIndicator()),
               ),
