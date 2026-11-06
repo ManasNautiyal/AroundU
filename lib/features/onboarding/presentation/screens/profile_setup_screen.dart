@@ -171,12 +171,14 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           children: [
             const Icon(Icons.check_circle_rounded, color: Color(0xFF6BCB77)),
             const SizedBox(width: 10),
-            Text(
-              'Profile Created!',
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-                fontSize: 18,
+            Expanded(
+              child: Text(
+                'Profile Created!',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  fontSize: 18,
+                ),
               ),
             ),
           ],

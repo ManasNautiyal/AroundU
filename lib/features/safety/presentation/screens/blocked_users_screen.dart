@@ -117,6 +117,8 @@ class _BlockedUserTile extends ConsumerWidget {
           ),
           title: Text(
             name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
               fontWeight: FontWeight.w600,
               color: Colors.white,

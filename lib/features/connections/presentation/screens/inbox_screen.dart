@@ -1116,6 +1116,8 @@ class MessageRequestTile extends ConsumerWidget {
                           children: [
                             Text(
                               user.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1124,6 +1126,8 @@ class MessageRequestTile extends ConsumerWidget {
                               isOutgoing
                                   ? 'Sent text request (Pending response)'
                                   : 'Sent you a message request',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: subTextColor,
                               ),
@@ -1444,12 +1448,16 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                         children: [
                           Text(
                             sender.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: widget.theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           Text(
                             'Liked your profile',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: widget.theme.textTheme.bodySmall?.copyWith(
                               color: subTextColor,
                             ),
@@ -1535,7 +1543,7 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                         label: Text(
                           'Connected',
                           style: GoogleFonts.inter(
-                            fontSize: 13,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -1625,12 +1633,16 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
                         children: [
                           Text(
                             receiver.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: widget.theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           Text(
                             'You liked their profile',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: widget.theme.textTheme.bodySmall?.copyWith(
                               color: subTextColor,
                             ),

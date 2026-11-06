@@ -121,11 +121,12 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay>
 
           // Content
           SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
                   // Celebration Header
                   Text(
                     'You\'re connected! ✨',
@@ -290,6 +291,7 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay>
               ),
             ),
           ),
+        ),
         ],
       ),
     );

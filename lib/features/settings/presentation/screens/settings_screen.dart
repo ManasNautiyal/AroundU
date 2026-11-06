@@ -30,20 +30,21 @@ class SettingsScreen extends ConsumerWidget {
             return Container(
               decoration: AppDecorations.bottomSheet(),
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppDecorations.dragHandle(),
-                  Text(
-                    'Settings',
-                    style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      fontSize: 18,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppDecorations.dragHandle(),
+                    Text(
+                      'Settings',
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        fontSize: 18,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
-                  ),
                   const SizedBox(height: 20),
 
                   // Ghost Mode Toggle
@@ -311,7 +312,8 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-            );
+            ),
+          );
           },
         );
       },
@@ -355,6 +357,9 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 2),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
@@ -424,90 +429,119 @@ class SettingsScreen extends ConsumerWidget {
             child: Column(
               children: [
                 // Primary Photo with Gradient Overlay
-                Stack(
-                  alignment: Alignment.bottomLeft,
-                  children: [
-                    AspectRatio(
-                      aspectRatio: 4 / 5,
-                      child: GestureDetector(
-                        onTap: () {
-                          if (profilePic.isNotEmpty) {
-                            showFullScreenPhotoViewer(
-                              context,
-                              [profilePic],
-                              initialIndex: 0,
-                            );
-                          }
-                        },
-                        child: getUserImageWidget(
-                          profilePic,
-                          fit: BoxFit.cover,
-                          width: double.infinity,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: Colors.white, width: 1.5),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black26,
+                          blurRadius: 10,
+                          offset: Offset(0, 4),
                         ),
-                      ),
+                      ],
                     ),
-                    // Gradient Overlay for Text
-                    Positioned(
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
-                      height: 200,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.transparent,
-                              Colors.black.withValues(alpha: 0.8),
-                              Colors.black,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    // User Info
-                    Positioned(
-                      bottom: 24,
-                      left: 20,
-                      right: 20,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(22.5),
+                      child: Stack(
+                        alignment: Alignment.bottomLeft,
                         children: [
-                          Row(
-                            children: [
-                              Text(
-                                user.name,
-                                style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 32,
-                                  color: Colors.white,
-                                  height: 1.1,
-                                  shadows: [
-                                    Shadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.5,
-                                      ),
-                                      blurRadius: 10,
-                                    ),
+                          AspectRatio(
+                            aspectRatio: 4 / 5,
+                            child: GestureDetector(
+                              onTap: () {
+                                if (profilePic.isNotEmpty) {
+                                  showFullScreenPhotoViewer(
+                                    context,
+                                    [profilePic],
+                                    initialIndex: 0,
+                                  );
+                                }
+                              },
+                              child: Container(
+                                color: Colors.black,
+                                alignment: Alignment.center,
+                                child: getUserImageWidget(
+                                  profilePic,
+                                  fit: BoxFit.cover,
+                                  width: double.infinity,
+                                ),
+                              ),
+                            ),
+                          ),
+                          // Gradient Overlay for Text
+                          Positioned(
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            height: 200,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.transparent,
+                                    Colors.black.withValues(alpha: 0.8),
+                                    Colors.black,
                                   ],
                                 ),
                               ),
-                            ],
+                            ),
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            user.bio,
-                            style: GoogleFonts.inter(
-                              fontSize: 15,
-                              color: Colors.white.withValues(alpha: 0.9),
-                              height: 1.4,
+                          // User Info
+                          Positioned(
+                            bottom: 24,
+                            left: 20,
+                            right: 20,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        user.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.inter(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 32,
+                                          color: Colors.white,
+                                          height: 1.1,
+                                          shadows: [
+                                            Shadow(
+                                              color: Colors.black.withValues(
+                                                alpha: 0.5,
+                                              ),
+                                              blurRadius: 10,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  user.bio,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 15,
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
 
                 const SizedBox(height: 32),
@@ -585,20 +619,37 @@ class SettingsScreen extends ConsumerWidget {
                         left: 16,
                         right: 16,
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
-                        child: AspectRatio(
-                          aspectRatio: 4 / 5,
-                          child: GestureDetector(
-                            onTap: () => showFullScreenPhotoViewer(
-                              context,
-                              posts,
-                              initialIndex: i,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: Colors.white, width: 1.5),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Colors.black26,
+                              blurRadius: 10,
+                              offset: Offset(0, 4),
                             ),
-                            child: getUserImageWidget(
-                              posts[i],
-                              fit: BoxFit.cover,
-                              width: double.infinity,
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(22.5),
+                          child: AspectRatio(
+                            aspectRatio: 4 / 5,
+                            child: GestureDetector(
+                              onTap: () => showFullScreenPhotoViewer(
+                                context,
+                                posts,
+                                initialIndex: i,
+                              ),
+                              child: Container(
+                                color: Colors.black,
+                                alignment: Alignment.center,
+                                child: getUserImageWidget(
+                                  posts[i],
+                                  fit: BoxFit.contain,
+                                  width: double.infinity,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -611,9 +662,13 @@ class SettingsScreen extends ConsumerWidget {
         },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(
-          child: Text(
-            'We couldn\'t load your profile. Pull down to try again.',
-            style: GoogleFonts.inter(color: const Color(0xFFFF6B6B)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28.0),
+            child: Text(
+              'We couldn\'t load your profile. Pull down to try again.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(color: const Color(0xFFFF6B6B)),
+            ),
           ),
         ),
       ),

@@ -213,6 +213,8 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
           children: [
             Text(
               '📍 ${widget.room.name}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             Text(

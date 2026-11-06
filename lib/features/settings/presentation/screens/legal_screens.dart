@@ -18,19 +18,21 @@ class PrivacyPolicyScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Privacy Policy',
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                fontSize: 24,
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 32.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Privacy Policy',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  fontSize: 24,
+                ),
               ),
-            ),
             const SizedBox(height: 16),
             Text(
               'Last updated: October 2026\n\n'
@@ -53,7 +55,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ),
+  );
   }
 }
 
@@ -73,19 +76,21 @@ class TermsOfServiceScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Terms of Service',
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                fontSize: 24,
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 32.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Terms of Service',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  fontSize: 24,
+                ),
               ),
-            ),
             const SizedBox(height: 16),
             Text(
               'Last updated: October 2026\n\n'
@@ -110,6 +115,7 @@ class TermsOfServiceScreen extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ),
+  );
   }
 }

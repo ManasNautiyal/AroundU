@@ -109,6 +109,8 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
             SnackBar(
               content: Text(
                 'Verification email resent to ${widget.email}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.black,
                   fontWeight: FontWeight.w500,

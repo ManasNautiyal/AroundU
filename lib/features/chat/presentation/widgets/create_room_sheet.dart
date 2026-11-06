@@ -90,22 +90,23 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       decoration: AppDecorations.bottomSheet(),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppDecorations.dragHandle(),
-            Text(
-              'Create Chat Zone',
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-                fontSize: 18,
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppDecorations.dragHandle(),
+              Text(
+                'Create Chat Zone',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  fontSize: 18,
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
-            ),
             const SizedBox(height: 8),
             Text(
               'Anyone within range can see and join this chat room.',
@@ -202,6 +203,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
           ],
         ),
       ),
-    );
+    ),
+  );
   }
 }

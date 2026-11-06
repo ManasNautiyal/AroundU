@@ -47,6 +47,8 @@ class QuotedMessageInputPreview extends StatelessWidget {
               children: [
                 Text(
                   'Replying to ${replyTo.senderName}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: primaryColor,
                     fontWeight: FontWeight.bold,
@@ -121,6 +123,8 @@ class QuotedMessageBubbleCard extends StatelessWidget {
         children: [
           Text(
             replyTo.senderName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelSmall?.copyWith(
               color: accentColor,
               fontWeight: FontWeight.bold,

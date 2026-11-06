@@ -177,65 +177,6 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                       ),
                     ),
                     const Spacer(),
-                    // Active 500m scan indicator badge
-                    nearbyUsersAsync.maybeWhen(
-                      data: (users) => Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            width: 0.8,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AnimatedBuilder(
-                              animation: _pulseController,
-                              builder: (context, child) {
-                                return Container(
-                                  width: 7,
-                                  height: 7,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Colors.greenAccent.withValues(
-                                      alpha: 0.5 + 0.5 * _pulseController.value,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.greenAccent.withValues(
-                                          alpha: 0.4 *
-                                              (1.0 - _pulseController.value),
-                                        ),
-                                        blurRadius: 6 * _pulseController.value,
-                                        spreadRadius:
-                                            1.5 * _pulseController.value,
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${users.length} in 500m',
-                              style: GoogleFonts.inter(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      orElse: () => const SizedBox.shrink(),
-                    ),
-                    const SizedBox(width: 8),
                     // Proximity room FAB shortcut
                     GestureDetector(
                       onTap: () {

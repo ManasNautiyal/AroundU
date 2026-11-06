@@ -12,6 +12,7 @@ import '../../../connections/data/models/message_request_model.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
 import '../../../safety/data/repositories/block_service.dart';
 import '../../data/models/nearby_user.dart';
+import 'profile_detail_sheet.dart';
 
 /// Full-screen profile reel page.
 ///
@@ -130,28 +131,57 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
               setState(() => _currentSlideIndex = idx);
             },
             itemBuilder: (context, index) {
-              return SizedBox.expand(
-                child: getUserImageWidget(
-                  slides[index],
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  height: double.infinity,
-                  errorWidget: Container(
-                    color: AppTheme.darkGray,
-                    child: const Center(
-                      child: Icon(
-                        Icons.person_rounded,
-                        size: 72,
-                        color: AppTheme.subtleGray,
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (details) {
+                  if (slides.length <= 1) return;
+                  final width = MediaQuery.of(context).size.width;
+                  final dx = details.globalPosition.dx;
+                  if (dx < width * 0.35) {
+                    if (_currentSlideIndex > 0 &&
+                        _horizontalPageController.hasClients) {
+                      _horizontalPageController.previousPage(
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                  } else if (dx > width * 0.65) {
+                    if (_currentSlideIndex < slides.length - 1 &&
+                        _horizontalPageController.hasClients) {
+                      _horizontalPageController.nextPage(
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                  }
+                },
+                child: SizedBox.expand(
+                  child: Container(
+                    color: Colors.black,
+                    alignment: Alignment.center,
+                    child: getUserImageWidget(
+                      slides[index],
+                      fit: BoxFit.contain,
+                      width: double.infinity,
+                      height: double.infinity,
+                      errorWidget: Container(
+                        color: Colors.black,
+                        child: const Center(
+                          child: Icon(
+                            Icons.person_rounded,
+                            size: 72,
+                            color: AppTheme.subtleGray,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  placeholder: Container(
-                    color: AppTheme.darkGray,
-                    child: const Center(
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
+                      placeholder: Container(
+                        color: Colors.black,
+                        child: const Center(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -166,16 +196,18 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
             left: 0,
             right: 0,
             height: topPadding + 80,
-            child: const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x99000000),
-                    Color(0x44000000),
-                    Colors.transparent,
-                  ],
+            child: const IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x99000000),
+                      Color(0x44000000),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -187,18 +219,20 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
             left: 0,
             right: 0,
             height: 380,
-            child: const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  stops: [0.0, 0.45, 0.8, 1.0],
-                  colors: [
-                    Color(0xF0000000),
-                    Color(0xAA000000),
-                    Color(0x44000000),
-                    Colors.transparent,
-                  ],
+            child: const IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    stops: [0.0, 0.45, 0.8, 1.0],
+                    colors: [
+                      Color(0xF0000000),
+                      Color(0xAA000000),
+                      Color(0x44000000),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -210,50 +244,25 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
               top: topPadding + 10,
               left: 16,
               right: 16,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: List.generate(slides.length, (i) {
-                      final isActive = i == _currentSlideIndex;
-                      return Expanded(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          margin: const EdgeInsets.symmetric(horizontal: 2),
-                          height: 3,
-                          decoration: BoxDecoration(
-                            color: isActive
-                                ? Colors.white
-                                : Colors.white.withValues(alpha: 0.35),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
+              child: IgnorePointer(
+                child: Row(
+                  children: List.generate(slides.length, (i) {
+                    final isActive = i == _currentSlideIndex;
+                    return Expanded(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: isActive
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(2),
                         ),
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      _currentSlideIndex == 0
-                          ? 'Profile'
-                          : 'Post $_currentSlideIndex of ${slides.length - 1}',
-                      style: GoogleFonts.inter(
-                        color: Colors.white70,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
                       ),
-                    ),
-                  ),
-                ],
+                    );
+                  }),
+                ),
               ),
             ),
 
@@ -283,6 +292,15 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
     );
   }
 
+  void _openProfileDetail(BuildContext context, UserModel user) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => ProfileDetailSheet(userModel: user),
+    );
+  }
+
   // ─────────────────────────────────────────────────────────────────────────
   // Profile info overlay
   // ─────────────────────────────────────────────────────────────────────────
@@ -300,76 +318,93 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Name & Online/Avatar row
-        Row(
-          children: [
-            // Mini profile avatar
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 1.5),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Colors.black45,
-                    blurRadius: 8,
-                    offset: Offset(0, 2),
+        // Name & Online/Avatar row (Clickable to redirect to their profile page)
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _openProfileDetail(context, user),
+          child: Row(
+            children: [
+              // Mini profile avatar
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.5),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black45,
+                      blurRadius: 8,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: ClipOval(
+                  child: getUserImageWidget(
+                    user.profilePicture,
+                    fit: BoxFit.cover,
+                    width: 36,
+                    height: 36,
                   ),
-                ],
-              ),
-              child: ClipOval(
-                child: getUserImageWidget(
-                  user.profilePicture,
-                  fit: BoxFit.cover,
-                  width: 36,
-                  height: 36,
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    user.displayName,
-                    style: GoogleFonts.inter(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
-                      shadows: textShadows,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  // Fuzzed distance pill
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.near_me_rounded,
-                        size: 11,
-                        color: Colors.white70,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        widget.nearbyUser.fuzzedDistance,
-                        style: GoogleFonts.inter(
-                          color: Colors.white70,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          shadows: textShadows,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            user.displayName,
+                            style: GoogleFonts.inter(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.3,
+                              shadows: textShadows,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: Colors.white70,
+                          size: 20,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    // Fuzzed distance pill
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.near_me_rounded,
+                          size: 11,
+                          color: Colors.white70,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          widget.nearbyUser.fuzzedDistance,
+                          style: GoogleFonts.inter(
+                            color: Colors.white70,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            shadows: textShadows,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
 
         // Bio section
@@ -606,7 +641,8 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
           }
         }
       }
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('[ProfileReelPage] Error liking user: $e\n$st');
       if (mounted) {
         setState(() => _optimisticLike = null); // Rollback on error
         ScaffoldMessenger.of(context).showSnackBar(

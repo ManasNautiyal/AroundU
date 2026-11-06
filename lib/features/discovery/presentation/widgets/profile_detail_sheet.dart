@@ -207,6 +207,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
             const SizedBox(height: 2),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
@@ -267,6 +270,8 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                               children: [
                                 Text(
                                   'Text ${user.name}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.inter(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w700,
@@ -421,129 +426,158 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                   AppDecorations.dragHandle(),
 
                   // Primary Photo with Gradient Overlay
-                  Stack(
-                    alignment: Alignment.bottomLeft,
-                    children: [
-                      AspectRatio(
-                        aspectRatio: 4 / 5,
-                        child: GestureDetector(
-                          onTap: () {
-                            if (profilePic.isNotEmpty) {
-                              _openPhotoViewer([profilePic], 0);
-                            }
-                          },
-                          child: getUserImageWidget(
-                            profilePic,
-                            fit: BoxFit.cover,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: Colors.white, width: 1.5),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black26,
+                            blurRadius: 10,
+                            offset: Offset(0, 4),
                           ),
-                        ),
+                        ],
                       ),
-                      // Top 3-dots popup menu for Block and Report
-                      Positioned(
-                        top: 12,
-                        right: 12,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.5),
-                            shape: BoxShape.circle,
-                          ),
-                          child: PopupMenuButton<String>(
-                            icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
-                            color: AppTheme.darkGray,
-                            onSelected: (val) {
-                              if (val == 'block') {
-                                _blockUser();
-                              } else if (val == 'report') {
-                                _reportUser();
-                              }
-                            },
-                            itemBuilder: (ctx) => [
-                              const PopupMenuItem(
-                                value: 'report',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.flag_outlined, color: Colors.white70, size: 20),
-                                    SizedBox(width: 10),
-                                    Text('Report User', style: TextStyle(color: Colors.white)),
-                                  ],
-                                ),
-                              ),
-                              const PopupMenuItem(
-                                value: 'block',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.block_outlined, color: Colors.redAccent, size: 20),
-                                    SizedBox(width: 10),
-                                    Text('Block User', style: TextStyle(color: Colors.redAccent)),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      // Gradient Overlay for Text
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        height: 200,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.black.withValues(alpha: 0.8),
-                                Colors.black,
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      // User Info
-                      Positioned(
-                        bottom: 24,
-                        left: 20,
-                        right: 20,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(22.5),
+                        child: Stack(
+                          alignment: Alignment.bottomLeft,
                           children: [
-                            Row(
-                              children: [
-                                Text(
-                                  user.name,
-                                  style: GoogleFonts.inter(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 32,
-                                    color: Colors.white,
-                                    height: 1.1,
-                                    shadows: [
-                                      Shadow(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.5,
-                                        ),
-                                        blurRadius: 10,
+                            AspectRatio(
+                              aspectRatio: 4 / 5,
+                              child: GestureDetector(
+                                onTap: () {
+                                  if (profilePic.isNotEmpty) {
+                                    _openPhotoViewer([profilePic], 0);
+                                  }
+                                },
+                                child: Container(
+                                  color: Colors.black,
+                                  alignment: Alignment.center,
+                                  child: getUserImageWidget(
+                                    profilePic,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            // Top 3-dots popup menu for Block and Report
+                            Positioned(
+                              top: 12,
+                              right: 12,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.5),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: PopupMenuButton<String>(
+                                  icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+                                  color: AppTheme.darkGray,
+                                  onSelected: (val) {
+                                    if (val == 'block') {
+                                      _blockUser();
+                                    } else if (val == 'report') {
+                                      _reportUser();
+                                    }
+                                  },
+                                  itemBuilder: (ctx) => [
+                                    const PopupMenuItem(
+                                      value: 'report',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.flag_outlined, color: Colors.white70, size: 20),
+                                          SizedBox(width: 10),
+                                          Text('Report User', style: TextStyle(color: Colors.white)),
+                                        ],
                                       ),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'block',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.block_outlined, color: Colors.redAccent, size: 20),
+                                          SizedBox(width: 10),
+                                          Text('Block User', style: TextStyle(color: Colors.redAccent)),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            // Gradient Overlay for Text
+                            Positioned(
+                              bottom: 0,
+                              left: 0,
+                              right: 0,
+                              height: 200,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.transparent,
+                                      Colors.black.withValues(alpha: 0.8),
+                                      Colors.black,
                                     ],
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              user.bio,
-                              style: GoogleFonts.inter(
-                                fontSize: 15,
-                                color: Colors.white.withValues(alpha: 0.9),
-                                height: 1.4,
+                            // User Info
+                            Positioned(
+                              bottom: 24,
+                              left: 20,
+                              right: 20,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          user.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.inter(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 32,
+                                            color: Colors.white,
+                                            height: 1.1,
+                                            shadows: [
+                                              Shadow(
+                                                color: Colors.black.withValues(
+                                                  alpha: 0.5,
+                                                ),
+                                                blurRadius: 10,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    user.bio,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 15,
+                                      color: Colors.white.withValues(alpha: 0.9),
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
 
                   const SizedBox(height: 32),
@@ -591,15 +625,32 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                           left: 16,
                           right: 16,
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(24),
-                          child: AspectRatio(
-                            aspectRatio: 4 / 5,
-                            child: GestureDetector(
-                              onTap: () => _openPhotoViewer(posts, i),
-                              child: getUserImageWidget(
-                                posts[i],
-                                fit: BoxFit.cover,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: Colors.white, width: 1.5),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Colors.black26,
+                                blurRadius: 10,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(22.5),
+                            child: AspectRatio(
+                              aspectRatio: 4 / 5,
+                              child: GestureDetector(
+                                onTap: () => _openPhotoViewer(posts, i),
+                                child: Container(
+                                  color: Colors.black,
+                                  alignment: Alignment.center,
+                                  child: getUserImageWidget(
+                                    posts[i],
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -671,7 +722,8 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                                         }
                                       }
                                     }
-                                  } catch (e) {
+                                  } catch (e, st) {
+                                    debugPrint('[ProfileDetailSheet] Error liking user: $e\n$st');
                                     if (context.mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(

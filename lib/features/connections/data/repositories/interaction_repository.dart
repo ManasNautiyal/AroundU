@@ -29,24 +29,17 @@ class InteractionRepository {
     }
 
     // Safety: Prevent interactions if either user has blocked the other
-    final blockCheck = await _firestore
-        .collection('blocks')
-        .where(
-          Filter.or(
-            Filter('blockerId', isEqualTo: currentUserId),
-            Filter('blockerId', isEqualTo: targetUserId),
-          ),
-        )
-        .get();
-    final isBlocked = blockCheck.docs.any((d) {
-      final bId = d.data()['blockerId'];
-      final blId = d.data()['blockedId'];
-      return (bId == currentUserId && blId == targetUserId) ||
-          (bId == targetUserId && blId == currentUserId);
-    });
-    if (isBlocked) {
-      debugPrint('Interaction blocked between $currentUserId and $targetUserId');
-      return false;
+    try {
+      final blocks = await Future.wait([
+        _firestore.collection('blocks').doc('${currentUserId}_$targetUserId').get(),
+        _firestore.collection('blocks').doc('${targetUserId}_$currentUserId').get(),
+      ]);
+      if (blocks.any((b) => b.exists)) {
+        debugPrint('Interaction blocked between $currentUserId and $targetUserId');
+        return false;
+      }
+    } catch (e) {
+      debugPrint('[sendLike] Block check error (ignored): $e');
     }
 
     // 1. Write Like
@@ -63,23 +56,27 @@ class InteractionRepository {
     // to prevent client-side tampering and maintain data integrity.
 
     // 2. Check if mutual like exists
-    final mutualLikeDoc = await _firestore
-        .collection('likes')
-        .doc('${targetUserId}_$currentUserId')
-        .get();
-    if (mutualLikeDoc.exists) {
-      // Create Match
-      final matchId = currentUserId.compareTo(targetUserId) < 0
-          ? '${currentUserId}_$targetUserId'
-          : '${targetUserId}_$currentUserId';
+    try {
+      final mutualLikeDoc = await _firestore
+          .collection('likes')
+          .doc('${targetUserId}_$currentUserId')
+          .get();
+      if (mutualLikeDoc.exists) {
+        // Create Match
+        final matchId = currentUserId.compareTo(targetUserId) < 0
+            ? '${currentUserId}_$targetUserId'
+            : '${targetUserId}_$currentUserId';
 
-      await _firestore.collection('matches').doc(matchId).set({
-        'user1Id': currentUserId,
-        'user2Id': targetUserId,
-        'userIds': [currentUserId, targetUserId],
-        'timestamp': FieldValue.serverTimestamp(),
-      });
-      return true;
+        await _firestore.collection('matches').doc(matchId).set({
+          'user1Id': currentUserId,
+          'user2Id': targetUserId,
+          'userIds': [currentUserId, targetUserId],
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+        return true;
+      }
+    } catch (e) {
+      debugPrint('[sendLike] Mutual like check error (ignored): $e');
     }
     return false;
   }
@@ -129,23 +126,17 @@ class InteractionRepository {
     }
 
     // Safety: Prevent interactions if either user has blocked the other
-    final blockCheck = await _firestore
-        .collection('blocks')
-        .where(
-          Filter.or(
-            Filter('blockerId', isEqualTo: currentUserId),
-            Filter('blockerId', isEqualTo: targetUserId),
-          ),
-        )
-        .get();
-    final isBlocked = blockCheck.docs.any((d) {
-      final bId = d.data()['blockerId'];
-      final blId = d.data()['blockedId'];
-      return (bId == currentUserId && blId == targetUserId) ||
-          (bId == targetUserId && blId == currentUserId);
-    });
-    if (isBlocked) {
-      throw Exception('Cannot send connection request to this user.');
+    try {
+      final blocks = await Future.wait([
+        _firestore.collection('blocks').doc('${currentUserId}_$targetUserId').get(),
+        _firestore.collection('blocks').doc('${targetUserId}_$currentUserId').get(),
+      ]);
+      if (blocks.any((b) => b.exists)) {
+        throw Exception('Cannot send connection request to this user.');
+      }
+    } catch (e) {
+      if (e.toString().contains('Cannot send connection request')) rethrow;
+      debugPrint('[sendConnectionRequest] Block check error (ignored): $e');
     }
 
     final requestId = '${currentUserId}_$targetUserId';
@@ -299,22 +290,17 @@ class InteractionRepository {
     final likeRef = _firestore
         .collection('likes')
         .doc('${currentUserId}_$targetUserId');
-    final likeDoc = await likeRef.get();
-    if (likeDoc.exists) {
-      await likeRef.delete();
-
-      // Note: likesCount decrement is handled safely by the onLikeDeleted Cloud Function trigger
-      // to prevent client-side tampering and maintain data integrity.
-    }
+    await likeRef.delete().catchError((_) {});
 
     // Also delete the match if it exists
     final matchId = currentUserId.compareTo(targetUserId) < 0
         ? '${currentUserId}_$targetUserId'
         : '${targetUserId}_$currentUserId';
-    final matchDoc = await _firestore.collection('matches').doc(matchId).get();
-    if (matchDoc.exists) {
-      await matchDoc.reference.delete();
-    }
+    await _firestore
+        .collection('matches')
+        .doc(matchId)
+        .delete()
+        .catchError((_) {});
   }
 
   /// Streams received likes for a user.
