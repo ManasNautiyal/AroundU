@@ -6,6 +6,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
+import '../../../../core/services/storage_service.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../data/models/message_model.dart';
 import '../../data/models/proximity_room_model.dart';
 import '../../data/repositories/chat_repository.dart';
@@ -32,6 +34,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   final _scrollController = ScrollController();
   ReplyToModel? _replyTo;
   bool _isSending = false;
+  bool _isUploadingImage = false;
   bool _isLeaving = false;
 
   Future<void> _handleOutOfRange(bool isCreator) async {
@@ -45,7 +48,6 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
 
     if (!mounted) return;
     final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
 
     if (isCreator) {
       await ref
@@ -54,18 +56,10 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       ref.invalidate(proximityRoomsProvider);
       if (!mounted) return;
       navigator.pop();
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Room closed because you moved out of range.'),
-        ),
-      );
+      AppFeedback.showInfo(context, 'Room closed because you moved out of range.');
     } else {
       navigator.pop();
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('You moved out of this proximity room\'s range.'),
-        ),
-      );
+      AppFeedback.showInfo(context, 'You moved out of this proximity room\'s range.');
     }
   }
 
@@ -95,7 +89,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
             senderId: currentUserId,
             text: type == MessageType.text
                 ? text
-                : (type == MessageType.image ? '📷 Photo' : '🎤 Voice Note'),
+                : (type == MessageType.image ? 'Photo' : 'Voice Note'),
             type: type,
             mediaUrl: mediaUrl,
             durationSeconds: durationSeconds,
@@ -111,13 +105,52 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: const Text('Your message couldn\'t be sent. Please check your connection and try again.')),
+        AppFeedback.showError(
+          context,
+          'Your message couldn\'t be sent. Please check your connection and try again.',
         );
       }
     } finally {
       if (mounted) {
         setState(() => _isSending = false);
+      }
+    }
+  }
+
+  Future<void> _pickAndSendImage() async {
+    if (_isLeaving || _isUploadingImage || _isSending) return;
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 80,
+      );
+      if (picked == null) return;
+
+      setState(() => _isUploadingImage = true);
+
+      final storage = ref.read(storageServiceProvider);
+      final mediaUrl = await storage.uploadImage(
+        filePath: picked.path,
+        folder: 'chats',
+      );
+
+      await _sendMessage(
+        type: MessageType.image,
+        mediaUrl: mediaUrl,
+      );
+    } catch (e) {
+      if (mounted) {
+        AppFeedback.showError(
+          context,
+          'Failed to upload image. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isUploadingImage = false);
       }
     }
   }
@@ -147,9 +180,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       ref.invalidate(proximityRoomsProvider);
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Proximity room deleted.')),
-        );
+        AppFeedback.showSuccess(context, 'Proximity room deleted.');
       }
     }
   }
@@ -212,7 +243,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '📍 ${widget.room.name}',
+              widget.room.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
@@ -282,7 +313,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                         if (roomMessages.isEmpty) {
                           return Center(
                             child: Text(
-                              'No messages yet. Say hi! 👋',
+                              'No messages yet. Say hi!',
                               style: theme.textTheme.bodyLarge?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -649,9 +680,36 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: AppTheme.borderGray, width: 0.5),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Row(
                   children: [
+                    IconButton(
+                      icon: _isUploadingImage
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.image_outlined,
+                              color: AppTheme.textSecondary,
+                              size: 22,
+                            ),
+                      onPressed: (_isUploadingImage || _isSending || _isLeaving)
+                          ? null
+                          : _pickAndSendImage,
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minHeight: 34,
+                        minWidth: 34,
+                      ),
+                      padding: const EdgeInsets.all(4),
+                      tooltip: 'Send Photo',
+                    ),
+                    const SizedBox(width: 4),
                     Expanded(
                       child: TextField(
                         controller: _messageController,

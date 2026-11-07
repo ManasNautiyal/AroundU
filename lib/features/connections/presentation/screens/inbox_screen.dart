@@ -254,7 +254,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         return Scaffold(
           appBar: AppBar(
             title: const Text(
-              'People',
+              'Likes',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
@@ -567,7 +567,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '📍 ${room.name}',
+                      room.name,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -971,9 +971,9 @@ class MatchTile extends ConsumerWidget {
                               child: Text(
                                 lastMsgText != null
                                     ? (lastMsgType == 'image'
-                                            ? '📷 Photo'
+                                            ? 'Photo'
                                             : (lastMsgType == 'voiceNote'
-                                                ? '🎤 Voice Note'
+                                                ? 'Voice Note'
                                                 : lastMsgText))
                                     : 'Start chatting...',
                                 style: theme.textTheme.bodyMedium?.copyWith(
@@ -1180,25 +1180,16 @@ class MessageRequestTile extends ConsumerWidget {
                                 ),
                               );
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Cancelled request to ${user.name}.',
-                                    ),
-                                    duration: const Duration(seconds: 2),
-                                  ),
+                                AppFeedback.showInfo(
+                                  context,
+                                  'Cancelled request to ${user.name}.',
                                 );
                               }
                             } catch (e) {
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Couldn\'t cancel this request. Please try again.',
-                                    ),
-                                    backgroundColor: Colors.redAccent,
-                                    duration: const Duration(seconds: 4),
-                                  ),
+                                AppFeedback.showError(
+                                  context,
+                                  'Couldn\'t cancel this request. Please try again.',
                                 );
                               }
                             }
@@ -1231,25 +1222,16 @@ class MessageRequestTile extends ConsumerWidget {
                                 ),
                               );
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Declined request from ${user.name}.',
-                                    ),
-                                    duration: const Duration(seconds: 2),
-                                  ),
+                                AppFeedback.showInfo(
+                                  context,
+                                  'Declined request from ${user.name}.',
                                 );
                               }
                             } catch (e) {
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Couldn\'t decline this request. Please try again.',
-                                    ),
-                                    backgroundColor: Colors.redAccent,
-                                    duration: const Duration(seconds: 4),
-                                  ),
+                                AppFeedback.showError(
+                                  context,
+                                  'Couldn\'t decline this request. Please try again.',
                                 );
                               }
                             }
@@ -1287,25 +1269,25 @@ class MessageRequestTile extends ConsumerWidget {
                                 ),
                               );
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Accepted request! Chat with ${user.name} is now open.',
+                                final matchId =
+                                    currentUserId.compareTo(user.uid) < 0
+                                        ? '${currentUserId}_${user.uid}'
+                                        : '${user.uid}_$currentUserId';
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ChatScreen(
+                                      matchId: matchId,
+                                      targetUser: user,
                                     ),
-                                    duration: const Duration(seconds: 2),
                                   ),
                                 );
                               }
                             } catch (e) {
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Couldn\'t accept this request. Please try again.',
-                                    ),
-                                    backgroundColor: Colors.redAccent,
-                                    duration: const Duration(seconds: 4),
-                                  ),
+                                AppFeedback.showError(
+                                  context,
+                                  'Couldn\'t accept this request. Please try again.',
                                 );
                               }
                             }
@@ -1483,23 +1465,35 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                                     targetUserId: sender.uid,
                                   );
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          mutual
-                                              ? 'You\'re connected with ${sender.name}! '
-                                              : 'Liked ${sender.name} back!',
+                                    if (mutual) {
+                                      final matchId = widget.currentUserId.compareTo(sender.uid) < 0
+                                          ? '${widget.currentUserId}_${sender.uid}'
+                                          : '${sender.uid}_${widget.currentUserId}';
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => ChatScreen(
+                                            matchId: matchId,
+                                            targetUser: sender,
+                                          ),
                                         ),
-                                      ),
-                                    );
+                                      );
+                                      AppFeedback.showLike(
+                                        context,
+                                        'You and ${sender.name} matched!',
+                                      );
+                                    } else {
+                                      AppFeedback.showLike(
+                                        context,
+                                        'Liked ${sender.name} back!',
+                                      );
+                                    }
                                   }
                                 } catch (e) {
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text('Couldn\'t like ${sender.name}. Please try again.'),
-                                        backgroundColor: Colors.redAccent,
-                                      ),
+                                    AppFeedback.showError(
+                                      context,
+                                      'Couldn\'t like ${sender.name}. Please try again.',
                                     );
                                   }
                                 } finally {
@@ -1531,19 +1525,30 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                     SizedBox(
                       height: 44,
                       child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.subtleGray,
-                          foregroundColor: AppTheme.textSecondary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
+                        style: AppButtons.primary(
+                          borderRadius: 14,
+                          fontSize: 13,
                         ),
-                        onPressed: null,
-                        icon: const Icon(Icons.check_circle_rounded, size: 14),
+                        onPressed: () {
+                          final matchId =
+                              widget.currentUserId.compareTo(sender.uid) < 0
+                                  ? '${widget.currentUserId}_${sender.uid}'
+                                  : '${sender.uid}_${widget.currentUserId}';
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ChatScreen(
+                                matchId: matchId,
+                                targetUser: sender,
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 14),
                         label: Text(
-                          'Connected',
+                          'Chat',
                           style: GoogleFonts.inter(
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -1667,17 +1672,16 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
                                   targetUserId: receiver.uid,
                                 );
                                 if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Unliked ${receiver.name}.')),
+                                  AppFeedback.showInfo(
+                                    context,
+                                    'Unliked ${receiver.name}.',
                                   );
                                 }
                               } catch (e) {
                                 if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('Couldn\'t unlike ${receiver.name}. Please try again.'),
-                                      backgroundColor: Colors.redAccent,
-                                    ),
+                                  AppFeedback.showError(
+                                    context,
+                                    'Couldn\'t unlike ${receiver.name}. Please try again.',
                                   );
                                 }
                               } finally {

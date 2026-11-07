@@ -102,9 +102,14 @@ class DiscoveryRepository {
             radiusInKm: 1.0,
             field: 'location',
             geopointFrom: (data) {
-              final locationMap = data['location'] as Map<String, dynamic>?;
-              return locationMap?['geopoint'] as GeoPoint? ??
-                  const GeoPoint(0, 0);
+              final rawLoc = data['location'];
+              if (rawLoc is Map) {
+                final gp = rawLoc['geopoint'];
+                if (gp is GeoPoint) return gp;
+              } else if (rawLoc is GeoPoint) {
+                return rawLoc;
+              }
+              return const GeoPoint(0, 0);
             },
             strictMode: true,
           )
@@ -129,8 +134,14 @@ class DiscoveryRepository {
 
               final user = UserModel.fromMap(data, doc.id);
 
-              final locationMap = data['location'] as Map<String, dynamic>?;
-              final geopoint = locationMap?['geopoint'] as GeoPoint?;
+              final locationMap = data['location'];
+              GeoPoint? geopoint;
+              if (locationMap is Map) {
+                final gp = locationMap['geopoint'];
+                if (gp is GeoPoint) geopoint = gp;
+              } else if (locationMap is GeoPoint) {
+                geopoint = locationMap;
+              }
               if (geopoint == null) continue;
 
               // Calculate distance in meters for client-side filtering
@@ -195,6 +206,17 @@ AsyncValue<List<NearbyUser>> nearbyUsers(
 }) {
   // Location updates are handled by locationTrackerProvider in app_observers.dart
 
+  final currentPositionAsync = ref.watch(userPositionProvider);
+
+  // 1. Forward location acquisition errors to UI so RadarScreen can show
+  // LocationPermission/LocationServices dialogs instead of false "No One is AroundU"
+  if (currentPositionAsync.hasError) {
+    return AsyncError(
+      currentPositionAsync.error!,
+      currentPositionAsync.stackTrace!,
+    );
+  }
+
   final rawAsync = ref.watch(
     rawNearbyUsersProvider(currentUserId: currentUserId),
   );
@@ -202,11 +224,21 @@ AsyncValue<List<NearbyUser>> nearbyUsers(
     blockedUsersStreamProvider(currentUserId: currentUserId),
   );
   final rangeInMeters = ref.watch(discoveryRangeFilterProvider);
-  final currentPositionAsync = ref.watch(userPositionProvider);
+  final queryCenter = ref.watch(geoQueryCenterProvider);
+
+  // 2. While waiting for location or query center, stay in loading state
+  // to avoid flashing a false empty state.
+  if (queryCenter == null || currentPositionAsync.isLoading) {
+    if (rawAsync.hasValue && (rawAsync.valueOrNull?.isNotEmpty ?? false)) {
+      // Preserve old data while refreshing
+    } else {
+      return const AsyncLoading();
+    }
+  }
 
   if (rawAsync.isLoading || blockedUsersAsync.isLoading) {
     // Preserve old data while refreshing if available
-    if (rawAsync.hasValue) {
+    if (rawAsync.hasValue && (rawAsync.valueOrNull?.isNotEmpty ?? false)) {
       // will just fall through to the filter below
     } else {
       return const AsyncLoading();
@@ -228,14 +260,16 @@ AsyncValue<List<NearbyUser>> nearbyUsers(
             double preciseDistance = nearby.distanceInMeters;
             if (currentPos != null) {
               final loc = nearby.user.location;
-              if (loc != null && loc['geopoint'] is GeoPoint) {
-                final gp = loc['geopoint'] as GeoPoint;
-                preciseDistance = Geolocator.distanceBetween(
-                  currentPos.latitude,
-                  currentPos.longitude,
-                  gp.latitude,
-                  gp.longitude,
-                );
+              if (loc != null) {
+                final gp = loc['geopoint'];
+                if (gp is GeoPoint) {
+                  preciseDistance = Geolocator.distanceBetween(
+                    currentPos.latitude,
+                    currentPos.longitude,
+                    gp.latitude,
+                    gp.longitude,
+                  );
+                }
               }
             }
             return NearbyUser(
@@ -252,8 +286,11 @@ AsyncValue<List<NearbyUser>> nearbyUsers(
             }
             // Exclude blocked users
             if (blockedUserIds.contains(nearby.user.uid)) return false;
-            // Enforce the user's chosen discovery range against precisely calculated distance
-            if (nearby.distanceInMeters > rangeInMeters) return false;
+            // Enforce discovery range with tolerance buffer for privacy grid fuzzing (~150m)
+            const fuzzTolerance = 150.0;
+            if (nearby.distanceInMeters > (rangeInMeters + fuzzTolerance)) {
+              return false;
+            }
             return true;
           })
           .toList()

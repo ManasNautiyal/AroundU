@@ -483,21 +483,24 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
         _buildActionButton(
           icon: isMatched
               ? Icons.chat_rounded
-              : (pendingRequest != null &&
-                      pendingRequest.senderId == currentUserId
-                  ? Icons.mark_chat_read_rounded
+              : (pendingRequest != null
+                  ? (pendingRequest.senderId == currentUserId
+                      ? Icons.mark_chat_read_rounded
+                      : Icons.mark_chat_unread_rounded)
                   : Icons.chat_bubble_outline_rounded),
           iconColor: isMatched
               ? Colors.white
-              : (pendingRequest != null &&
-                      pendingRequest.senderId == currentUserId
-                  ? Colors.white70
+              : (pendingRequest != null
+                  ? (pendingRequest.senderId == currentUserId
+                      ? Colors.white70
+                      : const Color(0xFF64D2FF))
                   : Colors.white),
           label: isMatched
               ? 'Chat'
-              : (pendingRequest != null &&
-                      pendingRequest.senderId == currentUserId
-                  ? 'Sent'
+              : (pendingRequest != null
+                  ? (pendingRequest.senderId == currentUserId
+                      ? 'Sent'
+                      : 'Respond')
                   : 'Text'),
           onTap: () => _handleTextTap(
             context,
@@ -611,12 +614,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
           targetUserId: user.uid,
         );
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Unliked ${user.name}'),
-              duration: const Duration(seconds: 1),
-            ),
-          );
+          AppFeedback.showInfo(context, 'Unliked ${user.name}.');
         }
       } else {
         final mutual = await repo.sendLike(
@@ -625,19 +623,12 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
         );
         if (mounted) {
           if (mutual) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text("It's a Match with ${user.name}! 🎉"),
-                duration: const Duration(seconds: 2),
-              ),
+            AppFeedback.showLike(
+              context,
+              'You and ${user.name} matched!',
             );
           } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Liked ${user.name}! ❤️'),
-                duration: const Duration(seconds: 1),
-              ),
-            );
+            AppFeedback.showLike(context, 'Liked ${user.name}!');
           }
         }
       }
@@ -645,8 +636,9 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
       debugPrint('[ProfileReelPage] Error liking user: $e\n$st');
       if (mounted) {
         setState(() => _optimisticLike = null); // Rollback on error
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Something went wrong. Please try again.')),
+        AppFeedback.showError(
+          context,
+          'Couldn\'t update like. Please try again.',
         );
       }
     } finally {
@@ -681,19 +673,192 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
           ),
         ),
       );
-    } else if (pendingRequest != null &&
-        pendingRequest.senderId == currentUserId) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Text request sent to ${user.name}. Waiting for response.',
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+    } else if (pendingRequest != null) {
+      if (pendingRequest.senderId == currentUserId) {
+        AppFeedback.showInfo(
+          context,
+          'Chat request sent to ${user.name}. Waiting for response.',
+        );
+      } else {
+        _showIncomingRequestSheet(context, currentUserId, user, pendingRequest);
+      }
     } else {
       _showConnectSheet(context, currentUserId, user);
     }
+  }
+
+  void _showIncomingRequestSheet(
+    BuildContext context,
+    String currentUserId,
+    UserModel user,
+    MessageRequestModel request,
+  ) {
+    bool isProcessing = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (builderContext, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(builderContext).viewInsets.bottom,
+              ),
+              child: Container(
+                decoration: AppDecorations.bottomSheet(),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppDecorations.dragHandle(),
+                    Row(
+                      children: [
+                        ClipOval(
+                          child: getUserImageWidget(
+                            user.profilePicture,
+                            width: 44,
+                            height: 44,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user.name,
+                                style: GoogleFonts.inter(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Sent you a chat request',
+                                style: GoogleFonts.inter(
+                                  color: AppTheme.textSecondary,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppTheme.darkGray,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppTheme.borderGray,
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Text(
+                        '"${request.introMessage}"',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontStyle: FontStyle.italic,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            style: AppButtons.secondary(borderRadius: 14),
+                            onPressed: isProcessing
+                                ? null
+                                : () async {
+                                    setSheetState(() => isProcessing = true);
+                                    try {
+                                      await ref
+                                          .read(interactionRepositoryProvider)
+                                          .declineConnectionRequest(request.id);
+                                      if (sheetContext.mounted) {
+                                        Navigator.pop(sheetContext);
+                                      }
+                                      if (context.mounted) {
+                                        AppFeedback.showInfo(
+                                          context,
+                                          'Declined request from ${user.name}.',
+                                        );
+                                      }
+                                    } catch (_) {
+                                      if (sheetContext.mounted) {
+                                        setSheetState(() => isProcessing = false);
+                                      }
+                                    }
+                                  },
+                            child: const Text('Decline'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            style: AppButtons.primary(borderRadius: 14),
+                            onPressed: isProcessing
+                                ? null
+                                : () async {
+                                    setSheetState(() => isProcessing = true);
+                                    try {
+                                      await ref
+                                          .read(interactionRepositoryProvider)
+                                          .acceptConnectionRequest(request);
+                                      final matchId = currentUserId.compareTo(user.uid) < 0
+                                          ? '${currentUserId}_${user.uid}'
+                                          : '${user.uid}_$currentUserId';
+                                      if (sheetContext.mounted) {
+                                        Navigator.pop(sheetContext);
+                                      }
+                                      if (context.mounted) {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => ChatScreen(
+                                              matchId: matchId,
+                                              targetUser: user,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    } catch (_) {
+                                      if (sheetContext.mounted) {
+                                        setSheetState(() => isProcessing = false);
+                                      }
+                                    }
+                                  },
+                            child: isProcessing
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.black,
+                                    ),
+                                  )
+                                : const Text('Accept & Chat'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showConnectSheet(
@@ -807,19 +972,17 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
                                   Navigator.pop(builderContext);
                                 }
                                 if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Text request sent to ${user.name}!',
-                                      ),
-                                    ),
+                                  AppFeedback.showSuccess(
+                                    context,
+                                    'Chat request sent to ${user.name}!',
                                   );
                                 }
                               } catch (e) {
                                 setModalState(() => isSending = false);
                                 if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Couldn\'t send your message. Please try again.')),
+                                  AppFeedback.showError(
+                                    context,
+                                    'Couldn\'t send your request. Please try again.',
                                   );
                                 }
                               }
@@ -940,9 +1103,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
             blockedId: user.uid,
           );
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${user.name} has been blocked.')),
-        );
+        AppFeedback.showInfo(context, '${user.name} has been blocked.');
       }
     }
   }
@@ -1008,22 +1169,16 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
                             blockedId: user.uid,
                           );
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              '${user.name} has been reported and blocked.',
-                            ),
-                          ),
+                        AppFeedback.showInfo(
+                          context,
+                          '${user.name} has been reported and blocked.',
                         );
                       }
                     } catch (e) {
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Could not submit report. Please try again.',
-                            ),
-                          ),
+                        AppFeedback.showError(
+                          context,
+                          'Could not submit report. Please try again.',
                         );
                       }
                     }

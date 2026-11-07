@@ -129,7 +129,7 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay>
                   children: [
                   // Celebration Header
                   Text(
-                    'You\'re connected! ✨',
+                    'You\'re connected!',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       color: Colors.white,

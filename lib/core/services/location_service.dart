@@ -138,10 +138,24 @@ LocationService locationService(LocationServiceRef ref) {
 
 @riverpod
 Stream<Position> userPosition(UserPositionRef ref) async* {
-  final isLocationOk =
-      ref.watch(locationPermissionAndServiceStatusProvider).valueOrNull ?? false;
-  if (!isLocationOk) {
+  final locStatusAsync = ref.watch(locationPermissionAndServiceStatusProvider);
+  if (locStatusAsync.isLoading) {
+    // Waiting for location service & permission check
     return;
+  }
+
+  final isLocationOk = locStatusAsync.valueOrNull ?? false;
+  if (!isLocationOk) {
+    final locService = ref.watch(locationServiceProvider);
+    final serviceEnabled = await locService.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      throw const LocationServiceDisabledException();
+    }
+    final permission = await locService.checkPermission();
+    if (permission == LocationPermission.deniedForever) {
+      throw const LocationPermissionDeniedForeverException();
+    }
+    throw const LocationPermissionDeniedException();
   }
   final locService = ref.watch(locationServiceProvider);
 
@@ -196,8 +210,11 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
     }
   }
 
-  if (retries >= maxRetries) {
+  if (retries >= maxRetries && currentPos == null) {
     debugPrint('LOCATION: All stream retries exhausted. Position updates stopped.');
+    throw Exception(
+      'Unable to acquire GPS location. Please check your connection and tap Scan Again.',
+    );
   }
 }
 

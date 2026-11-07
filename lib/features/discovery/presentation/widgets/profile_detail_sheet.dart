@@ -53,9 +53,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
       );
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${user.name} has been blocked.')),
-        );
+        AppFeedback.showInfo(context, '${user.name} has been blocked.');
       }
     }
   }
@@ -158,14 +156,11 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
         } catch (_) {}
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Report submitted. The user has been blocked for your safety.',
-            ),
-          ),
+        AppFeedback.showInfo(
+          context,
+          'Report submitted. ${user.name} has been reported and blocked.',
         );
-        if (mounted) Navigator.pop(context); // Close profile sheet
+        Navigator.pop(context); // Close profile sheet
       }
     }
   }
@@ -310,10 +305,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                             : () async {
                                 final message = textController.text.trim();
                                 if (message.isEmpty) {
-                                  ScaffoldMessenger.of(builderContext).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Please type a message to connect.'),
-                                    ),
+                                  AppFeedback.showError(
+                                    builderContext,
+                                    'Please type a message to connect.',
                                   );
                                   return;
                                 }
@@ -329,20 +323,18 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                                     Navigator.pop(builderContext);
                                   }
                                   if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text('Text request sent to ${user.name}!'),
-                                      ),
+                                    AppFeedback.showSuccess(
+                                      context,
+                                      'Chat request sent to ${user.name}!',
                                     );
                                     Navigator.pop(context);
                                   }
                                 } catch (e) {
                                   if (builderContext.mounted) {
                                     setModalState(() => isSending = false);
-                                    ScaffoldMessenger.of(builderContext).showSnackBar(
-                                      SnackBar(
-                                        content: const Text('Couldn\'t send your request. Please try again.'),
-                                      ),
+                                    AppFeedback.showError(
+                                      builderContext,
+                                      'Couldn\'t send your request. Please try again.',
                                     );
                                   }
                                 }
@@ -360,6 +352,184 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                       ),
                     ],
                   ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showIncomingRequestSheet(MessageRequestModel request) {
+    final currentUserId =
+        ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+    final user = widget.userModel;
+    bool isProcessing = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (builderContext, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(builderContext).viewInsets.bottom,
+              ),
+              child: Container(
+                decoration: AppDecorations.bottomSheet(),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppDecorations.dragHandle(),
+                    Row(
+                      children: [
+                        ClipOval(
+                          child: getUserImageWidget(
+                            user.profilePicture,
+                            width: 44,
+                            height: 44,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user.name,
+                                style: GoogleFonts.inter(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Sent you a chat request',
+                                style: GoogleFonts.inter(
+                                  color: AppTheme.textSecondary,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppTheme.darkGray,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppTheme.borderGray,
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Text(
+                        '"${request.introMessage}"',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontStyle: FontStyle.italic,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            style: AppButtons.secondary(borderRadius: 14),
+                            onPressed: isProcessing
+                                ? null
+                                : () async {
+                                    setSheetState(() => isProcessing = true);
+                                    try {
+                                      await ref
+                                          .read(interactionRepositoryProvider)
+                                          .declineConnectionRequest(request.id);
+                                      if (sheetContext.mounted) {
+                                        Navigator.pop(sheetContext);
+                                      }
+                                      if (mounted) {
+                                        AppFeedback.showInfo(
+                                          context,
+                                          'Declined request from ${user.name}.',
+                                        );
+                                      }
+                                    } catch (_) {
+                                      if (sheetContext.mounted) {
+                                        setSheetState(
+                                          () => isProcessing = false,
+                                        );
+                                      }
+                                    }
+                                  },
+                            child: const Text('Decline'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            style: AppButtons.primary(borderRadius: 14),
+                            onPressed: isProcessing
+                                ? null
+                                : () async {
+                                    setSheetState(() => isProcessing = true);
+                                    try {
+                                      await ref
+                                          .read(interactionRepositoryProvider)
+                                          .acceptConnectionRequest(request);
+                                      final matchId =
+                                          currentUserId.compareTo(user.uid) < 0
+                                              ? '${currentUserId}_${user.uid}'
+                                              : '${user.uid}_$currentUserId';
+                                      if (sheetContext.mounted) {
+                                        Navigator.pop(sheetContext);
+                                      }
+                                      if (mounted) {
+                                        Navigator.pop(context);
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => ChatScreen(
+                                              matchId: matchId,
+                                              targetUser: user,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    } catch (_) {
+                                      if (sheetContext.mounted) {
+                                        setSheetState(
+                                          () => isProcessing = false,
+                                        );
+                                      }
+                                    }
+                                  },
+                            child: isProcessing
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.black,
+                                    ),
+                                  )
+                                : const Text('Accept & Chat'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             );
@@ -389,7 +559,10 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
     );
     final matches = matchesAsync.valueOrNull ?? [];
     final isMatched = matches.any(
-      (m) => m.user1Id == user.uid || m.user2Id == user.uid,
+      (m) =>
+          m.userIds.contains(user.uid) ||
+          m.user1Id == user.uid ||
+          m.user2Id == user.uid,
     );
 
     final requestsAsync = ref.watch(
@@ -699,10 +872,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                                         targetUserId: user.uid,
                                       );
                                       if (context.mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(
-                                            content: Text('Unliked ${user.name}'),
-                                          ),
+                                        AppFeedback.showInfo(
+                                          context,
+                                          'Unliked ${user.name}.',
                                         );
                                       }
                                     } else {
@@ -712,12 +884,15 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                                       );
                                       if (context.mounted) {
                                         if (mutual) {
+                                          AppFeedback.showLike(
+                                            context,
+                                            'You and ${user.name} matched!',
+                                          );
                                           Navigator.of(context).pop();
                                         } else {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text('Liked ${user.name}! ❤️'),
-                                            ),
+                                          AppFeedback.showLike(
+                                            context,
+                                            'Liked ${user.name}!',
                                           );
                                         }
                                       }
@@ -725,10 +900,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                                   } catch (e, st) {
                                     debugPrint('[ProfileDetailSheet] Error liking user: $e\n$st');
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: const Text('Something went wrong. Please try again.'),
-                                        ),
+                                      AppFeedback.showError(
+                                        context,
+                                        'Couldn\'t update like. Please try again.',
                                       );
                                     }
                                   } finally {
@@ -784,15 +958,12 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                               );
                             } else if (pendingRequest != null) {
                               if (pendingRequest.senderId == currentUserId) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Text request sent to ${user.name}. Waiting for response.',
-                                    ),
-                                  ),
+                                AppFeedback.showInfo(
+                                  context,
+                                  'Chat request sent to ${user.name}. Waiting for response.',
                                 );
                               } else {
-                                _showConnectDialog();
+                                _showIncomingRequestSheet(pendingRequest);
                               }
                             } else {
                               _showConnectDialog();
@@ -801,21 +972,21 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                           icon: Icon(
                             isMatched
                                 ? Icons.chat_rounded
-                                : (pendingRequest != null &&
-                                          pendingRequest.senderId ==
-                                              currentUserId
-                                      ? Icons.mark_chat_read_rounded
-                                      : Icons.send_rounded),
+                                : (pendingRequest != null
+                                    ? (pendingRequest.senderId == currentUserId
+                                        ? Icons.mark_chat_read_rounded
+                                        : Icons.mark_chat_unread_rounded)
+                                    : Icons.send_rounded),
                             size: 20,
                           ),
                           label: Text(
                             isMatched
                                 ? 'Chat'
-                                : (pendingRequest != null &&
-                                          pendingRequest.senderId ==
-                                              currentUserId
-                                      ? 'Pending'
-                                      : 'Text'),
+                                : (pendingRequest != null
+                                    ? (pendingRequest.senderId == currentUserId
+                                        ? 'Pending'
+                                        : 'Respond')
+                                    : 'Text'),
                             style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,

@@ -96,36 +96,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
   void _showSnack(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(
-              isError
-                  ? Icons.error_outline_rounded
-                  : Icons.check_circle_outline_rounded,
-              color: isError ? Colors.white : Colors.black,
-              size: 20,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyle(
-                  color: isError ? Colors.white : Colors.black,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: isError ? const Color(0xFFFF6B6B) : Colors.white,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      ),
-    );
+    if (isError) {
+      AppFeedback.showError(context, message);
+    } else {
+      AppFeedback.showSuccess(context, message);
+    }
   }
 
   void _showForgotPasswordSheet() {
@@ -287,7 +262,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         }
       }
 
-      _showSnack('Welcome back!');
+      _showSnack(
+        _authMode == AuthMode.signUp
+            ? 'Account created successfully! Welcome to AroundU.'
+            : 'Logged in successfully! Welcome back.',
+      );
     } catch (e) {
       _shakeForm();
       String errorMsg = e is AuthException
@@ -314,7 +293,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       final authRepo = ref.read(authRepositoryProvider);
       await authRepo.signInWithGoogle();
 
-      _showSnack('Google Login successful!');
+      _showSnack('Signed in successfully with Google! Welcome.');
     } catch (e) {
       _shakeForm();
       String errorMsg = e is AuthException

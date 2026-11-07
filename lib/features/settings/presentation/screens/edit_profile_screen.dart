@@ -166,12 +166,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       ref.invalidate(currentUserModelProvider);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile updated successfully!'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppFeedback.showSuccess(context, 'Profile updated successfully.');
         Navigator.pop(context);
       }
     } catch (e) {
@@ -194,13 +189,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 'Could not save your changes. Please check your connection and try again.';
           }
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(errorMsg),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppFeedback.showError(context, errorMsg);
       }
     } finally {
       if (mounted) {
@@ -252,57 +241,71 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        title: Text(
-          'Edit Profile',
-          style: GoogleFonts.inter(
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
-            fontSize: 20,
+    return PopScope(
+      canPop: !_isSaving,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _isSaving) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Please wait while your profile is being saved...'),
+              duration: Duration(seconds: 1),
+            ),
+          );
+        }
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          centerTitle: true,
+          title: Text(
+            'Edit Profile',
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+              fontSize: 20,
+            ),
           ),
-        ),
-        actions: [
-          if (_isSaving)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20.0),
-              child: Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
+          actions: [
+            if (_isSaving)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20.0),
+                child: Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              )
+            else
+              TextButton(
+                onPressed: _saveProfile,
+                child: Text(
+                  'Save',
+                  style: GoogleFonts.inter(
+                    fontWeight: FontWeight.w700,
                     color: Colors.white,
+                    fontSize: 16,
                   ),
                 ),
               ),
-            )
-          else
-            TextButton(
-              onPressed: _saveProfile,
-              child: Text(
-                'Save',
-                style: GoogleFonts.inter(
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  fontSize: 16,
-                ),
-              ),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+          ],
+        ),
+        body: SafeArea(
+          child: AbsorbPointer(
+            absorbing: _isSaving,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24.0),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                 // ── 1. Profile Picture ──────────────────────────
                 Center(
                   child: Column(
@@ -678,7 +681,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           ),
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 
   Widget _buildImageWidget(String path) {

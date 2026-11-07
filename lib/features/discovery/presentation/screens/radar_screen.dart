@@ -49,6 +49,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
   }
 
   void _refreshDiscovery(String currentUserId) {
+    ref.invalidate(locationPermissionAndServiceStatusProvider);
     ref.invalidate(userPositionProvider);
     ref.invalidate(geoQueryCenterProvider);
     ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));

@@ -512,7 +512,8 @@ class AuthRepository {
       case 'user-not-found':
         return 'No account found with this email. Please check the email or sign up.';
       case 'wrong-password':
-        return 'Incorrect password. Please try again.';
+      case 'invalid-credential':
+        return 'Incorrect email or password. Please try again.';
       case 'email-already-in-use':
         return 'An account already exists with this email address.';
       case 'account-exists-with-different-credential':
@@ -528,7 +529,13 @@ class AuthRepository {
       case 'operation-not-allowed':
         return 'Sign in method not enabled. Please contact support.';
       case 'too-many-requests':
-        return 'Too many login attempts. Please try again later.';
+        return 'Too many attempts. Please wait a moment and try again.';
+      case 'invalid-verification-code':
+        return 'Invalid verification code. Please check and try again.';
+      case 'session-expired':
+        return 'Verification session has expired. Please request a new code.';
+      case 'requires-recent-login':
+        return 'Please sign out and sign in again before performing this sensitive action.';
       default:
         final msg = e.message;
         if (msg != null && !msg.startsWith('[') && !msg.contains('Exception')) {

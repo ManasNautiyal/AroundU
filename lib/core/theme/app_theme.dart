@@ -607,3 +607,110 @@ class AppDialogs {
     );
   }
 }
+
+/// Standardized user feedback / toast messages for consistent notifications across the app.
+class AppFeedback {
+  AppFeedback._();
+
+  /// Shows a positive confirmation message (e.g. logged in, saved, connected).
+  static void showSuccess(
+    BuildContext context,
+    String message, {
+    Duration duration = const Duration(seconds: 2),
+  }) {
+    _show(
+      context,
+      message: message,
+      icon: Icons.check_circle_rounded,
+      iconColor: const Color(0xFF6BCB77),
+      duration: duration,
+    );
+  }
+
+  /// Shows an error notification with clear non-technical guidance.
+  static void showError(
+    BuildContext context,
+    String message, {
+    Duration duration = const Duration(seconds: 4),
+  }) {
+    _show(
+      context,
+      message: message,
+      icon: Icons.error_outline_rounded,
+      iconColor: const Color(0xFFFF6B6B),
+      duration: duration,
+    );
+  }
+
+  /// Shows an informational notice (e.g. unliked, ghost mode toggled).
+  static void showInfo(
+    BuildContext context,
+    String message, {
+    Duration duration = const Duration(seconds: 2),
+  }) {
+    _show(
+      context,
+      message: message,
+      icon: Icons.info_outline_rounded,
+      iconColor: Colors.white70,
+      duration: duration,
+    );
+  }
+
+  /// Shows a like / match notification with heart accent.
+  static void showLike(
+    BuildContext context,
+    String message, {
+    Duration duration = const Duration(seconds: 2),
+  }) {
+    _show(
+      context,
+      message: message,
+      icon: Icons.favorite_rounded,
+      iconColor: const Color(0xFFFF4D67),
+      duration: duration,
+    );
+  }
+
+  static void _show(
+    BuildContext context, {
+    required String message,
+    required IconData icon,
+    required Color iconColor,
+    required Duration duration,
+  }) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            Icon(icon, color: iconColor, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: GoogleFonts.inter(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13.5,
+                  height: 1.3,
+                ),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: AppTheme.darkGray,
+        elevation: 6,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+        ),
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        duration: duration,
+      ),
+    );
+  }
+}

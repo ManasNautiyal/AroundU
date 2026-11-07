@@ -146,9 +146,7 @@ class _BlockedUserTile extends ConsumerWidget {
                       blockedId: blockedId,
                     );
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('$name has been unblocked.')),
-                  );
+                  AppFeedback.showInfo(context, '$name has been unblocked.');
                 }
               }
             },

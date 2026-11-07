@@ -6,6 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
+import '../../../../core/services/storage_service.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../discovery/data/models/nearby_user.dart';
 import '../../data/models/message_model.dart';
 import '../../data/repositories/chat_repository.dart';
@@ -35,6 +37,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _scrollController = ScrollController();
   ReplyToModel? _replyTo;
   bool _isSending = false;
+  bool _isUploadingImage = false;
   bool _lastTypingState = false; // Track previous typing state to avoid redundant writes
   Timer? _typingTimer; // Auto-clear typing indicator after inactivity
 
@@ -128,9 +131,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       } catch (_) {}
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${widget.targetUser.name} has been blocked.')),
-        );
+        AppFeedback.showInfo(context, '${widget.targetUser.name} has been blocked.');
       }
     }
   }
@@ -233,12 +234,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         } catch (_) {}
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Report submitted. The user has been blocked for your safety.',
-            ),
-          ),
+        AppFeedback.showInfo(
+          context,
+          'Report submitted. ${widget.targetUser.name} has been reported and blocked.',
         );
         Navigator.pop(context); // Leave chat after blocking
       }
@@ -283,7 +281,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         senderId: currentUserId,
         text: type == MessageType.text
             ? text
-            : (type == MessageType.image ? '📷 Photo' : '🎤 Voice Note'),
+            : (type == MessageType.image ? 'Photo' : 'Voice Note'),
         type: type,
         mediaUrl: mediaUrl,
         durationSeconds: durationSeconds,
@@ -291,15 +289,54 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
+        AppFeedback.showError(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Your message couldn\'t be sent. Please check your connection and try again.')));
+          'Your message couldn\'t be sent. Please check your connection and try again.',
+        );
       }
     } finally {
       if (mounted) {
         setState(() => _isSending = false);
       } else {
         _isSending = false;
+      }
+    }
+  }
+
+  Future<void> _pickAndSendImage() async {
+    if (_isUploadingImage || _isSending) return;
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 80,
+      );
+      if (picked == null) return;
+
+      setState(() => _isUploadingImage = true);
+
+      final storage = ref.read(storageServiceProvider);
+      final mediaUrl = await storage.uploadImage(
+        filePath: picked.path,
+        folder: 'chats',
+      );
+
+      _sendMessage(
+        type: MessageType.image,
+        mediaUrl: mediaUrl,
+      );
+    } catch (e) {
+      if (mounted) {
+        AppFeedback.showError(
+          context,
+          'Failed to upload image. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isUploadingImage = false);
       }
     }
   }
@@ -450,7 +487,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   if (messages.isEmpty) {
                     return Center(
                       child: Text(
-                        'Start the conversation! 👋',
+                        'Start the conversation!',
                         style: theme.textTheme.bodyLarge?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -655,7 +692,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               ),
                             ),
                             if (message.text.isNotEmpty &&
-                                message.text != '📷 Photo') ...[
+                                message.text != 'Photo' &&
+                                !message.text.endsWith('Photo')) ...[
                               const SizedBox(height: 6),
                               Text(
                                 message.text,
@@ -787,9 +825,36 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: AppTheme.borderGray, width: 0.5),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Row(
                   children: [
+                    IconButton(
+                      icon: _isUploadingImage
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.image_outlined,
+                              color: AppTheme.textSecondary,
+                              size: 22,
+                            ),
+                      onPressed: (_isUploadingImage || _isSending)
+                          ? null
+                          : _pickAndSendImage,
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minHeight: 34,
+                        minWidth: 34,
+                      ),
+                      padding: const EdgeInsets.all(4),
+                      tooltip: 'Send Photo',
+                    ),
+                    const SizedBox(width: 4),
                     Expanded(
                       child: TextField(
                         controller: _messageController,

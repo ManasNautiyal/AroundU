@@ -105,46 +105,18 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
       if (user != null) {
         await user.sendEmailVerification();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Verification email resent to ${widget.email}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.black,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              backgroundColor: Colors.white,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            ),
+          AppFeedback.showSuccess(
+            context,
+            'Verification email resent to ${widget.email}',
           );
           _startResendCooldown();
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text(
-              'Could not resend verification email right now. Please wait a moment and try again.',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            backgroundColor: const Color(0xFFFF6B6B),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          ),
+        AppFeedback.showError(
+          context,
+          'Could not resend verification email right now. Please wait a moment and try again.',
         );
       }
     } finally {

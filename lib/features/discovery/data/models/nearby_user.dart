@@ -57,7 +57,13 @@ class UserModel {
         if (la is int) return DateTime.fromMillisecondsSinceEpoch(la);
         return DateTime.now();
       }(),
-      location: map['location'] as Map<String, dynamic>?,
+      location: () {
+        final loc = map['location'];
+        if (loc is Map<String, dynamic>) return loc;
+        if (loc is Map) return Map<String, dynamic>.from(loc);
+        if (loc is GeoPoint) return {'geopoint': loc};
+        return null;
+      }(),
       likesCount: (map['likesCount'] is num)
           ? (map['likesCount'] as num).toInt()
           : 0,

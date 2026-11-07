@@ -172,7 +172,7 @@ final interactionObserverProvider = Provider.family<void, String>((ref, uid) {
         if (like.timestamp.isAfter(startTime) && notifiedLikeIds.add(like.id)) {
           NotificationService.showNotification(
             id: like.id.hashCode,
-            title: 'New Like! ❤️',
+            title: 'New Like!',
             body: 'Someone liked your profile.',
           );
         }
@@ -189,7 +189,7 @@ final interactionObserverProvider = Provider.family<void, String>((ref, uid) {
       if (request.timestamp.isAfter(startTime) && notifiedRequestIds.add(request.id)) {
         NotificationService.showNotification(
           id: request.id.hashCode,
-          title: 'Connection Request! 📩',
+          title: 'Connection Request!',
           body:
               'You received a new connection request: "${request.introMessage}"',
         );
@@ -205,10 +205,13 @@ final lifecycleObserverProvider = Provider.family<void, String>((ref, uid) {
   // Update immediately when first starting tracking
   repository.updateLastActive(uid);
 
-  // Create a listener that updates last active when the app resumes
+  // Create a listener that updates last active and refreshes location status when the app resumes
   final listener = AppLifecycleListener(
     onResume: () {
       repository.updateLastActive(uid);
+      ref.invalidate(locationPermissionAndServiceStatusProvider);
+      ref.invalidate(userPositionProvider);
+      ref.invalidate(geoQueryCenterProvider);
     },
   );
 

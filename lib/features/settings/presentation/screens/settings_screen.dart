@@ -101,6 +101,17 @@ class SettingsScreen extends ConsumerWidget {
                               sheetRef
                                   .read(ghostModeControllerProvider.notifier)
                                   .setGhostMode(val);
+                              if (val) {
+                                AppFeedback.showInfo(
+                                  context,
+                                  'Ghost Mode enabled. Your profile is hidden from nearby radars.',
+                                );
+                              } else {
+                                AppFeedback.showSuccess(
+                                  context,
+                                  'Ghost Mode disabled. Your profile is now visible nearby.',
+                                );
+                              }
                             },
                           ),
                         ),
@@ -201,6 +212,10 @@ class SettingsScreen extends ConsumerWidget {
                       if (confirm == true) {
                         await ref.read(authRepositoryProvider).signOut();
                         if (parentContext.mounted) {
+                          AppFeedback.showSuccess(
+                            parentContext,
+                            'Logged out successfully.',
+                          );
                           Navigator.of(parentContext).pushAndRemoveUntil(
                             MaterialPageRoute(
                               builder: (context) => const OnboardingRouter(),
@@ -460,14 +475,11 @@ class SettingsScreen extends ConsumerWidget {
                                   );
                                 }
                               },
-                              child: Container(
-                                color: Colors.black,
-                                alignment: Alignment.center,
-                                child: getUserImageWidget(
-                                  profilePic,
-                                  fit: BoxFit.cover,
-                                  width: double.infinity,
-                                ),
+                              child: getUserImageWidget(
+                                profilePic,
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                height: double.infinity,
                               ),
                             ),
                           ),
@@ -641,14 +653,11 @@ class SettingsScreen extends ConsumerWidget {
                                 posts,
                                 initialIndex: i,
                               ),
-                              child: Container(
-                                color: Colors.black,
-                                alignment: Alignment.center,
-                                child: getUserImageWidget(
-                                  posts[i],
-                                  fit: BoxFit.contain,
-                                  width: double.infinity,
-                                ),
+                              child: getUserImageWidget(
+                                posts[i],
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                height: double.infinity,
                               ),
                             ),
                           ),
