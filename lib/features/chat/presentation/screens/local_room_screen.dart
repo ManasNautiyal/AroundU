@@ -127,7 +127,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
         maxHeight: 1600,
         imageQuality: 80,
       );
-      if (picked == null) return;
+      if (!mounted || picked == null) return;
 
       setState(() => _isUploadingImage = true);
 

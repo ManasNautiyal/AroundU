@@ -150,11 +150,9 @@ class MessageReactionBar extends StatelessWidget {
                       onTap: () {
                         Clipboard.setData(ClipboardData(text: message.text));
                         Navigator.pop(context);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Message copied to clipboard'),
-                            duration: Duration(seconds: 2),
-                          ),
+                        AppFeedback.showInfo(
+                          context,
+                          'Message copied to clipboard.',
                         );
                       },
                     ),

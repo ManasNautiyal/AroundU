@@ -139,9 +139,10 @@ class _LocationPermissionScreenState
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
+        AppFeedback.showError(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Something went wrong while requesting location access. Please try again.')));
+          'Something went wrong while requesting location access. Please try again.',
+        );
       }
     } finally {
       if (mounted) {

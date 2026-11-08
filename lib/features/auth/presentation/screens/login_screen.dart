@@ -222,7 +222,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           },
         );
       },
-    );
+    ).whenComplete(() {
+      emailResetController.dispose();
+    });
   }
 
   Future<void> _handleLogin() async {

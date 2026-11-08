@@ -53,22 +53,17 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
           );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '"${_nameController.text.trim()}" chat zone created!',
-            ),
-          ),
-        );
         Navigator.pop(context);
+        AppFeedback.showSuccess(
+          context,
+          '"${_nameController.text.trim()}" chat zone created!',
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Couldn\'t create the chat zone. Please try again.'),
-            backgroundColor: const Color(0xFFFF6B6B),
-          ),
+        AppFeedback.showError(
+          context,
+          'Couldn\'t create the chat zone. Please try again.',
         );
       }
     } finally {

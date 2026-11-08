@@ -66,15 +66,19 @@ class MessageModel {
     }
 
     ReplyToModel? replyToData;
-    if (map['replyTo'] != null && map['replyTo'] is Map<String, dynamic>) {
+    if (map['replyTo'] is Map) {
       replyToData = ReplyToModel.fromMap(
-        Map<String, dynamic>.from(map['replyTo']),
+        Map<String, dynamic>.from(map['replyTo'] as Map),
       );
     }
 
-    Map<String, String> reactionsMap = {};
-    if (map['reactions'] != null && map['reactions'] is Map) {
-      reactionsMap = Map<String, String>.from(map['reactions']);
+    final Map<String, String> reactionsMap = {};
+    if (map['reactions'] is Map) {
+      (map['reactions'] as Map).forEach((k, v) {
+        if (k != null && v != null) {
+          reactionsMap[k.toString()] = v.toString();
+        }
+      });
     }
 
     return MessageModel(

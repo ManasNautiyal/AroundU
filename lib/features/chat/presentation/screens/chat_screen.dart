@@ -313,7 +313,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         maxHeight: 1600,
         imageQuality: 80,
       );
-      if (picked == null) return;
+      if (!mounted || picked == null) return;
 
       setState(() => _isUploadingImage = true);
 

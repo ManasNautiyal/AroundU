@@ -306,11 +306,9 @@ class SettingsScreen extends ConsumerWidget {
                         } catch (e) {
                           if (parentContext.mounted) {
                             Navigator.of(parentContext, rootNavigator: true).pop();
-                            ScaffoldMessenger.of(parentContext).showSnackBar(
-                              SnackBar(
-                                content: const Text('Something went wrong while deleting your account. Please try again later.'),
-                                backgroundColor: Colors.redAccent,
-                              ),
+                            AppFeedback.showError(
+                              parentContext,
+                              'Something went wrong while deleting your account. Please try again later.',
                             );
                           }
                         }

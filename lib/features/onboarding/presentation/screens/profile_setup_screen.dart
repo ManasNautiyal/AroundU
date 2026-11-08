@@ -48,10 +48,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     final state = ref.read(onboardingControllerProvider);
     if (state.currentPage == 0) {
       if (!state.isBasicInfoValid) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please fill in your name and a short bio.'),
-          ),
+        AppFeedback.showInfo(
+          context,
+          'Please fill in your name and a short bio.',
         );
         return;
       }
@@ -78,16 +77,17 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
       );
-      if (image != null) {
+      if (mounted && image != null) {
         ref
             .read(onboardingControllerProvider.notifier)
             .setProfilePicture(image.path);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
+        AppFeedback.showError(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Unable to open your photo gallery. Please check app permissions in Settings.')));
+          'Unable to open your photo gallery. Please check app permissions in Settings.',
+        );
       }
     }
   }
@@ -95,9 +95,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   Future<void> _addPost() async {
     final currentPosts = ref.read(onboardingControllerProvider).posts;
     if (currentPosts.length >= 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You can add up to 6 photos.')),
-      );
+      AppFeedback.showInfo(context, 'You can add up to 6 photos.');
       return;
     }
     final picker = ImagePicker();
@@ -105,14 +103,15 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
       );
-      if (image != null) {
+      if (mounted && image != null) {
         ref.read(onboardingControllerProvider.notifier).addPost(image.path);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
+        AppFeedback.showError(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Unable to open your photo gallery. Please check app permissions in Settings.')));
+          'Unable to open your photo gallery. Please check app permissions in Settings.',
+        );
       }
     }
   }
@@ -143,14 +142,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 'Could not save your profile right now. Please check your connection and try again.';
           }
         }
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(errorMsg),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppFeedback.showError(context, errorMsg);
       }
     }
   }

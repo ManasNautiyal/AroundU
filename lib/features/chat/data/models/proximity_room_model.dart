@@ -22,7 +22,9 @@ class ProximityRoomModel {
       id: id,
       name: map['name'] ?? '',
       creatorId: map['creatorId'] ?? '',
-      location: map['location'] as Map<String, dynamic>? ?? {},
+      location: (map['location'] is Map)
+          ? Map<String, dynamic>.from(map['location'] as Map)
+          : {},
       radiusInMeters: (map['radiusInMeters'] as num?)?.toDouble() ?? 100.0,
       createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );

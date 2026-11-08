@@ -358,7 +358,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      textController.dispose();
+    });
   }
 
   void _showIncomingRequestSheet(MessageRequestModel request) {

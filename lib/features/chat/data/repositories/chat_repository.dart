@@ -363,8 +363,13 @@ class ChatRepository {
           radiusInKm: 10.0,
           field: 'location',
           geopointFrom: (data) {
-            final locationMap = data['location'] as Map<String, dynamic>?;
-            return locationMap?['geopoint'] as GeoPoint;
+            final loc = data['location'];
+            if (loc is GeoPoint) return loc;
+            if (loc is Map) {
+              final gp = loc['geopoint'];
+              if (gp is GeoPoint) return gp;
+            }
+            return const GeoPoint(0, 0);
           },
           strictMode: true,
         )

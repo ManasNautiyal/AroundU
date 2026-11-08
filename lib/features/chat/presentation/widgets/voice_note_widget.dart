@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_theme.dart';
 
 class VoiceNoteBubblePlayer extends StatelessWidget {
   final String? audioUrl;
@@ -30,11 +31,9 @@ class VoiceNoteBubblePlayer extends StatelessWidget {
 
     return InkWell(
       onTap: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Voice message playback is currently not supported.'),
-            duration: Duration(seconds: 2),
-          ),
+        AppFeedback.showInfo(
+          context,
+          'Voice message playback is currently not supported.',
         );
       },
       borderRadius: BorderRadius.circular(16),

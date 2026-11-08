@@ -49,16 +49,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
       );
-      if (image != null) {
+      if (mounted && image != null) {
         setState(() {
           _profilePicture = image.path;
         });
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
+        AppFeedback.showError(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Unable to open your photo gallery. Please check app permissions in Settings.')));
+          'Unable to open your photo gallery. Please check app permissions in Settings.',
+        );
       }
     }
   }
@@ -71,9 +72,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   Future<void> _addPost() async {
     if (_posts.length >= 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You can add up to 6 photos.')),
-      );
+      AppFeedback.showInfo(context, 'You can add up to 6 photos.');
       return;
     }
     final picker = ImagePicker();
@@ -81,16 +80,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
       );
-      if (image != null) {
+      if (mounted && image != null) {
         setState(() {
           _posts.add(image.path);
         });
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
+        AppFeedback.showError(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Unable to open your photo gallery. Please check app permissions in Settings.')));
+          'Unable to open your photo gallery. Please check app permissions in Settings.',
+        );
       }
     }
   }
@@ -245,11 +245,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       canPop: !_isSaving,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && _isSaving) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Please wait while your profile is being saved...'),
-              duration: Duration(seconds: 1),
-            ),
+          AppFeedback.showInfo(
+            context,
+            'Please wait while your profile is being saved...',
           );
         }
       },

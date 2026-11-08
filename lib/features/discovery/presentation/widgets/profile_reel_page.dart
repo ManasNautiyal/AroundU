@@ -1011,7 +1011,9 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      textController.dispose();
+    });
   }
 
   void _showMoreSheet(BuildContext context, String currentUserId, UserModel user) {
