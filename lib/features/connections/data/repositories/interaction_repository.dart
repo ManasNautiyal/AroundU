@@ -62,17 +62,21 @@ class InteractionRepository {
           .doc('${targetUserId}_$currentUserId')
           .get();
       if (mutualLikeDoc.exists) {
-        // Create Match
+        // Create Match (B-02: guard against duplicate match documents)
         final matchId = currentUserId.compareTo(targetUserId) < 0
             ? '${currentUserId}_$targetUserId'
             : '${targetUserId}_$currentUserId';
 
-        await _firestore.collection('matches').doc(matchId).set({
-          'user1Id': currentUserId,
-          'user2Id': targetUserId,
-          'userIds': [currentUserId, targetUserId],
-          'timestamp': FieldValue.serverTimestamp(),
-        });
+        final matchRef = _firestore.collection('matches').doc(matchId);
+        final existingMatch = await matchRef.get();
+        if (!existingMatch.exists) {
+          await matchRef.set({
+            'user1Id': currentUserId,
+            'user2Id': targetUserId,
+            'userIds': [currentUserId, targetUserId],
+            'timestamp': FieldValue.serverTimestamp(),
+          });
+        }
         return true;
       }
     } catch (e) {
@@ -218,10 +222,12 @@ class InteractionRepository {
           );
     };
 
-    controller.onCancel = () {
-      subIncoming?.cancel();
-      subOutgoing?.cancel();
-      controller.close();
+    controller.onCancel = () async {
+      // B-04: Cancel subscriptions BEFORE closing the controller to prevent
+      // "sink is closed" errors from in-flight emissions.
+      await subIncoming?.cancel();
+      await subOutgoing?.cancel();
+      if (!controller.isClosed) controller.close();
     };
 
     return controller.stream;
@@ -233,7 +239,7 @@ class InteractionRepository {
         ? '${request.senderId}_${request.receiverId}'
         : '${request.receiverId}_${request.senderId}';
 
-    // 1. Create match first and await its completion (with denormalized lastMessage for Inbox preview)
+    // 1. Create match first (B-03: use merge to guard against duplicate writes)
     final matchRef = _firestore.collection('matches').doc(matchId);
     await matchRef.set({
       'user1Id': request.senderId,
@@ -247,7 +253,7 @@ class InteractionRepository {
         'isRead': false,
         'type': 'text',
       },
-    });
+    }, SetOptions(merge: true));
 
     // 2. Add intro message as first chat message and delete connection request
     final batch = _firestore.batch();
@@ -290,7 +296,10 @@ class InteractionRepository {
     final likeRef = _firestore
         .collection('likes')
         .doc('${currentUserId}_$targetUserId');
-    await likeRef.delete().catchError((_) {});
+    // B-12: Log errors rather than silently swallowing them
+    await likeRef.delete().catchError((e) {
+      debugPrint('[unlikeUser] Failed to delete like doc: $e');
+    });
 
     // Also delete the match if it exists
     final matchId = currentUserId.compareTo(targetUserId) < 0
@@ -300,7 +309,9 @@ class InteractionRepository {
         .collection('matches')
         .doc(matchId)
         .delete()
-        .catchError((_) {});
+        .catchError((e) {
+      debugPrint('[unlikeUser] Failed to delete match doc: $e');
+    });
   }
 
   /// Streams received likes for a user.

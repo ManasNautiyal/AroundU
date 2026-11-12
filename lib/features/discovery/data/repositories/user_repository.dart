@@ -48,25 +48,21 @@ class UserRepository {
     }
 
     final cleanEmail = email?.trim().toLowerCase();
-    final userModel = UserModel(
-      uid: uid,
-      name: sanitizedName,
-      bio: sanitizedBio,
-      profilePictures: profilePictures,
-      isGhostMode: false,
-      lastActive: DateTime.now(),
-      location: location,
-      email: cleanEmail,
-      authProvider: authProvider,
-    );
-    // Write public profile fields to the root document
-    final publicData = userModel.toMap();
-    // likesCount is strictly managed by backend Cloud Functions (onLikeCreated/onLikeDeleted)
-    // and cannot be modified by client updates per firestore.rules.
-    publicData.remove('likesCount');
-    // Ensure any legacy email/authProvider fields on root are purged
-    publicData['email'] = FieldValue.delete();
-    publicData['authProvider'] = FieldValue.delete();
+    // B-14: Build public map directly without going through toMap() to avoid
+    // fragile manual field deletion and accidental PII leakage if toMap() changes.
+    final publicData = <String, dynamic>{
+      'name': sanitizedName,
+      'bio': sanitizedBio,
+      'profilePictures': profilePictures,
+      'isGhostMode': false,
+      'lastActive': FieldValue.serverTimestamp(),
+      'isDeleted': false,
+      // Explicitly delete any legacy email/authProvider on root document (SEC-02)
+      'email': FieldValue.delete(),
+      'authProvider': FieldValue.delete(),
+      // likesCount is managed by Cloud Functions only — do not write client-side
+    };
+    if (location != null) publicData['location'] = location;
 
     await _firestore
         .collection('users')

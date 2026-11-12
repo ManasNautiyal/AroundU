@@ -139,7 +139,7 @@ class SettingsScreen extends ConsumerWidget {
                     label: 'Location Settings',
                     onTap: () async {
                       Navigator.pop(modalContext);
-                      await Geolocator.openAppSettings();
+                      await Geolocator.openLocationSettings();
                     },
                   ),
                   _SettingsMenuItem(
@@ -148,7 +148,7 @@ class SettingsScreen extends ConsumerWidget {
                     onTap: () async {
                       Navigator.pop(modalContext);
                       // Open app settings where the user can manage notification permissions
-                      await Geolocator.openLocationSettings();
+                      await Geolocator.openAppSettings();
                     },
                   ),
                   _SettingsMenuItem(

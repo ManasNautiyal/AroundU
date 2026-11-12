@@ -38,6 +38,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   ReplyToModel? _replyTo;
   bool _isSending = false;
   bool _isUploadingImage = false;
+  bool _hasMarkedRead = false; // B-09: prevent redundant markAsRead on every stream emission
   bool _lastTypingState = false; // Track previous typing state to avoid redundant writes
   Timer? _typingTimer; // Auto-clear typing indicator after inactivity
 
@@ -475,12 +476,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             Expanded(
               child: messagesAsync.when(
                 data: (messages) {
-                  // Only mark as read when there are actual unread messages
-                  // from the other user to avoid redundant Firestore writes
+                  // B-09: Only mark as read once per screen open, not on every stream rebuild.
+                  // The initial call in initState handles the common case; this guards
+                  // against messages that arrive while the screen is already open.
                   final hasUnread = messages.any(
                     (m) => m.senderId != currentUserId && !m.isRead,
                   );
-                  if (hasUnread) {
+                  if (hasUnread && !_hasMarkedRead) {
+                    _hasMarkedRead = true;
+                    _markAsRead();
+                  } else if (hasUnread) {
                     _markAsRead();
                   }
 

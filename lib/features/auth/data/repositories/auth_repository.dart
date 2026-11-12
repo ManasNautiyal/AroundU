@@ -51,22 +51,16 @@ class AuthRepository {
           e.code == 'wrong-password' ||
           e.code == 'invalid-credential') {
         try {
-          final query = await _firestore
-              .collection('users')
-              .where('email', isEqualTo: cleanEmail)
-              .limit(1)
-              .get();
-          if (query.docs.isNotEmpty) {
-            final docData = query.docs.first.data();
-            // Skip deleted/scrubbed accounts — they no longer own this email
-            if (!_isDeletedAccount(docData)) {
-              final provider = docData['authProvider'] as String? ?? '';
-              if (provider.contains('google')) {
-                throw AuthException(
-                  'This account was registered using Google. Please tap "Continue with Google" to sign in.',
-                );
-              }
-            }
+          // B-10: Check auth methods directly via FirebaseAuth instead of unauthenticated
+          // Firestore queries that trigger permission-denied security rule failures.
+          // ignore: deprecated_member_use
+          final methods = await _auth.fetchSignInMethodsForEmail(cleanEmail);
+          if (methods.isNotEmpty &&
+              methods.contains('google.com') &&
+              !methods.contains('password')) {
+            throw AuthException(
+              'This account was registered using Google. Please tap "Continue with Google" to sign in.',
+            );
           }
         } catch (checkErr) {
           if (checkErr is AuthException) rethrow;
@@ -90,27 +84,19 @@ class AuthRepository {
     final cleanEmail = email.trim().toLowerCase();
     final sanitizedName = name?.trim();
     try {
-      // 1. Pre-check: Check Firestore for existing user profiles associated with this email
+      // 1. Pre-check: Check if this email is already registered via another provider
       try {
-        final existingQuery = await _firestore
-            .collection('users')
-            .where('email', isEqualTo: cleanEmail)
-            .limit(1)
-            .get();
-        if (existingQuery.docs.isNotEmpty) {
-          final doc = existingQuery.docs.first.data();
-          // Skip deleted/scrubbed accounts — they no longer own this email
-          if (!_isDeletedAccount(doc)) {
-            final provider = doc['authProvider'] as String? ?? '';
-            if (provider.contains('google')) {
-              throw AuthException(
-                'An account already exists with this email address using Google. Please tap "Continue with Google" to sign in.',
-              );
-            } else {
-              throw AuthException(
-                'An account already exists with this email address. Please sign in instead.',
-              );
-            }
+        // ignore: deprecated_member_use
+        final methods = await _auth.fetchSignInMethodsForEmail(cleanEmail);
+        if (methods.isNotEmpty) {
+          if (methods.contains('google.com') && !methods.contains('password')) {
+            throw AuthException(
+              'An account already exists with this email address using Google. Please tap "Continue with Google" to sign in.',
+            );
+          } else {
+            throw AuthException(
+              'An account already exists with this email address. Please sign in instead.',
+            );
           }
         }
       } catch (e) {

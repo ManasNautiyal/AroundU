@@ -187,11 +187,14 @@ final interactionObserverProvider = Provider.family<void, String>((ref, uid) {
     final requests = next.valueOrNull ?? [];
     for (final request in requests) {
       if (request.timestamp.isAfter(startTime) && notifiedRequestIds.add(request.id)) {
+        // B-11: Truncate intro message to avoid notification overflow
+        final preview = request.introMessage.length > 80
+            ? '${request.introMessage.substring(0, 80)}…'
+            : request.introMessage;
         NotificationService.showNotification(
           id: request.id.hashCode,
           title: 'Connection Request!',
-          body:
-              'You received a new connection request: "${request.introMessage}"',
+          body: 'You received a new connection request: "$preview"',
         );
       }
     }

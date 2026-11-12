@@ -249,6 +249,10 @@ AsyncValue<List<NearbyUser>> nearbyUsers(
     return AsyncError(rawAsync.error!, rawAsync.stackTrace!);
   }
 
+  if (blockedUsersAsync.hasError) {
+    return AsyncError(blockedUsersAsync.error!, blockedUsersAsync.stackTrace!);
+  }
+
   final blockedUserIds = blockedUsersAsync.valueOrNull ?? const [];
   final rawList = rawAsync.valueOrNull ?? const [];
   final currentPos = currentPositionAsync.valueOrNull;

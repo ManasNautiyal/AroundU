@@ -635,7 +635,9 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
     } catch (e, st) {
       debugPrint('[ProfileReelPage] Error liking user: $e\n$st');
       if (mounted) {
-        setState(() => _optimisticLike = null); // Rollback on error
+        // B-08: Only reset optimistic state on error — on success leave it set
+        // so UI stays stable until the Firestore stream confirms.
+        setState(() => _optimisticLike = null);
         AppFeedback.showError(
           context,
           'Couldn\'t update like. Please try again.',
@@ -645,7 +647,8 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
       if (mounted) {
         setState(() {
           _isLiking = false;
-          _optimisticLike = null;
+          // Do NOT reset _optimisticLike here — let the stream confirm and
+          // naturally override it, preventing the flicker back to old state.
         });
       }
     }
@@ -978,7 +981,10 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
                                   );
                                 }
                               } catch (e) {
-                                setModalState(() => isSending = false);
+                                // B-13: Guard mounted check before setModalState to avoid "setState after dispose"
+                                if (builderContext.mounted) {
+                                  setModalState(() => isSending = false);
+                                }
                                 if (context.mounted) {
                                   AppFeedback.showError(
                                     context,

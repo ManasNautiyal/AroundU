@@ -272,7 +272,11 @@ class ChatRepository {
           (snap) => snap.docs
               .map((doc) => MessageModel.fromMap(doc.data(), doc.id))
               .toList(),
-        );
+        )
+        .handleError((error) {
+          debugPrint('proximityRoomMessagesStream error (ignored): $error');
+          return <MessageModel>[];
+        }, test: (e) => e is FirebaseException && e.code == 'permission-denied');
   }
 
   /// Sends a message to a proximity room.
@@ -394,7 +398,10 @@ class ChatRepository {
             if (currentUserId != null &&
                 room.creatorId == currentUserId &&
                 distance > room.radiusInMeters) {
-              deleteProximityRoom(doc.id);
+              // Fire-and-forget deletion with error handling (B-06)
+              deleteProximityRoom(doc.id).catchError((e) {
+                debugPrint('Could not auto-delete proximity room ${doc.id}: $e');
+              });
               continue;
             }
 
