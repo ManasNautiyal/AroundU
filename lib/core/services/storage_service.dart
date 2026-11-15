@@ -99,11 +99,12 @@ class StorageService {
     return null;
   }
 
-  /// Uploads a local image file to Object Storage and returns the public CDN URL.
+  /// Uploads a local image file or bytes to Object Storage and returns the public CDN URL.
   Future<String> uploadImage({
     required String filePath,
     String folder = 'profiles',
     String? fileName,
+    Uint8List? fileBytes,
   }) async {
     // If the path is already an online URL or encoded Base64, no upload is needed
     final cleanPath = filePath.trim();
@@ -114,24 +115,43 @@ class StorageService {
       return cleanPath;
     }
 
-    final file = File(
-      cleanPath.startsWith('file://') ? cleanPath.substring(7) : cleanPath,
-    );
-    if (!await file.exists()) {
-      throw Exception('Selected image file does not exist at $filePath');
-    }
-
-    final targetFileName = fileName ??
-        '${DateTime.now().millisecondsSinceEpoch}_${file.path.split(Platform.pathSeparator).last}';
-
-    final lowerPath = file.path.toLowerCase();
+    final Uint8List bytes;
+    final String targetFileName;
     String detectedContentType = 'image/jpeg';
-    if (lowerPath.endsWith('.png')) {
-      detectedContentType = 'image/png';
-    } else if (lowerPath.endsWith('.webp')) {
-      detectedContentType = 'image/webp';
-    } else if (lowerPath.endsWith('.gif')) {
-      detectedContentType = 'image/gif';
+
+    if (kIsWeb) {
+      if (fileBytes != null) {
+        bytes = fileBytes;
+      } else if (cleanPath.startsWith('blob:')) {
+        try {
+          final res = await http.get(Uri.parse(cleanPath));
+          bytes = res.bodyBytes;
+        } catch (e) {
+          throw Exception('Unable to read selected image data: $e');
+        }
+      } else {
+        throw Exception('Direct file path access is unsupported on Web. Pass fileBytes.');
+      }
+      targetFileName = fileName ?? '${DateTime.now().millisecondsSinceEpoch}_image.jpg';
+    } else {
+      final file = File(
+        cleanPath.startsWith('file://') ? cleanPath.substring(7) : cleanPath,
+      );
+      if (!await file.exists()) {
+        throw Exception('Selected image file does not exist at $filePath');
+      }
+      bytes = fileBytes ?? await file.readAsBytes();
+      targetFileName = fileName ??
+          '${DateTime.now().millisecondsSinceEpoch}_${file.path.split(Platform.pathSeparator).last}';
+
+      final lowerPath = file.path.toLowerCase();
+      if (lowerPath.endsWith('.png')) {
+        detectedContentType = 'image/png';
+      } else if (lowerPath.endsWith('.webp')) {
+        detectedContentType = 'image/webp';
+      } else if (lowerPath.endsWith('.gif')) {
+        detectedContentType = 'image/gif';
+      }
     }
 
     final uid = _auth.currentUser?.uid ?? 'guest';
@@ -139,7 +159,6 @@ class StorageService {
 
     // ── 1. Direct Cloudflare R2 Upload (Zero Egress Costs) ──
     try {
-      final bytes = await file.readAsBytes();
       final r2PublicUrl = await _uploadDirectToR2(
         bytes: bytes,
         key: r2Key,
@@ -162,8 +181,8 @@ class StorageService {
           .child(uid)
           .child(targetFileName);
 
-      final uploadTask = await storageRef.putFile(
-        file,
+      final uploadTask = await storageRef.putData(
+        bytes,
         SettableMetadata(contentType: detectedContentType),
       );
       final downloadUrl = await uploadTask.ref.getDownloadURL();
@@ -174,7 +193,7 @@ class StorageService {
     }
 
     // ── 3. Ultimate Fallback: Compact In-Document Base64 ──
-    return await compressAndEncodeImage(file.path, maxDimension: 480, quality: 65);
+    return await compressAndEncodeImage('', imageBytes: bytes, maxDimension: 480, quality: 65);
   }
 }
 

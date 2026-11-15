@@ -39,100 +39,115 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   Widget build(BuildContext context) {
     final isAdminAsync = ref.watch(isAdminProvider);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F1115),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF161920),
-        elevation: 0,
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: adminPrimary.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(Icons.admin_panel_settings, color: adminPrimary, size: 22),
+    return isAdminAsync.when(
+      data: (isAdmin) {
+        if (!isAdmin) {
+          return Scaffold(
+            backgroundColor: const Color(0xFF0F1115),
+            appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              leading: const BackButton(color: Colors.white),
             ),
-            const SizedBox(width: 12),
-            Text(
-              'AroundU Admin Portal',
-              style: GoogleFonts.inter(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.amber.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: Colors.amber.withOpacity(0.4)),
-              ),
-              child: const Text(
-                'ADMIN',
-                style: TextStyle(color: Colors.amber, fontSize: 11, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white70),
-            tooltip: 'Refresh Stats',
-            onPressed: () {
-              ref.invalidate(adminStatsProvider);
-              ref.invalidate(adminReportsStreamProvider);
-              ref.invalidate(adminUsersStreamProvider);
-              ref.invalidate(adminProximityRoomsStreamProvider);
-            },
-          ),
-          const SizedBox(width: 8),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: adminPrimary,
-          labelColor: adminPrimary,
-          unselectedLabelColor: Colors.white60,
-          labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
-          tabs: const [
-            Tab(icon: Icon(Icons.dashboard_outlined, size: 20), text: 'Overview'),
-            Tab(icon: Icon(Icons.people_outline, size: 20), text: 'Users'),
-            Tab(icon: Icon(Icons.report_problem_outlined, size: 20), text: 'Reports'),
-            Tab(icon: Icon(Icons.radar_outlined, size: 20), text: 'Rooms'),
-          ],
-        ),
-      ),
-      body: isAdminAsync.when(
-        data: (isAdmin) {
-          if (!isAdmin) {
-            return Center(
+            body: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24.0),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.lock_outline, size: 64, color: Colors.redAccent),
-                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.redAccent.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.shield_outlined, size: 56, color: Colors.redAccent),
+                    ),
+                    const SizedBox(height: 20),
                     Text(
                       'Access Denied',
-                      style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+                      style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     const Text(
-                      'Your account does not have administrator privileges.',
+                      'This management console is restricted to verified platform administrators only.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white60),
+                      style: TextStyle(color: Colors.white60, fontSize: 14, height: 1.5),
                     ),
                   ],
                 ),
               ),
-            );
-          }
+            ),
+          );
+        }
 
-          return TabBarView(
+        return Scaffold(
+          backgroundColor: const Color(0xFF0F1115),
+          appBar: AppBar(
+            backgroundColor: const Color(0xFF161920),
+            elevation: 0,
+            title: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: adminPrimary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(Icons.admin_panel_settings, color: adminPrimary, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  'AroundU Admin Portal',
+                  style: GoogleFonts.inter(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                  ),
+                  child: const Text(
+                    'ADMIN',
+                    style: TextStyle(color: Colors.amber, fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.refresh, color: Colors.white70),
+                tooltip: 'Refresh Stats',
+                onPressed: () {
+                  ref.invalidate(adminStatsProvider);
+                  ref.invalidate(adminReportsStreamProvider);
+                  ref.invalidate(adminUsersStreamProvider);
+                  ref.invalidate(adminProximityRoomsStreamProvider);
+                },
+              ),
+              const SizedBox(width: 8),
+            ],
+            bottom: TabBar(
+              controller: _tabController,
+              indicatorColor: adminPrimary,
+              labelColor: adminPrimary,
+              unselectedLabelColor: Colors.white60,
+              labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+              tabs: const [
+                Tab(icon: Icon(Icons.dashboard_outlined, size: 20), text: 'Overview'),
+                Tab(icon: Icon(Icons.people_outline, size: 20), text: 'Users'),
+                Tab(icon: Icon(Icons.report_problem_outlined, size: 20), text: 'Reports'),
+                Tab(icon: Icon(Icons.radar_outlined, size: 20), text: 'Rooms'),
+              ],
+            ),
+          ),
+          body: TabBarView(
             controller: _tabController,
             children: [
               _buildOverviewTab(),
@@ -140,10 +155,16 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               _buildReportsTab(),
               _buildProximityRoomsTab(),
             ],
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator(color: adminPrimary)),
-        error: (err, _) => Center(
+          ),
+        );
+      },
+      loading: () => const Scaffold(
+        backgroundColor: Color(0xFF0F1115),
+        body: Center(child: CircularProgressIndicator(color: adminPrimary)),
+      ),
+      error: (err, _) => Scaffold(
+        backgroundColor: const Color(0xFF0F1115),
+        body: Center(
           child: Text('Error validating admin rights: $err', style: const TextStyle(color: Colors.redAccent)),
         ),
       ),
@@ -225,7 +246,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             decoration: BoxDecoration(
               color: const Color(0xFF161920),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withOpacity(0.08)),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -267,7 +288,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       decoration: BoxDecoration(
         color: const Color(0xFF161920),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.07)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -280,7 +301,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.15),
+                  color: color.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(icon, color: color, size: 18),
@@ -362,7 +383,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               return ListView.separated(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 itemCount: docs.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                separatorBuilder: (_, index) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final doc = docs[index];
                   final data = doc.data();
@@ -379,7 +400,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       color: const Color(0xFF161920),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: isBanned ? Colors.redAccent.withOpacity(0.4) : Colors.white.withOpacity(0.06),
+                        color: isBanned ? Colors.redAccent.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.06),
                       ),
                     ),
                     child: ListTile(
@@ -408,7 +429,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: Colors.red.withOpacity(0.2),
+                                color: Colors.red.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: const Text('BANNED', style: TextStyle(color: Colors.redAccent, fontSize: 10, fontWeight: FontWeight.bold)),
@@ -493,7 +514,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         return ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: docs.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          separatorBuilder: (_, index) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
             final doc = docs[index];
             final data = doc.data();
@@ -514,7 +535,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 color: const Color(0xFF161920),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: status == 'dismissed' ? Colors.white.withOpacity(0.04) : Colors.orangeAccent.withOpacity(0.3),
+                  color: status == 'dismissed' ? Colors.white.withValues(alpha: 0.04) : Colors.orangeAccent.withValues(alpha: 0.3),
                 ),
               ),
               child: Column(
@@ -526,7 +547,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: status == 'dismissed' ? Colors.grey.withOpacity(0.2) : Colors.orange.withOpacity(0.2),
+                          color: status == 'dismissed' ? Colors.grey.withValues(alpha: 0.2) : Colors.orange.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -607,7 +628,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         return ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: docs.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          separatorBuilder: (_, index) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
             final doc = docs[index];
             final data = doc.data();
@@ -620,14 +641,14 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               decoration: BoxDecoration(
                 color: const Color(0xFF161920),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white.withOpacity(0.06)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
               ),
               child: Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.purple.withOpacity(0.15),
+                      color: Colors.purple.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(Icons.forum_outlined, color: Colors.purpleAccent, size: 20),

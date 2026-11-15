@@ -595,9 +595,12 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
       minChildSize: 0.5,
       maxChildSize: 0.95,
       builder: (context, scrollController) {
-        return Container(
-          decoration: AppDecorations.bottomSheet(),
-          child: Stack(
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Container(
+              decoration: AppDecorations.bottomSheet(),
+              child: Stack(
             children: [
               // ── Scrollable body ──
               ListView(
@@ -1008,8 +1011,10 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
               ),
             ],
           ),
-        );
-      },
+        ),
+      ),
     );
+  },
+);
   }
 }

@@ -37,7 +37,8 @@ service cloud.firestore {
     // --- Users Profiles ---
     match /users/{userId} {
       allow read: if isAuthenticated();
-      allow create: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && (!('isAdmin' in request.resource.data) || isAdmin());
       // Disallow non-owners from modifying profile fields, protect likesCount, allow admins full access
       allow update: if (isOwner(userId)
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['likesCount', 'isAdmin']))

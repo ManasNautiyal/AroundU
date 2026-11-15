@@ -116,8 +116,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           ),
           body: Container(
             decoration: decoration,
-            child: Column(
-              children: [
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 860),
+                child: Column(
+                  children: [
                 // Choice Chips filter
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -242,7 +245,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               ],
             ),
           ),
-        );
+        ),
+      ),
+    );
       } else {
         final receivedLikesAsync = ref.watch(
           receivedLikesStreamProvider(currentUserId: currentUserId),
@@ -260,8 +265,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           ),
           body: Container(
             decoration: decoration,
-            child: Column(
-              children: [
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 860),
+                child: Column(
+                  children: [
                 // Choice Chips filter
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -342,7 +350,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               ],
             ),
           ),
-        );
+        ),
+      ),
+    );
       }
     }
 

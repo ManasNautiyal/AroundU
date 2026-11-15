@@ -24,19 +24,35 @@ class AdminRepository {
 
   AdminRepository(this._firestore);
 
-  /// Check whether the currently signed-in user has admin privileges.
-  Future<bool> checkIsAdmin(String uid) async {
-    if (uid.isEmpty) return false;
-    try {
-      // 1. Check dedicated admins collection
-      final adminDoc = await _firestore.collection('admins').doc(uid).get();
-      if (adminDoc.exists) return true;
+  /// Verified super-admin developer/owner emails with permanent access.
+  static const List<String> superAdminEmails = [
+    'manasnautiyal2@gmail.com',
+  ];
 
-      // 2. Check user profile for isAdmin flag
+  /// Check whether the currently signed-in user has admin privileges.
+  Future<bool> checkIsAdmin(String uid, {String? email}) async {
+    if (uid.isEmpty) return false;
+
+    // 1. Explicit platform owner / super-admin email check
+    if (email != null && email.trim().isNotEmpty) {
+      if (superAdminEmails.contains(email.trim().toLowerCase())) {
+        return true;
+      }
+    }
+
+    try {
+      // 2. Check dedicated secure /admins/{uid} collection
+      final adminDoc = await _firestore.collection('admins').doc(uid).get();
+      if (adminDoc.exists && adminDoc.data()?['active'] != false) {
+        return true;
+      }
+
+      // 3. Check user profile for explicit isAdmin boolean flag
       final userDoc = await _firestore.collection('users').doc(uid).get();
       if (userDoc.exists && userDoc.data()?['isAdmin'] == true) {
         return true;
       }
+
       return false;
     } catch (_) {
       return false;

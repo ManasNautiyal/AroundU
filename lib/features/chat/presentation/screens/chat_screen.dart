@@ -470,70 +470,75 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
       body: Container(
         decoration: BoxDecoration(color: theme.scaffoldBackgroundColor),
-        child: Column(
-          children: [
-            // Messages List Stream
-            Expanded(
-              child: messagesAsync.when(
-                data: (messages) {
-                  // B-09: Only mark as read once per screen open, not on every stream rebuild.
-                  // The initial call in initState handles the common case; this guards
-                  // against messages that arrive while the screen is already open.
-                  final hasUnread = messages.any(
-                    (m) => m.senderId != currentUserId && !m.isRead,
-                  );
-                  if (hasUnread && !_hasMarkedRead) {
-                    _hasMarkedRead = true;
-                    _markAsRead();
-                  } else if (hasUnread) {
-                    _markAsRead();
-                  }
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860),
+            child: Column(
+              children: [
+                // Messages List Stream
+                Expanded(
+                  child: messagesAsync.when(
+                    data: (messages) {
+                      // B-09: Only mark as read once per screen open, not on every stream rebuild.
+                      // The initial call in initState handles the common case; this guards
+                      // against messages that arrive while the screen is already open.
+                      final hasUnread = messages.any(
+                        (m) => m.senderId != currentUserId && !m.isRead,
+                      );
+                      if (hasUnread && !_hasMarkedRead) {
+                        _hasMarkedRead = true;
+                        _markAsRead();
+                      } else if (hasUnread) {
+                        _markAsRead();
+                      }
 
-                  if (messages.isEmpty) {
-                    return Center(
-                      child: Text(
-                        'Start the conversation!',
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                      if (messages.isEmpty) {
+                        return Center(
+                          child: Text(
+                            'Start the conversation!',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        );
+                      }
+                      return ListView.builder(
+                        controller: _scrollController,
+                        reverse: true,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 16,
                         ),
-                      ),
-                    );
-                  }
-                  return ListView.builder(
-                    controller: _scrollController,
-                    reverse: true,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 16,
-                    ),
-                    itemCount: messages.length,
-                    itemBuilder: (context, index) {
-                      final message = messages[index];
-                      final isMe = message.senderId == currentUserId;
-                      return _buildMessageItem(message, isMe, theme);
+                        itemCount: messages.length,
+                        itemBuilder: (context, index) {
+                          final message = messages[index];
+                          final isMe = message.senderId == currentUserId;
+                          return _buildMessageItem(message, isMe, theme);
+                        },
+                      );
                     },
-                  );
-                },
-                error: (err, stack) =>
-                    Center(child: Text('We couldn\'t load messages right now. Please try again.')),
-                loading: () => const Center(child: CircularProgressIndicator()),
-              ),
+                    error: (err, stack) =>
+                        Center(child: Text('We couldn\'t load messages right now. Please try again.')),
+                    loading: () => const Center(child: CircularProgressIndicator()),
+                  ),
+                ),
+
+                // Reply Preview Banner
+                if (_replyTo != null)
+                  QuotedMessageInputPreview(
+                    replyTo: _replyTo!,
+                    onCancel: () {
+                      setState(() {
+                        _replyTo = null;
+                      });
+                    },
+                  ),
+
+                // Text Input field
+                _buildInputArea(theme),
+              ],
             ),
-
-            // Reply Preview Banner
-            if (_replyTo != null)
-              QuotedMessageInputPreview(
-                replyTo: _replyTo!,
-                onCancel: () {
-                  setState(() {
-                    _replyTo = null;
-                  });
-                },
-              ),
-
-            // Text Input field
-            _buildInputArea(theme),
-          ],
+          ),
         ),
       ),
     );
@@ -866,6 +871,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         textCapitalization: TextCapitalization.sentences,
                         maxLines: 4,
                         minLines: 1,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _sendMessage(),
                         style: GoogleFonts.inter(
                           color: Colors.white,
                           fontSize: 14,

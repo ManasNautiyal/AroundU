@@ -135,9 +135,10 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (details) {
                   if (slides.length <= 1) return;
-                  final width = MediaQuery.of(context).size.width;
-                  final dx = details.globalPosition.dx;
-                  if (dx < width * 0.35) {
+                  final box = context.findRenderObject() as RenderBox?;
+                  final cardWidth = box?.size.width ?? MediaQuery.of(context).size.width;
+                  final dx = details.localPosition.dx;
+                  if (dx < cardWidth * 0.35) {
                     if (_currentSlideIndex > 0 &&
                         _horizontalPageController.hasClients) {
                       _horizontalPageController.previousPage(
@@ -145,7 +146,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
                         curve: Curves.easeOutCubic,
                       );
                     }
-                  } else if (dx > width * 0.65) {
+                  } else if (dx > cardWidth * 0.65) {
                     if (_currentSlideIndex < slides.length - 1 &&
                         _horizontalPageController.hasClients) {
                       _horizontalPageController.nextPage(
@@ -265,6 +266,60 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
                 ),
               ),
             ),
+
+          // ── 4b. Desktop Photo Slide Arrows (Left & Right) ─────────────
+          if (slides.length > 1 && MediaQuery.sizeOf(context).width >= 768) ...[
+            if (_currentSlideIndex > 0)
+              Positioned(
+                left: 12,
+                top: 0,
+                bottom: 120,
+                child: Center(
+                  child: IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black.withValues(alpha: 0.5),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.all(6),
+                    ),
+                    icon: const Icon(Icons.chevron_left_rounded, size: 26),
+                    onPressed: () {
+                      if (_horizontalPageController.hasClients) {
+                        _horizontalPageController.previousPage(
+                          duration: const Duration(milliseconds: 250),
+                          curve: Curves.easeOutCubic,
+                        );
+                      }
+                    },
+                    tooltip: 'Previous Photo',
+                  ),
+                ),
+              ),
+            if (_currentSlideIndex < slides.length - 1)
+              Positioned(
+                right: 70, // Leave room for right-side action column
+                top: 0,
+                bottom: 120,
+                child: Center(
+                  child: IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black.withValues(alpha: 0.5),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.all(6),
+                    ),
+                    icon: const Icon(Icons.chevron_right_rounded, size: 26),
+                    onPressed: () {
+                      if (_horizontalPageController.hasClients) {
+                        _horizontalPageController.nextPage(
+                          duration: const Duration(milliseconds: 250),
+                          curve: Curves.easeOutCubic,
+                        );
+                      }
+                    },
+                    tooltip: 'Next Photo',
+                  ),
+                ),
+              ),
+          ],
 
           // ── 5. Bottom Info Overlay (Name, distance, bio) ───────────────
           Positioned(

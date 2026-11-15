@@ -454,8 +454,11 @@ class SettingsScreen extends ConsumerWidget {
           final likesCount = likesAsync.valueOrNull?.length ?? 0;
           final sentLikesCount = sentLikesAsync.valueOrNull?.length ?? 0;
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 40),
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: 40),
             child: Column(
               children: [
                 // Primary Photo with Gradient Overlay
@@ -682,8 +685,10 @@ class SettingsScreen extends ConsumerWidget {
                 ],
               ],
             ),
-          );
-        },
+          ),
+        ),
+      );
+    },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(
           child: Padding(

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -211,47 +212,52 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       body: SafeArea(
         child: state.isLoading
             ? const Center(child: CircularProgressIndicator())
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Step Progress indicator
-                  _buildProgressIndicator(state.currentPage, theme),
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Step Progress indicator
+                      _buildProgressIndicator(state.currentPage, theme),
 
-                  Expanded(
-                    child: PageView(
-                      controller: _pageController,
-                      onPageChanged: _onPageChanged,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
-                        _buildStep1BasicInfo(theme, state),
-                        _buildStep2Pictures(theme, state),
-                      ],
-                    ),
-                  ),
-
-                  // Bottom Action Buttons
-                  Padding(
-                    padding: const EdgeInsets.all(24.0),
-                    child: FilledButton.icon(
-                      onPressed: state.currentPage == 1
-                          ? _submitProfile
-                          : _nextPage,
-                      icon: Icon(
-                        state.currentPage == 1
-                            ? Icons.check_rounded
-                            : Icons.arrow_forward_rounded,
-                        size: 22,
-                      ),
-                      label: Text(
-                        state.currentPage == 1 ? 'Finish Profile' : 'Next Step',
-                        style: GoogleFonts.inter(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                      Expanded(
+                        child: PageView(
+                          controller: _pageController,
+                          onPageChanged: _onPageChanged,
+                          physics: const NeverScrollableScrollPhysics(),
+                          children: [
+                            _buildStep1BasicInfo(theme, state),
+                            _buildStep2Pictures(theme, state),
+                          ],
                         ),
                       ),
-                    ),
+
+                      // Bottom Action Buttons
+                      Padding(
+                        padding: const EdgeInsets.all(24.0),
+                        child: FilledButton.icon(
+                          onPressed: state.currentPage == 1
+                              ? _submitProfile
+                              : _nextPage,
+                          icon: Icon(
+                            state.currentPage == 1
+                                ? Icons.check_rounded
+                                : Icons.arrow_forward_rounded,
+                            size: 22,
+                          ),
+                          label: Text(
+                            state.currentPage == 1 ? 'Finish Profile' : 'Next Step',
+                            style: GoogleFonts.inter(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
       ),
     );
@@ -408,12 +414,17 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     if (path.startsWith('base64:') || path.startsWith('data:image/')) {
       return getUserImageWidget(path, fit: BoxFit.cover);
     }
-    try {
-      final file = File(path);
-      if (file.existsSync()) {
-        return Image.file(file, fit: BoxFit.cover);
-      }
-    } catch (_) {}
+    if (kIsWeb && path.startsWith('blob:')) {
+      return Image.network(path, fit: BoxFit.cover);
+    }
+    if (!kIsWeb) {
+      try {
+        final file = File(path);
+        if (file.existsSync()) {
+          return Image.file(file, fit: BoxFit.cover);
+        }
+      } catch (_) {}
+    }
     return getUserImageWidget(path, fit: BoxFit.cover);
   }
 

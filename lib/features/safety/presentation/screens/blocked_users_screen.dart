@@ -71,18 +71,23 @@ class BlockedUsersScreen extends ConsumerWidget {
             );
           }
 
-          return ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            itemCount: blockedIds.length,
-            separatorBuilder: (context, index) =>
-                const Divider(color: AppTheme.borderGray, height: 1),
-            itemBuilder: (context, index) {
-              final blockedId = blockedIds[index];
-              return _BlockedUserTile(
-                blockedId: blockedId,
-                currentUserId: currentUserId,
-              );
-            },
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                itemCount: blockedIds.length,
+                separatorBuilder: (context, index) =>
+                    const Divider(color: AppTheme.borderGray, height: 1),
+                itemBuilder: (context, index) {
+                  final blockedId = blockedIds[index];
+                  return _BlockedUserTile(
+                    blockedId: blockedId,
+                    currentUserId: currentUserId,
+                  );
+                },
+              ),
+            ),
           );
         },
       ),

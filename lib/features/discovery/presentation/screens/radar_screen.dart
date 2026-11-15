@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,131 +89,238 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       nearbyUsersProvider(currentUserId: currentUserId),
     );
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          // ── Main Content ──────────────────────────────────────────
-          nearbyUsersAsync.when(
-            loading: () => _buildLoadingState(),
-            error: (err, stack) => _buildLocationErrorWidget(
-              err,
-              theme,
-              currentUserId,
-            ),
-            data: (users) {
-              if (users.isEmpty) {
-                return _buildEmptyState(currentUserId);
-              }
+    final screenSize = MediaQuery.sizeOf(context);
+    final isDesktop = screenSize.width >= 768;
 
-              // Warm up cache for the 2nd profile if first opening
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && users.length > 1) {
-                  _precacheNextProfile(0, users);
-                }
-              });
-
-              return RefreshIndicator(
-                color: Colors.white,
-                backgroundColor: AppTheme.darkGray,
-                onRefresh: () async {
-                  _refreshDiscovery(currentUserId);
-                  await Future.delayed(const Duration(milliseconds: 600));
-                },
-                child: PageView.builder(
-                  controller: _verticalPageController,
-                  scrollDirection: Axis.vertical,
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: ClampingScrollPhysics(),
-                  ),
-                  itemCount: users.length,
-                  onPageChanged: (idx) {
-                    HapticFeedback.selectionClick();
-                    _precacheNextProfile(idx, users);
-                  },
-                  itemBuilder: (context, index) {
-                    return ProfileReelPage(
-                      key: ValueKey(users[index].user.uid),
-                      nearbyUser: users[index],
-                    );
-                  },
-                ),
-              );
-            },
+    final stackContent = Stack(
+      children: [
+        // ── Main Content ──────────────────────────────────────────
+        nearbyUsersAsync.when(
+          loading: () => _buildLoadingState(),
+          error: (err, stack) => _buildLocationErrorWidget(
+            err,
+            theme,
+            currentUserId,
           ),
+          data: (users) {
+            if (users.isEmpty) {
+              return _buildEmptyState(currentUserId);
+            }
 
-          // ── Minimalist Floating Header Overlay ────────────────────
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+            // Warm up cache for the 2nd profile if first opening
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && users.length > 1) {
+                _precacheNextProfile(0, users);
+              }
+            });
+
+            return RefreshIndicator(
+              color: Colors.white,
+              backgroundColor: AppTheme.darkGray,
+              onRefresh: () async {
+                _refreshDiscovery(currentUserId);
+                await Future.delayed(const Duration(milliseconds: 600));
+              },
+              child: PageView.builder(
+                controller: _verticalPageController,
+                scrollDirection: Axis.vertical,
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: ClampingScrollPhysics(),
                 ),
-                child: Row(
-                  children: [
-                    // App Logo
-                    // Image.asset(
-                    //   'assets/logo/app_icon.png',
-                    //   height: 24,
-                    //   fit: BoxFit.contain,
-                    // ),
-                    const SizedBox(width: 1),
-                    Text(
-                      'Discover',
-                      style: GoogleFonts.inter(
+                itemCount: users.length,
+                onPageChanged: (idx) {
+                  HapticFeedback.selectionClick();
+                  _precacheNextProfile(idx, users);
+                },
+                itemBuilder: (context, index) {
+                  return ProfileReelPage(
+                    key: ValueKey(users[index].user.uid),
+                    nearbyUser: users[index],
+                  );
+                },
+              ),
+            );
+          },
+        ),
+
+        // ── Minimalist Floating Header Overlay ────────────────────
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 8,
+              ),
+              child: Row(
+                children: [
+                  const SizedBox(width: 1),
+                  Text(
+                    'Discover',
+                    style: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                      shadows: const [
+                        Shadow(
+                          blurRadius: 8,
+                          color: Colors.black,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  // Proximity room FAB shortcut
+                  GestureDetector(
+                    onTap: () {
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (context) => const CreateRoomSheet(),
+                      );
+                    },
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.black.withValues(alpha: 0.5),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.15),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.add_rounded,
                         color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.4,
-                        shadows: const [
-                          Shadow(
-                            blurRadius: 8,
-                            color: Colors.black,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
+                        size: 19,
                       ),
                     ),
-                    const Spacer(),
-                    // Proximity room FAB shortcut
-                    GestureDetector(
-                      onTap: () {
-                        showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (context) => const CreateRoomSheet(),
-                        );
-                      },
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.black.withValues(alpha: 0.5),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            width: 0.8,
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.add_rounded,
-                          color: Colors.white,
-                          size: 19,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
+    );
+
+    // ── Desktop Site Experience ──────────────────────────────────────────────
+    if (isDesktop) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF0C0E14),
+        body: Focus(
+          autofocus: true,
+          onKeyEvent: (node, event) {
+            if (event is KeyDownEvent) {
+              if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+                if (_verticalPageController.hasClients) {
+                  _verticalPageController.nextPage(
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeInOut,
+                  );
+                  return KeyEventResult.handled;
+                }
+              } else if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                if (_verticalPageController.hasClients) {
+                  _verticalPageController.previousPage(
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeInOut,
+                  );
+                  return KeyEventResult.handled;
+                }
+              }
+            }
+            return KeyEventResult.ignored;
+          },
+          child: Center(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Centered Discovery Reel Stage
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 440,
+                    maxHeight: min(screenSize.height - 36, 840),
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        width: 1,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          blurRadius: 35,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: stackContent,
+                  ),
+                ),
+                const SizedBox(width: 20),
+                // Desktop Up/Down Navigation Controls
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton.filled(
+                      onPressed: () {
+                        if (_verticalPageController.hasClients) {
+                          _verticalPageController.previousPage(
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut,
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 28),
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFF1E222D),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.all(12),
+                      ),
+                      tooltip: 'Previous Profile (Up Arrow)',
+                    ),
+                    const SizedBox(height: 14),
+                    IconButton.filled(
+                      onPressed: () {
+                        if (_verticalPageController.hasClients) {
+                          _verticalPageController.nextPage(
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut,
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 28),
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFF1E222D),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.all(12),
+                      ),
+                      tooltip: 'Next Profile (Down Arrow)',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // ── Mobile Phone App Experience ──────────────────────────────────────────
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: stackContent,
     );
   }
 

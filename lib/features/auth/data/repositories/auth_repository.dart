@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../../../core/services/notification_service.dart';
@@ -249,6 +250,55 @@ class AuthRepository {
 
   /// Sign in using Google Account.
   Future<UserCredential> signInWithGoogle() async {
+    // ── Web Authentication Path ──────────────────────────────────────────────
+    if (kIsWeb) {
+      try {
+        final GoogleAuthProvider googleProvider = GoogleAuthProvider();
+        googleProvider.addScope('email');
+        googleProvider.addScope('profile');
+        googleProvider.setCustomParameters({'prompt': 'select_account'});
+
+        final userCredential = await _auth.signInWithPopup(googleProvider);
+        final authUser = userCredential.user;
+
+        if (authUser != null) {
+          final cleanEmail = (authUser.email ?? '').trim().toLowerCase();
+          await _handlePostGoogleAuth(authUser, userCredential, cleanEmail);
+        }
+
+        return userCredential;
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'popup-closed-by-user' ||
+            e.code == 'cancelled-popup-request') {
+          throw AuthException('Google Sign-In was cancelled.');
+        }
+        if (e.code == 'account-exists-with-different-credential' ||
+            e.code == 'email-already-in-use') {
+          throw AuthException(
+            'An account already exists with this email address using email and password. Please sign in with your email and password.',
+          );
+        }
+        if (e.code == 'operation-not-allowed') {
+          throw AuthException(
+            'Google Sign-In is not enabled in Firebase Console. Please enable Google under Authentication > Sign-in method.',
+          );
+        }
+        if (e.code == 'unauthorized-domain') {
+          throw AuthException(
+            'This domain is not authorized in Firebase Console. Please add localhost to Authentication > Settings > Authorized domains.',
+          );
+        }
+        throw AuthException(_getFriendlyErrorMessage(e));
+      } on AuthException {
+        rethrow;
+      } catch (e) {
+        throw AuthException(
+          'Google sign-in could not be completed on web: $e',
+        );
+      }
+    }
+
+    // ── Mobile Authentication Path ───────────────────────────────────────────
     final GoogleSignIn googleSignIn = GoogleSignIn(
       serverClientId: googleServerClientId,
     );
@@ -293,75 +343,7 @@ class AuthRepository {
       final authUser = userCredential.user;
 
       if (authUser != null) {
-        // 2. Post-sign-in check in Firestore: Detect if another user profile
-        // already claimed this email under a different UID.
-        final duplicateCheck = await _firestore
-            .collection('users')
-            .where('email', isEqualTo: cleanEmail)
-            .get();
-
-        final conflictingDocs =
-            duplicateCheck.docs.where((d) => d.id != authUser.uid);
-        if (conflictingDocs.isNotEmpty) {
-          // Separate deleted/scrubbed docs from truly active ones
-          final activeDocs = conflictingDocs
-              .where((d) => !_isDeletedAccount(d.data()));
-          if (activeDocs.isNotEmpty) {
-            final conflictingData = activeDocs.first.data();
-            final existingProvider =
-                conflictingData['authProvider'] as String? ?? 'password';
-
-            final isNewUser =
-                userCredential.additionalUserInfo?.isNewUser ?? false;
-            if (isNewUser) {
-              try {
-                await authUser.delete();
-              } catch (_) {
-                await _auth.signOut();
-              }
-            } else {
-              await _auth.signOut();
-            }
-            await googleSignIn.signOut();
-
-            throw AuthException(
-              'An account already exists with this email address using $existingProvider. Please sign in with your email and password.',
-            );
-          } else {
-            // All conflicting docs are deleted accounts — release their stale email
-            for (final doc in conflictingDocs) {
-              doc.reference.update({
-                'email': FieldValue.delete(),
-                'authProvider': FieldValue.delete(),
-              }).catchError((_) {});
-            }
-          }
-        }
-
-        // SEC-02: Record email and provider in the private subcollection
-        await _firestore
-            .collection('users')
-            .doc(authUser.uid)
-            .collection('private')
-            .doc('account')
-            .set({
-          'email': cleanEmail,
-          'authProvider': 'google.com',
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-
-        // For root document: purge email/authProvider and save name if returning user
-        final isNewUser =
-            userCredential.additionalUserInfo?.isNewUser ?? false;
-        final sanitizedGoogleName = authUser.displayName?.trim();
-        await _firestore.collection('users').doc(authUser.uid).set({
-          'email': FieldValue.delete(),
-          'authProvider': FieldValue.delete(),
-          if (!isNewUser &&
-              sanitizedGoogleName != null &&
-              sanitizedGoogleName.isNotEmpty)
-            'name': sanitizedGoogleName,
-        }, SetOptions(merge: true));
+        await _handlePostGoogleAuth(authUser, userCredential, cleanEmail);
       }
 
       return userCredential;
@@ -389,6 +371,83 @@ class AuthRepository {
         'Google sign-in could not be completed. Please try again.',
       );
     }
+  }
+
+  /// Handles duplicate account validation and Firestore profile initialization
+  /// after successful Google Authentication on both Web and Mobile.
+  Future<void> _handlePostGoogleAuth(
+    User authUser,
+    UserCredential userCredential,
+    String cleanEmail,
+  ) async {
+    // 2. Post-sign-in check in Firestore: Detect if another user profile
+    // already claimed this email under a different UID.
+    final duplicateCheck = await _firestore
+        .collection('users')
+        .where('email', isEqualTo: cleanEmail)
+        .get();
+
+    final conflictingDocs =
+        duplicateCheck.docs.where((d) => d.id != authUser.uid);
+    if (conflictingDocs.isNotEmpty) {
+      // Separate deleted/scrubbed docs from truly active ones
+      final activeDocs = conflictingDocs
+          .where((d) => !_isDeletedAccount(d.data()));
+      if (activeDocs.isNotEmpty) {
+        final conflictingData = activeDocs.first.data();
+        final existingProvider =
+            conflictingData['authProvider'] as String? ?? 'password';
+
+        final isNewUser =
+            userCredential.additionalUserInfo?.isNewUser ?? false;
+        if (isNewUser) {
+          try {
+            await authUser.delete();
+          } catch (_) {
+            await _auth.signOut();
+          }
+        } else {
+          await _auth.signOut();
+        }
+
+        throw AuthException(
+          'An account already exists with this email address using $existingProvider. Please sign in with your email and password.',
+        );
+      } else {
+        // All conflicting docs are deleted accounts — release their stale email
+        for (final doc in conflictingDocs) {
+          doc.reference.update({
+            'email': FieldValue.delete(),
+            'authProvider': FieldValue.delete(),
+          }).catchError((_) {});
+        }
+      }
+    }
+
+    // SEC-02: Record email and provider in the private subcollection
+    await _firestore
+        .collection('users')
+        .doc(authUser.uid)
+        .collection('private')
+        .doc('account')
+        .set({
+      'email': cleanEmail,
+      'authProvider': 'google.com',
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    // For root document: purge email/authProvider and save name if returning user
+    final isNewUser =
+        userCredential.additionalUserInfo?.isNewUser ?? false;
+    final sanitizedGoogleName = authUser.displayName?.trim();
+    await _firestore.collection('users').doc(authUser.uid).set({
+      'email': FieldValue.delete(),
+      'authProvider': FieldValue.delete(),
+      if (!isNewUser &&
+          sanitizedGoogleName != null &&
+          sanitizedGoogleName.isNotEmpty)
+        'name': sanitizedGoogleName,
+    }, SetOptions(merge: true));
   }
 
   /// Sign in using Apple Account (SEC-09 App Store compliance).

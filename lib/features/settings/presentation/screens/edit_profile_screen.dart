@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -297,9 +298,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         body: SafeArea(
           child: AbsorbPointer(
             absorbing: _isSaving,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24.0),
-              child: Form(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -681,6 +685,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       ),
     ),
   ),
+),
+),
 );
   }
 
@@ -691,12 +697,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (path.startsWith('base64:') || path.startsWith('data:image/')) {
       return getUserImageWidget(path, fit: BoxFit.cover);
     }
-    try {
-      final file = File(path);
-      if (file.existsSync()) {
-        return Image.file(file, fit: BoxFit.cover);
-      }
-    } catch (_) {}
+    if (kIsWeb && path.startsWith('blob:')) {
+      return Image.network(path, fit: BoxFit.cover);
+    }
+    if (!kIsWeb) {
+      try {
+        final file = File(path);
+        if (file.existsSync()) {
+          return Image.file(file, fit: BoxFit.cover);
+        }
+      } catch (_) {}
+    }
     return getUserImageWidget(path, fit: BoxFit.cover);
   }
 }

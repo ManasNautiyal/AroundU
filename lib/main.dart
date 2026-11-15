@@ -1,3 +1,4 @@
+import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,11 +19,11 @@ import 'features/auth/data/repositories/auth_repository.dart';
 import 'features/discovery/data/repositories/user_repository.dart';
 import 'features/discovery/presentation/controllers/discovery_providers.dart';
 import 'features/chat/presentation/controllers/proximity_rooms_controller.dart';
+import 'features/admin/presentation/controllers/admin_controller.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/app_observers.dart';
 import 'core/services/location_service.dart';
 import 'core/theme/app_theme.dart';
-import 'core/widgets/desktop_web_wrapper.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -65,6 +66,18 @@ void main() async {
   runApp(const ProviderScope(child: MyApp()));
 }
 
+/// Enables mouse dragging, trackpad gestures, and touch on Flutter Web & Desktop.
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+      };
+}
+
 class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
@@ -75,9 +88,7 @@ class MyApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.dark,
       theme: AppTheme.darkTheme,
-      builder: (context, child) => DesktopWebWrapper(
-        child: child ?? const SizedBox(),
-      ),
+      scrollBehavior: const AppScrollBehavior(),
       home: const OnboardingRouter(),
     );
   }
@@ -101,9 +112,11 @@ class OnboardingRouter extends ConsumerWidget {
           ref.invalidate(currentUserModelProvider);
           ref.invalidate(ghostModeControllerProvider);
           ref.invalidate(proximityRoomsProvider);
+          ref.invalidate(isAdminProvider);
         } else if (previous?.value?.uid != user.uid) {
           ref.invalidate(currentUserModelProvider);
           ref.invalidate(onboardingStepProvider);
+          ref.invalidate(isAdminProvider);
           WidgetsBinding.instance.addPostFrameCallback((_) {
             NotificationService.setupFCM(user.uid);
           });
@@ -302,7 +315,7 @@ class _LoadingScreenState extends State<LoadingScreen>
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final iconSize = screenWidth * 0.22;
+    final iconSize = (screenWidth * 0.22).clamp(72.0, 110.0);
     return Scaffold(
       backgroundColor: Colors.black,
       body: Center(

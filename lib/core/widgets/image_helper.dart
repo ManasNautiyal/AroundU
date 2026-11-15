@@ -60,6 +60,8 @@ ImageProvider getUserImageProvider(String url) {
     try {
       return MemoryImage(_Base64ImageCache.decodeAndCache(base64String));
     } catch (_) {}
+  } else if (kIsWeb && cleanUrl.startsWith('blob:')) {
+    return NetworkImage(cleanUrl);
   } else if (cleanUrl.startsWith('http://') ||
       cleanUrl.startsWith('https://')) {
     return CachedNetworkImageProvider(cleanUrl);
@@ -125,6 +127,21 @@ Widget getUserImageWidget(
         height: height,
       );
     } catch (_) {}
+  } else if (kIsWeb && cleanUrl.startsWith('blob:')) {
+    return Image.network(
+      cleanUrl,
+      fit: fit,
+      width: width,
+      height: height,
+      errorBuilder: (context, error, stackTrace) =>
+          errorWidget ??
+          Image.asset(
+            'assets/images/default_avatar.png',
+            fit: fit,
+            width: width,
+            height: height,
+          ),
+    );
   } else if (cleanUrl.startsWith('http://') ||
       cleanUrl.startsWith('https://')) {
     return CachedNetworkImage(

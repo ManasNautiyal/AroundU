@@ -20,11 +20,14 @@ class PrivacyPolicyScreen extends StatelessWidget {
       ),
       body: SafeArea(
         top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 32.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 32.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
               Text(
                 'Privacy Policy',
                 style: GoogleFonts.inter(
@@ -56,7 +59,9 @@ class PrivacyPolicyScreen extends StatelessWidget {
         ),
       ),
     ),
-  );
+  ),
+),
+);
   }
 }
 
@@ -78,11 +83,14 @@ class TermsOfServiceScreen extends StatelessWidget {
       ),
       body: SafeArea(
         top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 32.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 32.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
               Text(
                 'Terms of Service',
                 style: GoogleFonts.inter(
@@ -116,6 +124,8 @@ class TermsOfServiceScreen extends StatelessWidget {
         ),
       ),
     ),
-  );
+  ),
+),
+);
   }
 }

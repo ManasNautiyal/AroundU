@@ -271,9 +271,12 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       ),
       body: Container(
         decoration: BoxDecoration(color: theme.scaffoldBackgroundColor),
-        child: Column(
-          children: [
-            AnimatedContainer(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860),
+            child: Column(
+              children: [
+                AnimatedContainer(
               duration: const Duration(milliseconds: 350),
               height: isInRoom ? 0 : 70,
               curve: Curves.easeInOut,
@@ -367,8 +370,10 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
           ],
         ),
       ),
-    );
-  }
+    ),
+  ),
+);
+}
 
   Widget _buildLeftZoneState(ThemeData theme) {
     final isDark = theme.brightness == Brightness.dark;

@@ -341,13 +341,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
-        child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 28.0,
-              vertical: 16.0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 28.0,
+                vertical: 16.0,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 48),
                 // Logo
@@ -486,7 +489,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             ),
           ),
         ),
-    );
+      ),
+    ),
+  );
   }
 
   Widget _buildFormContent(ThemeData theme) {
