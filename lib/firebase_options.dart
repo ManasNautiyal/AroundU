@@ -64,11 +64,12 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyA7ob1JdHVpmAP15nmZSqR0HcYTOAqDADU',
-    appId: '1:863029322406:web:aroundu-web-placeholder',
+    apiKey: 'AIzaSyAbpsh9SCWTnbCYzToRbGUSlh3DUakOJ0w',
+    appId: '1:863029322406:web:24d72049b49aaf462a0a67',
     messagingSenderId: '863029322406',
     projectId: 'aroundu-f57a3',
     authDomain: 'aroundu-f57a3.firebaseapp.com',
     storageBucket: 'aroundu-f57a3.firebasestorage.app',
+    measurementId: 'G-4380TW1HRC',
   );
 }

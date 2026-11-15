@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -65,16 +65,18 @@ ImageProvider getUserImageProvider(String url) {
     return CachedNetworkImageProvider(cleanUrl);
   }
 
-  // Local File check for pickImage output
-  try {
-    final filePath = cleanUrl.startsWith('file://')
-        ? cleanUrl.substring(7)
-        : cleanUrl;
-    final file = File(filePath);
-    if (file.existsSync()) {
-      return FileImage(file);
-    }
-  } catch (_) {}
+  // Local File check for pickImage output (mobile only)
+  if (!kIsWeb) {
+    try {
+      final filePath = cleanUrl.startsWith('file://')
+          ? cleanUrl.substring(7)
+          : cleanUrl;
+      final file = File(filePath);
+      if (file.existsSync()) {
+        return FileImage(file);
+      }
+    } catch (_) {}
+  }
 
   // Fallback try base64 decode if raw string
   try {
@@ -151,15 +153,17 @@ Widget getUserImageWidget(
     );
   }
 
-  try {
-    final filePath = cleanUrl.startsWith('file://')
-        ? cleanUrl.substring(7)
-        : cleanUrl;
-    final file = File(filePath);
-    if (file.existsSync()) {
-      return Image.file(file, fit: fit, width: width, height: height);
-    }
-  } catch (_) {}
+  if (!kIsWeb) {
+    try {
+      final filePath = cleanUrl.startsWith('file://')
+          ? cleanUrl.substring(7)
+          : cleanUrl;
+      final file = File(filePath);
+      if (file.existsSync()) {
+        return Image.file(file, fit: fit, width: width, height: height);
+      }
+    } catch (_) {}
+  }
 
   try {
     return Image.memory(
@@ -193,9 +197,17 @@ Future<String> compressAndEncodeImage(
   String path, {
   int maxDimension = 600,
   int quality = 80,
+  Uint8List? imageBytes,
 }) async {
-  final file = File(path);
-  final bytes = await file.readAsBytes();
+  final Uint8List bytes;
+  if (imageBytes != null) {
+    bytes = imageBytes;
+  } else if (!kIsWeb) {
+    final file = File(path);
+    bytes = await file.readAsBytes();
+  } else {
+    throw UnsupportedError('Reading local files by file path is unsupported on Web. Please pass imageBytes.');
+  }
 
   // If the image is already compact (<= 100 KB, e.g. compressed JPEG from ImagePicker),
   // retain its high visual quality directly without unnecessary re-encoding.
