@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -88,7 +89,7 @@ class _LocationPermissionScreenState
         final pos = await ref
             .read(locationServiceProvider)
             .getCurrentPosition()
-            .timeout(const Duration(seconds: 4));
+            .timeout(kIsWeb ? const Duration(seconds: 20) : const Duration(seconds: 4));
         await ref.read(discoveryRepositoryProvider).updateUserLocation(
           uid: uid,
           latitude: pos.latitude,
@@ -122,7 +123,8 @@ class _LocationPermissionScreenState
         permission = await locService.requestPermission();
       }
 
-      if (permission == LocationPermission.always) {
+      if (permission == LocationPermission.always ||
+          (kIsWeb && permission == LocationPermission.whileInUse)) {
         _onPermissionGranted();
       } else if (permission == LocationPermission.whileInUse) {
         if (mounted) {
@@ -171,7 +173,9 @@ class _LocationPermissionScreenState
           ),
         ),
         content: Text(
-          'Your device GPS / Location Services are turned off. Please turn on Location in your device settings to continue.',
+          kIsWeb
+              ? 'Location services are disabled in your browser. Please allow location access for AroundU in your browser settings to continue.'
+              : 'Your device GPS / Location Services are turned off. Please turn on Location in your device settings to continue.',
           style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5),
         ),
         actions: [
@@ -189,9 +193,11 @@ class _LocationPermissionScreenState
             style: AppButtons.primary(borderRadius: 14),
             onPressed: () async {
               Navigator.pop(dialogContext);
-              await Geolocator.openLocationSettings();
+              if (!kIsWeb) {
+                await Geolocator.openLocationSettings();
+              }
             },
-            child: const Text('Turn On Location'),
+            child: Text(kIsWeb ? 'Got It' : 'Turn On Location'),
           ),
         ],
       ),
@@ -218,7 +224,9 @@ class _LocationPermissionScreenState
           ),
         ),
         content: Text(
-          'Location permission has been permanently denied for AroundU. Please enable Location in App Settings to proceed.',
+          kIsWeb
+              ? 'Location access was blocked in your browser. Click the lock/settings icon next to the URL in your browser address bar, set Location to "Allow", and reload the page.'
+              : 'Location permission has been permanently denied for AroundU. Please enable Location in App Settings to proceed.',
           style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5),
         ),
         actions: [
@@ -236,9 +244,11 @@ class _LocationPermissionScreenState
             style: AppButtons.primary(borderRadius: 14),
             onPressed: () async {
               Navigator.pop(dialogContext);
-              await Geolocator.openAppSettings();
+              if (!kIsWeb) {
+                await Geolocator.openAppSettings();
+              }
             },
-            child: const Text('Open App Settings'),
+            child: Text(kIsWeb ? 'Got It' : 'Open App Settings'),
           ),
         ],
       ),

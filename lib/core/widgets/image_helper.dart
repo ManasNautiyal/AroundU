@@ -30,6 +30,30 @@ class _Base64ImageCache {
   }
 }
 
+/// In-memory cache for picked XFile image bytes (especially critical on Flutter Web
+/// where local filesystem access is unavailable and blob: URLs can be fragile/transient).
+class XFileCache {
+  static const int _maxEntries = 50;
+  static final Map<String, Uint8List> _cache = {};
+
+  static Uint8List? get(String path) => _cache[path];
+
+  static void set(String path, Uint8List bytes) {
+    if (_cache.length >= _maxEntries) {
+      _cache.remove(_cache.keys.first);
+    }
+    _cache[path] = bytes;
+  }
+
+  static void remove(String path) {
+    _cache.remove(path);
+  }
+
+  static void clear() {
+    _cache.clear();
+  }
+}
+
 /// Precaches a list of image URLs or Base64 payloads into Flutter's image cache.
 void precacheUserImages(BuildContext context, Iterable<String> urls) {
   for (final url in urls) {
@@ -50,6 +74,12 @@ ImageProvider getUserImageProvider(String url) {
     return const AssetImage('assets/images/default_avatar.png');
   }
 
+  // In-memory XFile cache check (works reliably on Web and Mobile)
+  final cachedXFileBytes = XFileCache.get(cleanUrl);
+  if (cachedXFileBytes != null) {
+    return MemoryImage(cachedXFileBytes);
+  }
+
   if (cleanUrl.startsWith('data:image/') && cleanUrl.contains('base64,')) {
     final base64String = cleanUrl.split('base64,').last;
     try {
@@ -60,11 +90,11 @@ ImageProvider getUserImageProvider(String url) {
     try {
       return MemoryImage(_Base64ImageCache.decodeAndCache(base64String));
     } catch (_) {}
-  } else if (kIsWeb && cleanUrl.startsWith('blob:')) {
-    return NetworkImage(cleanUrl);
   } else if (cleanUrl.startsWith('http://') ||
       cleanUrl.startsWith('https://')) {
     return CachedNetworkImageProvider(cleanUrl);
+  } else if (kIsWeb && cleanUrl.startsWith('blob:')) {
+    return NetworkImage(cleanUrl);
   }
 
   // Local File check for pickImage output (mobile only)
@@ -101,6 +131,17 @@ Widget getUserImageWidget(
   if (cleanUrl.isEmpty) {
     return Image.asset(
       'assets/images/default_avatar.png',
+      fit: fit,
+      width: width,
+      height: height,
+    );
+  }
+
+  // In-memory XFile cache check (works reliably on Web and Mobile)
+  final cachedXFileBytes = XFileCache.get(cleanUrl);
+  if (cachedXFileBytes != null) {
+    return Image.memory(
+      cachedXFileBytes,
       fit: fit,
       width: width,
       height: height,

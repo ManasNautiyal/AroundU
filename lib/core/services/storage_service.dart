@@ -122,6 +122,8 @@ class StorageService {
     if (kIsWeb) {
       if (fileBytes != null) {
         bytes = fileBytes;
+      } else if (XFileCache.get(cleanPath) != null) {
+        bytes = XFileCache.get(cleanPath)!;
       } else if (cleanPath.startsWith('blob:')) {
         try {
           final res = await http.get(Uri.parse(cleanPath));

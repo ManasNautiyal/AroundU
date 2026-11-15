@@ -147,14 +147,19 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               ],
             ),
           ),
-          body: TabBarView(
-            controller: _tabController,
-            children: [
-              _buildOverviewTab(),
-              _buildUsersTab(),
-              _buildReportsTab(),
-              _buildProximityRoomsTab(),
-            ],
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1200),
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildOverviewTab(),
+                  _buildUsersTab(),
+                  _buildReportsTab(),
+                  _buildProximityRoomsTab(),
+                ],
+              ),
+            ),
           ),
         );
       },

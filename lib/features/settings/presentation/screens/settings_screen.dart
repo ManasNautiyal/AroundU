@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -142,7 +143,16 @@ class SettingsScreen extends ConsumerWidget {
                     label: 'Location Settings',
                     onTap: () async {
                       Navigator.pop(modalContext);
-                      await Geolocator.openLocationSettings();
+                      if (kIsWeb) {
+                        AppDialogs.showInfoDialog(
+                          context,
+                          title: 'Browser Location Permissions',
+                          message:
+                              'To manage location permissions on the web, click the tune/lock icon in your browser address bar and adjust Location permissions.',
+                        );
+                      } else {
+                        await Geolocator.openLocationSettings();
+                      }
                     },
                   ),
                   _SettingsMenuItem(
@@ -150,8 +160,17 @@ class SettingsScreen extends ConsumerWidget {
                     label: 'Notifications',
                     onTap: () async {
                       Navigator.pop(modalContext);
-                      // Open app settings where the user can manage notification permissions
-                      await Geolocator.openAppSettings();
+                      if (kIsWeb) {
+                        AppDialogs.showInfoDialog(
+                          context,
+                          title: 'Browser Notifications',
+                          message:
+                              'To manage notifications on the web, click the tune/lock icon in your browser address bar and adjust Notification permissions.',
+                        );
+                      } else {
+                        // Open app settings where the user can manage notification permissions
+                        await Geolocator.openAppSettings();
+                      }
                     },
                   ),
                   _SettingsMenuItem(

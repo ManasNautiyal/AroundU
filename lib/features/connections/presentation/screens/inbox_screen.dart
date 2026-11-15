@@ -392,24 +392,29 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         ),
         body: Container(
           decoration: decoration,
-          child: TabBarView(
-            children: [
-              // Messages Tab: List of active connections
-              activeConnectionsAsync.when(
-                data: (connections) =>
-                    _buildMessagesList(filterBlockedMatches(connections), currentUserId, theme),
-                error: (err, _) =>
-                    Center(child: Text('We couldn\'t load your messages. Pull down to try again.')),
-                loading: () => const Center(child: CircularProgressIndicator()),
-              ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 860),
+              child: TabBarView(
+                children: [
+                  // Messages Tab: List of active connections
+                  activeConnectionsAsync.when(
+                    data: (connections) =>
+                        _buildMessagesList(filterBlockedMatches(connections), currentUserId, theme),
+                    error: (err, _) =>
+                        Center(child: Text('We couldn\'t load your messages. Pull down to try again.')),
+                    loading: () => const Center(child: CircularProgressIndicator()),
+                  ),
 
-              // Requests Tab: List of pending message requests
-              pendingRequestsAsync.when(
-                data: (requests) => _buildRequestsList(filterBlockedRequests(requests), theme),
-                error: (err, _) => _buildRequestsList(const [], theme),
-                loading: () => const Center(child: CircularProgressIndicator()),
+                  // Requests Tab: List of pending message requests
+                  pendingRequestsAsync.when(
+                    data: (requests) => _buildRequestsList(filterBlockedRequests(requests), theme),
+                    error: (err, _) => _buildRequestsList(const [], theme),
+                    loading: () => const Center(child: CircularProgressIndicator()),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

@@ -131,9 +131,14 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
 
       setState(() => _isUploadingImage = true);
 
+      final bytes = await picked.readAsBytes();
+      XFileCache.set(picked.path, bytes);
+
       final storage = ref.read(storageServiceProvider);
       final mediaUrl = await storage.uploadImage(
         filePath: picked.path,
+        fileBytes: bytes,
+        fileName: picked.name,
         folder: 'chats',
       );
 

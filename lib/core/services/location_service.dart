@@ -42,6 +42,14 @@ class LocationService {
       throw const LocationPermissionDeniedForeverException();
     }
 
+    if (kIsWeb) {
+      // On Web browsers, geolocation uses IP/WiFi triangulation which can take up to 25s
+      return await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: const Duration(seconds: 25),
+      );
+    }
+
     try {
       return await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
@@ -80,6 +88,12 @@ class LocationService {
 
   /// Configure platform-specific location settings for battery efficiency and background tracking.
   LocationSettings _getLocationSettings() {
+    if (kIsWeb) {
+      return const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 10,
+      );
+    }
     if (defaultTargetPlatform == TargetPlatform.android) {
       return AndroidSettings(
         accuracy: LocationAccuracy.high,

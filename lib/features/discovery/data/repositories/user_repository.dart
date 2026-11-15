@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -222,19 +222,27 @@ class UserRepository {
     required String uid,
     required String localPath,
     required String slot,
+    Uint8List? fileBytes,
   }) async {
-    final file = File(localPath);
-    if (!await file.exists()) {
-      throw Exception("The selected photo couldn't be found. Please try choosing a different one.");
-    }
     final ref = _storage
         .ref()
         .child('users')
         .child(uid)
         .child('profile_pics')
         .child('$slot.jpg');
-    final snapshot = await ref.putFile(file);
-    return await snapshot.ref.getDownloadURL();
+    if (fileBytes != null) {
+      final snapshot = await ref.putData(
+        fileBytes,
+        SettableMetadata(contentType: 'image/jpeg'),
+      );
+      return await snapshot.ref.getDownloadURL();
+    }
+    if (localPath.startsWith('http://') || localPath.startsWith('https://')) {
+      return localPath;
+    }
+    throw UnsupportedError(
+      'Use StorageService.uploadImage for cross-platform image uploads.',
+    );
   }
 
   /// Updates the ghost mode status. If enabled, deletes the user location from the database.

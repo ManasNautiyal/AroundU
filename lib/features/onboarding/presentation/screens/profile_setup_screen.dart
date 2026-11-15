@@ -1,5 +1,3 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -79,6 +77,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         source: ImageSource.gallery,
       );
       if (mounted && image != null) {
+        final bytes = await image.readAsBytes();
+        XFileCache.set(image.path, bytes);
         ref
             .read(onboardingControllerProvider.notifier)
             .setProfilePicture(image.path);
@@ -105,6 +105,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         source: ImageSource.gallery,
       );
       if (mounted && image != null) {
+        final bytes = await image.readAsBytes();
+        XFileCache.set(image.path, bytes);
         ref.read(onboardingControllerProvider.notifier).addPost(image.path);
       }
     } catch (e) {
@@ -408,23 +410,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   }
 
   Widget _buildImageWidget(String path) {
-    if (path.startsWith('http://') || path.startsWith('https://')) {
-      return Image.network(path, fit: BoxFit.cover);
-    }
-    if (path.startsWith('base64:') || path.startsWith('data:image/')) {
-      return getUserImageWidget(path, fit: BoxFit.cover);
-    }
-    if (kIsWeb && path.startsWith('blob:')) {
-      return Image.network(path, fit: BoxFit.cover);
-    }
-    if (!kIsWeb) {
-      try {
-        final file = File(path);
-        if (file.existsSync()) {
-          return Image.file(file, fit: BoxFit.cover);
-        }
-      } catch (_) {}
-    }
     return getUserImageWidget(path, fit: BoxFit.cover);
   }
 

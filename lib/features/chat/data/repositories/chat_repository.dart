@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -23,10 +22,12 @@ class ChatRepository {
   /// Encodes a chat image to Base64 for direct Firestore messaging without requiring Object Storage.
   Future<String> uploadChatImage({
     required String matchId,
-    required File file,
+    required String filePath,
+    Uint8List? fileBytes,
   }) async {
     return await compressAndEncodeImage(
-      file.path,
+      filePath,
+      imageBytes: fileBytes,
       maxDimension: 480,
       quality: 65,
     );

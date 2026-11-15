@@ -297,6 +297,7 @@ class AppTheme {
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: offBlack,
         surfaceTintColor: Colors.transparent,
+        constraints: BoxConstraints(maxWidth: 640),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -307,6 +308,7 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: darkGray,
         surfaceTintColor: Colors.transparent,
+        constraints: const BoxConstraints(maxWidth: 520),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
           side: const BorderSide(color: borderGray, width: 0.8),
@@ -596,6 +598,56 @@ class AppDialogs {
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
               confirmText,
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Displays a consistent info/alert modal dialog with an OK/Got It button.
+  static Future<void> showInfoDialog(
+    BuildContext context, {
+    required String title,
+    required String message,
+    String buttonText = 'Got It',
+  }) {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.darkGray,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        title: Text(
+          title,
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+            fontSize: 18,
+          ),
+        ),
+        content: Text(
+          message,
+          style: GoogleFonts.inter(
+            color: AppTheme.textSecondary,
+            fontSize: 14,
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          FilledButton(
+            style: AppButtons.primary(borderRadius: 14),
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              buttonText,
               style: GoogleFonts.inter(
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
