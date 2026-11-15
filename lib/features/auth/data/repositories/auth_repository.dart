@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import '../../../../core/services/notification_service.dart';
 
 part 'auth_repository.g.dart';
 
@@ -198,6 +199,12 @@ class AuthRepository {
   }
 
   Future<void> signOut() async {
+    try {
+      final currentUser = _auth.currentUser;
+      if (currentUser != null) {
+        await NotificationService.removeFcmToken(currentUser.uid);
+      }
+    } catch (_) {}
     try {
       final GoogleSignIn googleSignIn = GoogleSignIn(
         serverClientId: googleServerClientId,

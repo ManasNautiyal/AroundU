@@ -121,7 +121,11 @@ class UserRepository {
   /// When [forceServer] is true, queries the server first for authoritative profile data.
   /// When checking cache, only accepts docs that contain a valid non-empty name
   /// to avoid returning uncompleted auth reservation stubs.
-  Future<UserModel?> getUserProfile(String uid, {bool forceServer = false}) async {
+  /// When [currentUserId] is provided and matches [uid], private account data
+  /// (email, authProvider) is also loaded from the protected subcollection.
+  Future<UserModel?> getUserProfile(String uid, {bool forceServer = false, String? currentUserId}) async {
+    final bool isOwnProfile = currentUserId != null && currentUserId == uid;
+
     // 1. If forceServer is requested, query the server first
     if (forceServer) {
       try {
@@ -138,7 +142,9 @@ class UserRepository {
               ?.trim();
           if (name != null && name.isNotEmpty) {
             final model = UserModel.fromMap(data, uid);
-            return await _populatePrivateAccountData(model, uid);
+            // Only read the private subcollection for the authenticated user's
+            // own profile — other users' /private/ docs are protected by rules.
+            return isOwnProfile ? await _populatePrivateAccountData(model, uid) : model;
           }
         }
       } catch (_) {
@@ -162,7 +168,7 @@ class UserRepository {
             ?.trim();
         if (name != null && name.isNotEmpty) {
           final model = UserModel.fromMap(data, uid);
-          return await _populatePrivateAccountData(model, uid);
+          return isOwnProfile ? await _populatePrivateAccountData(model, uid) : model;
         }
       }
     } catch (_) {
@@ -175,7 +181,7 @@ class UserRepository {
       if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
         final model = UserModel.fromMap(data, uid);
-        return await _populatePrivateAccountData(model, uid);
+        return isOwnProfile ? await _populatePrivateAccountData(model, uid) : model;
       }
     } catch (_) {}
 
@@ -284,5 +290,5 @@ Future<UserModel?> currentUserModel(CurrentUserModelRef ref) async {
   if (user == null) return null;
 
   final userRepo = ref.watch(userRepositoryProvider);
-  return await userRepo.getUserProfile(user.uid, forceServer: true);
+  return await userRepo.getUserProfile(user.uid, forceServer: true, currentUserId: user.uid);
 }

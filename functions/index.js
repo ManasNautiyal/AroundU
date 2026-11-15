@@ -299,3 +299,277 @@ exports.onProximityRoomDeleted = functions.firestore
     return null;
   });
 
+/**
+ * Helper to fetch a target user's FCM token from their private account document.
+ */
+async function getUserFcmToken(userId) {
+  try {
+    const doc = await db.collection("users").doc(userId).collection("private").doc("account").get();
+    if (doc.exists) {
+      const data = doc.data();
+      return (data && data.fcmToken) ? data.fcmToken : null;
+    }
+  } catch (err) {
+    console.warn(`[getUserFcmToken] Failed to fetch token for ${userId}:`, err.message);
+  }
+  return null;
+}
+
+/**
+ * Helper to get a user's display name from their public profile.
+ */
+async function getUserDisplayName(userId) {
+  try {
+    const doc = await db.collection("users").doc(userId).get();
+    if (doc.exists) {
+      const data = doc.data();
+      return (data && data.name) ? data.name : "Someone";
+    }
+  } catch (err) {
+    console.warn(`[getUserDisplayName] Failed to fetch name for ${userId}:`, err.message);
+  }
+  return "Someone";
+}
+
+/**
+ * Helper to send an FCM notification with error handling for stale tokens.
+ * Strict constraint: NO EMOJIS in title or body.
+ */
+async function sendPushNotification(targetUserId, { title, body, data }) {
+  const token = await getUserFcmToken(targetUserId);
+  if (!token) {
+    console.log(`[sendPushNotification] No FCM token found for user ${targetUserId}. Skipping push.`);
+    return null;
+  }
+
+  // Ensure title and body contain NO emojis
+  const sanitizedTitle = (title || "").replace(/[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}]/gu, "").trim();
+  const sanitizedBody = (body || "").replace(/[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}]/gu, "").trim();
+
+  const message = {
+    token: token,
+    notification: {
+      title: sanitizedTitle,
+      body: sanitizedBody,
+    },
+    data: data || {},
+    android: {
+      priority: "high",
+      notification: {
+        channelId: "aroundu_interactions",
+        sound: "default",
+        priority: "max",
+      },
+    },
+    apns: {
+      payload: {
+        aps: {
+          sound: "default",
+          badge: 1,
+        },
+      },
+    },
+  };
+
+  try {
+    const response = await admin.messaging().send(message);
+    console.log(`[sendPushNotification] Notification sent to ${targetUserId}: ${response}`);
+    return response;
+  } catch (err) {
+    console.error(`[sendPushNotification] Error sending push to ${targetUserId}:`, err);
+    if (
+      err.code === "messaging/registration-token-not-registered" ||
+      err.code === "messaging/invalid-registration-token"
+    ) {
+      console.log(`[sendPushNotification] Invalid or stale token. Removing from /users/${targetUserId}/private/account`);
+      await db.collection("users").doc(targetUserId).collection("private").doc("account").update({
+        fcmToken: admin.firestore.FieldValue.delete(),
+      }).catch(() => {});
+    }
+    return null;
+  }
+}
+
+/**
+ * Triggered automatically when a new chat message is created.
+ * Sends an FCM push notification to the other match participant.
+ * Condition: NO EMOJIS in title or body.
+ */
+exports.onChatMessageCreated = functions.firestore
+  .document("chats/{matchId}/messages/{messageId}")
+  .onCreate(async (snap, context) => {
+    const data = snap.data();
+    if (!data || !data.senderId) return null;
+
+    const matchId = context.params.matchId;
+    const senderId = data.senderId;
+
+    try {
+      const matchDoc = await db.collection("matches").doc(matchId).get();
+      if (!matchDoc.exists) return null;
+
+      const userIds = matchDoc.data().userIds || [];
+      const recipientId = userIds.find((uid) => uid !== senderId);
+      if (!recipientId) return null;
+
+      const senderName = await getUserDisplayName(senderId);
+
+      let bodyText = "Sent a message";
+      if (data.type === "image") {
+        bodyText = "Sent a photo";
+      } else if (data.type === "voiceNote") {
+        bodyText = "Sent a voice note";
+      } else if (data.text && typeof data.text === "string" && data.text.trim().length > 0) {
+        const trimmed = data.text.trim();
+        bodyText = trimmed.length > 100 ? `${trimmed.slice(0, 97)}...` : trimmed;
+      }
+
+      await sendPushNotification(recipientId, {
+        title: senderName,
+        body: bodyText,
+        data: {
+          type: "chat_message",
+          matchId: matchId,
+          senderId: senderId,
+        },
+      });
+    } catch (err) {
+      console.error(`[onChatMessageCreated] Failed to process message notification:`, err);
+    }
+    return null;
+  });
+
+/**
+ * Triggered automatically when a new connection request (text request) is created.
+ * Sends an FCM push notification to the receiver.
+ * Condition: NO EMOJIS in title or body.
+ */
+exports.onConnectionRequestCreated = functions.firestore
+  .document("connection_requests/{requestId}")
+  .onCreate(async (snap, context) => {
+    const data = snap.data();
+    if (!data || !data.senderId || !data.receiverId) return null;
+
+    const requestId = context.params.requestId;
+    const senderId = data.senderId;
+    const receiverId = data.receiverId;
+
+    try {
+      const senderName = await getUserDisplayName(senderId);
+
+      let bodyText = `${senderName} sent you a connection request.`;
+      if (data.introMessage && typeof data.introMessage === "string" && data.introMessage.trim().length > 0) {
+        const trimmedIntro = data.introMessage.trim();
+        const preview = trimmedIntro.length > 80 ? `${trimmedIntro.slice(0, 77)}...` : trimmedIntro;
+        bodyText = `${senderName}: "${preview}"`;
+      }
+
+      await sendPushNotification(receiverId, {
+        title: "New Connection Request",
+        body: bodyText,
+        data: {
+          type: "connection_request",
+          requestId: requestId,
+          senderId: senderId,
+        },
+      });
+    } catch (err) {
+      console.error(`[onConnectionRequestCreated] Failed to send connection request notification:`, err);
+    }
+    return null;
+  });
+
+/**
+ * Triggered automatically when a mutual match is formed.
+ * Sends an FCM push notification to both users.
+ * Condition: NO EMOJIS in title or body.
+ */
+exports.onMatchCreated = functions.firestore
+  .document("matches/{matchId}")
+  .onCreate(async (snap, context) => {
+    const data = snap.data();
+    if (!data) return null;
+
+    const matchId = context.params.matchId;
+    const user1Id = data.user1Id;
+    const user2Id = data.user2Id;
+
+    if (!user1Id || !user2Id) return null;
+
+    try {
+      const [name1, name2] = await Promise.all([
+        getUserDisplayName(user1Id),
+        getUserDisplayName(user2Id),
+      ]);
+
+      // Send to user1
+      await sendPushNotification(user1Id, {
+        title: "New Match",
+        body: `You and ${name2} matched! Start chatting now.`,
+        data: {
+          type: "new_match",
+          matchId: matchId,
+          targetUserId: user2Id,
+        },
+      });
+
+      // Send to user2
+      await sendPushNotification(user2Id, {
+        title: "New Match",
+        body: `You and ${name1} matched! Start chatting now.`,
+        data: {
+          type: "new_match",
+          matchId: matchId,
+          targetUserId: user1Id,
+        },
+      });
+    } catch (err) {
+      console.error(`[onMatchCreated] Failed to send match notification:`, err);
+    }
+    return null;
+  });
+
+/**
+ * Callable Cloud Function to assign or revoke admin roles.
+ * Protected: can only be invoked by an existing admin.
+ */
+exports.setAdminRole = functions.https.onCall(async (data, context) => {
+  if (!context.auth) {
+    throw new functions.https.HttpsError(
+      "unauthenticated",
+      "Must be authenticated to manage admin roles."
+    );
+  }
+
+  const callerUid = context.auth.uid;
+  const callerDoc = await db.collection("admins").doc(callerUid).get();
+  const isCallerAdmin = callerDoc.exists || context.auth.token.admin === true;
+
+  if (!isCallerAdmin) {
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "Only existing administrators can assign admin privileges."
+    );
+  }
+
+  const { targetUid, isAdmin } = data;
+  if (!targetUid) {
+    throw new functions.https.HttpsError("invalid-argument", "Target UID is required.");
+  }
+
+  await admin.auth().setCustomUserClaims(targetUid, { admin: !!isAdmin });
+
+  if (isAdmin) {
+    await db.collection("admins").doc(targetUid).set({
+      grantedAt: admin.firestore.FieldValue.serverTimestamp(),
+      grantedBy: callerUid,
+    }, { merge: true });
+    await db.collection("users").doc(targetUid).set({ isAdmin: true }, { merge: true });
+  } else {
+    await db.collection("admins").doc(targetUid).delete();
+    await db.collection("users").doc(targetUid).set({ isAdmin: false }, { merge: true });
+  }
+
+  return { success: true, targetUid, isAdmin: !!isAdmin };
+});
+

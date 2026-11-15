@@ -350,55 +350,28 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            user.displayName,
-                            style: GoogleFonts.inter(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
-                              shadows: textShadows,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                    Flexible(
+                      child: Text(
+                        user.displayName,
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
+                          shadows: textShadows,
                         ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.chevron_right_rounded,
-                          color: Colors.white70,
-                          size: 20,
-                        ),
-                      ],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                    const SizedBox(height: 2),
-                    // Fuzzed distance pill
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.near_me_rounded,
-                          size: 11,
-                          color: Colors.white70,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          widget.nearbyUser.fuzzedDistance,
-                          style: GoogleFonts.inter(
-                            color: Colors.white70,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            shadows: textShadows,
-                          ),
-                        ),
-                      ],
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Colors.white70,
+                      size: 20,
                     ),
                   ],
                 ),
@@ -883,134 +856,142 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
               padding: EdgeInsets.only(
                 bottom: MediaQuery.of(builderContext).viewInsets.bottom,
               ),
-              child: Container(
-                decoration: AppDecorations.bottomSheet(),
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppDecorations.dragHandle(),
-                    Row(
-                      children: [
-                        ClipOval(
-                          child: getUserImageWidget(
-                            user.profilePicture,
-                            width: 36,
-                            height: 36,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Text ${user.name}',
-                            style: GoogleFonts.inter(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
+              // Wrap in SingleChildScrollView to prevent RenderFlex overflow
+              // when the keyboard pushes content up.
+              child: SingleChildScrollView(
+                child: Container(
+                  decoration: AppDecorations.bottomSheet(),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppDecorations.dragHandle(),
+                      Row(
+                        children: [
+                          ClipOval(
+                            child: getUserImageWidget(
+                              user.profilePicture,
+                              width: 36,
+                              height: 36,
+                              fit: BoxFit.cover,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: textController,
-                      autofocus: true,
-                      maxLines: 3,
-                      maxLength: 150,
-                      style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-                      decoration: InputDecoration(
-                        hintText: 'Say something nice to break the ice...',
-                        hintStyle: GoogleFonts.inter(
-                          color: AppTheme.textTertiary,
-                          fontSize: 14,
-                        ),
-                        filled: true,
-                        fillColor: AppTheme.darkGray,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(
-                            color: AppTheme.borderGray,
-                            width: 0.8,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(
-                            color: Colors.white,
-                            width: 1.2,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.black,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: isSending
-                          ? null
-                          : () async {
-                              final message = textController.text.trim();
-                              if (message.isEmpty) return;
-
-                              setModalState(() => isSending = true);
-                              try {
-                                final repo = ref.read(
-                                  interactionRepositoryProvider,
-                                );
-                                await repo.sendConnectionRequest(
-                                  currentUserId: currentUserId,
-                                  targetUserId: user.uid,
-                                  introMessage: message,
-                                );
-                                if (builderContext.mounted) {
-                                  Navigator.pop(builderContext);
-                                }
-                                if (context.mounted) {
-                                  AppFeedback.showSuccess(
-                                    context,
-                                    'Chat request sent to ${user.name}!',
-                                  );
-                                }
-                              } catch (e) {
-                                // B-13: Guard mounted check before setModalState to avoid "setState after dispose"
-                                if (builderContext.mounted) {
-                                  setModalState(() => isSending = false);
-                                }
-                                if (context.mounted) {
-                                  AppFeedback.showError(
-                                    context,
-                                    'Couldn\'t send your request. Please try again.',
-                                  );
-                                }
-                              }
-                            },
-                      child: isSending
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.black,
-                              ),
-                            )
-                          : Text(
-                              'Send Text',
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Text ${user.name}',
                               style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                    ),
-                  ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: textController,
+                        autofocus: true,
+                        maxLines: 3,
+                        maxLength: 150,
+                        style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+                        decoration: InputDecoration(
+                          hintText: 'Say something nice to break the ice...',
+                          hintStyle: GoogleFonts.inter(
+                            color: AppTheme.textTertiary,
+                            fontSize: 14,
+                          ),
+                          filled: true,
+                          fillColor: AppTheme.darkGray,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: const BorderSide(
+                              color: AppTheme.borderGray,
+                              width: 0.8,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: const BorderSide(
+                              color: Colors.white,
+                              width: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: Colors.black,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        onPressed: isSending
+                            ? null
+                            : () async {
+                                final message = textController.text.trim();
+                                if (message.isEmpty) return;
+
+                                setModalState(() => isSending = true);
+                                try {
+                                  final repo = ref.read(
+                                    interactionRepositoryProvider,
+                                  );
+                                  await repo.sendConnectionRequest(
+                                    currentUserId: currentUserId,
+                                    targetUserId: user.uid,
+                                    introMessage: message,
+                                  );
+                                  if (builderContext.mounted) {
+                                    Navigator.pop(builderContext);
+                                  }
+                                  if (context.mounted) {
+                                    AppFeedback.showSuccess(
+                                      context,
+                                      'Chat request sent to ${user.name}!',
+                                    );
+                                  }
+                                } catch (e, st) {
+                                  debugPrint('[ProfileReelPage] sendConnectionRequest error: $e\n$st');
+                                  // B-13: Guard mounted check before setModalState to avoid "setState after dispose"
+                                  if (builderContext.mounted) {
+                                    setModalState(() => isSending = false);
+                                  }
+                                  if (context.mounted) {
+                                    final errorMsg = e is Exception || e is ArgumentError
+                                        ? e.toString().replaceFirst('Exception: ', '').replaceFirst('ArgumentError: ', '')
+                                        : 'Couldn\'t send your request. Please try again.';
+                                    AppFeedback.showError(
+                                      context,
+                                      errorMsg,
+                                    );
+                                  }
+                                }
+                              },
+                        child: isSending
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.black,
+                                ),
+                              )
+                            : Text(
+                                'Send Text',
+                                style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -1018,7 +999,12 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
         );
       },
     ).whenComplete(() {
-      textController.dispose();
+      // Use Future.delayed to defer disposal until after the dismiss animation
+      // completes, preventing "TextEditingController used after being disposed"
+      // when Flutter rebuilds the TextField during the exit transition.
+      Future.delayed(const Duration(milliseconds: 300), () {
+        textController.dispose();
+      });
     });
   }
 

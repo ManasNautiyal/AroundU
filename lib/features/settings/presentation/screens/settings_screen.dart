@@ -12,6 +12,8 @@ import '../../../../core/widgets/image_helper.dart';
 import 'edit_profile_screen.dart';
 import 'legal_screens.dart';
 import '../../../safety/presentation/screens/blocked_users_screen.dart';
+import '../../../admin/presentation/screens/admin_portal_screen.dart';
+import '../../../admin/presentation/controllers/admin_controller.dart';
 import '../../../../main.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -26,6 +28,7 @@ class SettingsScreen extends ConsumerWidget {
         return Consumer(
           builder: (sheetContext, sheetRef, child) {
             final isGhostMode = sheetRef.watch(ghostModeControllerProvider);
+            final isAdmin = sheetRef.watch(isAdminProvider).value ?? false;
 
             return Container(
               decoration: AppDecorations.bottomSheet(),
@@ -164,6 +167,20 @@ class SettingsScreen extends ConsumerWidget {
                       );
                     },
                   ),
+                  if (isAdmin)
+                    _SettingsMenuItem(
+                      icon: Icons.admin_panel_settings_outlined,
+                      label: 'Admin Portal',
+                      onTap: () {
+                        Navigator.pop(modalContext);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AdminPortalScreen(),
+                          ),
+                        );
+                      },
+                    ),
                   _SettingsMenuItem(
                     icon: Icons.privacy_tip_outlined,
                     label: 'Privacy Policy',

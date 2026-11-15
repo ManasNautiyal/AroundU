@@ -329,12 +329,16 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                                     );
                                     Navigator.pop(context);
                                   }
-                                } catch (e) {
+                                } catch (e, st) {
+                                  debugPrint('[ProfileDetailSheet] sendConnectionRequest error: $e\n$st');
                                   if (builderContext.mounted) {
                                     setModalState(() => isSending = false);
+                                    final errorMsg = e is Exception || e is ArgumentError
+                                        ? e.toString().replaceFirst('Exception: ', '').replaceFirst('ArgumentError: ', '')
+                                        : 'Couldn\'t send your request. Please try again.';
                                     AppFeedback.showError(
                                       builderContext,
-                                      'Couldn\'t send your request. Please try again.',
+                                      errorMsg,
                                     );
                                   }
                                 }
@@ -359,7 +363,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
         );
       },
     ).whenComplete(() {
-      textController.dispose();
+      Future.delayed(const Duration(milliseconds: 300), () {
+        textController.dispose();
+      });
     });
   }
 

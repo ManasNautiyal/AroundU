@@ -145,9 +145,18 @@ class InteractionRepository {
 
     final requestId = '${currentUserId}_$targetUserId';
     final docRef = _firestore.collection('connection_requests').doc(requestId);
-    final existing = await docRef.get();
-    if (existing.exists) {
-      throw Exception("You've already sent a text request to this person.");
+    try {
+      final existing = await docRef.get();
+      if (existing.exists) {
+        throw Exception("You've already sent a text request to this person.");
+      }
+    } on FirebaseException catch (e) {
+      // If the document does not exist yet on the server, security rules that
+      // reference resource.data evaluate to false / permission-denied on missing doc.
+      // We catch this so the request can proceed with the set() write.
+      if (e.code != 'permission-denied') {
+        debugPrint('[sendConnectionRequest] Pre-check get error: $e');
+      }
     }
     await docRef.set({
       'senderId': currentUserId,

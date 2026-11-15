@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +22,7 @@ import 'core/services/notification_service.dart';
 import 'core/services/app_observers.dart';
 import 'core/services/location_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/desktop_web_wrapper.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,25 +36,27 @@ void main() async {
     // to remove oversized base64 documents that cause
     // SQLiteBlobTooBigException crashes. This runs once, then the flag
     // prevents it from running again on subsequent launches.
-    final prefs = await SharedPreferences.getInstance();
-    final cacheCleared = prefs.getBool('firestore_cache_cleared_v1') ?? false;
-    if (!cacheCleared) {
-      try {
-        await FirebaseFirestore.instance.clearPersistence();
-        await prefs.setBool('firestore_cache_cleared_v1', true);
-        debugPrint('Firestore local cache cleared successfully.');
-      } catch (e) {
-        debugPrint('Could not clear Firestore cache: $e');
+    if (!kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      final cacheCleared = prefs.getBool('firestore_cache_cleared_v1') ?? false;
+      if (!cacheCleared) {
+        try {
+          await FirebaseFirestore.instance.clearPersistence();
+          await prefs.setBool('firestore_cache_cleared_v1', true);
+          debugPrint('Firestore local cache cleared successfully.');
+        } catch (e) {
+          debugPrint('Could not clear Firestore cache: $e');
+        }
       }
-    }
 
-    // Enable offline persistence with a bounded cache size.
-    // A capped cache ensures that oversized documents are eventually evicted,
-    // preventing SQLiteBlobTooBigException crashes on Android.
-    FirebaseFirestore.instance.settings = const Settings(
-      persistenceEnabled: true,
-      cacheSizeBytes: 50 * 1024 * 1024, // 50 MB
-    );
+      // Enable offline persistence with a bounded cache size.
+      // A capped cache ensures that oversized documents are eventually evicted,
+      // preventing SQLiteBlobTooBigException crashes on Android.
+      FirebaseFirestore.instance.settings = const Settings(
+        persistenceEnabled: true,
+        cacheSizeBytes: 50 * 1024 * 1024, // 50 MB
+      );
+    }
   } catch (e) {
     debugPrint(
       'Firebase initialization failed or unsupported on this platform: $e',
@@ -71,6 +75,9 @@ class MyApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.dark,
       theme: AppTheme.darkTheme,
+      builder: (context, child) => DesktopWebWrapper(
+        child: child ?? const SizedBox(),
+      ),
       home: const OnboardingRouter(),
     );
   }
@@ -85,6 +92,10 @@ class OnboardingRouter extends ConsumerWidget {
       if (next is AsyncData<User?>) {
         final user = next.value;
         if (user == null) {
+          final previousUid = previous?.value?.uid;
+          if (previousUid != null && previousUid.isNotEmpty) {
+            NotificationService.removeFcmToken(previousUid);
+          }
           ref.invalidate(onboardingStepProvider);
           ref.invalidate(onboardingControllerProvider);
           ref.invalidate(currentUserModelProvider);
@@ -94,7 +105,7 @@ class OnboardingRouter extends ConsumerWidget {
           ref.invalidate(currentUserModelProvider);
           ref.invalidate(onboardingStepProvider);
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            NotificationService.requestPermissions();
+            NotificationService.setupFCM(user.uid);
           });
         }
       }
@@ -107,6 +118,11 @@ class OnboardingRouter extends ConsumerWidget {
         if (user == null) {
           return const LoginScreen();
         }
+
+        // Initialize and register FCM push notification token for the logged in user
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          NotificationService.setupFCM(user.uid);
+        });
 
         // Skip email verification for Google (OAuth) users — their email
         // is inherently verified by Google. Firebase Auth may not always

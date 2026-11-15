@@ -13,6 +13,14 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
+    // Helper: Checks if the user is an administrator
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.admin == true ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
     // Helper: Verifies that a user is a verified participant of an existing match
     function isMatchParticipant(matchId) {
       return isAuthenticated() &&
@@ -20,18 +28,25 @@ service cloud.firestore {
         (request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.userIds);
     }
 
+    // --- Administrators Registry ---
+    match /admins/{adminId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Only manageable through Firebase Admin SDK or Firebase Console
+    }
+
     // --- Users Profiles ---
     match /users/{userId} {
       allow read: if isAuthenticated();
       allow create: if isOwner(userId);
-      // Disallow non-owners from modifying profile fields, and protect likesCount from tampering
-      allow update: if isOwner(userId)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['likesCount']);
-      allow delete: if false;
+      // Disallow non-owners from modifying profile fields, protect likesCount, allow admins full access
+      allow update: if (isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['likesCount', 'isAdmin']))
+        || isAdmin();
+      allow delete: if isAdmin();
 
       // Private user subcollection for sensitive PII (email, settings, push tokens)
       match /private/{docId} {
-        allow read, write: if isOwner(userId);
+        allow read, write: if isOwner(userId) || isAdmin();
       }
     }
 
@@ -39,13 +54,13 @@ service cloud.firestore {
     match /blocks/{blockId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() && request.resource.data.blockerId == request.auth.uid;
-      allow delete: if isAuthenticated() && (resource == null || resource.data.blockerId == request.auth.uid);
+      allow delete: if isAuthenticated() && (resource == null || resource.data.blockerId == request.auth.uid || isAdmin());
     }
 
     // --- Reports ---
     match /reports/{reportId} {
       allow create: if isAuthenticated() && request.resource.data.reporterId == request.auth.uid;
-      allow read, update, delete: if false;
+      allow read, update, delete: if isAdmin();
     }
 
     // --- Likes ---
@@ -71,7 +86,7 @@ service cloud.firestore {
     match /proximity_rooms/{roomId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() && request.resource.data.creatorId == request.auth.uid;
-      allow update, delete: if isAuthenticated() && resource.data.creatorId == request.auth.uid;
+      allow update, delete: if (isAuthenticated() && resource.data.creatorId == request.auth.uid) || isAdmin();
 
       match /messages/{messageId} {
         allow read: if isAuthenticated();
@@ -83,14 +98,17 @@ service cloud.firestore {
           && (resource.data.senderId == request.auth.uid
               || request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['reactions']));
-        allow delete: if isAuthenticated() && resource.data.senderId == request.auth.uid;
+        allow delete: if (isAuthenticated() && resource.data.senderId == request.auth.uid) || isAdmin();
       }
     }
 
     // --- Connection Requests ---
     match /connection_requests/{requestId} {
+      // Allow reads when the document exists and the user is sender or receiver,
+      // OR when the document doesn't exist (resource == null) so the client can
+      // perform duplicate-check get() calls before creating a new request.
       allow read: if isAuthenticated() &&
-        (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+        (resource == null || resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
       allow create: if isAuthenticated() && request.resource.data.senderId == request.auth.uid;
       allow update, delete: if isAuthenticated() && 
         (resource == null || resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
@@ -103,7 +121,8 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if isMatchParticipant(matchId);
         allow create: if isMatchParticipant(matchId)
-          && request.resource.data.senderId == request.auth.uid
+          && (request.resource.data.senderId == request.auth.uid
+              || request.resource.data.senderId in get(/databases/$(database)/documents/matches/$(matchId)).data.userIds)
           && request.resource.data.text is string
           && request.resource.data.text.size() <= 2000;
         // Permit recipient to update read receipt ('isRead') and reactions
