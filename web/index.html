@@ -26,13 +26,31 @@
   <meta name="apple-mobile-web-app-title" content="AroundU">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
-  <!-- Favicon -->
+  <!-- Favicon & Theme Color -->
   <link rel="icon" type="image/png" href="favicon.png"/>
+  <meta name="theme-color" content="#000000">
+
+  <!-- Google Fonts Inter Preconnect -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <title>AroundU</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    html, body {
+      background-color: #000000;
+      color: #FFFFFF;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+  </style>
 </head>
-<body>
+<body style="background-color: #000000;">
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

@@ -1,14 +1,17 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../admin/presentation/controllers/admin_controller.dart';
 import '../../../admin/presentation/screens/admin_portal_screen.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
+import '../../../discovery/presentation/controllers/discovery_providers.dart';
 import '../../../discovery/presentation/screens/radar_screen.dart';
 import '../../../settings/presentation/screens/settings_screen.dart';
 import '../../data/models/interaction_model.dart';
@@ -77,167 +80,175 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     // ─────────────────────────────────────────────────────────────────────────
     if (isDesktop) {
       return Scaffold(
-        backgroundColor: const Color(0xFF0C0E14),
-        body: Row(
-          children: [
-            // ── Left Navigation Sidebar ─────────────────────────────────────
-            Container(
-              width: 250,
-              decoration: BoxDecoration(
-                color: const Color(0xFF13161F),
-                border: Border(
-                  right: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    width: 0.8,
+        backgroundColor: AppTheme.black,
+        body: Focus(
+          autofocus: true,
+          onKeyEvent: (node, event) {
+            if (event is KeyDownEvent) {
+              final focusScope = FocusManager.instance.primaryFocus;
+              final isEditingText = focusScope?.context?.widget is EditableText;
+              if (!isEditingText) {
+                if (event.logicalKey == LogicalKeyboardKey.digit1) {
+                  setState(() => _currentIndex = 0);
+                  return KeyEventResult.handled;
+                } else if (event.logicalKey == LogicalKeyboardKey.digit2) {
+                  setState(() => _currentIndex = 1);
+                  return KeyEventResult.handled;
+                } else if (event.logicalKey == LogicalKeyboardKey.digit3) {
+                  setState(() => _currentIndex = 2);
+                  return KeyEventResult.handled;
+                } else if (event.logicalKey == LogicalKeyboardKey.digit4) {
+                  setState(() => _currentIndex = 3);
+                  return KeyEventResult.handled;
+                }
+              }
+            }
+            return KeyEventResult.ignored;
+          },
+          child: Row(
+            children: [
+              // ── Left Navigation Sidebar ─────────────────────────────────────
+              Container(
+                width: 250,
+                decoration: BoxDecoration(
+                  color: AppTheme.offBlack,
+                  border: Border(
+                    right: BorderSide(
+                      color: AppTheme.borderGray,
+                      width: 0.8,
+                    ),
                   ),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Branding Header
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(10),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.white.withValues(alpha: 0.15),
-                                blurRadius: 10,
-                              ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: Image.asset(
-                              'assets/logo/app_icon.png',
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => const Icon(
-                                Icons.radar_rounded,
-                                color: Colors.black,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'AroundU',
-                              style: GoogleFonts.inter(
-                                color: Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-                            Row(
-                              children: [
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: const BoxDecoration(
-                                    color: Colors.greenAccent,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  'Web Active',
-                                  style: GoogleFonts.inter(
-                                    color: Colors.white54,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w400,
-                                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 1. Branding Header
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.white.withValues(alpha: 0.15),
+                                  blurRadius: 10,
                                 ),
                               ],
                             ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  Divider(color: Colors.white.withValues(alpha: 0.06), height: 1),
-                  const SizedBox(height: 10),
-
-                  // 2. Navigation Items
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      children: [
-                        _buildDesktopNavTile(
-                          icon: Icons.explore_outlined,
-                          activeIcon: Icons.explore_rounded,
-                          label: 'Discover',
-                          index: 0,
-                        ),
-                        _buildDesktopNavTile(
-                          icon: Icons.chat_bubble_outline_rounded,
-                          activeIcon: Icons.chat_bubble_rounded,
-                          label: 'Messages',
-                          index: 1,
-                        ),
-                        _buildDesktopNavTile(
-                          icon: Icons.favorite_outline_rounded,
-                          activeIcon: Icons.favorite_rounded,
-                          label: 'Connections',
-                          index: 2,
-                        ),
-                        _buildDesktopNavTile(
-                          icon: Icons.person_outline_rounded,
-                          activeIcon: Icons.person_rounded,
-                          label: 'Settings',
-                          index: 3,
-                        ),
-                        if (isAdmin) ...[
-                          const SizedBox(height: 18),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                            child: Text(
-                              'MANAGEMENT',
-                              style: GoogleFonts.inter(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white38,
-                                letterSpacing: 1.1,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.asset(
+                                'assets/logo/app_icon.png',
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) => const Icon(
+                                  Icons.radar_rounded,
+                                  color: Colors.black,
+                                  size: 20,
+                                ),
                               ),
                             ),
                           ),
-                          _buildDesktopNavTile(
-                            icon: Icons.admin_panel_settings_outlined,
-                            activeIcon: Icons.admin_panel_settings_rounded,
-                            label: 'Admin Portal',
-                            index: 4,
-                            isSpecial: true,
+                          const SizedBox(width: 12),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'AroundU',
+                                style: GoogleFonts.inter(
+                                  color: Colors.white,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.4,
+                                ),
+                              )
+                            ],
                           ),
                         ],
-                      ],
+                      ),
                     ),
-                  ),
 
-                  // 3. User Profile Footer
-                  _buildSidebarUserProfile(currentUser),
-                ],
-              ),
-            ),
+                    Divider(color: AppTheme.borderGray, height: 1, thickness: 0.8),
+                    const SizedBox(height: 10),
 
-            // ── Main Content Stage ──────────────────────────────────────────
-            Expanded(
-              child: IndexedStack(
-                index: activeIndex,
-                children: allTabs,
+                    // 2. Navigation Items
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        children: [
+                          _buildDesktopNavTile(
+                            icon: Icons.explore_outlined,
+                            activeIcon: Icons.explore_rounded,
+                            label: 'Discover',
+                            index: 0,
+                            shortcutHint: '1',
+                          ),
+                          _buildDesktopNavTile(
+                            icon: Icons.chat_bubble_outline_rounded,
+                            activeIcon: Icons.chat_bubble_rounded,
+                            label: 'Chats',
+                            index: 1,
+                            shortcutHint: '2',
+                          ),
+                          _buildDesktopNavTile(
+                            icon: Icons.favorite_outline_rounded,
+                            activeIcon: Icons.favorite_rounded,
+                            label: 'Connections',
+                            index: 2,
+                            shortcutHint: '3',
+                          ),
+                          _buildDesktopNavTile(
+                            icon: Icons.person_outline_rounded,
+                            activeIcon: Icons.person_rounded,
+                            label: 'Profile',
+                            index: 3,
+                            shortcutHint: '4',
+                          ),
+                          if (isAdmin) ...[
+                            const SizedBox(height: 18),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                              child: Text(
+                                'MANAGEMENT',
+                                style: GoogleFonts.inter(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.textTertiary,
+                                  letterSpacing: 1.1,
+                                ),
+                              ),
+                            ),
+                            _buildDesktopNavTile(
+                              icon: Icons.admin_panel_settings_outlined,
+                              activeIcon: Icons.admin_panel_settings_rounded,
+                              label: 'Admin Portal',
+                              index: 4,
+                              isSpecial: true,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+
+                    // 3. User Profile Footer
+                    _buildSidebarUserProfile(currentUser),
+                  ],
+                ),
               ),
-            ),
-          ],
+
+              // ── Main Content Stage ──────────────────────────────────────────
+              Expanded(
+                child: IndexedStack(
+                  index: activeIndex,
+                  children: allTabs,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -292,54 +303,87 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     required IconData activeIcon,
     required String label,
     required int index,
+    String? shortcutHint,
     bool isSpecial = false,
   }) {
     final isSelected = _currentIndex == index;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2.5),
-      child: InkWell(
-        onTap: () {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? (isSpecial
-                    ? const Color(0xFF6366F1).withValues(alpha: 0.18)
-                    : Colors.white.withValues(alpha: 0.12))
-                : Colors.transparent,
+      child: Tooltip(
+        message: shortcutHint != null
+            ? '$label (Press $shortcutHint)'
+            : label,
+        waitDuration: const Duration(milliseconds: 600),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: InkWell(
+            onTap: () {
+              setState(() {
+                _currentIndex = index;
+              });
+            },
             borderRadius: BorderRadius.circular(10),
-            border: isSelected && isSpecial
-                ? Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.4))
-                : null,
-          ),
-          child: Row(
-            children: [
-              Icon(
-                isSelected ? activeIcon : icon,
-                size: 20,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              decoration: BoxDecoration(
                 color: isSelected
-                    ? (isSpecial ? const Color(0xFF818CF8) : Colors.white)
-                    : Colors.white54,
+                    ? (isSpecial
+                        ? Colors.white.withValues(alpha: 0.14)
+                        : Colors.white.withValues(alpha: 0.10))
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                border: isSelected
+                    ? Border.all(
+                        color: isSpecial
+                            ? Colors.white.withValues(alpha: 0.25)
+                            : Colors.white.withValues(alpha: 0.18),
+                        width: 0.8,
+                      )
+                    : null,
               ),
-              const SizedBox(width: 12),
-              Text(
-                label,
-                style: GoogleFonts.inter(
-                  fontSize: 13.5,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: isSelected
-                      ? (isSpecial ? const Color(0xFF818CF8) : Colors.white)
-                      : Colors.white70,
-                ),
+              child: Row(
+                children: [
+                  Icon(
+                    isSelected ? activeIcon : icon,
+                    size: 20,
+                    color: isSelected ? Colors.white : AppTheme.textSecondary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: GoogleFonts.inter(
+                        fontSize: 13.5,
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                        color: isSelected ? Colors.white : AppTheme.textSecondary,
+                      ),
+                    ),
+                  ),
+                  if (shortcutHint != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Text(
+                        shortcutHint,
+                        style: GoogleFonts.inter(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: isSelected ? Colors.white70 : AppTheme.textTertiary,
+                        ),
+                      ),
+                    ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -348,6 +392,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
 
   Widget _buildSidebarUserProfile(User? currentUser) {
     final userModel = ref.watch(currentUserModelProvider).valueOrNull;
+    final isGhostMode = ref.watch(ghostModeControllerProvider);
     final displayName = userModel != null && userModel.name.isNotEmpty
         ? userModel.name
         : (currentUser?.displayName ?? 'AroundU User');
@@ -356,51 +401,121 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
         : currentUser?.photoURL;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F1117),
+        color: AppTheme.offBlack,
         border: Border(
           top: BorderSide(
-            color: Colors.white.withValues(alpha: 0.08),
+            color: AppTheme.borderGray,
             width: 0.8,
           ),
         ),
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 17,
-            backgroundColor: const Color(0xFF262B38),
-            backgroundImage: photoUrl != null && photoUrl.isNotEmpty
-                ? getUserImageProvider(photoUrl)
-                : null,
-            child: photoUrl == null || photoUrl.isEmpty
-                ? const Icon(Icons.person, color: Colors.white54, size: 18)
-                : null,
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: () {
+                setState(() => _currentIndex = 3);
+              },
+              child: Stack(
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: AppTheme.mediumGray,
+                    backgroundImage: photoUrl != null && photoUrl.isNotEmpty
+                        ? getUserImageProvider(photoUrl)
+                        : null,
+                    child: photoUrl == null || photoUrl.isEmpty
+                        ? Icon(Icons.person, color: AppTheme.textSecondary, size: 18)
+                        : null,
+                  ),
+                  Positioned(
+                    bottom: 0,
+                    right: 0,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: isGhostMode
+                            ? const Color(0xFFFFB300)
+                            : const Color(0xFF00E676),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppTheme.offBlack, width: 2),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  displayName,
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: Colors.white,
-                  ),
-                  overflow: TextOverflow.ellipsis,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () {
+                  setState(() => _currentIndex = 3);
+                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      displayName,
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: Colors.white,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      isGhostMode ? 'Ghost Mode' : 'Discoverable',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: isGhostMode
+                            ? const Color(0xFFFFB300)
+                            : AppTheme.textTertiary,
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  'Connected',
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    color: Colors.white38,
-                  ),
-                ),
-              ],
+              ),
+            ),
+          ),
+          Tooltip(
+            message: isGhostMode
+                ? 'Ghost Mode: Hidden from nearby radars (Click to turn visible)'
+                : 'Ghost Mode: Visible to nearby users (Click to hide)',
+            child: IconButton(
+              icon: Icon(
+                isGhostMode
+                    ? Icons.visibility_off_rounded
+                    : Icons.visibility_rounded,
+                size: 19,
+                color: isGhostMode
+                    ? const Color(0xFFFFB300)
+                    : AppTheme.textSecondary,
+              ),
+              onPressed: () {
+                final nextVal = !isGhostMode;
+                ref
+                    .read(ghostModeControllerProvider.notifier)
+                    .setGhostMode(nextVal);
+                if (nextVal) {
+                  AppFeedback.showInfo(
+                    context,
+                    'Ghost Mode enabled. Your profile is hidden from nearby radars.',
+                  );
+                } else {
+                  AppFeedback.showSuccess(
+                    context,
+                    'Ghost Mode disabled. Your profile is now visible nearby.',
+                  );
+                }
+              },
             ),
           ),
         ],

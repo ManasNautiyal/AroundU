@@ -150,6 +150,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     TextFormField(
                       controller: emailResetController,
                       keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) async {
+                        if (!sheetFormKey.currentState!.validate() || isResetLoading) {
+                          return;
+                        }
+                        setModalState(() => isResetLoading = true);
+                        try {
+                          await ref
+                              .read(authRepositoryProvider)
+                              .sendPasswordResetEmail(
+                                emailResetController.text.trim(),
+                              );
+                          if (statefulContext.mounted) {
+                            Navigator.pop(statefulContext);
+                          }
+                          _showSnack(
+                            'Password reset link sent to ${emailResetController.text.trim()}!',
+                          );
+                        } catch (e) {
+                          if (statefulContext.mounted) {
+                            final msg = e is AuthException
+                                ? e.message
+                                : 'Could not send reset link. Please check your email and try again.';
+                            _showSnack(
+                              msg,
+                              isError: true,
+                            );
+                          }
+                        } finally {
+                          setModalState(() => isResetLoading = false);
+                        }
+                      },
                       decoration: const InputDecoration(
                         labelText: 'Email Address',
                         prefixIcon: Icon(Icons.email_outlined),
@@ -530,6 +562,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           key: const ValueKey('signin_email'),
           controller: _emailController,
           keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
           decoration: const InputDecoration(
             labelText: 'Email Address',
             prefixIcon: Icon(Icons.email_outlined),
@@ -551,6 +584,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           key: const ValueKey('signin_password'),
           controller: _passwordController,
           obscureText: _obscurePassword,
+          textInputAction: TextInputAction.done,
+          onFieldSubmitted: (_) => _handleLogin(),
           decoration: InputDecoration(
             labelText: 'Password',
             prefixIcon: const Icon(Icons.lock_outline_rounded),
@@ -669,6 +704,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           key: const ValueKey('signup_name'),
           controller: _nameController,
           textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
           decoration: const InputDecoration(
             labelText: 'Full Name',
             prefixIcon: Icon(Icons.person_outline_rounded),
@@ -690,6 +726,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           key: const ValueKey('signup_email'),
           controller: _emailController,
           keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
           decoration: const InputDecoration(
             labelText: 'Email Address',
             prefixIcon: Icon(Icons.email_outlined),
@@ -711,6 +748,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           key: const ValueKey('signup_password'),
           controller: _passwordController,
           obscureText: _obscurePassword,
+          textInputAction: TextInputAction.next,
           decoration: InputDecoration(
             labelText: 'Password',
             prefixIcon: const Icon(Icons.lock_outline_rounded),
@@ -773,6 +811,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           key: const ValueKey('signup_confirmpassword'),
           controller: _confirmPasswordController,
           obscureText: _obscureConfirmPassword,
+          textInputAction: TextInputAction.done,
+          onFieldSubmitted: (_) => _handleLogin(),
           decoration: InputDecoration(
             labelText: 'Confirm Password',
             prefixIcon: const Icon(Icons.lock_reset_rounded),

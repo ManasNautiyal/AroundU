@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -267,55 +268,110 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
               ),
             ),
 
-          // ── 4b. Desktop Photo Slide Arrows (Left & Right) ─────────────
-          if (slides.length > 1 && MediaQuery.sizeOf(context).width >= 768) ...[
+          // ── 4b. Symmetrical Photo Slide Arrows (Left & Right) ─────────────
+          if (slides.length > 1 &&
+              (MediaQuery.sizeOf(context).width >= 600 || kIsWeb)) ...[
             if (_currentSlideIndex > 0)
               Positioned(
                 left: 12,
                 top: 0,
-                bottom: 120,
+                bottom: 0,
                 child: Center(
-                  child: IconButton.filled(
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.black.withValues(alpha: 0.5),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.all(6),
+                  child: Tooltip(
+                    message: 'Previous Photo',
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.black.withValues(alpha: 0.55),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          width: 0.8,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black45,
+                            blurRadius: 8,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () {
+                            if (_horizontalPageController.hasClients) {
+                              _horizontalPageController.previousPage(
+                                duration: const Duration(milliseconds: 250),
+                                curve: Curves.easeOutCubic,
+                              );
+                            }
+                          },
+                          child: const Center(
+                            child: Icon(
+                              Icons.chevron_left_rounded,
+                              size: 22,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    icon: const Icon(Icons.chevron_left_rounded, size: 26),
-                    onPressed: () {
-                      if (_horizontalPageController.hasClients) {
-                        _horizontalPageController.previousPage(
-                          duration: const Duration(milliseconds: 250),
-                          curve: Curves.easeOutCubic,
-                        );
-                      }
-                    },
-                    tooltip: 'Previous Photo',
                   ),
                 ),
               ),
             if (_currentSlideIndex < slides.length - 1)
               Positioned(
-                right: 70, // Leave room for right-side action column
+                right: 12, // Perfectly symmetrical with left: 12
                 top: 0,
-                bottom: 120,
+                bottom: 0,
                 child: Center(
-                  child: IconButton.filled(
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.black.withValues(alpha: 0.5),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.all(6),
+                  child: Tooltip(
+                    message: 'Next Photo',
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.black.withValues(alpha: 0.55),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          width: 0.8,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black45,
+                            blurRadius: 8,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () {
+                            if (_horizontalPageController.hasClients) {
+                              _horizontalPageController.nextPage(
+                                duration: const Duration(milliseconds: 250),
+                                curve: Curves.easeOutCubic,
+                              );
+                            }
+                          },
+                          child: const Center(
+                            child: Icon(
+                              Icons.chevron_right_rounded,
+                              size: 22,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    icon: const Icon(Icons.chevron_right_rounded, size: 26),
-                    onPressed: () {
-                      if (_horizontalPageController.hasClients) {
-                        _horizontalPageController.nextPage(
-                          duration: const Duration(milliseconds: 250),
-                          curve: Curves.easeOutCubic,
-                        );
-                      }
-                    },
-                    tooltip: 'Next Photo',
                   ),
                 ),
               ),
@@ -502,6 +558,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
               : Icons.favorite_border_rounded,
           iconColor: hasLiked ? const Color(0xFFFF4D67) : Colors.white,
           label: hasLiked ? 'Liked' : 'Like',
+          tooltip: hasLiked ? 'Unlike (L)' : 'Like profile (L)',
           isLoading: _isLiking,
           onTap: () => _handleLikeToggle(currentUserId, user, hasLiked),
         ),
@@ -530,6 +587,11 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
                       ? 'Sent'
                       : 'Respond')
                   : 'Text'),
+          tooltip: isMatched
+              ? 'Open chat (C)'
+              : (pendingRequest != null
+                  ? 'View request (C)'
+                  : 'Send chat request (C)'),
           onTap: () => _handleTextTap(
             context,
             currentUserId: currentUserId,
@@ -545,6 +607,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
           icon: Icons.more_horiz_rounded,
           iconColor: Colors.white70,
           label: 'More',
+          tooltip: 'Safety & profile options',
           onTap: () => _showMoreSheet(context, currentUserId, user),
         ),
       ],
@@ -556,62 +619,71 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
     required Color iconColor,
     required String label,
     required VoidCallback onTap,
+    String? tooltip,
     bool isLoading = false,
   }) {
-    return GestureDetector(
-      onTap: isLoading ? null : onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.black.withValues(alpha: 0.45),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.2),
-                width: 0.8,
+    return Tooltip(
+      message: tooltip ?? label,
+      waitDuration: const Duration(milliseconds: 500),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: isLoading ? null : onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.black.withValues(alpha: 0.5),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.22),
+                    width: 0.8,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black38,
+                      blurRadius: 8,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: isLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Icon(icon, color: iconColor, size: 24),
+                ),
               ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black38,
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  shadows: const [
+                    Shadow(
+                      blurRadius: 8,
+                      color: Colors.black,
+                      offset: Offset(0, 1),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            child: Center(
-              child: isLoading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Icon(icon, color: iconColor, size: 24),
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: GoogleFonts.inter(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              shadows: const [
-                Shadow(
-                  blurRadius: 8,
-                  color: Colors.black,
-                  offset: Offset(0, 1),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

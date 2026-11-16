@@ -236,9 +236,12 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                 bottom: MediaQuery.of(builderContext).viewInsets.bottom,
               ),
               child: SingleChildScrollView(
-                child: Container(
-                  decoration: AppDecorations.bottomSheet(),
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Container(
+                      decoration: AppDecorations.bottomSheet(),
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -358,7 +361,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                   ),
                 ),
               ),
-            );
+            ),
+          ),
+        );
           },
         );
       },
@@ -386,9 +391,12 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
               padding: EdgeInsets.only(
                 bottom: MediaQuery.of(builderContext).viewInsets.bottom,
               ),
-              child: Container(
-                decoration: AppDecorations.bottomSheet(),
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Container(
+                    decoration: AppDecorations.bottomSheet(),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -540,7 +548,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                   ],
                 ),
               ),
-            );
+            ),
+          ),
+        );
           },
         );
       },
@@ -631,18 +641,28 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                           children: [
                             AspectRatio(
                               aspectRatio: 4 / 5,
-                              child: GestureDetector(
-                                onTap: () {
-                                  if (profilePic.isNotEmpty) {
-                                    _openPhotoViewer([profilePic], 0);
-                                  }
-                                },
-                                child: Container(
-                                  color: Colors.black,
-                                  alignment: Alignment.center,
-                                  child: getUserImageWidget(
-                                    profilePic,
-                                    fit: BoxFit.cover,
+                              child: Tooltip(
+                                message: profilePic.isNotEmpty
+                                    ? 'Click to view photo'
+                                    : '',
+                                child: MouseRegion(
+                                  cursor: profilePic.isNotEmpty
+                                      ? SystemMouseCursors.click
+                                      : MouseCursor.defer,
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      if (profilePic.isNotEmpty) {
+                                        _openPhotoViewer([profilePic], 0);
+                                      }
+                                    },
+                                    child: Container(
+                                      color: Colors.black,
+                                      alignment: Alignment.center,
+                                      child: getUserImageWidget(
+                                        profilePic,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -667,23 +687,23 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                                     }
                                   },
                                   itemBuilder: (ctx) => [
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: 'report',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.flag_outlined, color: Colors.white70, size: 20),
-                                          SizedBox(width: 10),
-                                          Text('Report User', style: TextStyle(color: Colors.white)),
+                                          const Icon(Icons.flag_outlined, color: Colors.white70, size: 20),
+                                          const SizedBox(width: 10),
+                                          Text('Report User', style: GoogleFonts.inter(color: Colors.white, fontSize: 13.5)),
                                         ],
                                       ),
                                     ),
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: 'block',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.block_outlined, color: Colors.redAccent, size: 20),
-                                          SizedBox(width: 10),
-                                          Text('Block User', style: TextStyle(color: Colors.redAccent)),
+                                          const Icon(Icons.block_outlined, color: Color(0xFFFF6B6B), size: 20),
+                                          const SizedBox(width: 10),
+                                          Text('Block User', style: GoogleFonts.inter(color: const Color(0xFFFF6B6B), fontSize: 13.5)),
                                         ],
                                       ),
                                     ),
@@ -825,14 +845,20 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                             borderRadius: BorderRadius.circular(22.5),
                             child: AspectRatio(
                               aspectRatio: 4 / 5,
-                              child: GestureDetector(
-                                onTap: () => _openPhotoViewer(posts, i),
-                                child: Container(
-                                  color: Colors.black,
-                                  alignment: Alignment.center,
-                                  child: getUserImageWidget(
-                                    posts[i],
-                                    fit: BoxFit.contain,
+                              child: Tooltip(
+                                message: 'Click to view photo',
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: GestureDetector(
+                                    onTap: () => _openPhotoViewer(posts, i),
+                                    child: Container(
+                                      color: Colors.black,
+                                      alignment: Alignment.center,
+                                      child: getUserImageWidget(
+                                        posts[i],
+                                        fit: BoxFit.contain,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -21,11 +23,15 @@ import '../../../discovery/presentation/widgets/profile_detail_sheet.dart';
 class ChatScreen extends ConsumerStatefulWidget {
   final String matchId;
   final UserModel targetUser;
+  final bool isEmbedded;
+  final VoidCallback? onClose;
 
   const ChatScreen({
     super.key,
     required this.matchId,
     required this.targetUser,
+    this.isEmbedded = false,
+    this.onClose,
   });
 
   @override
@@ -362,58 +368,68 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 0,
-        title: GestureDetector(
-          onTap: () {
-            if (isDeleted) return;
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
-              builder: (context) =>
-                  ProfileDetailSheet(userModel: widget.targetUser),
-            );
-          },
-          child: Row(
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppTheme.borderGray, width: 1.5),
+        automaticallyImplyLeading: !widget.isEmbedded,
+        leading: widget.isEmbedded && widget.onClose != null
+            ? IconButton(
+                icon: const Icon(Icons.close_rounded, size: 20),
+                tooltip: 'Close chat',
+                onPressed: widget.onClose,
+              )
+            : null,
+        titleSpacing: widget.isEmbedded ? (widget.onClose != null ? 0 : 16) : 0,
+        title: MouseRegion(
+          cursor: isDeleted ? SystemMouseCursors.basic : SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: () {
+              if (isDeleted) return;
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (context) =>
+                    ProfileDetailSheet(userModel: widget.targetUser),
+              );
+            },
+            child: Row(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppTheme.borderGray, width: 1.5),
+                  ),
+                  child: CircleAvatar(
+                    radius: 18,
+                    backgroundColor: AppTheme.mediumGray,
+                    backgroundImage: getUserImageProvider(avatarUrl),
+                  ),
                 ),
-                child: CircleAvatar(
-                  radius: 18,
-                  backgroundColor: AppTheme.mediumGray,
-                  backgroundImage: getUserImageProvider(avatarUrl),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        color: isDeleted ? AppTheme.textSecondary : Colors.white,
-                      ),
-                    ),
-                    if (isDeleted)
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        'Account Deleted',
+                        displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          color: isDeleted ? AppTheme.textSecondary : Colors.white,
+                        ),
+                      ),
+                      Text(
+                        isDeleted ? 'Account Deleted' : 'Tap to view profile',
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           color: AppTheme.textTertiary,
                         ),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         actions: [
@@ -439,33 +455,33 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             },
             itemBuilder: (ctx) => [
               if (!isDeleted)
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'view_profile',
                   child: Row(
                     children: [
-                      Icon(Icons.person_outline_rounded, color: Colors.white, size: 20),
-                      SizedBox(width: 10),
-                      Text('View Profile', style: TextStyle(color: Colors.white)),
+                      const Icon(Icons.person_outline_rounded, color: Colors.white, size: 20),
+                      const SizedBox(width: 10),
+                      Text('View Profile', style: GoogleFonts.inter(color: Colors.white, fontSize: 13.5)),
                     ],
                   ),
                 ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'report',
                 child: Row(
                   children: [
-                    Icon(Icons.flag_outlined, color: Colors.white70, size: 20),
-                    SizedBox(width: 10),
-                    Text('Report User', style: TextStyle(color: Colors.white)),
+                    const Icon(Icons.flag_outlined, color: Colors.white70, size: 20),
+                    const SizedBox(width: 10),
+                    Text('Report User', style: GoogleFonts.inter(color: Colors.white, fontSize: 13.5)),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'block',
                 child: Row(
                   children: [
-                    Icon(Icons.block_outlined, color: Colors.redAccent, size: 20),
-                    SizedBox(width: 10),
-                    Text('Block User', style: TextStyle(color: Colors.redAccent)),
+                    const Icon(Icons.block_outlined, color: Color(0xFFFF6B6B), size: 20),
+                    const SizedBox(width: 10),
+                    Text('Block User', style: GoogleFonts.inter(color: const Color(0xFFFF6B6B), fontSize: 13.5)),
                   ],
                 ),
               ),
@@ -498,14 +514,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       }
 
                       if (messages.isEmpty) {
-                        return Center(
-                          child: Text(
-                            'Start the conversation!',
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        );
+                        return _buildHumanEmptyChat(theme);
                       }
                       return ListView.builder(
                         controller: _scrollController,
@@ -674,10 +683,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             const SizedBox(width: 6),
                             Text(
                               'This message was deleted',
-                              style: TextStyle(
+                              style: GoogleFonts.inter(
                                 color: textColor.withValues(alpha: 0.6),
                                 fontStyle: FontStyle.italic,
-                                fontSize: 14,
+                                fontSize: 13.5,
                               ),
                             ),
                           ],
@@ -712,9 +721,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               const SizedBox(height: 6),
                               Text(
                                 message.text,
-                                style: TextStyle(
+                                style: GoogleFonts.inter(
                                   color: textColor,
-                                  fontSize: 15.5,
+                                  fontSize: 15,
                                 ),
                               ),
                             ],
@@ -731,9 +740,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       else
                         Text(
                           message.text,
-                          style: TextStyle(
+                          style: GoogleFonts.inter(
                             color: textColor,
-                            fontSize: 15.5,
+                            fontSize: 15,
                             height: 1.4,
                           ),
                         ),
@@ -871,32 +880,50 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     ),
                     const SizedBox(width: 4),
                     Expanded(
-                      child: TextField(
-                        controller: _messageController,
-                        textCapitalization: TextCapitalization.sentences,
-                        maxLines: 4,
-                        minLines: 1,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _sendMessage(),
-                        style: GoogleFonts.inter(
-                          color: Colors.white,
-                          fontSize: 14,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'Message...',
-                          hintStyle: GoogleFonts.inter(
-                            color: AppTheme.textTertiary,
+                      child: Focus(
+                        onKeyEvent: (node, event) {
+                          if (event is KeyDownEvent &&
+                              event.logicalKey == LogicalKeyboardKey.enter) {
+                            if (HardwareKeyboard.instance.isShiftPressed) {
+                              // Allow Shift + Enter for multiline
+                              return KeyEventResult.ignored;
+                            } else {
+                              // Plain Enter: Send message!
+                              _sendMessage();
+                              return KeyEventResult.handled;
+                            }
+                          }
+                          return KeyEventResult.ignored;
+                        },
+                        child: TextField(
+                          controller: _messageController,
+                          textCapitalization: TextCapitalization.sentences,
+                          maxLines: 4,
+                          minLines: 1,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) => _sendMessage(),
+                          style: GoogleFonts.inter(
+                            color: Colors.white,
                             fontSize: 14,
                           ),
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          errorBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 10,
+                          decoration: InputDecoration(
+                            hintText: kIsWeb
+                                ? 'Message... (Enter to send)'
+                                : 'Message...',
+                            hintStyle: GoogleFonts.inter(
+                              color: AppTheme.textTertiary,
+                              fontSize: 14,
+                            ),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            errorBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                            ),
+                            filled: false,
                           ),
-                          filled: false,
                         ),
                       ),
                     ),
@@ -910,6 +937,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
                       child: IconButton(
                         onPressed: () => _sendMessage(),
+                        tooltip: 'Send (Enter)',
                         icon: const Icon(
                           Icons.arrow_upward_rounded,
                           color: Colors.black,
@@ -929,6 +957,91 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildHumanEmptyChat(ThemeData theme) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.15),
+                  width: 2,
+                ),
+              ),
+              child: CircleAvatar(
+                radius: 40,
+                backgroundColor: AppTheme.mediumGray,
+                backgroundImage: getUserImageProvider(widget.targetUser.profilePicture),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Say hello to ${widget.targetUser.name}! 👋',
+              style: GoogleFonts.inter(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: Text(
+                'You crossed paths nearby. Break the ice with a greeting, ask about their day, or send a quick compliment!',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  color: AppTheme.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                _buildIcebreakerChip('Hey! How is your day going? ✨'),
+                _buildIcebreakerChip('Hi there! Love your profile 👋'),
+                _buildIcebreakerChip('Hey! What brings you around today? ☕'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIcebreakerChip(String starter) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: ActionChip(
+        label: Text(
+          starter,
+          style: GoogleFonts.inter(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
+            color: Colors.white,
+          ),
+        ),
+        backgroundColor: AppTheme.darkGray,
+        side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+        onPressed: () {
+          _messageController.text = starter;
+          _messageController.selection = TextSelection.fromPosition(
+            TextPosition(offset: starter.length),
+          );
+        },
       ),
     );
   }

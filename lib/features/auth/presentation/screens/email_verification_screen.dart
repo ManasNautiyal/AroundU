@@ -153,11 +153,14 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
         ),
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32.0),
-          child: Column(
-            children: [
-              const Spacer(flex: 2),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32.0),
+              child: Column(
+                children: [
+                  const Spacer(flex: 2),
 
               // Animated icon
               AnimatedSwitcher(
@@ -316,6 +319,8 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
           ),
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 }

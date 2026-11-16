@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
@@ -254,191 +256,237 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           );
         }
       },
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          centerTitle: true,
-          title: Text(
-            'Edit Profile',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              fontSize: 20,
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent) {
+            final isCtrlOrCmd = HardwareKeyboard.instance.isControlPressed ||
+                HardwareKeyboard.instance.isMetaPressed;
+            if (isCtrlOrCmd && event.logicalKey == LogicalKeyboardKey.keyS) {
+              if (!_isSaving) {
+                _saveProfile();
+              }
+              return KeyEventResult.handled;
+            }
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            centerTitle: true,
+            title: Text(
+              'Edit Profile',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+                fontSize: 20,
+              ),
             ),
-          ),
-          actions: [
-            if (_isSaving)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20.0),
-                child: Center(
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
+            actions: [
+              if (_isSaving)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20.0),
+                  child: Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Tooltip(
+                  message: kIsWeb ? 'Save profile (Ctrl+S)' : 'Save profile',
+                  child: TextButton.icon(
+                    onPressed: _saveProfile,
+                    icon: const Icon(Icons.check_rounded,
+                        size: 18, color: Colors.white),
+                    label: Text(
+                      'Save',
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        fontSize: 16,
+                      ),
                     ),
                   ),
                 ),
-              )
-            else
-              TextButton(
-                onPressed: _saveProfile,
-                child: Text(
-                  'Save',
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        body: SafeArea(
-          child: AbsorbPointer(
-            absorbing: _isSaving,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                // ── 1. Profile Picture ──────────────────────────
-                Center(
-                  child: Column(
-                    children: [
-                      Text(
-                        'Profile Picture',
-                        style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          fontSize: 22,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      GestureDetector(
-                        onTap: _pickProfilePicture,
-                        child: SizedBox(
-                          width: 148,
-                          height: 148,
-                          child: Stack(
-                            children: [
-                              Container(
-                                width: 148,
-                                height: 148,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: _profilePicture != null
-                                        ? Colors.white.withValues(alpha: 0.15)
-                                        : borderBg,
-                                    width: 2.5,
-                                  ),
-                                  boxShadow: _profilePicture != null
-                                      ? [
-                                          BoxShadow(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.08),
-                                            blurRadius: 24,
-                                            spreadRadius: 2,
-                                          ),
-                                        ]
-                                      : [],
-                                ),
-                                child: ClipOval(
-                                  child: _profilePicture != null
-                                      ? _buildImageWidget(
-                                          _profilePicture!,
-                                        )
-                                      : getUserImageWidget(
-                                          '',
-                                          fit: BoxFit.cover,
-                                        ),
-                                ),
-                              ),
-                              // Camera button
-                              Positioned(
-                                bottom: 4,
-                                right: 4,
-                                child: Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
+            ],
+          ),
+          body: SafeArea(
+            child: AbsorbPointer(
+              absorbing: _isSaving,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // ── 1. Profile Picture ──────────────────────────
+                          Center(
+                            child: Column(
+                              children: [
+                                Text(
+                                  'Profile Picture',
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w800,
                                     color: Colors.white,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.black,
-                                      width: 2.5,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.3),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: const Icon(
-                                    Icons.camera_alt_rounded,
-                                    color: Colors.black,
-                                    size: 20,
+                                    fontSize: 22,
                                   ),
                                 ),
-                              ),
-                              // Remove button
-                              if (_profilePicture != null)
-                                Positioned(
-                                  top: 2,
-                                  right: 2,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: _removeProfilePicture,
-                                    child: Container(
-                                      width: 30,
-                                      height: 30,
-                                      decoration: BoxDecoration(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.8),
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.25),
-                                          width: 1,
+                                const SizedBox(height: 20),
+                                Tooltip(
+                                  message: 'Click to change profile picture',
+                                  child: MouseRegion(
+                                    cursor: SystemMouseCursors.click,
+                                    child: GestureDetector(
+                                      onTap: _pickProfilePicture,
+                                      child: SizedBox(
+                                        width: 148,
+                                        height: 148,
+                                        child: Stack(
+                                          children: [
+                                            Container(
+                                              width: 148,
+                                              height: 148,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                  color: _profilePicture != null
+                                                      ? Colors.white.withValues(
+                                                          alpha: 0.15)
+                                                      : borderBg,
+                                                  width: 2.5,
+                                                ),
+                                                boxShadow:
+                                                    _profilePicture != null
+                                                        ? [
+                                                            BoxShadow(
+                                                              color: Colors.white
+                                                                  .withValues(
+                                                                      alpha:
+                                                                          0.08),
+                                                              blurRadius: 24,
+                                                              spreadRadius: 2,
+                                                            ),
+                                                          ]
+                                                        : [],
+                                              ),
+                                              child: ClipOval(
+                                                child: _profilePicture != null
+                                                    ? _buildImageWidget(
+                                                        _profilePicture!,
+                                                      )
+                                                    : getUserImageWidget(
+                                                        '',
+                                                        fit: BoxFit.cover,
+                                                      ),
+                                              ),
+                                            ),
+                                            // Camera button
+                                            Positioned(
+                                              bottom: 4,
+                                              right: 4,
+                                              child: Container(
+                                                width: 40,
+                                                height: 40,
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white,
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(
+                                                    color: Colors.black,
+                                                    width: 2.5,
+                                                  ),
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                      color: Colors.black
+                                                          .withValues(
+                                                              alpha: 0.3),
+                                                      blurRadius: 8,
+                                                      offset:
+                                                          const Offset(0, 2),
+                                                    ),
+                                                  ],
+                                                ),
+                                                child: const Icon(
+                                                  Icons.camera_alt_rounded,
+                                                  color: Colors.black,
+                                                  size: 20,
+                                                ),
+                                              ),
+                                            ),
+                                            // Remove button
+                                            if (_profilePicture != null)
+                                              Positioned(
+                                                top: 2,
+                                                right: 2,
+                                                child: Tooltip(
+                                                  message: 'Remove photo',
+                                                  child: MouseRegion(
+                                                    cursor: SystemMouseCursors
+                                                        .click,
+                                                    child: GestureDetector(
+                                                      behavior:
+                                                          HitTestBehavior.opaque,
+                                                      onTap:
+                                                          _removeProfilePicture,
+                                                      child: Container(
+                                                        width: 30,
+                                                        height: 30,
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          color: Colors.black
+                                                              .withValues(
+                                                                  alpha: 0.8),
+                                                          shape:
+                                                              BoxShape.circle,
+                                                          border: Border.all(
+                                                            color: Colors.white
+                                                                .withValues(
+                                                                    alpha:
+                                                                        0.25),
+                                                            width: 1,
+                                                          ),
+                                                        ),
+                                                        child: const Icon(
+                                                          Icons.close_rounded,
+                                                          color: Colors.white,
+                                                          size: 15,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
                                         ),
                                       ),
-                                      child: const Icon(
-                                        Icons.close_rounded,
-                                        color: Colors.white,
-                                        size: 15,
-                                      ),
                                     ),
                                   ),
                                 ),
-                            ],
+                                const SizedBox(height: 10),
+                                Text(
+                                  _profilePicture != null
+                                      ? 'Tap to change'
+                                      : 'Tap to add a photo',
+                                  style: GoogleFonts.inter(
+                                    color: AppTheme.textSecondary,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        _profilePicture != null
-                            ? 'Tap to change'
-                            : 'Tap to add a photo',
-                        style: GoogleFonts.inter(
-                          color: AppTheme.textSecondary,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
                 const SizedBox(height: 36),
 
                 // ── 2. Posts ──────────────────────────────────────
@@ -515,26 +563,32 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             Positioned(
                               top: 6,
                               right: 6,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => _removePost(index),
-                                child: Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.8),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.3,
+                              child: Tooltip(
+                                message: 'Remove photo',
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () => _removePost(index),
+                                    child: Container(
+                                      width: 28,
+                                      height: 28,
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(alpha: 0.8),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.3,
+                                          ),
+                                          width: 1,
+                                        ),
                                       ),
-                                      width: 1,
+                                      child: const Icon(
+                                        Icons.close_rounded,
+                                        color: Colors.white,
+                                        size: 15,
+                                      ),
                                     ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.close_rounded,
-                                    color: Colors.white,
-                                    size: 15,
                                   ),
                                 ),
                               ),
@@ -545,46 +599,52 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     }
 
                     Widget buildAddPostButton() {
-                      return GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _addPost,
-                        child: Container(
-                          width: itemSize,
-                          height: itemSize,
-                          decoration: BoxDecoration(
-                            color: cardBg,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: borderBg,
-                              width: 1.5,
+                      return Tooltip(
+                        message: 'Add photo (up to 6)',
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _addPost,
+                            child: Container(
+                              width: itemSize,
+                              height: itemSize,
+                              decoration: BoxDecoration(
+                                color: cardBg,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: borderBg,
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.08),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.add_rounded,
+                                      color: Colors.white,
+                                      size: 22,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Add Post',
+                                    style: GoogleFonts.inter(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.08),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.add_rounded,
-                                  color: Colors.white,
-                                  size: 22,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Add Post',
-                                style: GoogleFonts.inter(
-                                  color: Colors.white70,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
                           ),
                         ),
                       );
@@ -615,6 +675,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _nameController,
+                  textInputAction: TextInputAction.next,
                   style: GoogleFonts.inter(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,
@@ -632,6 +693,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   controller: _bioController,
                   maxLines: 4,
                   maxLength: 150,
+                  textInputAction: TextInputAction.newline,
                   style: GoogleFonts.inter(color: Colors.white, height: 1.4),
                   decoration: funInputDecoration(
                     'Bio',
@@ -647,36 +709,40 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 const SizedBox(height: 40),
 
                 // 3. Save Button
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: FilledButton(
-                    style: AppButtons.primary(borderRadius: 16),
-                    onPressed: _isSaving ? null : _saveProfile,
-                    child: _isSaving
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: AppTheme.black,
-                            ),
-                          )
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.check_rounded, size: 20, color: AppTheme.black),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Save Profile',
-                                style: GoogleFonts.inter(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.black,
-                                ),
+                Tooltip(
+                  message: kIsWeb ? 'Save changes (Ctrl+S)' : 'Save changes',
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton(
+                      style: AppButtons.primary(borderRadius: 16),
+                      onPressed: _isSaving ? null : _saveProfile,
+                      child: _isSaving
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: AppTheme.black,
                               ),
-                            ],
-                          ),
+                            )
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.check_rounded,
+                                    size: 20, color: AppTheme.black),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Save Profile',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.black,
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -687,6 +753,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       ),
     ),
   ),
+),
 ),
 ),
 );

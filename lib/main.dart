@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'package:flutter_web_plugins/url_strategy.dart';
 
@@ -275,11 +276,17 @@ class OnboardingRouter extends ConsumerWidget {
       },
       loading: () => const LoadingScreen(),
       error: (error, stack) =>
-          const Scaffold(
+          Scaffold(
+            backgroundColor: AppTheme.black,
             body: Center(
               child: Text(
                 'Something went wrong while signing you in.\nPlease restart the app and try again.',
                 textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  color: AppTheme.textSecondary,
+                  fontSize: 14,
+                  height: 1.5,
+                ),
               ),
             ),
           ),

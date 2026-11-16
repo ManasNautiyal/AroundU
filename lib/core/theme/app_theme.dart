@@ -132,6 +132,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      fontFamily: GoogleFonts.inter().fontFamily,
       colorScheme: colorScheme,
       textTheme: _textTheme,
       scaffoldBackgroundColor: black,
@@ -429,6 +430,23 @@ class AppTheme {
           fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
+      ),
+
+      // ── Desktop Scrollbar Theme ───────────────────────────────
+      scrollbarTheme: ScrollbarThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.hovered) ||
+              states.contains(WidgetState.dragged)) {
+            return white.withValues(alpha: 0.45);
+          }
+          return white.withValues(alpha: 0.22);
+        }),
+        trackColor: WidgetStateProperty.all(Colors.transparent),
+        thickness: WidgetStateProperty.all(6.0),
+        radius: const Radius.circular(8),
+        crossAxisMargin: 2,
+        mainAxisMargin: 2,
+        thumbVisibility: WidgetStateProperty.all(false),
       ),
     );
   }

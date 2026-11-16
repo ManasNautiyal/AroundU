@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 
 class VoiceNoteBubblePlayer extends StatelessWidget {
@@ -60,7 +61,7 @@ class VoiceNoteBubblePlayer extends StatelessWidget {
               children: [
                 Text(
                   'Voice Note',
-                  style: TextStyle(
+                  style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: isMe
@@ -71,7 +72,7 @@ class VoiceNoteBubblePlayer extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   _formatDuration(totalSecs),
-                  style: TextStyle(
+                  style: GoogleFonts.inter(
                     fontSize: 11,
                     color: subTextColor,
                     fontWeight: FontWeight.w500,

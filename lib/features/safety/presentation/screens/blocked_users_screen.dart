@@ -171,7 +171,7 @@ class _BlockedUserTile extends ConsumerWidget {
         title: Text('Loading...'),
       ),
       error: (error, stack) => ListTile(
-        title: Text('User ($blockedId)', style: const TextStyle(color: Colors.white)),
+        title: Text('User ($blockedId)', style: GoogleFonts.inter(color: Colors.white)),
         trailing: OutlinedButton(
           onPressed: () async {
             await ref.read(blockServiceProvider).unblockUser(

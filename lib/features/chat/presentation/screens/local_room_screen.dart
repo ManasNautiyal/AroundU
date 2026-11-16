@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -23,7 +25,15 @@ import '../widgets/voice_note_widget.dart';
 
 class LocalRoomScreen extends ConsumerStatefulWidget {
   final ProximityRoomModel room;
-  const LocalRoomScreen({super.key, required this.room});
+  final bool isEmbedded;
+  final VoidCallback? onClose;
+
+  const LocalRoomScreen({
+    super.key,
+    required this.room,
+    this.isEmbedded = false,
+    this.onClose,
+  });
 
   @override
   ConsumerState<LocalRoomScreen> createState() => _LocalRoomScreenState();
@@ -244,6 +254,15 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: !widget.isEmbedded,
+        leading: widget.isEmbedded && widget.onClose != null
+            ? IconButton(
+                icon: const Icon(Icons.close_rounded, size: 20),
+                tooltip: 'Close room',
+                onPressed: widget.onClose,
+              )
+            : null,
+        titleSpacing: widget.isEmbedded ? (widget.onClose != null ? 0 : 16) : 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -251,11 +270,12 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
               widget.room.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
             ),
             Text(
               'Proximity Chat Room',
-              style: theme.textTheme.bodySmall?.copyWith(
+              style: GoogleFonts.inter(
+                fontSize: 12,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -302,7 +322,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                           Expanded(
                             child: Text(
                               'You left the ${widget.room.name} zone.',
-                              style: TextStyle(
+                              style: GoogleFonts.inter(
                                 color: theme.colorScheme.onSurfaceVariant,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -320,10 +340,60 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                       data: (roomMessages) {
                         if (roomMessages.isEmpty) {
                           return Center(
-                            child: Text(
-                              'No messages yet. Say hi!',
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(18),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.darkGray,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: AppTheme.borderGray, width: 0.8),
+                                    ),
+                                    child: const Icon(Icons.forum_outlined, size: 36, color: Colors.white70),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    'Welcome to ${widget.room.name}! 🌟',
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 18,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Anyone within ${widget.room.radiusInMeters.round()}m can chat here in real time.\nBe the first to say hello!',
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.inter(
+                                      color: AppTheme.textSecondary,
+                                      fontSize: 13,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  MouseRegion(
+                                    cursor: SystemMouseCursors.click,
+                                    child: ActionChip(
+                                      label: Text(
+                                        'Hey everyone! 👋',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12.5,
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      backgroundColor: AppTheme.darkGray,
+                                      side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+                                      onPressed: () {
+                                        _messageController.text = 'Hey everyone! 👋';
+                                      },
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           );
@@ -597,10 +667,10 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                             if (message.isDeleted)
                               Text(
                                 'This message was deleted',
-                                style: TextStyle(
+                                style: GoogleFonts.inter(
                                   color: textColor.withValues(alpha: 0.6),
                                   fontStyle: FontStyle.italic,
-                                  fontSize: 14,
+                                  fontSize: 13.5,
                                 ),
                               )
                             else if (message.type == MessageType.image &&
@@ -633,7 +703,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                             else
                               Text(
                                 message.text,
-                                style: TextStyle(
+                                style: GoogleFonts.inter(
                                   color: textColor,
                                   fontSize: 15,
                                   height: 1.35,
@@ -721,32 +791,48 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                     ),
                     const SizedBox(width: 4),
                     Expanded(
-                      child: TextField(
-                        controller: _messageController,
-                        textCapitalization: TextCapitalization.sentences,
-                        maxLines: 4,
-                        minLines: 1,
-                        style: GoogleFonts.inter(
-                          color: Colors.white,
-                          fontSize: 14,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'Share something with the zone...',
-                          hintStyle: GoogleFonts.inter(
-                            color: AppTheme.textTertiary,
+                      child: Focus(
+                        onKeyEvent: (node, event) {
+                          if (event is KeyDownEvent &&
+                              event.logicalKey == LogicalKeyboardKey.enter) {
+                            if (HardwareKeyboard.instance.isShiftPressed) {
+                              return KeyEventResult.ignored;
+                            } else {
+                              _sendMessage();
+                              return KeyEventResult.handled;
+                            }
+                          }
+                          return KeyEventResult.ignored;
+                        },
+                        child: TextField(
+                          controller: _messageController,
+                          textCapitalization: TextCapitalization.sentences,
+                          maxLines: 4,
+                          minLines: 1,
+                          style: GoogleFonts.inter(
+                            color: Colors.white,
                             fontSize: 14,
                           ),
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          errorBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 10,
+                          decoration: InputDecoration(
+                            hintText: kIsWeb
+                                ? 'Share something with the zone... (Enter to send)'
+                                : 'Share something with the zone...',
+                            hintStyle: GoogleFonts.inter(
+                              color: AppTheme.textTertiary,
+                              fontSize: 14,
+                            ),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            errorBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                            ),
+                            filled: false,
                           ),
-                          filled: false,
+                          onSubmitted: (_) => _sendMessage(),
                         ),
-                        onSubmitted: (_) => _sendMessage(),
                       ),
                     ),
 
@@ -758,6 +844,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                       ),
                       child: IconButton(
                         onPressed: () => _sendMessage(),
+                        tooltip: 'Send (Enter)',
                         icon: const Icon(
                           Icons.arrow_upward_rounded,
                           color: Colors.black,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../data/models/message_model.dart';
 
 /// Rendered above input text field when drafting a reply to a specific message.
@@ -135,7 +136,7 @@ class QuotedMessageBubbleCard extends StatelessWidget {
             replyTo.text,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12.5, color: textColor, height: 1.2),
+            style: GoogleFonts.inter(fontSize: 12.5, color: textColor, height: 1.2),
           ),
         ],
       ),
