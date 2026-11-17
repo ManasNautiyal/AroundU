@@ -145,7 +145,18 @@ class NotificationService {
       );
 
       // Fetch and persist current FCM token
-      final token = await _fcm.getToken();
+      String? token;
+      try {
+        token = await _fcm.getToken();
+      } catch (tokenErr) {
+        if (kIsWeb) {
+          debugPrint(
+            '[NotificationService] Web Push FCM token skipped (requires VAPID key configuration): $tokenErr',
+          );
+        } else {
+          rethrow;
+        }
+      }
       if (token != null && token.isNotEmpty) {
         await saveFcmToken(currentUserId, token);
       }

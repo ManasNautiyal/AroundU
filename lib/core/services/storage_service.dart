@@ -82,7 +82,7 @@ class StorageService {
     final response = await http.put(
       putUri,
       headers: {
-        'Host': host,
+        if (!kIsWeb) 'Host': host,
         'Content-Type': contentType,
         'x-amz-date': amzDate,
         'x-amz-content-sha256': payloadHash,

@@ -102,7 +102,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         final proximityRoomsAsync = ref.watch(proximityRoomsProvider);
         final List<ProximityRoomModel> proximityRooms =
             proximityRoomsAsync.valueOrNull ?? [];
-        final isDesktop = MediaQuery.sizeOf(context).width >= 800;
+        final isDesktop = MediaQuery.sizeOf(context).width >= 768;
 
         if (isDesktop) {
           return Scaffold(
@@ -738,7 +738,26 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     ThemeData theme, {
     bool isDesktop = false,
   }) {
-    if (connections.isEmpty) {
+    final filteredConnections = _searchQuery.isEmpty
+        ? connections
+        : connections.where((c) {
+            final lastMsg = c.lastMessage?.text.toLowerCase() ?? '';
+            final user1 = c.user1Id.toLowerCase();
+            final user2 = c.user2Id.toLowerCase();
+            return lastMsg.contains(_searchQuery) ||
+                user1.contains(_searchQuery) ||
+                user2.contains(_searchQuery);
+          }).toList();
+
+    if (filteredConnections.isEmpty) {
+      if (_searchQuery.isNotEmpty) {
+        return _buildEmptyState(
+          theme: theme,
+          icon: Icons.search_off_rounded,
+          title: 'No Matching Chats',
+          body: 'No conversations found matching "$_searchQuery".',
+        );
+      }
       return _buildEmptyState(
         theme: theme,
         icon: Icons.chat_bubble_outline_rounded,
@@ -752,11 +771,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      itemCount: connections.length,
+      itemCount: filteredConnections.length,
       separatorBuilder: (context, index) =>
           Divider(color: borderBg, height: 1, thickness: 0.8),
       itemBuilder: (context, index) {
-        final connection = connections[index];
+        final connection = filteredConnections[index];
         return MatchTile(
           connection: connection,
           currentUserId: currentUserId,
@@ -1203,10 +1222,26 @@ class MatchTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = theme.brightness == Brightness.dark;
 
-    final targetUserId = connection.user1Id == currentUserId
-        ? connection.user2Id
-        : connection.user1Id;
-    final userAsync = ref.watch(userProfileProvider(targetUserId));
+    final String targetUserId;
+    if (connection.user1Id.isNotEmpty && connection.user1Id != currentUserId) {
+      targetUserId = connection.user1Id;
+    } else if (connection.user2Id.isNotEmpty && connection.user2Id != currentUserId) {
+      targetUserId = connection.user2Id;
+    } else if (connection.userIds.isNotEmpty) {
+      targetUserId = connection.userIds.firstWhere(
+        (id) => id.isNotEmpty && id != currentUserId,
+        orElse: () => '',
+      );
+    } else if (connection.id.contains('_')) {
+      final parts = connection.id.split('_');
+      targetUserId = parts.firstWhere((p) => p != currentUserId, orElse: () => '');
+    } else {
+      targetUserId = connection.user1Id == currentUserId ? connection.user2Id : connection.user1Id;
+    }
+
+    final userAsync = targetUserId.isNotEmpty
+        ? ref.watch(userProfileProvider(targetUserId))
+        : const AsyncValue<UserModel?>.data(null);
 
     // Prefer the denormalized lastMessage preview from the match document.
     // Only fall back to the full subcollection stream for legacy matches
@@ -1262,48 +1297,47 @@ class MatchTile extends ConsumerWidget {
         ? DateFormat('h:mm a').format(lastMsgTimestamp)
         : '';
 
-    return userAsync.when(
-      data: (user) {
-        final isDeleted = user == null || user.isAccountDeleted;
-        final effectiveUser = user ??
-            UserModel(
-              uid: targetUserId,
-              name: 'Deleted User',
-              bio: 'This account has been deleted.',
-              profilePictures: const [],
-              isGhostMode: true,
-              lastActive: DateTime.now(),
-              isDeleted: true,
-            );
-        final displayName = isDeleted ? 'Deleted User' : effectiveUser.name;
-        final avatarUrl = isDeleted ? '' : effectiveUser.profilePicture;
+    Widget buildTileContent(UserModel? user, {bool isFallback = false}) {
+      final isDeleted = !isFallback && (user == null || user.isAccountDeleted);
+      final effectiveUser = user ??
+          UserModel(
+            uid: targetUserId,
+            name: isFallback ? 'Connection' : 'Deleted User',
+            bio: isFallback ? '' : 'This account has been deleted.',
+            profilePictures: const [],
+            isGhostMode: true,
+            lastActive: DateTime.now(),
+            isDeleted: isDeleted,
+          );
+      final displayName = isDeleted ? 'Deleted User' : effectiveUser.name;
+      final avatarUrl = isDeleted ? '' : effectiveUser.profilePicture;
 
-        return Container(
-          decoration: BoxDecoration(
-            color: isSelected
-                ? Colors.white.withValues(alpha: 0.12)
-                : Colors.transparent,
+      return Container(
+        decoration: BoxDecoration(
+          color: isSelected
+              ? Colors.white.withValues(alpha: 0.12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
             borderRadius: BorderRadius.circular(12),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () {
-                if (onTap != null) {
-                  onTap!(effectiveUser);
-                } else {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          ChatScreen(matchId: connection.id, targetUser: effectiveUser),
-                    ),
-                  );
-                }
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 8.0),
+            onTap: () {
+              if (onTap != null) {
+                onTap!(effectiveUser);
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        ChatScreen(matchId: connection.id, targetUser: effectiveUser),
+                  ),
+                );
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 8.0),
               child: Row(
                 children: [
                   CircleAvatar(
@@ -1406,7 +1440,10 @@ class MatchTile extends ConsumerWidget {
           ),
         ),
       );
-      },
+    }
+
+    return userAsync.when(
+      data: (user) => buildTileContent(user),
       loading: () => Padding(
         padding: const EdgeInsets.symmetric(vertical: 12.0),
         child: Row(
@@ -1449,7 +1486,7 @@ class MatchTile extends ConsumerWidget {
           ],
         ),
       ),
-      error: (err, _) => const SizedBox.shrink(),
+      error: (err, _) => buildTileContent(null, isFallback: true),
     );
   }
 }

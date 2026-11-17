@@ -92,7 +92,13 @@ class InteractionRepository {
     }
     return _firestore
         .collection('matches')
-        .where('userIds', arrayContains: currentUserId)
+        .where(
+          Filter.or(
+            Filter('userIds', arrayContains: currentUserId),
+            Filter('user1Id', isEqualTo: currentUserId),
+            Filter('user2Id', isEqualTo: currentUserId),
+          ),
+        )
         .snapshots()
         .map((snap) {
           final list = snap.docs

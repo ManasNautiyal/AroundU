@@ -73,17 +73,29 @@ class ChatRepository {
 
     batch.set(messageRef, messageData);
 
+    final matchParts = matchId.split('_');
+    final u1 = matchParts.isNotEmpty ? matchParts[0] : '';
+    final u2 = matchParts.length > 1 ? matchParts[1] : '';
+    final usersList = [u1, u2].where((u) => u.isNotEmpty).toList();
+
     final matchRef = _firestore.collection('matches').doc(matchId);
-    batch.update(matchRef, {
-      'timestamp': FieldValue.serverTimestamp(),
-      'lastMessage': {
-        'text': sanitizedText,
-        'senderId': senderId,
+    batch.set(
+      matchRef,
+      {
+        if (u1.isNotEmpty) 'user1Id': u1,
+        if (u2.isNotEmpty) 'user2Id': u2,
+        if (usersList.isNotEmpty) 'userIds': usersList,
         'timestamp': FieldValue.serverTimestamp(),
-        'isRead': false,
-        'type': type.name,
+        'lastMessage': {
+          'text': sanitizedText,
+          'senderId': senderId,
+          'timestamp': FieldValue.serverTimestamp(),
+          'isRead': false,
+          'type': type.name,
+        },
       },
-    });
+      SetOptions(merge: true),
+    );
 
     await batch.commit();
   }
@@ -112,7 +124,13 @@ class ChatRepository {
     if (hasUpdates) {
       // Also mark denormalized preview as read
       final matchRef = _firestore.collection('matches').doc(matchId);
-      batch.update(matchRef, {'lastMessage.isRead': true});
+      batch.set(
+        matchRef,
+        {
+          'lastMessage': {'isRead': true},
+        },
+        SetOptions(merge: true),
+      );
       await batch.commit();
     }
   }
