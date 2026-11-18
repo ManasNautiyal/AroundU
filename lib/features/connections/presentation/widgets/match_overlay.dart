@@ -154,13 +154,13 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay>
                   // Interlocking Circle Avatars
                   SizedBox(
                     height: 160,
-                    width: size.width,
+                    width: 220,
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
                         // Left Avatar (Current User)
                         Positioned(
-                          left: size.width * 0.16,
+                          left: 0,
                           child: AnimatedBuilder(
                             animation: _pulseController,
                             builder: (context, child) {
@@ -200,7 +200,7 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay>
 
                         // Right Avatar (Matched User)
                         Positioned(
-                          right: size.width * 0.16,
+                          right: 0,
                           child: AnimatedBuilder(
                             animation: _pulseController,
                             builder: (context, child) {

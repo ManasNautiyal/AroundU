@@ -92,13 +92,7 @@ class InteractionRepository {
     }
     return _firestore
         .collection('matches')
-        .where(
-          Filter.or(
-            Filter('userIds', arrayContains: currentUserId),
-            Filter('user1Id', isEqualTo: currentUserId),
-            Filter('user2Id', isEqualTo: currentUserId),
-          ),
-        )
+        .where('userIds', arrayContains: currentUserId)
         .snapshots()
         .map((snap) {
           final list = snap.docs
@@ -370,19 +364,12 @@ class InteractionRepository {
   }
 
   /// Streams the total number of matches (connects) for any user.
+  /// Derives from getMatchesStream to avoid a redundant Firestore listener.
   Stream<int> userConnectsCountStream(String userId) {
     if (userId.trim().isEmpty) {
       return Stream.value(0);
     }
-    return _firestore
-        .collection('matches')
-        .where('userIds', arrayContains: userId)
-        .snapshots()
-        .map((snap) => snap.docs.length)
-        .handleError((error) {
-          debugPrint('userConnectsCountStream error (ignored): $error');
-          return 0;
-        }, test: (e) => e is FirebaseException && e.code == 'permission-denied');
+    return getMatchesStream(userId).map((matches) => matches.length);
   }
 
   /// Deletes all likes sent by this user AND all likes received by this user.
@@ -489,7 +476,17 @@ Stream<List<InteractionModel>> sentLikesStream(
   SentLikesStreamRef ref, {
   required String currentUserId,
 }) {
-  ref.keepAlive(); // Prevent re-subscribing on tab switches
+  // OPT-D: Use keepAlive with auto-dispose timer instead of permanent keepAlive.
+  // The "Liked" tab is rarely viewed — no need for a permanent Firestore listener.
+  // Auto-disposes after 2 minutes of no watchers (tab switch away).
+  final link = ref.keepAlive();
+  Timer? timer;
+  ref.onDispose(() => timer?.cancel());
+  ref.onCancel(() {
+    timer = Timer(const Duration(minutes: 2), () => link.close());
+  });
+  ref.onResume(() => timer?.cancel());
+
   final repo = ref.watch(interactionRepositoryProvider);
   return repo.getSentLikesStream(currentUserId);
 }

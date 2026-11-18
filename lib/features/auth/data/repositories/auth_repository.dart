@@ -49,25 +49,6 @@ class AuthRepository {
 
       return userCredential;
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'user-not-found' ||
-          e.code == 'wrong-password' ||
-          e.code == 'invalid-credential') {
-        try {
-          // B-10: Check auth methods directly via FirebaseAuth instead of unauthenticated
-          // Firestore queries that trigger permission-denied security rule failures.
-          // ignore: deprecated_member_use
-          final methods = await _auth.fetchSignInMethodsForEmail(cleanEmail);
-          if (methods.isNotEmpty &&
-              methods.contains('google.com') &&
-              !methods.contains('password')) {
-            throw AuthException(
-              'This account was registered using Google. Please tap "Continue with Google" to sign in.',
-            );
-          }
-        } catch (checkErr) {
-          if (checkErr is AuthException) rethrow;
-        }
-      }
       throw AuthException(_getFriendlyErrorMessage(e));
     } on AuthException {
       rethrow;
@@ -86,26 +67,7 @@ class AuthRepository {
     final cleanEmail = email.trim().toLowerCase();
     final sanitizedName = name?.trim();
     try {
-      // 1. Pre-check: Check if this email is already registered via another provider
-      try {
-        // ignore: deprecated_member_use
-        final methods = await _auth.fetchSignInMethodsForEmail(cleanEmail);
-        if (methods.isNotEmpty) {
-          if (methods.contains('google.com') && !methods.contains('password')) {
-            throw AuthException(
-              'An account already exists with this email address using Google. Please tap "Continue with Google" to sign in.',
-            );
-          } else {
-            throw AuthException(
-              'An account already exists with this email address. Please sign in instead.',
-            );
-          }
-        }
-      } catch (e) {
-        if (e is AuthException) rethrow;
-      }
-
-      // 3. Attempt account creation with Firebase Auth
+      // Attempt account creation with Firebase Auth
       final userCredential = await _auth.createUserWithEmailAndPassword(
         email: cleanEmail,
         password: password,
@@ -117,49 +79,6 @@ class AuthRepository {
           try {
             await newUser.updateDisplayName(sanitizedName);
           } catch (_) {}
-        }
-
-        // 4. Post-creation verification: Protects against multi-account mode
-        // where Firebase Auth issues a new UID for the same email address.
-        final duplicateCheck = await _firestore
-            .collection('users')
-            .where('email', isEqualTo: cleanEmail)
-            .get();
-
-        final conflictingDocs =
-            duplicateCheck.docs.where((d) => d.id != newUser.uid);
-        if (conflictingDocs.isNotEmpty) {
-          // Separate deleted/scrubbed docs from truly active ones
-          final activeDocs = conflictingDocs
-              .where((d) => !_isDeletedAccount(d.data()));
-          if (activeDocs.isNotEmpty) {
-            // A real active account already owns this email — abort
-            final conflictingData = activeDocs.first.data();
-            final existingProvider =
-                conflictingData['authProvider'] as String? ?? 'Google';
-            try {
-              await newUser.delete();
-            } catch (_) {
-              await _auth.signOut();
-            }
-            if (existingProvider.contains('google')) {
-              throw AuthException(
-                'An account already exists with this email address using Google. Please tap "Continue with Google" to sign in.',
-              );
-            } else {
-              throw AuthException(
-                'An account already exists with this email address. Please sign in with your email and password.',
-              );
-            }
-          } else {
-            // All conflicting docs are deleted accounts — release their stale email
-            for (final doc in conflictingDocs) {
-              doc.reference.update({
-                'email': FieldValue.delete(),
-                'authProvider': FieldValue.delete(),
-              }).catchError((_) {});
-            }
-          }
         }
 
         // SEC-02: Isolate sensitive PII in the protected private subcollection
@@ -174,9 +93,21 @@ class AuthRepository {
           'createdAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
 
-        // Create root profile stub without exposing email PII to public reads
+        final profileName = (sanitizedName != null && sanitizedName.isNotEmpty)
+            ? sanitizedName
+            : (cleanEmail.contains('@')
+                ? cleanEmail.split('@').first
+                : 'AroundU User');
+
+        // Create root profile with full initial fields
         await _firestore.collection('users').doc(newUser.uid).set({
+          'name': profileName,
+          'bio': 'Hey there! I am using AroundU.',
+          'profilePictures': <String>[],
+          'isGhostMode': false,
+          'isDeleted': false,
           'createdAt': FieldValue.serverTimestamp(),
+          'lastActive': FieldValue.serverTimestamp(),
           'email': FieldValue.delete(),
           'authProvider': FieldValue.delete(),
         }, SetOptions(merge: true));
@@ -200,18 +131,34 @@ class AuthRepository {
   }
 
   Future<void> signOut() async {
-    try {
-      final currentUser = _auth.currentUser;
-      if (currentUser != null) {
-        await NotificationService.removeFcmToken(currentUser.uid);
+    final currentUser = _auth.currentUser;
+    final isGoogleUser = currentUser?.providerData
+            .any((p) => p.providerId == 'google.com') ??
+        false;
+
+    // 1. FCM cleanup (best effort with timeout)
+    if (currentUser != null) {
+      try {
+        await NotificationService.removeFcmToken(currentUser.uid)
+            .timeout(const Duration(seconds: 2));
+      } catch (e) {
+        debugPrint('[AuthRepository] FCM cleanup warning on sign out: $e');
       }
-    } catch (_) {}
-    try {
-      final GoogleSignIn googleSignIn = GoogleSignIn(
-        serverClientId: googleServerClientId,
-      );
-      await googleSignIn.signOut();
-    } catch (_) {}
+    }
+
+    // 2. Google sign out (only if authenticated with Google, with timeout)
+    if (isGoogleUser) {
+      try {
+        final GoogleSignIn googleSignIn = GoogleSignIn(
+          serverClientId: googleServerClientId,
+        );
+        await googleSignIn.signOut().timeout(const Duration(seconds: 2));
+      } catch (e) {
+        debugPrint('[AuthRepository] Google sign out warning: $e');
+      }
+    }
+
+    // 3. Core Firebase Auth sign out (guaranteed to execute)
     await _auth.signOut();
   }
 
@@ -316,22 +263,6 @@ class AuthRepository {
 
       final cleanEmail = googleUser.email.trim().toLowerCase();
 
-      // 1. Pre-check: Check if this email is already registered via password only
-      try {
-        // ignore: deprecated_member_use
-        final methods = await _auth.fetchSignInMethodsForEmail(cleanEmail);
-        if (methods.isNotEmpty &&
-            methods.contains('password') &&
-            !methods.contains('google.com')) {
-          await googleSignIn.signOut();
-          throw AuthException(
-            'An account already exists with this email address using email and password. Please sign in with your email and password.',
-          );
-        }
-      } catch (e) {
-        if (e is AuthException) rethrow;
-      }
-
       final GoogleSignInAuthentication googleAuth =
           await googleUser.authentication;
       final OAuthCredential credential = GoogleAuthProvider.credential(
@@ -373,81 +304,63 @@ class AuthRepository {
     }
   }
 
-  /// Handles duplicate account validation and Firestore profile initialization
-  /// after successful Google Authentication on both Web and Mobile.
+  /// Handles Firestore profile initialization after successful Google Authentication
+  /// on both Web and Mobile.
   Future<void> _handlePostGoogleAuth(
     User authUser,
     UserCredential userCredential,
     String cleanEmail,
   ) async {
-    // 2. Post-sign-in check in Firestore: Detect if another user profile
-    // already claimed this email under a different UID.
-    final duplicateCheck = await _firestore
-        .collection('users')
-        .where('email', isEqualTo: cleanEmail)
-        .get();
-
-    final conflictingDocs =
-        duplicateCheck.docs.where((d) => d.id != authUser.uid);
-    if (conflictingDocs.isNotEmpty) {
-      // Separate deleted/scrubbed docs from truly active ones
-      final activeDocs = conflictingDocs
-          .where((d) => !_isDeletedAccount(d.data()));
-      if (activeDocs.isNotEmpty) {
-        final conflictingData = activeDocs.first.data();
-        final existingProvider =
-            conflictingData['authProvider'] as String? ?? 'password';
-
-        final isNewUser =
-            userCredential.additionalUserInfo?.isNewUser ?? false;
-        if (isNewUser) {
-          try {
-            await authUser.delete();
-          } catch (_) {
-            await _auth.signOut();
-          }
-        } else {
-          await _auth.signOut();
-        }
-
-        throw AuthException(
-          'An account already exists with this email address using $existingProvider. Please sign in with your email and password.',
-        );
-      } else {
-        // All conflicting docs are deleted accounts — release their stale email
-        for (final doc in conflictingDocs) {
-          doc.reference.update({
-            'email': FieldValue.delete(),
-            'authProvider': FieldValue.delete(),
-          }).catchError((_) {});
-        }
-      }
+    // SEC-02: Record email and provider in the private subcollection
+    if (cleanEmail.isNotEmpty) {
+      await _firestore
+          .collection('users')
+          .doc(authUser.uid)
+          .collection('private')
+          .doc('account')
+          .set({
+        'email': cleanEmail,
+        'authProvider': 'google.com',
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     }
 
-    // SEC-02: Record email and provider in the private subcollection
-    await _firestore
-        .collection('users')
-        .doc(authUser.uid)
-        .collection('private')
-        .doc('account')
-        .set({
-      'email': cleanEmail,
-      'authProvider': 'google.com',
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    final userDoc =
+        await _firestore.collection('users').doc(authUser.uid).get();
+    final isExisting =
+        userDoc.exists && !_isDeletedAccount(userDoc.data() ?? {});
 
-    // For root document: purge email/authProvider and save name if returning user
-    final isNewUser =
-        userCredential.additionalUserInfo?.isNewUser ?? false;
-    final sanitizedGoogleName = authUser.displayName?.trim();
-    await _firestore.collection('users').doc(authUser.uid).set({
-      'email': FieldValue.delete(),
-      'authProvider': FieldValue.delete(),
-      if (!isNewUser &&
-          sanitizedGoogleName != null &&
-          sanitizedGoogleName.isNotEmpty)
-        'name': sanitizedGoogleName,
-    }, SetOptions(merge: true));
+    if (isExisting) {
+      // Returning user — only update lastActive, don't overwrite profile
+      await _firestore.collection('users').doc(authUser.uid).update({
+        'lastActive': FieldValue.serverTimestamp(),
+      });
+    } else {
+      // New user or scrubbed account — create full profile
+      final sanitizedGoogleName = authUser.displayName?.trim();
+      final effectiveName = (sanitizedGoogleName != null &&
+              sanitizedGoogleName.isNotEmpty)
+          ? sanitizedGoogleName
+          : (cleanEmail.contains('@')
+              ? cleanEmail.split('@').first
+              : 'AroundU User');
+      final photoList =
+          (authUser.photoURL != null && authUser.photoURL!.isNotEmpty)
+              ? [authUser.photoURL!]
+              : <String>[];
+
+      await _firestore.collection('users').doc(authUser.uid).set({
+        'name': effectiveName,
+        'bio': 'Hey there! I am using AroundU.',
+        if (photoList.isNotEmpty) 'profilePictures': photoList,
+        'isGhostMode': false,
+        'isDeleted': false,
+        'createdAt': FieldValue.serverTimestamp(),
+        'lastActive': FieldValue.serverTimestamp(),
+        'email': FieldValue.delete(),
+        'authProvider': FieldValue.delete(),
+      }, SetOptions(merge: true));
+    }
   }
 
   /// Sign in using Apple Account (SEC-09 App Store compliance).
@@ -475,17 +388,38 @@ class AuthRepository {
           }, SetOptions(merge: true));
         }
 
-        final isNewUser =
-            userCredential.additionalUserInfo?.isNewUser ?? false;
-        final sanitizedAppleName = authUser.displayName?.trim();
-        await _firestore.collection('users').doc(authUser.uid).set({
-          'email': FieldValue.delete(),
-          'authProvider': FieldValue.delete(),
-          if (!isNewUser &&
-              sanitizedAppleName != null &&
-              sanitizedAppleName.isNotEmpty)
-            'name': sanitizedAppleName,
-        }, SetOptions(merge: true));
+        final userDoc =
+            await _firestore.collection('users').doc(authUser.uid).get();
+        final isExisting =
+            userDoc.exists && !_isDeletedAccount(userDoc.data() ?? {});
+
+        if (isExisting) {
+          // Returning user — only update lastActive, don't overwrite profile
+          await _firestore.collection('users').doc(authUser.uid).update({
+            'lastActive': FieldValue.serverTimestamp(),
+          });
+        } else {
+          // New user or scrubbed account — create full profile
+          final sanitizedAppleName = authUser.displayName?.trim();
+          final effectiveName = (sanitizedAppleName != null &&
+                  sanitizedAppleName.isNotEmpty)
+              ? sanitizedAppleName
+              : (cleanEmail != null && cleanEmail.contains('@')
+                  ? cleanEmail.split('@').first
+                  : 'AroundU User');
+
+          await _firestore.collection('users').doc(authUser.uid).set({
+            'name': effectiveName,
+            'bio': 'Hey there! I am using AroundU.',
+            'profilePictures': <String>[],
+            'isGhostMode': false,
+            'isDeleted': false,
+            'createdAt': FieldValue.serverTimestamp(),
+            'lastActive': FieldValue.serverTimestamp(),
+            'email': FieldValue.delete(),
+            'authProvider': FieldValue.delete(),
+          }, SetOptions(merge: true));
+        }
       }
 
       return userCredential;

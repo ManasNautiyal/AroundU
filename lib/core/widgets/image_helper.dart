@@ -92,9 +92,12 @@ ImageProvider getUserImageProvider(String url) {
     try {
       return MemoryImage(_Base64ImageCache.decodeAndCache(base64String));
     } catch (_) {}
-  } else if (cleanUrl.startsWith('http://') ||
-      cleanUrl.startsWith('https://')) {
+  } else if (cleanUrl.startsWith('https://')) {
     return CachedNetworkImageProvider(cleanUrl);
+  } else if (cleanUrl.startsWith('http://')) {
+    // Force upgrade to HTTPS for security
+    final httpsUrl = cleanUrl.replaceFirst('http://', 'https://');
+    return CachedNetworkImageProvider(httpsUrl);
   } else if (kIsWeb && cleanUrl.startsWith('blob:')) {
     return NetworkImage(cleanUrl);
   }
@@ -185,10 +188,36 @@ Widget getUserImageWidget(
             height: height,
           ),
     );
-  } else if (cleanUrl.startsWith('http://') ||
-      cleanUrl.startsWith('https://')) {
+  } else if (cleanUrl.startsWith('https://')) {
     return CachedNetworkImage(
       imageUrl: cleanUrl,
+      fit: fit,
+      width: width,
+      height: height,
+      memCacheWidth: (width != null && width.isFinite && width < 600)
+          ? (width * 2).toInt()
+          : null,
+      memCacheHeight: (height != null && height.isFinite && height < 600)
+          ? (height * 2).toInt()
+          : null,
+      placeholder: placeholder != null
+          ? (context, url) => placeholder
+          : (context, url) => Container(color: Colors.grey.shade900),
+      errorWidget: errorWidget != null
+          ? (context, url, error) => errorWidget
+          : (context, url, error) => Image.asset(
+                'assets/images/default_avatar.png',
+                fit: fit,
+                width: width,
+                height: height,
+              ),
+      fadeInDuration: const Duration(milliseconds: 200),
+    );
+  } else if (cleanUrl.startsWith('http://')) {
+    // Force upgrade to HTTPS for security
+    final httpsUrl = cleanUrl.replaceFirst('http://', 'https://');
+    return CachedNetworkImage(
+      imageUrl: httpsUrl,
       fit: fit,
       width: width,
       height: height,

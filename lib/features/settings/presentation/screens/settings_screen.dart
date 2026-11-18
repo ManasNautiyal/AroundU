@@ -831,9 +831,8 @@ class _SettingsBody extends ConsumerWidget {
         FilledButton.icon(
           style: AppButtons.primary(borderRadius: 14),
           onPressed: () async {
-            Navigator.pop(modalContext);
             final confirm = await AppDialogs.showConfirmDialog(
-              context: parentContext,
+              context: modalContext,
               title: 'Log Out',
               content: 'Are you sure you want to log out of AroundU?',
               cancelText: 'Cancel',
@@ -841,18 +840,26 @@ class _SettingsBody extends ConsumerWidget {
             );
 
             if (confirm == true) {
-              await ref.read(authRepositoryProvider).signOut();
-              if (parentContext.mounted) {
-                AppFeedback.showSuccess(
-                  parentContext,
-                  'Logged out successfully.',
-                );
-                Navigator.of(parentContext).pushAndRemoveUntil(
+              if (modalContext.mounted) {
+                Navigator.pop(modalContext);
+              }
+              try {
+                await ref.read(authRepositoryProvider).signOut();
+                rootNavigatorKey.currentState?.pushAndRemoveUntil(
                   MaterialPageRoute(
                     builder: (context) => const OnboardingRouter(),
                   ),
                   (route) => false,
                 );
+              } catch (e) {
+                debugPrint('[SettingsScreen] Logout error: $e');
+                final navCtx = rootNavigatorKey.currentContext ?? parentContext;
+                if (navCtx.mounted) {
+                  AppFeedback.showError(
+                    navCtx,
+                    'Unable to log out: $e',
+                  );
+                }
               }
             }
           },
@@ -871,9 +878,8 @@ class _SettingsBody extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: 12),
           ),
           onPressed: () async {
-            Navigator.pop(modalContext);
             final confirm = await AppDialogs.showConfirmDialog(
-              context: parentContext,
+              context: modalContext,
               title: 'Delete Account?',
               content:
                   'This will permanently delete your profile, matches, chat history, and all associated data. This action cannot be undone.',
@@ -883,22 +889,27 @@ class _SettingsBody extends ConsumerWidget {
             );
 
             if (confirm == true) {
-              if (!parentContext.mounted) return;
+              if (modalContext.mounted) {
+                Navigator.pop(modalContext);
+              }
 
-              showDialog(
-                context: parentContext,
-                barrierDismissible: false,
-                builder: (context) => Center(
-                  child: Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: AppDecorations.card(borderRadius: 20),
-                    child: const CircularProgressIndicator(
-                      strokeWidth: 3,
-                      valueColor: AlwaysStoppedAnimation(Colors.white),
+              final navCtx = rootNavigatorKey.currentContext ?? parentContext;
+              if (navCtx.mounted) {
+                showDialog(
+                  context: navCtx,
+                  barrierDismissible: false,
+                  builder: (context) => Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: AppDecorations.card(borderRadius: 20),
+                      child: const CircularProgressIndicator(
+                        strokeWidth: 3,
+                        valueColor: AlwaysStoppedAnimation(Colors.white),
+                      ),
                     ),
                   ),
-                ),
-              );
+                );
+              }
 
               try {
                 final currentUid =
@@ -917,20 +928,18 @@ class _SettingsBody extends ConsumerWidget {
 
                 await ref.read(authRepositoryProvider).deleteCurrentUser();
 
-                if (parentContext.mounted) {
-                  Navigator.of(parentContext, rootNavigator: true).pop();
-                  Navigator.of(parentContext).pushAndRemoveUntil(
-                    MaterialPageRoute(
-                      builder: (context) => const OnboardingRouter(),
-                    ),
-                    (route) => false,
-                  );
-                }
+                rootNavigatorKey.currentState?.pushAndRemoveUntil(
+                  MaterialPageRoute(
+                    builder: (context) => const OnboardingRouter(),
+                  ),
+                  (route) => false,
+                );
               } catch (e) {
-                if (parentContext.mounted) {
-                  Navigator.of(parentContext, rootNavigator: true).pop();
+                final activeCtx = rootNavigatorKey.currentContext ?? parentContext;
+                if (activeCtx.mounted) {
+                  Navigator.of(activeCtx, rootNavigator: true).maybePop();
                   AppFeedback.showError(
-                    parentContext,
+                    activeCtx,
                     'Something went wrong while deleting your account. Please try again later.',
                   );
                 }

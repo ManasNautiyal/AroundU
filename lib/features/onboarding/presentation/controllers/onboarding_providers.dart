@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:geoflutterfire_plus/geoflutterfire_plus.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -96,7 +97,9 @@ class OnboardingController extends _$OnboardingController {
   }
 
   void updateName(String name) {
-    state = state.copyWith(name: name);
+    final trimmed = name.trim();
+    final clamped = trimmed.length > 50 ? trimmed.substring(0, 50) : trimmed;
+    state = state.copyWith(name: clamped);
   }
 
   void updateBio(String bio) {
@@ -169,22 +172,21 @@ class OnboardingController extends _$OnboardingController {
       );
 
       // Assemble final profilePictures:
-      // - Index 0: Profile Picture (or '' if none set, provided posts exist)
+      // - Index 0: Profile Picture
       // - Indices 1..: Posts
       final List<String> finalPictures = [];
       if (slot0Url != null) {
         finalPictures.add(slot0Url);
         finalPictures.addAll(uploadedPosts);
       } else if (uploadedPosts.isNotEmpty) {
-        finalPictures.add('');
         finalPictures.addAll(uploadedPosts);
       }
 
       final currentUser = authRepo.currentUser;
       final email = currentUser?.email?.trim().toLowerCase();
-      final isGoogle = currentUser?.providerData
-              .any((p) => p.providerId == 'google.com') ??
-          false;
+      final providerId = currentUser?.providerData.isNotEmpty == true
+          ? currentUser!.providerData.first.providerId
+          : 'password';
 
       Map<String, dynamic>? locationData;
       try {
@@ -193,7 +195,7 @@ class OnboardingController extends _$OnboardingController {
         if (permission == LocationPermission.always ||
             permission == LocationPermission.whileInUse) {
           final pos = await locService.getCurrentPosition().timeout(
-            const Duration(seconds: 4),
+            kIsWeb ? const Duration(seconds: 25) : const Duration(seconds: 10),
           );
           final fuzzedPoint = DiscoveryRepository.fuzzCoordinates(
             pos.latitude,
@@ -211,7 +213,7 @@ class OnboardingController extends _$OnboardingController {
             bio: state.bio.trim(),
             profilePictures: finalPictures,
             email: email,
-            authProvider: isGoogle ? 'google.com' : 'password',
+            authProvider: providerId,
             location: locationData,
           )
           .timeout(

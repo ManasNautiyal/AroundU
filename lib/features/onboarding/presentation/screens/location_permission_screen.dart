@@ -297,7 +297,9 @@ class _LocationPermissionScreenState
             style: AppButtons.primary(borderRadius: 14),
             onPressed: () async {
               Navigator.pop(dialogContext);
-              await Geolocator.openAppSettings();
+              if (!kIsWeb) {
+                await Geolocator.openAppSettings();
+              }
             },
             child: const Text('Change to "Always"'),
           ),
@@ -333,7 +335,9 @@ class _LocationPermissionScreenState
           TextButton(
             onPressed: () async {
               Navigator.pop(dialogContext);
-              await Geolocator.openAppSettings();
+              if (!kIsWeb) {
+                await Geolocator.openAppSettings();
+              }
             },
             child: Text(
               'Open Settings',
@@ -489,20 +493,7 @@ class _LocationPermissionScreenState
                   ),
                 ),
               ),
-              if (ref.watch(currentUserModelProvider).valueOrNull == null) ...[
-                const SizedBox(height: 12),
-                TextButton(
-                  onPressed: _onPermissionGranted,
-                  child: Text(
-                    'Maybe Later',
-                    style: GoogleFonts.inter(
-                      color: AppTheme.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               TextButton.icon(
                 onPressed: () async {
                   await ref.read(authRepositoryProvider).signOut();

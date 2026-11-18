@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../main.dart';
 
 /// Screen shown after email sign-up, prompting the user to verify their email.
 /// Polls Firebase Auth every 3 seconds to detect verification.
@@ -19,8 +18,10 @@ class EmailVerificationScreen extends StatefulWidget {
 }
 
 class _EmailVerificationScreenState extends State<EmailVerificationScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   Timer? _pollTimer;
+  int _pollCount = 0;
+  static const int _maxPolls = 100; // ~5 minutes cap to prevent infinite battery drain / rate limits
   bool _isVerified = false;
   bool _isResending = false;
   int _resendCooldown = 0;
@@ -32,6 +33,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _iconPulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2000),
@@ -44,8 +46,26 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
     _startResendCooldown();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkVerification();
+      if (_pollTimer == null || !_pollTimer!.isActive) {
+        _startPolling();
+      }
+    } else if (state == AppLifecycleState.paused) {
+      _pollTimer?.cancel();
+    }
+  }
+
   void _startPolling() {
-    _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(seconds: 3), (timer) async {
+      _pollCount++;
+      if (_pollCount > _maxPolls) {
+        timer.cancel();
+        return;
+      }
       await _checkVerification();
     });
   }
@@ -65,11 +85,6 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
           if (mounted) {
             if (Navigator.of(context).canPop()) {
               Navigator.of(context).pop(true);
-            } else {
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const OnboardingRouter()),
-                (route) => false,
-              );
             }
           }
         }
@@ -128,6 +143,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
     _cooldownTimer?.cancel();
     _iconPulseController.dispose();
@@ -143,10 +159,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () async {
-            // Sign out the unverified user before going back
             final navigator = Navigator.of(context);
             await FirebaseAuth.instance.signOut();
-            if (mounted) {
+            if (mounted && navigator.canPop()) {
               navigator.pop(false);
             }
           },
@@ -154,13 +169,14 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
       ),
       body: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32.0),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Spacer(flex: 2),
+                  const SizedBox(height: 20),
 
               // Animated icon
               AnimatedSwitcher(
@@ -313,8 +329,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                   ),
                 ),
               ],
-
-              const Spacer(flex: 3),
+              const SizedBox(height: 24),
             ],
           ),
         ),

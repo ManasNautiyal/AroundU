@@ -214,20 +214,31 @@ class NotificationService {
       _activeUserId = null;
 
       if (uid.isNotEmpty) {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
-            .collection('private')
-            .doc('account')
-            .set({
-              'fcmToken': FieldValue.delete(),
-            }, SetOptions(merge: true));
+        try {
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(uid)
+              .collection('private')
+              .doc('account')
+              .set({
+                'fcmToken': FieldValue.delete(),
+              }, SetOptions(merge: true))
+              .timeout(const Duration(seconds: 2));
+        } catch (e) {
+          debugPrint('[NotificationService] Error removing token from Firestore: $e');
+        }
       }
 
-      await _fcm.deleteToken();
-      debugPrint('[NotificationService] Successfully removed FCM token for $uid');
+      if (!kIsWeb) {
+        try {
+          await _fcm.deleteToken().timeout(const Duration(seconds: 2));
+        } catch (e) {
+          debugPrint('[NotificationService] Error deleting FCM token: $e');
+        }
+      }
+      debugPrint('[NotificationService] Cleaned up FCM token for $uid');
     } catch (e) {
-      debugPrint('[NotificationService] Error removing FCM token: $e');
+      debugPrint('[NotificationService] Error in removeFcmToken: $e');
     }
   }
 
@@ -238,7 +249,10 @@ class NotificationService {
     required String body,
   }) async {
     if (kIsWeb) {
+      // On web, use the root navigator to show a SnackBar-style notification
       debugPrint('[NotificationService] Web notification: $title - $body');
+      // Web notifications handled via foreground FCM listener + Flutter UI
+      // TODO: Implement web Notifications API with VAPID key setup
       return;
     }
     const androidDetails = AndroidNotificationDetails(

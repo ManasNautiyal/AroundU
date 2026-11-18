@@ -434,7 +434,7 @@ class _ReceivedLikesStreamProviderElement
       (origin as ReceivedLikesStreamProvider).currentUserId;
 }
 
-String _$sentLikesStreamHash() => r'3043354b656d2ecb3118fa1611ea2e9e592f0cba';
+String _$sentLikesStreamHash() => r'4ae928313c86a6db58d86c9c53fce7793c386b7e';
 
 /// See also [sentLikesStream].
 @ProviderFor(sentLikesStream)

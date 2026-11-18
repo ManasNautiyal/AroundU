@@ -47,6 +47,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _hasMarkedRead = false; // B-09: prevent redundant markAsRead on every stream emission
   bool _lastTypingState = false; // Track previous typing state to avoid redundant writes
   Timer? _typingTimer; // Auto-clear typing indicator after inactivity
+  Timer? _typingDebounce; // Debounce "start typing" writes
 
   @override
   void initState() {
@@ -73,7 +74,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     // Only write to Firestore when the typing state actually changes
     if (isTyping == _lastTypingState) return;
-    _setTyping(isTyping);
+
+    // Debounce the "start typing" signal to avoid writes from quick edits
+    _typingDebounce?.cancel();
+    if (isTyping) {
+      _typingDebounce = Timer(const Duration(milliseconds: 300), () {
+        _setTyping(true);
+      });
+    } else {
+      _setTyping(false); // "stop typing" is sent immediately
+    }
   }
 
   void _setTyping(bool isTyping) {
@@ -93,6 +103,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void dispose() {
     _typingTimer?.cancel();
+    _typingDebounce?.cancel();
     final currentUserId =
         ref.read(authRepositoryProvider).currentUser?.uid ?? '';
     if (currentUserId.isNotEmpty) {
@@ -361,6 +372,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final messagesAsync = ref.watch(
       messagesStreamProvider(matchId: widget.matchId),
     );
+    final typingStatusAsync = ref.watch(
+      typingStatusStreamProvider(matchId: widget.matchId),
+    );
+    final isTargetTyping =
+        typingStatusAsync.valueOrNull?[widget.targetUser.uid] ?? false;
 
     final isDeleted = widget.targetUser.isAccountDeleted;
     final displayName = isDeleted ? 'Deleted User' : widget.targetUser.displayName;
@@ -419,10 +435,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         ),
                       ),
                       Text(
-                        isDeleted ? 'Account Deleted' : 'Tap to view profile',
+                        isDeleted
+                            ? 'Account Deleted'
+                            : (isTargetTyping ? 'typing...' : 'Tap to view profile'),
                         style: GoogleFonts.inter(
                           fontSize: 11,
-                          color: AppTheme.textTertiary,
+                          fontWeight: isTargetTyping ? FontWeight.w600 : FontWeight.w400,
+                          color: isTargetTyping
+                              ? const Color(0xFF6BCB77)
+                              : AppTheme.textTertiary,
                         ),
                       ),
                     ],

@@ -32,23 +32,32 @@ class UserModel {
     final rawName = ((map['name'] ??
             map['displayName'] ??
             map['username'] ??
-            map['fullName']) as String?)
-            ?.trim() ??
+            map['fullName']) as dynamic)?.toString().trim() ??
         '';
     final isExplicitDeleted = map['isDeleted'] == true ||
         rawName == 'Deleted User' ||
         rawName == '[Deleted Account]';
 
+    final rawBio = (map['bio'] ?? map['about'] ?? '') as dynamic;
+    final bioStr = rawBio?.toString() ?? '';
+
+    List<String> pics = [];
+    final rawPics = map['profilePictures'];
+    if (rawPics is List) {
+      pics = rawPics
+          .map((e) => e?.toString() ?? '')
+          .where((s) => s.isNotEmpty)
+          .toList();
+    } else if (map['photoURL'] != null &&
+        map['photoURL'].toString().isNotEmpty) {
+      pics = [map['photoURL'].toString()];
+    }
+
     return UserModel(
       uid: uid,
       name: isExplicitDeleted ? 'Deleted User' : rawName,
-      bio: (map['bio'] ?? map['about'] ?? '') as String? ?? '',
-      profilePictures: isExplicitDeleted
-          ? const []
-          : List<String>.from(
-              map['profilePictures'] ??
-                  (map['photoURL'] != null ? [map['photoURL']] : []),
-            ),
+      bio: bioStr,
+      profilePictures: isExplicitDeleted ? const [] : pics,
       isGhostMode: map['isGhostMode'] == true,
       lastActive: () {
         final la = map['lastActive'];
@@ -67,8 +76,8 @@ class UserModel {
       likesCount: (map['likesCount'] is num)
           ? (map['likesCount'] as num).toInt()
           : 0,
-      email: map['email'] as String?,
-      authProvider: map['authProvider'] as String?,
+      email: map['email']?.toString(),
+      authProvider: map['authProvider']?.toString(),
       isDeleted: isExplicitDeleted,
     );
   }

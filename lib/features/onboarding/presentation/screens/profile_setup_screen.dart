@@ -75,6 +75,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
+        maxWidth: 1080,
+        maxHeight: 1080,
+        imageQuality: 80,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -103,6 +106,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
+        maxWidth: 1080,
+        maxHeight: 1080,
+        imageQuality: 80,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -201,66 +207,74 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     final theme = Theme.of(context);
     final state = ref.watch(onboardingControllerProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Create Profile'),
-        leading: state.currentPage > 0
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: _previousPage,
-              )
-            : null,
-      ),
-      body: SafeArea(
-        child: state.isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 600),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Step Progress indicator
-                      _buildProgressIndicator(state.currentPage, theme),
+    return PopScope(
+      canPop: state.currentPage == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && state.currentPage > 0) {
+          _previousPage();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Create Profile'),
+          leading: state.currentPage > 0
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: _previousPage,
+                )
+              : null,
+        ),
+        body: SafeArea(
+          child: state.isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 600),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Step Progress indicator
+                        _buildProgressIndicator(state.currentPage, theme),
 
-                      Expanded(
-                        child: PageView(
-                          controller: _pageController,
-                          onPageChanged: _onPageChanged,
-                          physics: const NeverScrollableScrollPhysics(),
-                          children: [
-                            _buildStep1BasicInfo(theme, state),
-                            _buildStep2Pictures(theme, state),
-                          ],
-                        ),
-                      ),
-
-                      // Bottom Action Buttons
-                      Padding(
-                        padding: const EdgeInsets.all(24.0),
-                        child: FilledButton.icon(
-                          onPressed: state.currentPage == 1
-                              ? _submitProfile
-                              : _nextPage,
-                          icon: Icon(
-                            state.currentPage == 1
-                                ? Icons.check_rounded
-                                : Icons.arrow_forward_rounded,
-                            size: 22,
+                        Expanded(
+                          child: PageView(
+                            controller: _pageController,
+                            onPageChanged: _onPageChanged,
+                            physics: const NeverScrollableScrollPhysics(),
+                            children: [
+                              _buildStep1BasicInfo(theme, state),
+                              _buildStep2Pictures(theme, state),
+                            ],
                           ),
-                          label: Text(
-                            state.currentPage == 1 ? 'Finish Profile' : 'Next Step',
-                            style: GoogleFonts.inter(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                        ),
+
+                        // Bottom Action Buttons
+                        Padding(
+                          padding: const EdgeInsets.all(24.0),
+                          child: FilledButton.icon(
+                            onPressed: state.currentPage == 1
+                                ? _submitProfile
+                                : _nextPage,
+                            icon: Icon(
+                              state.currentPage == 1
+                                  ? Icons.check_rounded
+                                  : Icons.arrow_forward_rounded,
+                              size: 22,
+                            ),
+                            label: Text(
+                              state.currentPage == 1 ? 'Finish Profile' : 'Next Step',
+                              style: GoogleFonts.inter(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
+        ),
       ),
     );
   }

@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -126,24 +126,18 @@ class UserRepository {
   Future<UserModel?> getUserProfile(String uid, {bool forceServer = false, String? currentUserId}) async {
     final bool isOwnProfile = currentUserId != null && currentUserId == uid;
 
-    // 1. If forceServer is requested, query the server first
+    // 1. If forceServer is requested, query the server first (with timeout)
     if (forceServer) {
       try {
         final serverDoc = await _firestore
             .collection('users')
             .doc(uid)
-            .get(const GetOptions(source: Source.server));
+            .get(const GetOptions(source: Source.server))
+            .timeout(const Duration(seconds: 4));
         if (serverDoc.exists && serverDoc.data() != null) {
           final data = serverDoc.data()!;
-          final name = ((data['name'] ??
-                  data['displayName'] ??
-                  data['username'] ??
-                  data['fullName']) as String?)
-              ?.trim();
-          if (name != null && name.isNotEmpty) {
-            final model = UserModel.fromMap(data, uid);
-            // Only read the private subcollection for the authenticated user's
-            // own profile — other users' /private/ docs are protected by rules.
+          final model = UserModel.fromMap(data, uid);
+          if (model.name.trim().isNotEmpty) {
             return isOwnProfile ? await _populatePrivateAccountData(model, uid) : model;
           }
         }
@@ -152,8 +146,42 @@ class UserRepository {
       }
     }
 
-    // 2. Try cache, but ONLY if it contains a non-empty profile name.
-    // Cached docs without names are just email/auth reservation stubs.
+    // 2. For other users' profiles, try cache first to reduce reads
+    if (!forceServer && !isOwnProfile) {
+      try {
+        final cachedDoc = await _firestore
+            .collection('users')
+            .doc(uid)
+            .get(const GetOptions(source: Source.cache));
+        if (cachedDoc.exists && cachedDoc.data() != null) {
+          final data = cachedDoc.data()!;
+          final model = UserModel.fromMap(data, uid);
+          if (model.name.trim().isNotEmpty) {
+            return model;
+          }
+        }
+      } catch (_) {
+        // Cache miss — fall through to server
+      }
+    }
+
+    // 3. Try default (server/cache hybrid with timeout)
+    try {
+      final doc = await _firestore
+          .collection('users')
+          .doc(uid)
+          .get()
+          .timeout(const Duration(seconds: 4));
+      if (doc.exists && doc.data() != null) {
+        final data = doc.data()!;
+        final model = UserModel.fromMap(data, uid);
+        if (model.name.trim().isNotEmpty) {
+          return isOwnProfile ? await _populatePrivateAccountData(model, uid) : model;
+        }
+      }
+    } catch (_) {}
+
+    // 4. Fallback to cache
     try {
       final cachedDoc = await _firestore
           .collection('users')
@@ -161,27 +189,10 @@ class UserRepository {
           .get(const GetOptions(source: Source.cache));
       if (cachedDoc.exists && cachedDoc.data() != null) {
         final data = cachedDoc.data()!;
-        final name = ((data['name'] ??
-                data['displayName'] ??
-                data['username'] ??
-                data['fullName']) as String?)
-            ?.trim();
-        if (name != null && name.isNotEmpty) {
-          final model = UserModel.fromMap(data, uid);
+        final model = UserModel.fromMap(data, uid);
+        if (model.name.trim().isNotEmpty) {
           return isOwnProfile ? await _populatePrivateAccountData(model, uid) : model;
         }
-      }
-    } catch (_) {
-      // Cache miss — fall through to server fetch
-    }
-
-    // 3. Fallback to server/network
-    try {
-      final doc = await _firestore.collection('users').doc(uid).get();
-      if (doc.exists && doc.data() != null) {
-        final data = doc.data()!;
-        final model = UserModel.fromMap(data, uid);
-        return isOwnProfile ? await _populatePrivateAccountData(model, uid) : model;
       }
     } catch (_) {}
 
@@ -262,15 +273,27 @@ class UserRepository {
   /// - Enables ghost mode and isDeleted flag
   /// - Resets likes count
   Future<void> scrubAndDeactivateAccount(String uid) async {
-    await _firestore.collection('users').doc(uid).set({
-      'uid': uid,
-      'name': 'Deleted User',
-      'bio': 'This account has been deleted.',
-      'profilePictures': <String>[],
-      'isGhostMode': true,
-      'isDeleted': true,
-      'lastActive': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    try {
+      await _firestore.collection('users').doc(uid).update({
+        'name': 'Deleted User',
+        'bio': 'This account has been deleted.',
+        'profilePictures': <String>[],
+        'isGhostMode': true,
+        'isDeleted': true,
+        'location': FieldValue.delete(),
+        'lastActive': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      await _firestore.collection('users').doc(uid).set({
+        'uid': uid,
+        'name': 'Deleted User',
+        'bio': 'This account has been deleted.',
+        'profilePictures': <String>[],
+        'isGhostMode': true,
+        'isDeleted': true,
+        'lastActive': FieldValue.serverTimestamp(),
+      });
+    }
     // Securely delete private PII data (SEC-02)
     try {
       await _firestore
@@ -298,5 +321,54 @@ Future<UserModel?> currentUserModel(CurrentUserModelRef ref) async {
   if (user == null) return null;
 
   final userRepo = ref.watch(userRepositoryProvider);
-  return await userRepo.getUserProfile(user.uid, forceServer: true, currentUserId: user.uid);
+  var model = await userRepo.getUserProfile(user.uid, forceServer: false, currentUserId: user.uid);
+
+  // If the user already has an authenticated account in Firebase Auth, but Firestore
+  // is missing the profile name or doc, automatically seed and heal their profile so
+  // they are never redirected to the "Create Profile" onboarding screen!
+  if (model == null || model.name.trim().isEmpty) {
+    final displayName = user.displayName?.trim();
+    final emailName = user.email != null && user.email!.contains('@')
+        ? user.email!.split('@').first.trim()
+        : '';
+    final effectiveName = (displayName != null && displayName.isNotEmpty)
+        ? displayName
+        : (emailName.isNotEmpty ? emailName : 'AroundU User');
+
+    final photoList = (user.photoURL != null && user.photoURL!.isNotEmpty)
+        ? [user.photoURL!]
+        : <String>[];
+
+    try {
+      await userRepo.createUserProfile(
+        uid: user.uid,
+        name: effectiveName,
+        bio: 'Hey there! I am using AroundU.',
+        profilePictures: photoList,
+        email: user.email,
+        authProvider: user.providerData.any((p) => p.providerId == 'google.com')
+            ? 'google.com'
+            : 'password',
+      ).timeout(const Duration(seconds: 4));
+
+      model = await userRepo.getUserProfile(user.uid, forceServer: false, currentUserId: user.uid);
+    } catch (e) {
+      debugPrint('[currentUserModel] Profile auto-heal warning: $e');
+    }
+
+    model ??= UserModel(
+      uid: user.uid,
+      name: effectiveName,
+      bio: 'Hey there! I am using AroundU.',
+      profilePictures: photoList,
+      isGhostMode: false,
+      lastActive: DateTime.now(),
+      email: user.email,
+      authProvider: user.providerData.any((p) => p.providerId == 'google.com')
+          ? 'google.com'
+          : 'password',
+    );
+  }
+
+  return model;
 }

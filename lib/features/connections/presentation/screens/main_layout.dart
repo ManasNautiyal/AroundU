@@ -18,6 +18,7 @@ import '../../data/models/interaction_model.dart';
 import '../../data/repositories/interaction_repository.dart';
 import '../widgets/match_overlay.dart';
 import 'inbox_screen.dart';
+import '../../../../main.dart';
 
 class MainLayout extends ConsumerStatefulWidget {
   const MainLayout({super.key});
@@ -256,14 +257,17 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     // ─────────────────────────────────────────────────────────────────────────
     // MOBILE LAYOUT (Full Screen + Bottom Navigation Bar)
     // ─────────────────────────────────────────────────────────────────────────
+    // Clamp to _baseTabs length to prevent RangeError when resizing from desktop
+    // with admin tab (index 4) to mobile viewport (H-16).
+    final mobileIndex = _currentIndex.clamp(0, _baseTabs.length - 1);
     return Scaffold(
-      body: IndexedStack(index: activeIndex, children: _baseTabs),
+      body: IndexedStack(index: mobileIndex, children: _baseTabs),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(height: 0.5, color: Colors.white.withValues(alpha: 0.08)),
           NavigationBar(
-            selectedIndex: activeIndex > 3 ? 3 : activeIndex,
+            selectedIndex: mobileIndex,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
             onDestinationSelected: (index) {
               setState(() {
@@ -514,6 +518,38 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                     context,
                     'Ghost Mode disabled. Your profile is now visible nearby.',
                   );
+                }
+              },
+            ),
+          ),
+          Tooltip(
+            message: 'Log Out of AroundU',
+            child: IconButton(
+              icon: const Icon(
+                Icons.logout_rounded,
+                size: 19,
+                color: AppTheme.textSecondary,
+              ),
+              onPressed: () async {
+                final confirm = await AppDialogs.showConfirmDialog(
+                  context: context,
+                  title: 'Log Out',
+                  content: 'Are you sure you want to log out of AroundU?',
+                  cancelText: 'Cancel',
+                  confirmText: 'Log Out',
+                );
+                if (confirm == true) {
+                  try {
+                    await ref.read(authRepositoryProvider).signOut();
+                    rootNavigatorKey.currentState?.pushAndRemoveUntil(
+                      MaterialPageRoute(
+                        builder: (context) => const OnboardingRouter(),
+                      ),
+                      (route) => false,
+                    );
+                  } catch (e) {
+                    debugPrint('[MainLayout] Logout error: $e');
+                  }
                 }
               },
             ),

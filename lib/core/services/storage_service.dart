@@ -1,6 +1,5 @@
-import 'dart:convert';
 import 'dart:io';
-import 'package:crypto/crypto.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -13,91 +12,18 @@ part 'storage_service.g.dart';
 /// Unified Object Storage Service for AroundU.
 ///
 /// Priority Architecture:
-/// 1. Cloudflare R2: Direct SigV4 signed upload ($0 egress costs, lightning fast CDN).
+/// 1. Cloudflare R2: Cloud Function presigned URL ($0 egress costs, lightning fast CDN).
 /// 2. Firebase Storage: Seamless fallback if R2 is unreachable.
 /// 3. Compact Base64: Fallback for offline/local resilience.
 class StorageService {
   final FirebaseStorage _storage;
   final FirebaseAuth _auth;
 
-  // Cloudflare R2 Credentials & Configuration
-  static const String _r2AccountId = '759627de875e00f6adbc95e0b2eb0b31';
-  static const String _r2AccessKey = '2559fef0129203a0011a89f26711b3c9';
-  static const String _r2SecretKey = 'a42fc37caeccd3c72fee5eca1f851885a19f55ab0f657b189afee086f008c00d';
-  static const String _r2BucketName = 'aroundu-media';
-  static const String _r2PublicDomain = 'pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev';
-
   StorageService({
     FirebaseStorage? storage,
     FirebaseAuth? auth,
   })  : _storage = storage ?? FirebaseStorage.instance,
         _auth = auth ?? FirebaseAuth.instance;
-
-  /// Signs and uploads raw bytes directly to Cloudflare R2 using AWS SigV4.
-  Future<String?> _uploadDirectToR2({
-    required List<int> bytes,
-    required String key,
-    required String contentType,
-  }) async {
-    const host = '$_r2AccountId.r2.cloudflarestorage.com';
-    const region = 'auto';
-    const service = 's3';
-
-    final now = DateTime.now().toUtc();
-    String pad(int n) => n.toString().padLeft(2, '0');
-    final dateStamp = '${now.year}${pad(now.month)}${pad(now.day)}';
-    final amzDate = '${dateStamp}T${pad(now.hour)}${pad(now.minute)}${pad(now.second)}Z';
-
-    final canonicalUri = '/$_r2BucketName/$key';
-    final payloadHash = sha256.convert(bytes).toString();
-
-    final headersToSign = <String, String>{
-      'content-type': contentType,
-      'host': host,
-      'x-amz-content-sha256': payloadHash,
-      'x-amz-date': amzDate,
-    };
-
-    final sortedKeys = headersToSign.keys.toList()..sort();
-    final canonicalHeaders = sortedKeys.map((k) => '$k:${headersToSign[k]}\n').join();
-    final signedHeaders = sortedKeys.join(';');
-
-    final canonicalRequest = 'PUT\n$canonicalUri\n\n$canonicalHeaders\n$signedHeaders\n$payloadHash';
-    final credentialScope = '$dateStamp/$region/$service/aws4_request';
-    final stringToSign = 'AWS4-HMAC-SHA256\n$amzDate\n$credentialScope\n${sha256.convert(utf8.encode(canonicalRequest))}';
-
-    List<int> hmacSha256(List<int> key, List<int> data) {
-      return Hmac(sha256, key).convert(data).bytes;
-    }
-
-    final kDate = hmacSha256(utf8.encode('AWS4$_r2SecretKey'), utf8.encode(dateStamp));
-    final kRegion = hmacSha256(kDate, utf8.encode(region));
-    final kService = hmacSha256(kRegion, utf8.encode(service));
-    final kSigning = hmacSha256(kService, utf8.encode('aws4_request'));
-
-    final signature = Hmac(sha256, kSigning).convert(utf8.encode(stringToSign)).toString();
-    final authHeader = 'AWS4-HMAC-SHA256 Credential=$_r2AccessKey/$credentialScope, SignedHeaders=$signedHeaders, Signature=$signature';
-
-    final putUri = Uri.parse('https://$host$canonicalUri');
-    final response = await http.put(
-      putUri,
-      headers: {
-        if (!kIsWeb) 'Host': host,
-        'Content-Type': contentType,
-        'x-amz-date': amzDate,
-        'x-amz-content-sha256': payloadHash,
-        'Authorization': authHeader,
-      },
-      body: bytes,
-    );
-
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return 'https://$_r2PublicDomain/$key';
-    }
-
-    debugPrint('[StorageService] R2 direct upload returned ${response.statusCode}: ${response.body}');
-    return null;
-  }
 
   /// Uploads a local image file or bytes to Object Storage and returns the public CDN URL.
   Future<String> uploadImage({
@@ -157,22 +83,37 @@ class StorageService {
     }
 
     final uid = _auth.currentUser?.uid ?? 'guest';
-    final r2Key = '$folder/$uid/$targetFileName';
 
-    // ── 1. Direct Cloudflare R2 Upload (Zero Egress Costs) ──
+    // ── 1. Cloudflare R2 via Cloud Function Presigned URL (Zero Egress Costs) ──
     try {
-      final r2PublicUrl = await _uploadDirectToR2(
-        bytes: bytes,
-        key: r2Key,
-        contentType: detectedContentType,
-      );
+      final callable = FirebaseFunctions.instance.httpsCallable('getR2UploadUrl');
+      final result = await callable.call<Map<String, dynamic>>({
+        'folder': folder,
+        'fileName': targetFileName,
+        'contentType': detectedContentType,
+      });
 
-      if (r2PublicUrl != null) {
-        debugPrint('[StorageService] Successfully uploaded to Cloudflare R2: $r2PublicUrl');
-        return r2PublicUrl;
+      final data = Map<String, dynamic>.from(result.data);
+      final storageProvider = data['storageProvider'] as String?;
+
+      if (storageProvider == 'cloudflare_r2' && data['uploadUrl'] != null) {
+        final uploadUrl = data['uploadUrl'] as String;
+        final publicUrl = data['publicUrl'] as String;
+
+        final response = await http.put(
+          Uri.parse(uploadUrl),
+          headers: {'Content-Type': detectedContentType},
+          body: bytes,
+        );
+
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          debugPrint('[StorageService] Successfully uploaded to R2 via presigned URL: $publicUrl');
+          return publicUrl;
+        }
+        debugPrint('[StorageService] R2 presigned upload failed: ${response.statusCode}');
       }
     } catch (e) {
-      debugPrint('[StorageService] R2 upload error ($e). Falling back to Firebase Storage.');
+      debugPrint('[StorageService] R2 Cloud Function error ($e). Falling back to Firebase Storage.');
     }
 
     // ── 2. Fallback to Firebase Storage ──

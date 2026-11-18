@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final adminRepositoryProvider = Provider<AdminRepository>((ref) {
@@ -41,15 +42,18 @@ class AdminRepository {
     }
 
     try {
-      // 2. Check dedicated secure /admins/{uid} collection
-      final adminDoc = await _firestore.collection('admins').doc(uid).get();
-      if (adminDoc.exists && adminDoc.data()?['active'] != false) {
-        return true;
+      // 2. Check Firebase Auth custom claims (SEC-C10)
+      final authUser = FirebaseAuth.instance.currentUser;
+      if (authUser != null && authUser.uid == uid) {
+        final tokenResult = await authUser.getIdTokenResult();
+        if (tokenResult.claims?['admin'] == true) {
+          return true;
+        }
       }
 
-      // 3. Check user profile for explicit isAdmin boolean flag
-      final userDoc = await _firestore.collection('users').doc(uid).get();
-      if (userDoc.exists && userDoc.data()?['isAdmin'] == true) {
+      // 3. Check dedicated secure /admins/{uid} collection (writable only by backend)
+      final adminDoc = await _firestore.collection('admins').doc(uid).get();
+      if (adminDoc.exists && adminDoc.data()?['active'] != false) {
         return true;
       }
 

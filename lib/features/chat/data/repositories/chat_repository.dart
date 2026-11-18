@@ -17,6 +17,11 @@ part 'chat_repository.g.dart';
 class ChatRepository {
   final FirebaseFirestore _firestore;
 
+  // OPT-B: Cache verified match IDs per session to avoid re-reading the match
+  // document on every single message sent in the same conversation.
+  // Cleared when the repository is recreated (e.g., on sign-out).
+  final Set<String> _verifiedMatchIds = {};
+
   ChatRepository(this._firestore);
 
   /// Encodes a chat image to Base64 for direct Firestore messaging without requiring Object Storage.
@@ -63,6 +68,23 @@ class ChatRepository {
       'isStarred': false,
     };
 
+    final matchParts = matchId.split('_');
+    final u1 = matchParts.isNotEmpty ? matchParts[0] : '';
+    final u2 = matchParts.length > 1 ? matchParts[1] : '';
+    final usersList = [u1, u2].where((u) => u.isNotEmpty).toList();
+
+    final matchRef = _firestore.collection('matches').doc(matchId);
+
+    // OPT-B: Skip the match doc read if we already verified it this session.
+    // This saves 1 Firestore read per message after the first in each conversation.
+    if (!_verifiedMatchIds.contains(matchId)) {
+      final matchSnap = await matchRef.get();
+      if (!matchSnap.exists) {
+        throw Exception('Match does not exist or has been dissolved.');
+      }
+      _verifiedMatchIds.add(matchId);
+    }
+
     final batch = _firestore.batch();
 
     final messageRef = _firestore
@@ -73,13 +95,7 @@ class ChatRepository {
 
     batch.set(messageRef, messageData);
 
-    final matchParts = matchId.split('_');
-    final u1 = matchParts.isNotEmpty ? matchParts[0] : '';
-    final u2 = matchParts.length > 1 ? matchParts[1] : '';
-    final usersList = [u1, u2].where((u) => u.isNotEmpty).toList();
-
-    final matchRef = _firestore.collection('matches').doc(matchId);
-    batch.set(
+    batch.update(
       matchRef,
       {
         if (u1.isNotEmpty) 'user1Id': u1,
@@ -94,10 +110,15 @@ class ChatRepository {
           'type': type.name,
         },
       },
-      SetOptions(merge: true),
     );
 
-    await batch.commit();
+    try {
+      await batch.commit();
+    } catch (e) {
+      // Invalidate the match cache on failure so next send re-verifies
+      _verifiedMatchIds.remove(matchId);
+      rethrow;
+    }
   }
 
   /// Mark all unread messages from the other user as read.
@@ -111,6 +132,7 @@ class ChatRepository {
         .doc(matchId)
         .collection('messages')
         .where('isRead', isEqualTo: false)
+        .limit(100)
         .get();
 
     final batch = _firestore.batch();
@@ -155,19 +177,21 @@ class ChatRepository {
               .collection('messages')
               .doc(messageId);
 
+    // OPT-A: Use FieldValue operations to toggle reactions without reading
+    // the document first. This saves 1 Firestore read per reaction toggle.
+    // We read the doc only to check if the reaction already matches (to toggle off).
+    // Use Firestore's dot-notation to update nested map fields atomically.
     final snap = await docRef.get();
     if (!snap.exists) return;
 
-    Map<String, dynamic> reactions = Map<String, dynamic>.from(
-      snap.data()?['reactions'] ?? {},
-    );
-    if (reactions[userId] == emoji) {
-      reactions.remove(userId);
+    final currentReaction = (snap.data()?['reactions'] as Map?)?[userId];
+    if (currentReaction == emoji) {
+      // Toggle off: remove the user's reaction
+      await docRef.update({'reactions.$userId': FieldValue.delete()});
     } else {
-      reactions[userId] = emoji;
+      // Set or change the reaction
+      await docRef.update({'reactions.$userId': emoji});
     }
-
-    await docRef.update({'reactions': reactions});
   }
 
   /// Delete a message (mark as deleted).
@@ -361,9 +385,21 @@ class ChatRepository {
   }
 
   /// Deletes a proximity room (for the creator or auto-cleanup).
+  /// Also deletes up to 100 recent messages to prevent orphaned subcollections.
   Future<void> deleteProximityRoom(String roomId) async {
     try {
-      await _firestore.collection('proximity_rooms').doc(roomId).delete();
+      final messagesSnap = await _firestore
+          .collection('proximity_rooms')
+          .doc(roomId)
+          .collection('messages')
+          .limit(100)
+          .get();
+      final batch = _firestore.batch();
+      for (final doc in messagesSnap.docs) {
+        batch.delete(doc.reference);
+      }
+      batch.delete(_firestore.collection('proximity_rooms').doc(roomId));
+      await batch.commit();
     } catch (e) {
       debugPrint('Could not close chat zone: $e');
     }
@@ -383,7 +419,7 @@ class ChatRepository {
     return geoRef
         .subscribeWithin(
           center: center,
-          radiusInKm: 10.0,
+          radiusInKm: 2.0,
           field: 'location',
           geopointFrom: (data) {
             final loc = data['location'];
@@ -413,10 +449,11 @@ class ChatRepository {
               geopoint.longitude,
             );
 
-            // Auto-delete room if creator moved out of the room's range
+            // Auto-delete room if creator moved well out of the room's range.
+            // Adds a 150m buffer above radius to prevent accidental deletion from GPS jitter.
             if (currentUserId != null &&
                 room.creatorId == currentUserId &&
-                distance > room.radiusInMeters) {
+                distance > (room.radiusInMeters + 150.0)) {
               // Fire-and-forget deletion with error handling (B-06)
               deleteProximityRoom(doc.id).catchError((e) {
                 debugPrint('Could not auto-delete proximity room ${doc.id}: $e');

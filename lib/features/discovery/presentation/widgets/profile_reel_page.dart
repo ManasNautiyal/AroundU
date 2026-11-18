@@ -37,6 +37,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
   int _currentSlideIndex = 0;
   bool _isLiking = false;
   bool? _optimisticLike;
+  bool _isBioExpanded = false;
 
   UserModel get _user => widget.nearbyUser.user;
 
@@ -93,6 +94,15 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
         false;
     final hasLiked = _optimisticLike ?? streamHasLiked;
 
+    // Clear optimistic override once the live stream confirms the update (M-07)
+    if (_optimisticLike != null && streamHasLiked == _optimisticLike) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _optimisticLike != null) {
+          setState(() => _optimisticLike = null);
+        }
+      });
+    }
+
     // Watch match state
     final matchesAsync = ref.watch(
       matchesStreamProvider(currentUserId: currentUserId),
@@ -119,9 +129,51 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
 
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
+      body: Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent) {
+            final focusScope = FocusManager.instance.primaryFocus;
+            final isEditingText = focusScope?.context?.widget is EditableText;
+            if (!isEditingText) {
+              if (event.logicalKey == LogicalKeyboardKey.keyL) {
+                _handleLikeToggle(currentUserId, user, hasLiked);
+                return KeyEventResult.handled;
+              } else if (event.logicalKey == LogicalKeyboardKey.keyC) {
+                _handleTextTap(
+                  context,
+                  currentUserId: currentUserId,
+                  user: user,
+                  isMatched: isMatched,
+                  pendingRequest: pendingRequest,
+                );
+                return KeyEventResult.handled;
+              } else if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+                if (_currentSlideIndex > 0 &&
+                    _horizontalPageController.hasClients) {
+                  _horizontalPageController.previousPage(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutCubic,
+                  );
+                  return KeyEventResult.handled;
+                }
+              } else if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+                if (_currentSlideIndex < slides.length - 1 &&
+                    _horizontalPageController.hasClients) {
+                  _horizontalPageController.nextPage(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutCubic,
+                  );
+                  return KeyEventResult.handled;
+                }
+              }
+            }
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
           // ── 1. Horizontal slides (Profile photo -> Posts) ───────────────
           PageView.builder(
             controller: _horizontalPageController,
@@ -400,7 +452,8 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
           ),
         ],
       ),
-    );
+    ),
+  );
   }
 
   void _openProfileDetail(BuildContext context, UserModel user) {
@@ -491,19 +544,22 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
           ),
         ),
 
-        // Bio section
+        // Bio section with tap-to-expand (L-09)
         if (user.bio.trim().isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text(
-            user.bio,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              color: Colors.white.withValues(alpha: 0.95),
-              fontSize: 14,
-              height: 1.38,
-              fontWeight: FontWeight.w400,
-              shadows: textShadows,
+          GestureDetector(
+            onTap: () => setState(() => _isBioExpanded = !_isBioExpanded),
+            child: Text(
+              user.bio,
+              maxLines: _isBioExpanded ? 15 : 3,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                color: Colors.white.withValues(alpha: 0.95),
+                fontSize: 14,
+                height: 1.38,
+                fontWeight: FontWeight.w400,
+                shadows: textShadows,
+              ),
             ),
           ),
         ],

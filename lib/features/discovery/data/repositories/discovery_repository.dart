@@ -36,9 +36,15 @@ class DiscoveryRepository {
     final cosLat = math.cos(latRad).abs();
     final lngStep = cosLat > 0.05 ? (stepDegrees / cosLat) : stepDegrees;
     final fuzzedLng = (longitude / lngStep).round() * lngStep;
+
+    // SEC-M05: Clamp coordinates to valid geographical bounds (-90..90, -180..180)
+    // to prevent boundary overflow ArgumentError when rounding near poles/meridian
+    final clampedLat = fuzzedLat.clamp(-90.0, 90.0);
+    final clampedLng = fuzzedLng.clamp(-180.0, 180.0);
+
     return GeoPoint(
-      double.parse(fuzzedLat.toStringAsFixed(6)),
-      double.parse(fuzzedLng.toStringAsFixed(6)),
+      double.parse(clampedLat.toStringAsFixed(6)),
+      double.parse(clampedLng.toStringAsFixed(6)),
     );
   }
 

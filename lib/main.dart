@@ -63,6 +63,12 @@ void main() async {
         persistenceEnabled: true,
         cacheSizeBytes: 50 * 1024 * 1024, // 50 MB
       );
+    } else {
+      // Enable multi-tab IndexedDB persistence for web
+      FirebaseFirestore.instance.settings = const Settings(
+        persistenceEnabled: true,
+        cacheSizeBytes: 30 * 1024 * 1024, // 30 MB for web
+      );
     }
   } catch (e) {
     debugPrint(
@@ -84,12 +90,15 @@ class AppScrollBehavior extends MaterialScrollBehavior {
       };
 }
 
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
 class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
+      navigatorKey: rootNavigatorKey,
       title: 'AroundU',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.dark,
@@ -167,25 +176,25 @@ class OnboardingRouter extends ConsumerWidget {
           skipLoadingOnRefresh: false,
           data: (userModel) {
             // Check if this account was previously deleted/scrubbed.
-            final isScrubbed =
-                userModel != null &&
-                (userModel.isDeleted ||
-                    userModel.name == 'Deleted User' ||
-                    userModel.name == '[Deleted Account]' ||
-                    (userModel.isGhostMode &&
-                        userModel.bio == 'This account has been deleted.'));
+            final isScrubbed = userModel != null && userModel.isDeleted;
 
-            // Valid returning profile: exists, has a non-empty name, and not scrubbed
-            final hasValidProfile =
-                userModel != null &&
-                userModel.name.trim().isNotEmpty &&
-                !isScrubbed;
+            // Valid returning profile: exists and not scrubbed.
+            // If userModel or userModel.name is temporarily empty, derive from auth user.
+            final effectiveName = userModel?.name.trim().isNotEmpty == true
+                ? userModel!.name.trim()
+                : (user.displayName?.trim().isNotEmpty == true
+                    ? user.displayName!.trim()
+                    : (user.email != null && user.email!.contains('@')
+                        ? user.email!.split('@').first
+                        : 'AroundU User'));
+
+            final hasValidProfile = !isScrubbed && effectiveName.isNotEmpty;
 
             if (hasValidProfile) {
               // SEC-02: Backfill email and provider in the private subcollection, and ensure root is purged
               if (user.email != null &&
                   user.email!.isNotEmpty &&
-                  (userModel.email == null || userModel.email!.isEmpty)) {
+                  (userModel?.email == null || userModel!.email!.isEmpty)) {
                 final isGoogle = user.providerData
                     .any((p) => p.providerId == 'google.com');
                 FirebaseFirestore.instance

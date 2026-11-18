@@ -116,6 +116,19 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
               return _buildEmptyState(currentUserId);
             }
 
+            // Clamp current index if users left range or were blocked (M-08)
+            if (_currentProfileIndex >= users.length) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && users.isNotEmpty) {
+                  final clamped = users.length - 1;
+                  setState(() => _currentProfileIndex = clamped);
+                  if (_verticalPageController.hasClients) {
+                    _verticalPageController.jumpToPage(clamped);
+                  }
+                }
+              });
+            }
+
             // Warm up cache for the 2nd profile if first opening
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted && users.length > 1) {

@@ -20,6 +20,99 @@ class BlockService {
       'blockedId': blockedId,
       'timestamp': FieldValue.serverTimestamp(),
     });
+
+    // Delete existing match between the two users
+    final matchQuery = await _firestore
+        .collection('matches')
+        .where('userIds', arrayContains: blockerId)
+        .get();
+
+    final deletedMatchIds = <String>{};
+
+    for (final matchDoc in matchQuery.docs) {
+      final userIds = List<String>.from(matchDoc.data()['userIds'] ?? []);
+      if (userIds.contains(blockedId)) {
+        deletedMatchIds.add(matchDoc.id);
+        // Delete the chat room and its subcollections
+        final chatRef = _firestore.collection('chats').doc(matchDoc.id);
+        // Delete messages subcollection
+        final messages = await chatRef.collection('messages').limit(500).get();
+        final batch = _firestore.batch();
+        for (final msg in messages.docs) {
+          batch.delete(msg.reference);
+        }
+        batch.delete(chatRef);
+        batch.delete(matchDoc.reference);
+        await batch.commit();
+      }
+    }
+
+    // Fallback: Check deterministic match doc if not caught by query
+    final deterministicMatchId = blockerId.compareTo(blockedId) < 0
+        ? '${blockerId}_$blockedId'
+        : '${blockedId}_$blockerId';
+    if (!deletedMatchIds.contains(deterministicMatchId)) {
+      final fallbackMatchRef =
+          _firestore.collection('matches').doc(deterministicMatchId);
+      final fallbackMatchSnap = await fallbackMatchRef.get();
+      if (fallbackMatchSnap.exists) {
+        final chatRef =
+            _firestore.collection('chats').doc(deterministicMatchId);
+        final messages = await chatRef.collection('messages').limit(500).get();
+        final batch = _firestore.batch();
+        for (final msg in messages.docs) {
+          batch.delete(msg.reference);
+        }
+        batch.delete(chatRef);
+        batch.delete(fallbackMatchRef);
+        await batch.commit();
+      }
+    }
+
+    // Delete connection requests between the two users
+    final sentRequests = await _firestore
+        .collection('connection_requests')
+        .where('senderId', isEqualTo: blockerId)
+        .where('receiverId', isEqualTo: blockedId)
+        .get();
+    final receivedRequests = await _firestore
+        .collection('connection_requests')
+        .where('senderId', isEqualTo: blockedId)
+        .where('receiverId', isEqualTo: blockerId)
+        .get();
+
+    final crBatch = _firestore.batch();
+    for (final doc in [...sentRequests.docs, ...receivedRequests.docs]) {
+      crBatch.delete(doc.reference);
+    }
+    if (sentRequests.docs.isNotEmpty || receivedRequests.docs.isNotEmpty) {
+      await crBatch.commit();
+    }
+
+    // Delete likes between the two users
+    final sentLikes = await _firestore
+        .collection('likes')
+        .where('senderId', isEqualTo: blockerId)
+        .where('receiverId', isEqualTo: blockedId)
+        .get();
+    final receivedLikes = await _firestore
+        .collection('likes')
+        .where('senderId', isEqualTo: blockedId)
+        .where('receiverId', isEqualTo: blockerId)
+        .get();
+
+    final likesDocsToDelete = <DocumentReference>{
+      ...sentLikes.docs.map((doc) => doc.reference),
+      ...receivedLikes.docs.map((doc) => doc.reference),
+      _firestore.collection('likes').doc('${blockerId}_$blockedId'),
+      _firestore.collection('likes').doc('${blockedId}_$blockerId'),
+    };
+
+    final likesBatch = _firestore.batch();
+    for (final ref in likesDocsToDelete) {
+      likesBatch.delete(ref);
+    }
+    await likesBatch.commit();
   }
 
   /// Unblocks a user by deleting the block document.

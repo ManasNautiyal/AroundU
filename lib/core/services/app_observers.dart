@@ -208,13 +208,25 @@ final lifecycleObserverProvider = Provider.family<void, String>((ref, uid) {
   // Update immediately when first starting tracking
   repository.updateLastActive(uid);
 
+  // OPT-C: Throttle resume invalidations to avoid redundant Firestore re-queries
+  // when the app is quickly backgrounded/foregrounded (e.g., switching apps briefly).
+  DateTime? lastResumeTime;
+
   // Create a listener that updates last active and refreshes location status when the app resumes
   final listener = AppLifecycleListener(
     onResume: () {
+      final now = DateTime.now();
+      // Skip if we already handled a resume in the last 30 seconds
+      if (lastResumeTime != null && now.difference(lastResumeTime!).inSeconds < 30) {
+        return;
+      }
+      lastResumeTime = now;
+
       repository.updateLastActive(uid);
       ref.invalidate(locationPermissionAndServiceStatusProvider);
+      // Only invalidate position — geoQueryCenter has its own 200m threshold
+      // that handles movement detection without needing a full reset.
       ref.invalidate(userPositionProvider);
-      ref.invalidate(geoQueryCenterProvider);
     },
   );
 

@@ -22,7 +22,7 @@ class MessageReactionBar extends StatelessWidget {
     this.onStar,
   });
 
-  static const List<String> defaultEmojis = [];
+  static const List<String> defaultEmojis = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
   static void show({
     required BuildContext context,

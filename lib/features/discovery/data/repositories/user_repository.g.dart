@@ -23,7 +23,7 @@ final userRepositoryProvider = AutoDisposeProvider<UserRepository>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef UserRepositoryRef = AutoDisposeProviderRef<UserRepository>;
-String _$currentUserModelHash() => r'471e3179552b9308f53f7391027504b65bb69120';
+String _$currentUserModelHash() => r'c722f486409f743b1fe20a10f043df2ac9319e7c';
 
 /// See also [currentUserModel].
 @ProviderFor(currentUserModel)
