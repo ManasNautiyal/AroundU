@@ -244,19 +244,27 @@ class InteractionRepository {
 
   /// Accepts a connection request: creates a match, writes the first chat message, and deletes the request.
   Future<void> acceptConnectionRequest(MessageRequestModel request) async {
-    final matchId = request.senderId.compareTo(request.receiverId) < 0
-        ? '${request.senderId}_${request.receiverId}'
-        : '${request.receiverId}_${request.senderId}';
+    final u1 = request.senderId.compareTo(request.receiverId) < 0
+        ? request.senderId
+        : request.receiverId;
+    final u2 = request.senderId.compareTo(request.receiverId) < 0
+        ? request.receiverId
+        : request.senderId;
+    final matchId = '${u1}_$u2';
+
+    final introText = request.introMessage.trim().isNotEmpty
+        ? request.introMessage.trim()
+        : 'Connected!';
 
     // 1. Create match first (B-03: use merge to guard against duplicate writes)
     final matchRef = _firestore.collection('matches').doc(matchId);
     await matchRef.set({
-      'user1Id': request.senderId,
-      'user2Id': request.receiverId,
-      'userIds': [request.senderId, request.receiverId],
+      'user1Id': u1,
+      'user2Id': u2,
+      'userIds': [u1, u2],
       'timestamp': FieldValue.serverTimestamp(),
       'lastMessage': {
-        'text': request.introMessage,
+        'text': introText,
         'senderId': request.senderId,
         'timestamp': FieldValue.serverTimestamp(),
         'isRead': false,
@@ -274,7 +282,7 @@ class InteractionRepository {
         .doc();
     batch.set(messageRef, {
       'senderId': request.senderId,
-      'text': request.introMessage,
+      'text': introText,
       'timestamp': FieldValue.serverTimestamp(),
       'isRead': false,
       'type': 'text',
@@ -288,6 +296,13 @@ class InteractionRepository {
         .collection('connection_requests')
         .doc(request.id);
     batch.delete(requestRef);
+
+    // Also clean up reverse request if one exists between the pair
+    final reverseRequestId = '${request.receiverId}_${request.senderId}';
+    final reverseRef = _firestore
+        .collection('connection_requests')
+        .doc(reverseRequestId);
+    batch.delete(reverseRef);
 
     await batch.commit();
   }

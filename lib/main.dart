@@ -173,7 +173,7 @@ class OnboardingRouter extends ConsumerWidget {
         );
 
         return userModelAsync.when(
-          skipLoadingOnRefresh: false,
+          skipLoadingOnRefresh: true,
           data: (userModel) {
             // Check if this account was previously deleted/scrubbed.
             final isScrubbed = userModel != null && userModel.isDeleted;

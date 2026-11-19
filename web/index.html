@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://*.firebaseio.com https://*.googleapis.com https://*.cloudflarestorage.com https://*.r2.dev wss://*.firebaseio.com; media-src 'self' https: blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https://*.firebaseio.com https://*.googleapis.com https://*.gstatic.com https://*.cloudflarestorage.com https://*.r2.dev https://*.firebaseapp.com wss://*.firebaseio.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; media-src 'self' https: blob:">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="AroundU - Discover and connect with people around you.">
 
@@ -60,10 +60,26 @@
     @keyframes pulse { from { transform: scale(0.85); opacity: 0.7; } to { transform: scale(1); opacity: 1; } }
   </style>
   <script>
-    window.addEventListener('flutter-first-frame', function() {
+    function removeLoader() {
       var loader = document.getElementById('loading');
-      if (loader) loader.remove();
+      if (loader) {
+        loader.style.transition = 'opacity 0.3s ease-out';
+        loader.style.opacity = '0';
+        setTimeout(function() {
+          if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
+        }, 300);
+      }
+    }
+    window.addEventListener('flutter-first-frame', removeLoader);
+    var observer = new MutationObserver(function(mutations, obs) {
+      if (document.querySelector('flutter-view, flt-glass-pane, flt-scene-host, canvas')) {
+        removeLoader();
+        obs.disconnect();
+      }
     });
+    observer.observe(document.body, { childList: true, subtree: true });
+    // Safety fallback: ensure loader is removed within 3 seconds regardless
+    setTimeout(removeLoader, 3000);
   </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.

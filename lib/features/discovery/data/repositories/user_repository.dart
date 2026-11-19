@@ -207,7 +207,8 @@ class UserRepository {
           .doc(uid)
           .collection('private')
           .doc('account')
-          .get();
+          .get()
+          .timeout(const Duration(seconds: 3));
       if (privateDoc.exists && privateDoc.data() != null) {
         final pData = privateDoc.data()!;
         return UserModel(

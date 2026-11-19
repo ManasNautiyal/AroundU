@@ -235,17 +235,28 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
 final locationPermissionAndServiceStatusProvider = FutureProvider<bool>((
   ref,
 ) async {
-  final locService = ref.watch(locationServiceProvider);
-  final serviceEnabled = await locService.isLocationServiceEnabled();
-  if (!serviceEnabled) {
+  try {
+    final locService = ref.watch(locationServiceProvider);
+    final serviceEnabled = await locService.isLocationServiceEnabled().timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => false,
+    );
+    if (!serviceEnabled) {
+      return false;
+    }
+    final permission = await locService.checkPermission().timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => LocationPermission.denied,
+    );
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      return false;
+    }
+    return true;
+  } catch (e) {
+    debugPrint('[locationPermissionStatus] check error: $e');
     return false;
   }
-  final permission = await locService.checkPermission();
-  if (permission == LocationPermission.denied ||
-      permission == LocationPermission.deniedForever) {
-    return false;
-  }
-  return true;
 });
 
 @Riverpod(keepAlive: true)

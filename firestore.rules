@@ -23,9 +23,17 @@ service cloud.firestore {
 
     // Helper: Verifies that a user is a verified participant of an existing match
     function isMatchParticipant(matchId) {
-      return isAuthenticated() &&
-        exists(/databases/$(database)/documents/matches/$(matchId)) &&
-        (request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.userIds);
+      return isAuthenticated() && (
+        (
+          exists(/databases/$(database)/documents/matches/$(matchId)) &&
+          (
+            ('userIds' in get(/databases/$(database)/documents/matches/$(matchId)).data &&
+             request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.userIds) ||
+            get(/databases/$(database)/documents/matches/$(matchId)).data.user1Id == request.auth.uid ||
+            get(/databases/$(database)/documents/matches/$(matchId)).data.user2Id == request.auth.uid
+          )
+        ) || isAdmin()
+      );
     }
 
     // --- Administrators Registry ---
@@ -124,7 +132,11 @@ service cloud.firestore {
           && (resource.data.senderId == request.auth.uid
               || request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['reactions']));
-        allow delete: if (isAuthenticated() && resource.data.senderId == request.auth.uid) || isAdmin();
+        allow delete: if (isAuthenticated() && (
+          resource.data.senderId == request.auth.uid ||
+          get(/databases/$(database)/documents/proximity_rooms/$(roomId)).data.creatorId == request.auth.uid ||
+          isAdmin()
+        ));
       }
     }
 
@@ -148,16 +160,21 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if isMatchParticipant(matchId);
         allow create: if isMatchParticipant(matchId)
-          && request.resource.data.senderId == request.auth.uid
+          && (
+            request.resource.data.senderId == request.auth.uid ||
+            request.resource.data.senderId == get(/databases/$(database)/documents/matches/$(matchId)).data.user1Id ||
+            request.resource.data.senderId == get(/databases/$(database)/documents/matches/$(matchId)).data.user2Id ||
+            ('userIds' in get(/databases/$(database)/documents/matches/$(matchId)).data &&
+             request.resource.data.senderId in get(/databases/$(database)/documents/matches/$(matchId)).data.userIds)
+          )
           && request.resource.data.text is string
           && request.resource.data.text.size() <= 2000;
-        // Permit recipient to update read receipt ('isRead') and reactions
+        // Permit recipient to update read receipt ('isRead'), reactions, and star status
         allow update: if isMatchParticipant(matchId)
           && (resource.data.senderId == request.auth.uid
               || request.resource.data.diff(resource.data).affectedKeys()
-                 .hasOnly(['reactions', 'isRead']));
-        allow delete: if isMatchParticipant(matchId)
-          && resource.data.senderId == request.auth.uid;
+                 .hasOnly(['reactions', 'isRead', 'isStarred']));
+        allow delete: if isMatchParticipant(matchId) || isAdmin();
       }
 
       match /typing/{userId} {
