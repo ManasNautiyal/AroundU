@@ -50,12 +50,18 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Helper: Verifies that a user is a participant of a match or chat room
+    // Helper: Verifies that a user is a verified participant of an existing match
     function isMatchParticipant(matchId) {
       return isAuthenticated() && (
-        matchId.matches('.*' + request.auth.uid + '.*') ||
-        (exists(/databases/$(database)/documents/matches/$(matchId)) &&
-         (request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.userIds))
+        (
+          exists(/databases/$(database)/documents/matches/$(matchId)) &&
+          (
+            ('userIds' in get(/databases/$(database)/documents/matches/$(matchId)).data &&
+             request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.userIds) ||
+            get(/databases/$(database)/documents/matches/$(matchId)).data.user1Id == request.auth.uid ||
+            get(/databases/$(database)/documents/matches/$(matchId)).data.user2Id == request.auth.uid
+          )
+        ) || isAdmin()
       );
     }
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/repositories/auth_repository.dart';
+import '../../../settings/presentation/screens/legal_screens.dart';
 
 enum AuthMode { signIn, signUp }
 
@@ -855,7 +856,80 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 )
               : const Text('Sign Up'),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
+
+        // Legal Compliance: Terms of Service & Privacy Policy agreement
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'By signing up, you agree to our ',
+                  style: GoogleFonts.inter(
+                    fontSize: 11.5,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const TermsOfServiceScreen(),
+                      ),
+                    );
+                  },
+                  child: Text(
+                    'Terms of Service',
+                    style: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textSecondary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+                Text(
+                  ' and ',
+                  style: GoogleFonts.inter(
+                    fontSize: 11.5,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const PrivacyPolicyScreen(),
+                      ),
+                    );
+                  },
+                  child: Text(
+                    'Privacy Policy',
+                    style: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textSecondary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+                Text(
+                  '.',
+                  style: GoogleFonts.inter(
+                    fontSize: 11.5,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
 
         // Switch to sign in
         Center(
