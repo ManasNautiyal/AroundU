@@ -31,6 +31,7 @@ class InboxScreen extends ConsumerStatefulWidget {
 
 class _InboxScreenState extends ConsumerState<InboxScreen> {
   bool _showReceivedLikes = true;
+  bool _showReceivedRequests = true;
   int _chatsSubTab = 0; // 0: Primary (1-on-1), 1: Chatrooms, 2: Requests
   String? _selectedMatchId;
   UserModel? _selectedTargetUser;
@@ -290,9 +291,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             : pendingRequestsAsync.when(
                                 data: (requestsList) => _buildRequestsList(
                                   filterBlockedRequests(requestsList),
+                                  currentUserId,
                                   theme,
                                 ),
-                                error: (err, _) => _buildRequestsList(const [], theme),
+                                error: (err, _) => _buildRequestsList(const [], currentUserId, theme),
                                 loading: () => const Center(child: CircularProgressIndicator()),
                               ),
                       ),
@@ -454,9 +456,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                         )
                       : pendingRequestsAsync.when(
                           data: (requestsList) =>
-                              _buildRequestsList(filterBlockedRequests(requestsList), theme),
+                              _buildRequestsList(filterBlockedRequests(requestsList), currentUserId, theme),
                           error: (err, _) =>
-                              _buildRequestsList(const [], theme),
+                              _buildRequestsList(const [], currentUserId, theme),
                           loading: () =>
                               const Center(child: CircularProgressIndicator()),
                         ),
@@ -633,8 +635,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
                   // Requests Tab: List of pending message requests
                   pendingRequestsAsync.when(
-                    data: (requests) => _buildRequestsList(filterBlockedRequests(requests), theme),
-                    error: (err, _) => _buildRequestsList(const [], theme),
+                    data: (requests) => _buildRequestsList(filterBlockedRequests(requests), currentUserId, theme),
+                    error: (err, _) => _buildRequestsList(const [], currentUserId, theme),
                     loading: () => const Center(child: CircularProgressIndicator()),
                   ),
                 ],
@@ -1059,15 +1061,122 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
   Widget _buildRequestsList(
     List<MessageRequestModel> requests,
+    String currentUserId,
+    ThemeData theme,
+  ) {
+    final receivedRequests =
+        requests.where((r) => r.receiverId == currentUserId).toList();
+    final sentRequests =
+        requests.where((r) => r.senderId == currentUserId).toList();
+
+    return Column(
+      children: [
+        // Sent / Received Choice Chips Toggle
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16.0,
+            vertical: 10.0,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: ChoiceChip(
+                  label: Center(
+                    child: Text(
+                      'Received (${receivedRequests.length})',
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  selected: _showReceivedRequests,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() {
+                        _showReceivedRequests = true;
+                      });
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ChoiceChip(
+                  label: Center(
+                    child: Text(
+                      'Sent (${sentRequests.length})',
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  selected: !_showReceivedRequests,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() {
+                        _showReceivedRequests = false;
+                      });
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        Divider(color: AppTheme.borderGray, height: 1, thickness: 0.8),
+        Expanded(
+          child: _showReceivedRequests
+              ? _buildReceivedRequestsList(receivedRequests, theme)
+              : _buildSentRequestsList(sentRequests, theme),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildReceivedRequestsList(
+    List<MessageRequestModel> requests,
     ThemeData theme,
   ) {
     if (requests.isEmpty) {
       return _buildEmptyState(
         theme: theme,
         icon: Icons.mark_chat_unread_outlined,
-        title: 'No Pending Requests',
+        title: 'No Received Requests',
         body:
             'You are all caught up! New intro message requests from nearby users will appear here.',
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      itemCount: requests.length,
+      separatorBuilder: (context, index) =>
+          Divider(color: theme.colorScheme.outline, height: 1, thickness: 1.0),
+      itemBuilder: (context, index) {
+        return MessageRequestTile(
+          request: requests[index],
+          theme: theme,
+          onShowProfile: _showProfileDetail,
+        );
+      },
+    );
+  }
+
+  Widget _buildSentRequestsList(
+    List<MessageRequestModel> requests,
+    ThemeData theme,
+  ) {
+    if (requests.isEmpty) {
+      return _buildEmptyState(
+        theme: theme,
+        icon: Icons.outbox_rounded,
+        title: 'No Sent Requests',
+        body:
+            'Intro requests you send to nearby people will be listed here until they respond.',
       );
     }
 

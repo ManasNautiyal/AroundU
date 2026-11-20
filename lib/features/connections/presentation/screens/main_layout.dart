@@ -80,6 +80,16 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     // DESKTOP LAYOUT (Sidebar + Main Stage)
     // ─────────────────────────────────────────────────────────────────────────
     if (isDesktop) {
+      final isCompact = screenWidth < 980;
+      final sidebarWidth = isCompact ? 80.0 : 258.0;
+
+      // Pending connection requests count for badge
+      final pendingCount = currentUser != null
+          ? (ref.watch(connectionRequestsStreamProvider(currentUserId: currentUser.uid)).valueOrNull ?? [])
+              .where((r) => r.receiverId == currentUser.uid)
+              .length
+          : 0;
+
       return Scaffold(
         backgroundColor: AppTheme.black,
         body: Focus(
@@ -110,13 +120,13 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
             children: [
               // ── Left Navigation Sidebar ─────────────────────────────────────
               Container(
-                width: 250,
+                width: sidebarWidth,
                 decoration: BoxDecoration(
-                  color: AppTheme.offBlack,
+                  color: const Color(0xFF000000),
                   border: Border(
                     right: BorderSide(
-                      color: AppTheme.borderGray,
-                      width: 0.8,
+                      color: Colors.white.withValues(alpha: 0.08),
+                      width: 1.0,
                     ),
                   ),
                 ),
@@ -124,119 +134,101 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // 1. Branding Header
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(10),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.white.withValues(alpha: 0.15),
-                                  blurRadius: 10,
-                                ),
-                              ],
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.asset(
-                                'assets/logo/app_icon.png',
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) => const Icon(
-                                  Icons.radar_rounded,
-                                  color: Colors.black,
-                                  size: 20,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'AroundU',
-                                style: GoogleFonts.inter(
-                                  color: Colors.white,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.4,
-                                ),
-                              )
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+                    _buildBrandHeader(isCompact: isCompact),
 
-                    Divider(color: AppTheme.borderGray, height: 1, thickness: 0.8),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
 
                     // 2. Navigation Items
                     Expanded(
                       child: ListView(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isCompact ? 10 : 14,
+                        ),
                         children: [
-                          _buildDesktopNavTile(
+                          _SidebarNavTile(
                             icon: Icons.explore_outlined,
                             activeIcon: Icons.explore_rounded,
                             label: 'Discover',
                             index: 0,
-                            shortcutHint: '1',
+                            isSelected: activeIndex == 0,
+                            isCompact: isCompact,
+                            onTap: () => setState(() => _currentIndex = 0),
                           ),
-                          _buildDesktopNavTile(
+                          _SidebarNavTile(
                             icon: Icons.chat_bubble_outline_rounded,
                             activeIcon: Icons.chat_bubble_rounded,
                             label: 'Chats',
                             index: 1,
-                            shortcutHint: '2',
+                            isSelected: activeIndex == 1,
+                            isCompact: isCompact,
+                            onTap: () => setState(() => _currentIndex = 1),
                           ),
-                          _buildDesktopNavTile(
+                          _SidebarNavTile(
                             icon: Icons.favorite_outline_rounded,
                             activeIcon: Icons.favorite_rounded,
                             label: 'Connections',
                             index: 2,
-                            shortcutHint: '3',
+                            isSelected: activeIndex == 2,
+                            isCompact: isCompact,
+                            badgeCount: pendingCount,
+                            onTap: () => setState(() => _currentIndex = 2),
                           ),
-                          _buildDesktopNavTile(
+                          _SidebarNavTile(
                             icon: Icons.person_outline_rounded,
                             activeIcon: Icons.person_rounded,
                             label: 'Profile',
                             index: 3,
-                            shortcutHint: '4',
+                            isSelected: activeIndex == 3,
+                            isCompact: isCompact,
+                            onTap: () => setState(() => _currentIndex = 3),
                           ),
                           if (isAdmin) ...[
                             const SizedBox(height: 18),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                              child: Text(
-                                'MANAGEMENT',
-                                style: GoogleFonts.inter(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.textTertiary,
-                                  letterSpacing: 1.1,
+                            if (!isCompact)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 6,
+                                ),
+                                child: Text(
+                                  'MANAGEMENT',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.textTertiary,
+                                    letterSpacing: 1.2,
+                                  ),
+                                ),
+                              )
+                            else
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                child: Divider(
+                                  color: Colors.white.withValues(alpha: 0.08),
+                                  height: 1,
                                 ),
                               ),
-                            ),
-                            _buildDesktopNavTile(
+                            _SidebarNavTile(
                               icon: Icons.admin_panel_settings_outlined,
                               activeIcon: Icons.admin_panel_settings_rounded,
                               label: 'Admin Portal',
                               index: 4,
+                              isSelected: activeIndex == 4,
+                              isCompact: isCompact,
                               isSpecial: true,
+                              onTap: () => setState(() => _currentIndex = 4),
                             ),
                           ],
                         ],
                       ),
                     ),
 
-                    // 3. User Profile Footer
-                    _buildSidebarUserProfile(currentUser),
+                    // 3. Floating User Profile Card
+                    _SidebarUserProfileCard(
+                      currentUser: currentUser,
+                      isCompact: isCompact,
+                      onSelectProfile: () => setState(() => _currentIndex = 3),
+                    ),
                   ],
                 ),
               ),
@@ -302,259 +294,82 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     );
   }
 
-  Widget _buildDesktopNavTile({
-    required IconData icon,
-    required IconData activeIcon,
-    required String label,
-    required int index,
-    String? shortcutHint,
-    bool isSpecial = false,
-  }) {
-    final isSelected = _currentIndex == index;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2.5),
-      child: Tooltip(
-        message: shortcutHint != null
-            ? '$label (Press $shortcutHint)'
-            : label,
-        waitDuration: const Duration(milliseconds: 600),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: InkWell(
-            onTap: () {
-              setState(() {
-                _currentIndex = index;
-              });
-            },
-            borderRadius: BorderRadius.circular(10),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? (isSpecial
-                        ? Colors.white.withValues(alpha: 0.14)
-                        : Colors.white.withValues(alpha: 0.10))
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                border: isSelected
-                    ? Border.all(
-                        color: isSpecial
-                            ? Colors.white.withValues(alpha: 0.25)
-                            : Colors.white.withValues(alpha: 0.18),
-                        width: 0.8,
-                      )
-                    : null,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    isSelected ? activeIcon : icon,
-                    size: 20,
-                    color: isSelected ? Colors.white : AppTheme.textSecondary,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: GoogleFonts.inter(
-                        fontSize: 13.5,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                        color: isSelected ? Colors.white : AppTheme.textSecondary,
-                      ),
-                    ),
-                  ),
-                  if (shortcutHint != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(5),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.08),
-                          width: 0.8,
-                        ),
-                      ),
-                      child: Text(
-                        shortcutHint,
-                        style: GoogleFonts.inter(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: isSelected ? Colors.white70 : AppTheme.textTertiary,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+  Widget _buildBrandHeader({required bool isCompact}) {
+    final logoWidget = Container(
+      width: isCompact ? 40 : 38,
+      height: isCompact ? 40 : 38,
+      decoration: BoxDecoration(
+        color: const Color(0xFF141414),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.12),
+          width: 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.4),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(11),
+        child: Image.asset(
+          'assets/logo/app_icon.png',
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => const Icon(
+            Icons.radar_rounded,
+            color: Colors.white,
+            size: 22,
           ),
         ),
       ),
     );
-  }
 
-  Widget _buildSidebarUserProfile(User? currentUser) {
-    final userModel = ref.watch(currentUserModelProvider).valueOrNull;
-    final isGhostMode = ref.watch(ghostModeControllerProvider);
-    final displayName = userModel != null && userModel.name.isNotEmpty
-        ? userModel.name
-        : (currentUser?.displayName ?? 'AroundU User');
-    final photoUrl = userModel != null && userModel.profilePictures.isNotEmpty
-        ? userModel.profilePictures[0]
-        : currentUser?.photoURL;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppTheme.offBlack,
-        border: Border(
-          top: BorderSide(
-            color: AppTheme.borderGray,
-            width: 0.8,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          MouseRegion(
+    if (isCompact) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        child: Center(
+          child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: GestureDetector(
-              onTap: () {
-                setState(() => _currentIndex = 3);
-              },
-              child: Stack(
+              onTap: () => setState(() => _currentIndex = 0),
+              child: logoWidget,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 24, 18, 16),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: () => setState(() => _currentIndex = 0),
+          child: Row(
+            children: [
+              logoWidget,
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: AppTheme.mediumGray,
-                    backgroundImage: photoUrl != null && photoUrl.isNotEmpty
-                        ? getUserImageProvider(photoUrl)
-                        : null,
-                    child: photoUrl == null || photoUrl.isEmpty
-                        ? Icon(Icons.person, color: AppTheme.textSecondary, size: 18)
-                        : null,
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: isGhostMode
-                            ? const Color(0xFFFFB300)
-                            : const Color(0xFF00E676),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppTheme.offBlack, width: 2),
-                      ),
+                  Text(
+                    'AroundU',
+                    style: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
                     ),
                   ),
                 ],
               ),
-            ),
+            ],
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () {
-                  setState(() => _currentIndex = 3);
-                },
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      displayName,
-                      style: GoogleFonts.inter(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                        color: Colors.white,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      isGhostMode ? 'Ghost Mode' : 'Discoverable',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        color: isGhostMode
-                            ? const Color(0xFFFFB300)
-                            : AppTheme.textTertiary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Tooltip(
-            message: isGhostMode
-                ? 'Ghost Mode: Hidden from nearby radars (Click to turn visible)'
-                : 'Ghost Mode: Visible to nearby users (Click to hide)',
-            child: IconButton(
-              icon: Icon(
-                isGhostMode
-                    ? Icons.visibility_off_rounded
-                    : Icons.visibility_rounded,
-                size: 19,
-                color: isGhostMode
-                    ? const Color(0xFFFFB300)
-                    : AppTheme.textSecondary,
-              ),
-              onPressed: () {
-                final nextVal = !isGhostMode;
-                ref
-                    .read(ghostModeControllerProvider.notifier)
-                    .setGhostMode(nextVal);
-                if (nextVal) {
-                  AppFeedback.showInfo(
-                    context,
-                    'Ghost Mode enabled. Your profile is hidden from nearby radars.',
-                  );
-                } else {
-                  AppFeedback.showSuccess(
-                    context,
-                    'Ghost Mode disabled. Your profile is now visible nearby.',
-                  );
-                }
-              },
-            ),
-          ),
-          Tooltip(
-            message: 'Log Out of AroundU',
-            child: IconButton(
-              icon: const Icon(
-                Icons.logout_rounded,
-                size: 19,
-                color: AppTheme.textSecondary,
-              ),
-              onPressed: () async {
-                final confirm = await AppDialogs.showConfirmDialog(
-                  context: context,
-                  title: 'Log Out',
-                  content: 'Are you sure you want to log out of AroundU?',
-                  cancelText: 'Cancel',
-                  confirmText: 'Log Out',
-                );
-                if (confirm == true) {
-                  try {
-                    await ref.read(authRepositoryProvider).signOut();
-                    rootNavigatorKey.currentState?.pushAndRemoveUntil(
-                      MaterialPageRoute(
-                        builder: (context) => const OnboardingRouter(),
-                      ),
-                      (route) => false,
-                    );
-                  } catch (e) {
-                    debugPrint('[MainLayout] Logout error: $e');
-                  }
-                }
-              },
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -585,5 +400,487 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
         onKeepLooking: () {},
       );
     }
+  }
+}
+
+/// A modern, social-media inspired sidebar navigation tile with smooth hover effects,
+/// active state indicators, and notification badges.
+class _SidebarNavTile extends StatefulWidget {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final int index;
+  final bool isSelected;
+  final bool isCompact;
+  final int? badgeCount;
+  final VoidCallback onTap;
+  final bool isSpecial;
+
+  const _SidebarNavTile({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.index,
+    required this.isSelected,
+    required this.isCompact,
+    this.badgeCount,
+    required this.onTap,
+    this.isSpecial = false,
+  });
+
+  @override
+  State<_SidebarNavTile> createState() => _SidebarNavTileState();
+}
+
+class _SidebarNavTileState extends State<_SidebarNavTile> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tile = MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          padding: EdgeInsets.symmetric(
+            horizontal: widget.isCompact ? 0 : 16,
+            vertical: 12,
+          ),
+          decoration: BoxDecoration(
+            color: widget.isSelected
+                ? Colors.white.withValues(alpha: widget.isSpecial ? 0.16 : 0.11)
+                : (_isHovered
+                    ? Colors.white.withValues(alpha: 0.05)
+                    : Colors.transparent),
+            borderRadius: BorderRadius.circular(16),
+            border: widget.isSelected
+                ? Border.all(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    width: 0.8,
+                  )
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: widget.isCompact
+                ? MainAxisAlignment.center
+                : MainAxisAlignment.start,
+            children: [
+              // Icon with badge
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    widget.isSelected ? widget.activeIcon : widget.icon,
+                    size: 24,
+                    color: widget.isSelected
+                        ? Colors.white
+                        : (_isHovered ? Colors.white : const Color(0xFFA0A0A0)),
+                  ),
+                  if (widget.badgeCount != null && widget.badgeCount! > 0)
+                    Positioned(
+                      top: -4,
+                      right: -6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFF3B30),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.black, width: 1.5),
+                        ),
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 16,
+                        ),
+                        child: Center(
+                          child: Text(
+                            widget.badgeCount! > 99
+                                ? '99+'
+                                : '${widget.badgeCount}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              height: 1.1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              if (!widget.isCompact) ...[
+                const SizedBox(width: 15),
+                Expanded(
+                  child: Text(
+                    widget.label,
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
+                      fontWeight: widget.isSelected
+                          ? FontWeight.w700
+                          : (_isHovered ? FontWeight.w600 : FontWeight.w500),
+                      color: widget.isSelected
+                          ? Colors.white
+                          : (_isHovered ? Colors.white : const Color(0xFFA0A0A0)),
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ),
+                if (widget.isSelected)
+                  Container(
+                    width: 4,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.white.withValues(alpha: 0.5),
+                          blurRadius: 6,
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (widget.isCompact) {
+      return Tooltip(
+        message: widget.label,
+        waitDuration: const Duration(milliseconds: 300),
+        child: tile,
+      );
+    }
+    return tile;
+  }
+}
+
+/// A floating, elevated user profile card at the bottom of the sidebar
+/// with live status indicator and quick actions.
+class _SidebarUserProfileCard extends ConsumerStatefulWidget {
+  final User? currentUser;
+  final bool isCompact;
+  final VoidCallback onSelectProfile;
+
+  const _SidebarUserProfileCard({
+    required this.currentUser,
+    required this.isCompact,
+    required this.onSelectProfile,
+  });
+
+  @override
+  ConsumerState<_SidebarUserProfileCard> createState() =>
+      _SidebarUserProfileCardState();
+}
+
+class _SidebarUserProfileCardState
+    extends ConsumerState<_SidebarUserProfileCard> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final userModel = ref.watch(currentUserModelProvider).valueOrNull;
+    final isGhostMode = ref.watch(ghostModeControllerProvider);
+    final displayName = userModel != null && userModel.name.isNotEmpty
+        ? userModel.name
+        : (widget.currentUser?.displayName ?? 'AroundU User');
+    final photoUrl = userModel != null && userModel.profilePictures.isNotEmpty
+        ? userModel.profilePictures[0]
+        : widget.currentUser?.photoURL;
+
+    final avatar = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.15),
+              width: 1.2,
+            ),
+          ),
+          child: ClipOval(
+            child: photoUrl != null && photoUrl.isNotEmpty
+                ? Image(
+                    image: getUserImageProvider(photoUrl),
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => const Icon(
+                      Icons.person,
+                      color: AppTheme.textSecondary,
+                      size: 20,
+                    ),
+                  )
+                : const Icon(
+                    Icons.person,
+                    color: AppTheme.textSecondary,
+                    size: 20,
+                  ),
+          ),
+        ),
+        Positioned(
+          bottom: 0,
+          right: 0,
+          child: Container(
+            width: 11,
+            height: 11,
+            decoration: BoxDecoration(
+              color: isGhostMode
+                  ? const Color(0xFFFFB300)
+                  : const Color(0xFF00E676),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.black, width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: (isGhostMode
+                          ? const Color(0xFFFFB300)
+                          : const Color(0xFF00E676))
+                      .withValues(alpha: 0.5),
+                  blurRadius: 4,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+
+    if (widget.isCompact) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Tooltip(
+          message: '$displayName (${isGhostMode ? 'Ghost' : 'Visible'})',
+          waitDuration: const Duration(milliseconds: 300),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: widget.onSelectProfile,
+              child: Center(child: avatar),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 8, 10, 14),
+      decoration: BoxDecoration(
+        color: _isHovered
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.08),
+          width: 0.8,
+        ),
+      ),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _isHovered = true),
+        onExit: (_) => setState(() => _isHovered = false),
+        child: InkWell(
+          onTap: widget.onSelectProfile,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              children: [
+                avatar,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        displayName,
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                          color: Colors.white,
+                          letterSpacing: -0.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          const SizedBox(width: 5),
+                          Text(
+                            isGhostMode ? 'Ghost Mode' : 'Visible',
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: isGhostMode
+                                  ? const Color(0xFFFFB300)
+                                  : AppTheme.textTertiary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Theme(
+                  data: Theme.of(context).copyWith(
+                    popupMenuTheme: PopupMenuThemeData(
+                      color: const Color(0xFF161616),
+                      surfaceTintColor: Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.12),
+                          width: 0.8,
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: PopupMenuButton<String>(
+                    icon: const Icon(
+                      Icons.more_horiz_rounded,
+                      size: 20,
+                      color: AppTheme.textSecondary,
+                    ),
+                    padding: EdgeInsets.zero,
+                    tooltip: 'Account Options',
+                    onSelected: (val) async {
+                      if (val == 'profile') {
+                        widget.onSelectProfile();
+                      } else if (val == 'ghost') {
+                        final nextVal = !isGhostMode;
+                        ref
+                            .read(ghostModeControllerProvider.notifier)
+                            .setGhostMode(nextVal);
+                        if (nextVal) {
+                          AppFeedback.showInfo(
+                            context,
+                            'Ghost Mode enabled. Your profile is hidden from nearby radars.',
+                          );
+                        } else {
+                          AppFeedback.showSuccess(
+                            context,
+                            'Ghost Mode disabled. Your profile is now visible nearby.',
+                          );
+                        }
+                      } else if (val == 'logout') {
+                        final confirm = await AppDialogs.showConfirmDialog(
+                          context: context,
+                          title: 'Log Out',
+                          content:
+                              'Are you sure you want to log out of AroundU?',
+                          cancelText: 'Cancel',
+                          confirmText: 'Log Out',
+                        );
+                        if (confirm == true) {
+                          try {
+                            await ref.read(authRepositoryProvider).signOut();
+                            rootNavigatorKey.currentState?.pushAndRemoveUntil(
+                              MaterialPageRoute(
+                                builder: (context) => const OnboardingRouter(),
+                              ),
+                              (route) => false,
+                            );
+                          } catch (e) {
+                            debugPrint('[MainLayout] Logout error: $e');
+                          }
+                        }
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'profile',
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.person_outline_rounded,
+                              size: 18,
+                              color: Colors.white70,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              'View Profile',
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                color: Colors.white,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'ghost',
+                        child: Row(
+                          children: [
+                            Icon(
+                              isGhostMode
+                                  ? Icons.visibility_rounded
+                                  : Icons.visibility_off_rounded,
+                              size: 18,
+                              color: isGhostMode
+                                  ? const Color(0xFF00E676)
+                                  : const Color(0xFFFFB300),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              isGhostMode
+                                  ? 'Turn Visible'
+                                  : 'Enable Ghost Mode',
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                color: isGhostMode
+                                    ? const Color(0xFF00E676)
+                                    : const Color(0xFFFFB300),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuDivider(height: 8),
+                      PopupMenuItem(
+                        value: 'logout',
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.logout_rounded,
+                              size: 18,
+                              color: Color(0xFFFF6B6B),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              'Log Out',
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                color: const Color(0xFFFF6B6B),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

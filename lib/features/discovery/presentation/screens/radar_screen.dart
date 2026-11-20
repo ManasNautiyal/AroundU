@@ -337,7 +337,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                               side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
                               padding: const EdgeInsets.all(12),
                             ),
-                            tooltip: 'Previous Profile (Up Arrow)',
+                            tooltip: 'Previous Profile',
                           ),
                         if (hasPreviousProfile && hasNextProfile)
                           const SizedBox(height: 14),
@@ -358,40 +358,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                               side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
                               padding: const EdgeInsets.all(12),
                             ),
-                            tooltip: 'Next Profile (Down Arrow)',
+                            tooltip: 'Next Profile',
                           ),
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: AppTheme.darkGray,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                          ),
-                          child: Column(
-                            children: [
-                              Text(
-                                'KEYS',
-                                style: GoogleFonts.inter(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.textTertiary,
-                                  letterSpacing: 0.8,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '↑ / ↓\nscroll\n\n← / →\nphotos',
-                                textAlign: TextAlign.center,
-                                style: GoogleFonts.inter(
-                                  fontSize: 10,
-                                  color: AppTheme.textSecondary,
-                                  height: 1.25,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ],
                     ),
                   ),
