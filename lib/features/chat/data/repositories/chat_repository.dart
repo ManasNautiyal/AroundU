@@ -9,32 +9,37 @@ import '../models/message_model.dart';
 import '../models/proximity_room_model.dart';
 import '../../../discovery/presentation/controllers/user_providers.dart';
 import '../../../../core/services/location_service.dart';
-import '../../../../core/widgets/image_helper.dart';
+import '../../../../core/services/storage_service.dart';
 import 'package:geolocator/geolocator.dart';
 
 part 'chat_repository.g.dart';
 
 class ChatRepository {
   final FirebaseFirestore _firestore;
+  final StorageService _storageService;
 
   // OPT-B: Cache verified match IDs per session to avoid re-reading the match
   // document on every single message sent in the same conversation.
   // Cleared when the repository is recreated (e.g., on sign-out).
   final Set<String> _verifiedMatchIds = {};
 
-  ChatRepository(this._firestore);
+  ChatRepository(
+    this._firestore, {
+    StorageService? storageService,
+  }) : _storageService = storageService ?? StorageService();
 
-  /// Encodes a chat image to Base64 for direct Firestore messaging without requiring Object Storage.
+  /// Uploads a chat image to Cloudflare R2 Object Storage and returns the public CDN URL.
   Future<String> uploadChatImage({
     required String matchId,
     required String filePath,
     Uint8List? fileBytes,
+    String? fileName,
   }) async {
-    return await compressAndEncodeImage(
-      filePath,
-      imageBytes: fileBytes,
-      maxDimension: 480,
-      quality: 65,
+    return await _storageService.uploadImage(
+      filePath: filePath,
+      fileBytes: fileBytes,
+      fileName: fileName,
+      folder: 'chats',
     );
   }
 
@@ -472,7 +477,10 @@ class ChatRepository {
 
 @riverpod
 ChatRepository chatRepository(ChatRepositoryRef ref) {
-  return ChatRepository(FirebaseFirestore.instance);
+  return ChatRepository(
+    FirebaseFirestore.instance,
+    storageService: ref.watch(storageServiceProvider),
+  );
 }
 
 @riverpod

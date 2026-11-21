@@ -216,6 +216,10 @@ AsyncValue<List<NearbyUser>> nearbyUsers(
 
   // 1. Forward location acquisition errors to UI so RadarScreen can show
   // LocationPermission/LocationServices dialogs instead of false "No One is AroundU"
+  if (currentPositionAsync.isLoading && !currentPositionAsync.hasValue) {
+    return const AsyncLoading();
+  }
+
   if (currentPositionAsync.hasError) {
     return AsyncError(
       currentPositionAsync.error!,

@@ -6,6 +6,8 @@ class UserModel {
   final String name;
   final String bio;
   final List<String> profilePictures;
+  final String? _rawProfilePicture;
+  final List<String>? _rawPosts;
   final bool isGhostMode;
   final DateTime lastActive;
   final Map<String, dynamic>? location; // Contains 'geopoint' and 'geohash'
@@ -19,6 +21,8 @@ class UserModel {
     required this.name,
     required this.bio,
     required this.profilePictures,
+    String? profilePicture,
+    List<String>? posts,
     required this.isGhostMode,
     required this.lastActive,
     this.location,
@@ -26,7 +30,8 @@ class UserModel {
     this.email,
     this.authProvider,
     this.isDeleted = false,
-  });
+  })  : _rawProfilePicture = profilePicture,
+        _rawPosts = posts;
 
   factory UserModel.fromMap(Map<String, dynamic> map, String uid) {
     final rawName = ((map['name'] ??
@@ -41,16 +46,38 @@ class UserModel {
     final rawBio = (map['bio'] ?? map['about'] ?? '') as dynamic;
     final bioStr = rawBio?.toString() ?? '';
 
+    // Check for explicit 'profilePicture' and 'posts' fields (separated schema)
+    final hasExplicitPfp = map.containsKey('profilePicture');
+    final explicitPfp =
+        hasExplicitPfp ? map['profilePicture']?.toString() : null;
+
+    final hasExplicitPosts = map.containsKey('posts');
+    final explicitPosts = (hasExplicitPosts && map['posts'] is List)
+        ? (map['posts'] as List)
+            .map((e) => e?.toString() ?? '')
+            .where((s) => s.trim().isNotEmpty)
+            .toList()
+        : null;
+
     List<String> pics = [];
     final rawPics = map['profilePictures'];
     if (rawPics is List) {
       pics = rawPics
           .map((e) => e?.toString() ?? '')
-          .where((s) => s.isNotEmpty)
-          .toList();
+          .toList(); // Preserve all entries including potential empty string at index 0
     } else if (map['photoURL'] != null &&
         map['photoURL'].toString().isNotEmpty) {
       pics = [map['photoURL'].toString()];
+    }
+
+    // Keep pics synchronized with explicit fields if present
+    if (hasExplicitPfp || hasExplicitPosts) {
+      final pfp = explicitPfp ?? (pics.isNotEmpty ? pics[0] : '');
+      final postList = explicitPosts ??
+          (pics.length > 1
+              ? pics.sublist(1).where((s) => s.trim().isNotEmpty).toList()
+              : <String>[]);
+      pics = [pfp, ...postList];
     }
 
     return UserModel(
@@ -58,6 +85,8 @@ class UserModel {
       name: isExplicitDeleted ? 'Deleted User' : rawName,
       bio: bioStr,
       profilePictures: isExplicitDeleted ? const [] : pics,
+      profilePicture: isExplicitDeleted ? '' : explicitPfp,
+      posts: isExplicitDeleted ? const [] : explicitPosts,
       isGhostMode: map['isGhostMode'] == true,
       lastActive: () {
         final la = map['lastActive'];
@@ -86,7 +115,13 @@ class UserModel {
     return {
       'name': isDeleted ? 'Deleted User' : name,
       'bio': bio,
-      'profilePictures': isDeleted ? [] : profilePictures,
+      'profilePicture': isDeleted ? '' : profilePicture,
+      'posts': isDeleted ? <String>[] : posts,
+      'profilePictures': isDeleted
+          ? <String>[]
+          : (profilePicture.isNotEmpty
+              ? [profilePicture, ...posts]
+              : (posts.isNotEmpty ? ['', ...posts] : <String>[])),
       'isGhostMode': isGhostMode,
       'lastActive': Timestamp.fromDate(lastActive),
       if (location != null && !isDeleted) 'location': location,
@@ -105,15 +140,26 @@ class UserModel {
   String get displayName => isAccountDeleted ? 'Deleted User' : name;
 
   /// The main profile avatar image URL (or base64). Returns '' if deleted or not set.
-  String get profilePicture =>
-      (!isAccountDeleted &&
-              profilePictures.isNotEmpty &&
-              profilePictures[0].trim().isNotEmpty)
-          ? profilePictures[0]
-          : '';
+  String get profilePicture {
+    if (isAccountDeleted) return '';
+    if (_rawProfilePicture != null) {
+      return _rawProfilePicture.trim();
+    }
+    // Fallback for legacy documents that only stored 'profilePictures':
+    // If the list is not empty and index 0 is non-empty, use it.
+    if (profilePictures.isNotEmpty && profilePictures[0].trim().isNotEmpty) {
+      return profilePictures[0].trim();
+    }
+    return '';
+  }
 
-  /// Secondary post images (slots 1 to 5).
+  /// Secondary post images (slots 1 to 6).
   List<String> get posts {
+    if (isAccountDeleted) return const [];
+    if (_rawPosts != null) {
+      return _rawPosts.where((p) => p.trim().isNotEmpty).toList();
+    }
+    // Fallback for legacy documents:
     if (profilePictures.length <= 1) return const [];
     return profilePictures
         .sublist(1)

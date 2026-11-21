@@ -49,6 +49,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
+        maxWidth: 1080,
+        maxHeight: 1080,
+        imageQuality: 80,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -82,6 +85,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
+        maxWidth: 1080,
+        maxHeight: 1080,
+        imageQuality: 80,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -120,7 +126,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
       final storageSvc = ref.read(storageServiceProvider);
 
-      // Process image upload via StorageService (Cloudflare R2 -> Firebase Storage -> Base64 fallback)
+      // Process image upload via StorageService (Cloudflare R2 direct SigV4 -> Firebase Storage)
       Future<String> uploadOrEncode(String path, String slot) async {
         return await storageSvc.uploadImage(
           filePath: path,
@@ -146,7 +152,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       // - Index 0: Profile Picture (or '' if none set, provided posts exist)
       // - Indices 1..: Posts
       final List<String> finalPictures = [];
-      if (uploadedProfilePic != null) {
+      if (uploadedProfilePic != null && uploadedProfilePic.isNotEmpty) {
         finalPictures.add(uploadedProfilePic);
         finalPictures.addAll(uploadedPosts);
       } else if (uploadedPosts.isNotEmpty) {
@@ -159,6 +165,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             uid: user.uid,
             name: _nameController.text.trim(),
             bio: _bioController.text.trim(),
+            profilePicture: uploadedProfilePic ?? '',
+            posts: uploadedPosts,
             profilePictures: finalPictures,
           )
           .timeout(
@@ -208,40 +216,40 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final cardBg = AppTheme.darkGray;
     final borderBg = AppTheme.borderGray;
 
-    // Reusable input decoration for the fun theme
-    InputDecoration funInputDecoration(String label, IconData icon) {
+    // Clean standardized input decoration
+    InputDecoration buildInputDecoration(String label, IconData icon) {
       return InputDecoration(
         labelText: label,
         labelStyle: GoogleFonts.inter(
           color: AppTheme.textSecondary,
-          fontSize: 14,
+          fontSize: 13.5,
         ),
-        prefixIcon: Icon(icon, color: AppTheme.textSecondary, size: 22),
+        prefixIcon: Icon(icon, color: AppTheme.textSecondary, size: 20),
         filled: true,
         fillColor: AppTheme.darkGray,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          borderSide: const BorderSide(color: AppTheme.borderGray, width: 0.8),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: const BorderSide(color: Colors.transparent),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          borderSide: const BorderSide(color: AppTheme.borderGray, width: 0.8),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: const BorderSide(color: Colors.white, width: 1.5),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          borderSide: const BorderSide(color: Colors.white, width: 1.0),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: const BorderSide(color: Color(0xFFFF6B6B), width: 1.5),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          borderSide: const BorderSide(color: AppTheme.errorRed, width: 1.0),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: const BorderSide(color: Color(0xFFFF6B6B), width: 1.5),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          borderSide: const BorderSide(color: AppTheme.errorRed, width: 1.2),
         ),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 20,
+          horizontal: 16,
+          vertical: 14,
         ),
       );
     }
@@ -339,12 +347,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                 Text(
                                   'Profile Picture',
                                   style: GoogleFonts.inter(
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: Colors.white,
-                                    fontSize: 22,
+                                    fontSize: 16,
+                                    letterSpacing: -0.2,
                                   ),
                                 ),
-                                const SizedBox(height: 20),
+                                const SizedBox(height: 16),
                                 Tooltip(
                                   message: 'Click to change profile picture',
                                   child: MouseRegion(
@@ -352,35 +361,19 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                     child: GestureDetector(
                                       onTap: _pickProfilePicture,
                                       child: SizedBox(
-                                        width: 148,
-                                        height: 148,
+                                        width: 120,
+                                        height: 120,
                                         child: Stack(
                                           children: [
                                             Container(
-                                              width: 148,
-                                              height: 148,
+                                              width: 120,
+                                              height: 120,
                                               decoration: BoxDecoration(
                                                 shape: BoxShape.circle,
                                                 border: Border.all(
-                                                  color: _profilePicture != null
-                                                      ? Colors.white.withValues(
-                                                          alpha: 0.15)
-                                                      : borderBg,
-                                                  width: 2.5,
+                                                  color: AppTheme.borderGray,
+                                                  width: 1.0,
                                                 ),
-                                                boxShadow:
-                                                    _profilePicture != null
-                                                        ? [
-                                                            BoxShadow(
-                                                              color: Colors.white
-                                                                  .withValues(
-                                                                      alpha:
-                                                                          0.08),
-                                                              blurRadius: 24,
-                                                              spreadRadius: 2,
-                                                            ),
-                                                          ]
-                                                        : [],
                                               ),
                                               child: ClipOval(
                                                 child: _profilePicture != null
@@ -395,33 +388,23 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                             ),
                                             // Camera button
                                             Positioned(
-                                              bottom: 4,
-                                              right: 4,
+                                              bottom: 2,
+                                              right: 2,
                                               child: Container(
-                                                width: 40,
-                                                height: 40,
+                                                width: 34,
+                                                height: 34,
                                                 decoration: BoxDecoration(
                                                   color: Colors.white,
                                                   shape: BoxShape.circle,
                                                   border: Border.all(
-                                                    color: Colors.black,
-                                                    width: 2.5,
+                                                    color: AppTheme.offBlack,
+                                                    width: 2.0,
                                                   ),
-                                                  boxShadow: [
-                                                    BoxShadow(
-                                                      color: Colors.black
-                                                          .withValues(
-                                                              alpha: 0.3),
-                                                      blurRadius: 8,
-                                                      offset:
-                                                          const Offset(0, 2),
-                                                    ),
-                                                  ],
                                                 ),
                                                 child: const Icon(
                                                   Icons.camera_alt_rounded,
                                                   color: Colors.black,
-                                                  size: 20,
+                                                  size: 17,
                                                 ),
                                               ),
                                             ),
@@ -667,20 +650,22 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 Text(
                   'About You',
                   style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: Colors.white,
-                    fontSize: 22,
+                    fontSize: 16,
+                    letterSpacing: -0.2,
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 TextFormField(
                   controller: _nameController,
                   textInputAction: TextInputAction.next,
                   style: GoogleFonts.inter(
                     color: Colors.white,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 14,
                   ),
-                  decoration: funInputDecoration('Name', Icons.person_rounded),
+                  decoration: buildInputDecoration('Name', Icons.person_outline_rounded),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return 'Please enter your name';
@@ -688,14 +673,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 TextFormField(
                   controller: _bioController,
                   maxLines: 4,
                   maxLength: 150,
                   textInputAction: TextInputAction.newline,
-                  style: GoogleFonts.inter(color: Colors.white, height: 1.4),
-                  decoration: funInputDecoration(
+                  style: GoogleFonts.inter(color: Colors.white, height: 1.4, fontSize: 14),
+                  decoration: buildInputDecoration(
                     'Bio',
                     Icons.edit_note_rounded,
                   ).copyWith(alignLabelWithHint: true),

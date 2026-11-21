@@ -30,28 +30,31 @@ class SettingsScreen extends ConsumerWidget {
         builder: (modalContext) {
           return Dialog(
             backgroundColor: Colors.transparent,
+            elevation: 0,
+            shadowColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            shape: const RoundedRectangleBorder(side: BorderSide.none),
             insetPadding:
                 const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: Center(
-              child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(maxWidth: 480, maxHeight: 720),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: AppTheme.darkGray,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: AppTheme.borderGray, width: 1.2),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black54,
-                        blurRadius: 24,
-                        offset: Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: Column(
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(maxWidth: 480, maxHeight: 720),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppTheme.offBlack,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSheet),
+                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black54,
+                      blurRadius: 24,
+                      offset: Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSheet),
+                  child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         // Dialog Header
@@ -118,11 +121,10 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-            ),
-          );
-        },
-      );
-    } else {
+            );
+          },
+        );
+      } else {
       showModalBottomSheet(
         context: context,
         backgroundColor: Colors.transparent,
@@ -160,59 +162,49 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  Widget _buildFunStatCard(
+  Widget _buildStatCard(
     String label,
     int value,
-    IconData icon,
-    Color iconColor, {
+    IconData icon, {
     String? tooltip,
   }) {
     return Expanded(
       child: Tooltip(
         message: tooltip ?? label,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.basic,
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            decoration: BoxDecoration(
-              color: AppTheme.darkGray,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppTheme.borderGray, width: 1),
-              boxShadow: [
-                BoxShadow(
-                  color: iconColor.withValues(alpha: 0.15),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+          decoration: BoxDecoration(
+            color: AppTheme.darkGray,
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            border: Border.all(color: AppTheme.borderGray, width: 0.8),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: AppTheme.textSecondary, size: 20),
+              const SizedBox(height: 8),
+              Text(
+                '$value',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                  color: Colors.white,
+                  letterSpacing: -0.2,
                 ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, color: iconColor, size: 28),
-                const SizedBox(height: 12),
-                Text(
-                  '$value',
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 22,
-                    color: Colors.white,
-                  ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w400,
+                  color: AppTheme.textSecondary,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppTheme.textSecondary,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -285,18 +277,12 @@ class SettingsScreen extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Container(
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: Colors.white, width: 1.5),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Colors.black26,
-                              blurRadius: 10,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
+                          color: AppTheme.darkGray,
+                          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                          border: Border.all(color: AppTheme.borderGray, width: 0.8),
                         ),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(22.5),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusLg - 0.5),
                           child: Stack(
                             alignment: Alignment.bottomLeft,
                             children: [
@@ -335,7 +321,7 @@ class SettingsScreen extends ConsumerWidget {
                                 bottom: 0,
                                 left: 0,
                                 right: 0,
-                                height: 200,
+                                height: 180,
                                 child: Container(
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
@@ -343,8 +329,8 @@ class SettingsScreen extends ConsumerWidget {
                                       end: Alignment.bottomCenter,
                                       colors: [
                                         Colors.transparent,
-                                        Colors.black.withValues(alpha: 0.8),
-                                        Colors.black,
+                                        Colors.black.withValues(alpha: 0.65),
+                                        Colors.black.withValues(alpha: 0.95),
                                       ],
                                     ),
                                   ),
@@ -352,49 +338,37 @@ class SettingsScreen extends ConsumerWidget {
                               ),
                               // User Info
                               Positioned(
-                                bottom: 24,
-                                left: 20,
-                                right: 20,
+                                bottom: 20,
+                                left: 18,
+                                right: 18,
                                 child: Column(
                                   crossAxisAlignment:
                                       CrossAxisAlignment.start,
                                   children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            user.name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.inter(
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 32,
-                                              color: Colors.white,
-                                              height: 1.1,
-                                              shadows: [
-                                                Shadow(
-                                                  color: Colors.black
-                                                      .withValues(alpha: 0.5),
-                                                  blurRadius: 10,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
                                     Text(
-                                      user.bio,
-                                      maxLines: 3,
+                                      user.name,
+                                      maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: GoogleFonts.inter(
-                                        fontSize: 15,
-                                        color:
-                                            Colors.white.withValues(alpha: 0.9),
-                                        height: 1.4,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 24,
+                                        color: Colors.white,
+                                        letterSpacing: -0.4,
                                       ),
                                     ),
+                                    if (user.bio.isNotEmpty) ...[
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        user.bio,
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 14,
+                                          color: Colors.white.withValues(alpha: 0.85),
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -404,52 +378,49 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
 
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 20),
 
                     // Stats Section
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
                       child: Row(
                         children: [
-                          _buildFunStatCard(
+                          _buildStatCard(
                             'Photos',
                             totalPhotosCount,
-                            Icons.photo_library_rounded,
-                            const Color(0xFFC77DFF),
+                            Icons.photo_library_outlined,
                             tooltip: 'Photos on your profile',
                           ),
-                          const SizedBox(width: 12),
-                          _buildFunStatCard(
+                          const SizedBox(width: 10),
+                          _buildStatCard(
                             'Likes',
                             likesCount,
-                            Icons.favorite_rounded,
-                            const Color(0xFFFF6B6B),
+                            Icons.favorite_outline_rounded,
                             tooltip: 'People who liked your profile',
                           ),
-                          const SizedBox(width: 12),
-                          _buildFunStatCard(
-                            'Liked',
+                          const SizedBox(width: 10),
+                          _buildStatCard(
+                            'Likes Sent',
                             sentLikesCount,
-                            Icons.send_rounded,
-                            const Color(0xFF4ECDC4),
+                            Icons.send_outlined,
                             tooltip: 'Profiles you expressed interest in',
                           ),
                         ],
                       ),
                     ),
 
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 20),
 
                     // Action Buttons (Edit Profile + Settings & Privacy)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
                       child: Row(
                         children: [
                           Expanded(
                             child: Tooltip(
                               message: 'Edit name, bio, and profile photos',
                               child: FilledButton.icon(
-                                style: AppButtons.primary(borderRadius: 16),
+                                style: AppButtons.primary(borderRadius: AppTheme.radiusMd),
                                 onPressed: () {
                                   Navigator.push(
                                     context,
@@ -460,50 +431,26 @@ class SettingsScreen extends ConsumerWidget {
                                   );
                                 },
                                 icon: const Icon(
-                                  Icons.edit_rounded,
-                                  size: 18,
+                                  Icons.edit_outlined,
+                                  size: 16,
                                 ),
-                                label: Text(
-                                  'Edit Profile',
-                                  style: GoogleFonts.inter(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
-                                  ),
-                                ),
+                                label: const Text('Edit Profile'),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Tooltip(
                               message: 'Configure privacy, ghost mode, and account',
                               child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(
-                                    color: AppTheme.borderGray,
-                                    width: 1.2,
-                                  ),
-                                  backgroundColor: AppTheme.darkGray,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 14),
-                                ),
+                                style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
                                 onPressed: () => _showSettings(context, ref),
                                 icon: const Icon(
                                   Icons.tune_rounded,
-                                  size: 18,
+                                  size: 16,
                                   color: Colors.white,
                                 ),
-                                label: Text(
-                                  'Settings',
-                                  style: GoogleFonts.inter(
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
-                                    fontSize: 14,
-                                  ),
-                                ),
+                                label: const Text('Settings'),
                               ),
                             ),
                           ),
@@ -511,47 +458,39 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
 
-                    const SizedBox(height: 32),
-
-                    // Posts Section
                     if (posts.isNotEmpty) ...[
+                      const SizedBox(height: 28),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                        padding: const EdgeInsets.symmetric(horizontal: 18.0),
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
                             'Posts',
                             style: GoogleFonts.inter(
                               fontWeight: FontWeight.w700,
-                              fontSize: 20,
+                              fontSize: 16,
+                              letterSpacing: -0.2,
                               color: Colors.white,
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                       for (int i = 0; i < posts.length; i++)
                         Padding(
                           padding: const EdgeInsets.only(
-                            bottom: 24,
+                            bottom: 16,
                             left: 16,
                             right: 16,
                           ),
                           child: Container(
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(24),
-                              border:
-                                  Border.all(color: Colors.white, width: 1.5),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Colors.black26,
-                                  blurRadius: 10,
-                                  offset: Offset(0, 4),
-                                ),
-                              ],
+                              color: AppTheme.darkGray,
+                              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                              border: Border.all(color: AppTheme.borderGray, width: 0.8),
                             ),
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(22.5),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusLg - 0.5),
                               child: AspectRatio(
                                 aspectRatio: 4 / 5,
                                 child: Tooltip(
@@ -631,20 +570,26 @@ class _SettingsBody extends ConsumerWidget {
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
                   color: isGhostMode
-                      ? Colors.amber.withValues(alpha: 0.15)
-                      : AppTheme.subtleGray,
-                  borderRadius: BorderRadius.circular(10),
+                      ? AppTheme.warningAmber.withValues(alpha: 0.12)
+                      : AppTheme.darkGray,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  border: Border.all(
+                    color: isGhostMode
+                        ? AppTheme.warningAmber.withValues(alpha: 0.3)
+                        : AppTheme.borderGray,
+                    width: 0.8,
+                  ),
                 ),
                 child: Icon(
                   Icons.visibility_off_outlined,
-                  color: isGhostMode ? Colors.amber : AppTheme.textSecondary,
-                  size: 20,
+                  color: isGhostMode ? AppTheme.warningAmber : AppTheme.textSecondary,
+                  size: 18,
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -656,20 +601,20 @@ class _SettingsBody extends ConsumerWidget {
                           style: GoogleFonts.inter(
                             fontWeight: FontWeight.w600,
                             color: Colors.white,
-                            fontSize: 14,
+                            fontSize: 13.5,
                           ),
                         ),
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,
-                            vertical: 2,
+                            vertical: 1.5,
                           ),
                           decoration: BoxDecoration(
                             color: isGhostMode
-                                ? Colors.amber.withValues(alpha: 0.2)
-                                : Colors.green.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(6),
+                                ? AppTheme.warningAmber.withValues(alpha: 0.12)
+                                : AppTheme.activeGreen.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             isGhostMode ? 'Hidden' : 'Visible',
@@ -677,8 +622,8 @@ class _SettingsBody extends ConsumerWidget {
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
                               color: isGhostMode
-                                  ? Colors.amber
-                                  : Colors.greenAccent,
+                                  ? AppTheme.warningAmber
+                                  : AppTheme.activeGreen,
                             ),
                           ),
                         ),
@@ -686,7 +631,7 @@ class _SettingsBody extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Disappear from radars while keeping chats',
+                      'Disappear from nearby radars while keeping chats',
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         color: AppTheme.textSecondary,

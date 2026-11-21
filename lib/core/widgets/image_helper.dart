@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -279,76 +278,7 @@ Widget getUserImageWidget(
   );
 }
 
-/// Decodes, resizes, and converts a local image to a compact Base64 JPEG string.
-/// Images are resized to fit within [maxDimension] pixels on their longest side
-/// to keep Firestore documents well under the 1 MB document limit and Android's 2 MB CursorWindow limit.
-Future<String> compressAndEncodeImage(
-  String path, {
-  int maxDimension = 600,
-  int quality = 80,
-  Uint8List? imageBytes,
-}) async {
-  final Uint8List bytes;
-  if (imageBytes != null) {
-    bytes = imageBytes;
-  } else if (!kIsWeb) {
-    final file = File(path);
-    bytes = await file.readAsBytes();
-  } else {
-    throw UnsupportedError('Reading local files by file path is unsupported on Web. Please pass imageBytes.');
-  }
 
-  // If the image is already compact (<= 100 KB, e.g. compressed JPEG from ImagePicker),
-  // retain its high visual quality directly without unnecessary re-encoding.
-  if (bytes.length <= 100 * 1024) {
-    final String base64String = base64Encode(bytes);
-    _Base64ImageCache.set(base64String, bytes);
-    return 'base64:$base64String';
-  }
-
-  // Decode the original image.
-  final ui.Codec codec = await ui.instantiateImageCodec(bytes);
-  final ui.FrameInfo frameInfo = await codec.getNextFrame();
-  final ui.Image original = frameInfo.image;
-
-  // Calculate the target size while preserving aspect ratio.
-  int targetWidth = original.width;
-  int targetHeight = original.height;
-  if (targetWidth > maxDimension || targetHeight > maxDimension) {
-    if (targetWidth >= targetHeight) {
-      targetHeight = (targetHeight * maxDimension / targetWidth).round();
-      targetWidth = maxDimension;
-    } else {
-      targetWidth = (targetWidth * maxDimension / targetHeight).round();
-      targetHeight = maxDimension;
-    }
-  }
-
-  // Ensure minimum dimensions
-  targetWidth = targetWidth.clamp(1, maxDimension);
-  targetHeight = targetHeight.clamp(1, maxDimension);
-
-  // Re-decode at the target size (hardware-accelerated resize).
-  final ui.Codec resizedCodec = await ui.instantiateImageCodec(
-    bytes,
-    targetWidth: targetWidth,
-    targetHeight: targetHeight,
-  );
-  final ui.FrameInfo resizedFrame = await resizedCodec.getNextFrame();
-  final ui.Image resized = resizedFrame.image;
-
-  final ByteData? byteData = await resized.toByteData(
-    format: ui.ImageByteFormat.png,
-  );
-  if (byteData == null) {
-    throw Exception('Could not prepare the photo. Please try choosing a different one.');
-  }
-
-  final Uint8List pngBytes = byteData.buffer.asUint8List();
-  final String base64String = base64Encode(pngBytes);
-  _Base64ImageCache.set(base64String, pngBytes);
-  return 'base64:$base64String';
-}
 
 /// Opens a full-screen interactive photo viewer route for a list of images.
 /// Images are shown in their original resolution and aspect ratio ([BoxFit.contain]).

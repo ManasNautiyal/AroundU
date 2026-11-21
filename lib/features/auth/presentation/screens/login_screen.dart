@@ -418,7 +418,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   },
                   child: Container(
                     padding: const EdgeInsets.all(24),
-                    decoration: AppDecorations.card(borderRadius: 24),
+                    decoration: AppDecorations.card(borderRadius: AppTheme.radiusXl),
                     child: Form(
                       key: _formKey,
                       child: AnimatedSwitcher(
@@ -446,76 +446,62 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     ),
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 28),
 
                 // Divider
                 Row(
                   children: [
                     Expanded(
-                      child: Container(height: 0.5, color: AppTheme.borderGray),
+                      child: Container(height: 0.8, color: AppTheme.borderGray),
                     ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 14.0),
                       child: Text(
                         'or continue with',
                         style: GoogleFonts.inter(
                           color: AppTheme.textTertiary,
-                          fontSize: 13,
+                          fontSize: 12,
                           fontWeight: FontWeight.w400,
                         ),
                       ),
                     ),
                     Expanded(
-                      child: Container(height: 0.5, color: AppTheme.borderGray),
+                      child: Container(height: 0.8, color: AppTheme.borderGray),
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
 
-                // Social Auth Buttons
+                // Social Auth Buttons with clear secondary hierarchy
                 OutlinedButton.icon(
+                  style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
                   onPressed: _isLoading ? null : _handleGoogleSignIn,
                   icon: Container(
-                    width: 20,
-                    height: 20,
+                    width: 18,
+                    height: 18,
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Colors.white,
+                      color: Colors.white.withValues(alpha: 0.12),
                     ),
                     child: Text(
                       'G',
                       style: GoogleFonts.inter(
-                        color: Colors.black,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 13,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11,
                         height: 1.0,
                       ),
                     ),
                   ),
-                  label: Text(
-                    'Continue with Google',
-                    style: GoogleFonts.inter(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w500,
-                      fontSize: 14,
-                    ),
-                  ),
+                  label: const Text('Continue with Google'),
                 ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: _isLoading
-                      ? null
-                      : _handleAppleSignIn,
-                  icon: const Icon(Icons.apple, size: 22, color: Colors.black),
-                  label: Text(
-                    'Continue with Apple',
-                    style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black,
-                      fontSize: 14,
-                    ),
-                  ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
+                  onPressed: _isLoading ? null : _handleAppleSignIn,
+                  icon: const Icon(Icons.apple, size: 20, color: Colors.white),
+                  label: const Text('Continue with Apple'),
                 ),
                 const SizedBox(height: 32),
               ],

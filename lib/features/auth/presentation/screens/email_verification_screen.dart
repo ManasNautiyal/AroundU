@@ -18,7 +18,7 @@ class EmailVerificationScreen extends StatefulWidget {
 }
 
 class _EmailVerificationScreenState extends State<EmailVerificationScreen>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with WidgetsBindingObserver {
   Timer? _pollTimer;
   int _pollCount = 0;
   static const int _maxPolls = 100; // ~5 minutes cap to prevent infinite battery drain / rate limits
@@ -27,21 +27,10 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
   int _resendCooldown = 0;
   Timer? _cooldownTimer;
 
-  late AnimationController _iconPulseController;
-  late Animation<double> _iconPulseAnimation;
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _iconPulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..repeat(reverse: true);
-    _iconPulseAnimation = Tween<double>(begin: 0.9, end: 1.1).animate(
-      CurvedAnimation(parent: _iconPulseController, curve: Curves.easeInOut),
-    );
-
     _startPolling();
     _startResendCooldown();
   }
@@ -146,7 +135,6 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
     WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
     _cooldownTimer?.cancel();
-    _iconPulseController.dispose();
     super.dispose();
   }
 
@@ -178,113 +166,104 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                 children: [
                   const SizedBox(height: 20),
 
-              // Animated icon
+              // Status icon
               AnimatedSwitcher(
-                duration: const Duration(milliseconds: 500),
+                duration: const Duration(milliseconds: 300),
                 child: _isVerified
                     ? const Icon(
                         Icons.check_circle_rounded,
                         key: ValueKey('verified'),
-                        color: Color(0xFF6BCB77),
-                        size: 96,
+                        color: AppTheme.activeGreen,
+                        size: 72,
                       )
-                    : AnimatedBuilder(
+                    : Container(
                         key: const ValueKey('pending'),
-                        animation: _iconPulseAnimation,
-                        builder: (context, child) {
-                          return Transform.scale(
-                            scale: _iconPulseAnimation.value,
-                            child: child,
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.06),
-                            border: Border.all(
-                              color: AppTheme.borderGray,
-                              width: 1,
-                            ),
+                        padding: const EdgeInsets.all(22),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppTheme.darkGray,
+                          border: Border.all(
+                            color: AppTheme.borderGray,
+                            width: 0.8,
                           ),
-                          child: const Icon(
-                            Icons.mark_email_unread_rounded,
-                            color: Colors.white,
-                            size: 48,
-                          ),
+                        ),
+                        child: const Icon(
+                          Icons.mark_email_unread_rounded,
+                          color: Colors.white,
+                          size: 40,
                         ),
                       ),
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: 32),
 
               // Title
               Text(
-                _isVerified ? 'Email Verified!' : 'Verify Your Email',
+                _isVerified ? 'Email Verified' : 'Check your inbox',
                 style: GoogleFonts.inter(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
-                  fontSize: 26,
-                  letterSpacing: -0.5,
+                  fontSize: 22,
+                  letterSpacing: -0.4,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
               // Description
               AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
+                duration: const Duration(milliseconds: 250),
                 child: _isVerified
                     ? Text(
-                        'Your account is all set. Continuing to profile setup…',
+                        'Your email has been verified. Continuing to profile setup…',
                         key: const ValueKey('verified_desc'),
                         style: GoogleFonts.inter(
-                          color: const Color(0xFF6BCB77),
-                          fontSize: 15,
-                          height: 1.6,
+                          color: AppTheme.activeGreen,
+                          fontSize: 14,
+                          height: 1.5,
                         ),
                         textAlign: TextAlign.center,
                       )
                     : Text(
-                        'We\'ve sent a verification link to\n${widget.email}\n\nPlease check your inbox and spam folders, then tap the link to activate your account.',
+                        'We sent a verification link to\n${widget.email}\n\nTap the link in your email to confirm your account and get started.',
                         key: const ValueKey('pending_desc'),
                         style: GoogleFonts.inter(
                           color: AppTheme.textSecondary,
-                          fontSize: 15,
-                          height: 1.6,
+                          fontSize: 14,
+                          height: 1.5,
                         ),
                         textAlign: TextAlign.center,
                       ),
               ),
 
-              const SizedBox(height: 48),
+              const SizedBox(height: 36),
 
               // Resend button (only show when not yet verified)
               if (!_isVerified) ...[
                 SizedBox(
                   width: double.infinity,
-                  height: 52,
+                  height: 48,
                   child: OutlinedButton.icon(
-                    style: AppButtons.secondary(borderRadius: 16),
+                    style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
                     onPressed: (_resendCooldown > 0 || _isResending)
                         ? null
                         : _resendVerification,
                     icon: _isResending
                         ? const SizedBox(
-                            width: 18,
-                            height: 18,
+                            width: 16,
+                            height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
                               color: Colors.white,
                             ),
                           )
-                        : const Icon(Icons.refresh_rounded, size: 20),
+                        : const Icon(Icons.refresh_rounded, size: 18),
                     label: Text(
                       _resendCooldown > 0
                           ? 'Resend in ${_resendCooldown}s'
                           : 'Resend Verification Email',
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.w600,
-                        fontSize: 14,
+                        fontSize: 13.5,
                       ),
                     ),
                   ),
@@ -294,15 +273,15 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    SizedBox(
-                      width: 14,
-                      height: 14,
+                    const SizedBox(
+                      width: 12,
+                      height: 12,
                       child: CircularProgressIndicator(
                         strokeWidth: 1.5,
                         color: AppTheme.textTertiary,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Text(
                       'Waiting for verification…',
                       style: GoogleFonts.inter(

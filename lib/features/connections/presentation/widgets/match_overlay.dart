@@ -1,5 +1,4 @@
 import 'dart:ui';
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -20,7 +19,7 @@ class MatchOverlay extends ConsumerStatefulWidget {
     required this.onKeepLooking,
   });
 
-  /// Static helper to launch the celebration dialog
+  /// Static helper to launch the celebration modal
   static void show({
     required BuildContext context,
     required UserModel matchedUser,
@@ -30,8 +29,8 @@ class MatchOverlay extends ConsumerStatefulWidget {
     showGeneralDialog(
       context: context,
       barrierDismissible: false,
-      barrierColor: Colors.black.withAlpha(200),
-      transitionDuration: const Duration(milliseconds: 500),
+      barrierColor: Colors.black.withValues(alpha: 0.8),
+      transitionDuration: const Duration(milliseconds: 250),
       pageBuilder: (context, anim1, anim2) {
         return MatchOverlay(
           matchedUser: matchedUser,
@@ -41,9 +40,9 @@ class MatchOverlay extends ConsumerStatefulWidget {
       },
       transitionBuilder: (context, anim1, anim2, child) {
         final scale = Tween<double>(
-          begin: 0.8,
+          begin: 0.95,
           end: 1.0,
-        ).animate(CurvedAnimation(parent: anim1, curve: Curves.easeOutBack));
+        ).animate(CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic));
         final opacity = Tween<double>(
           begin: 0.0,
           end: 1.0,
@@ -60,36 +59,10 @@ class MatchOverlay extends ConsumerStatefulWidget {
   ConsumerState<MatchOverlay> createState() => _MatchOverlayState();
 }
 
-class _MatchOverlayState extends ConsumerState<MatchOverlay>
-    with TickerProviderStateMixin {
-  late AnimationController _pulseController;
-  late AnimationController _particleController;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
-    _particleController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 3),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _pulseController.dispose();
-    _particleController.dispose();
-    super.dispose();
-  }
-
+class _MatchOverlayState extends ConsumerState<MatchOverlay> {
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
     final matchedUser = widget.matchedUser;
-
     final currentUserAsync = ref.watch(currentUserModelProvider);
     final currentUser = currentUserAsync.valueOrNull;
     final currentUserImageUrl = currentUser?.profilePicture ?? '';
@@ -100,245 +73,157 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Glassmorphic Backdrop
+          // Subtle blurred backdrop
           Positioned.fill(
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: Container(color: Colors.black.withAlpha(180)),
+              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              child: Container(color: AppTheme.black.withValues(alpha: 0.85)),
             ),
-          ),
-
-          // Floating particles
-          AnimatedBuilder(
-            animation: _particleController,
-            builder: (context, _) {
-              return CustomPaint(
-                size: size,
-                painter: _ParticlePainter(progress: _particleController.value),
-              );
-            },
           ),
 
           // Content
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                  // Celebration Header
-                  Text(
-                    'You\'re connected!',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 36,
-                      letterSpacing: -1.0,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'You and ${matchedUser.name} both liked each other.',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
-                      color: Colors.white.withAlpha(180),
-                      fontWeight: FontWeight.w400,
-                      fontSize: 15,
-                    ),
-                  ),
-
-                  const SizedBox(height: 48),
-
-                  // Interlocking Circle Avatars
-                  SizedBox(
-                    height: 160,
-                    width: 220,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Left Avatar (Current User)
-                        Positioned(
-                          left: 0,
-                          child: AnimatedBuilder(
-                            animation: _pulseController,
-                            builder: (context, child) {
-                              return Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.white.withAlpha(
-                                        (40 * _pulseController.value).toInt(),
-                                      ),
-                                      blurRadius: 30,
-                                      spreadRadius: 4,
-                                    ),
-                                  ],
-                                ),
-                                child: child,
-                              );
-                            },
-                            child: Container(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 3,
-                                ),
-                              ),
-                              child: CircleAvatar(
-                                radius: 58,
-                                backgroundImage: getUserImageProvider(
-                                  currentUserImageUrl,
-                                ),
-                              ),
-                            ),
-                          ),
+                padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Heart badge
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppTheme.darkGray,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppTheme.borderGray, width: 0.8),
                         ),
-
-                        // Right Avatar (Matched User)
-                        Positioned(
-                          right: 0,
-                          child: AnimatedBuilder(
-                            animation: _pulseController,
-                            builder: (context, child) {
-                              return Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.white.withAlpha(
-                                        (40 * (1 - _pulseController.value))
-                                            .toInt(),
-                                      ),
-                                      blurRadius: 30,
-                                      spreadRadius: 4,
-                                    ),
-                                  ],
-                                ),
-                                child: child,
-                              );
-                            },
-                            child: Container(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 3,
-                                ),
-                              ),
-                              child: CircleAvatar(
-                                radius: 58,
-                                backgroundImage: getUserImageProvider(
-                                  matchedUserImageUrl,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 56),
-
-                  // Action Button 1: Send Message
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: FilledButton.icon(
-                      style: AppButtons.primary(borderRadius: 16),
-                      onPressed: () {
-                        Navigator.pop(context);
-                        widget.onSendMessage();
-                      },
-                      icon: const Icon(Icons.chat_bubble_rounded, size: 20),
-                      label: Text(
-                        'Send a Message',
-                        style: GoogleFonts.inter(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                        child: const Icon(
+                          Icons.favorite_rounded,
+                          color: AppTheme.heartRed,
+                          size: 26,
                         ),
                       ),
-                    ),
-                  ),
+                      const SizedBox(height: 24),
 
-                  const SizedBox(height: 14),
-
-                  // Action Button 2: Keep Looking
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: OutlinedButton(
-                      style: AppButtons.secondary(borderRadius: 16),
-                      onPressed: () {
-                        Navigator.pop(context);
-                        widget.onKeepLooking();
-                      },
-                      child: Text(
-                        'Keep Looking',
+                      // Celebration Header
+                      Text(
+                        'You\'re Connected',
+                        textAlign: TextAlign.center,
                         style: GoogleFonts.inter(
                           color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 26,
+                          letterSpacing: -0.6,
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'You and ${matchedUser.name} liked each other nearby.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          color: AppTheme.textSecondary,
+                          fontWeight: FontWeight.w400,
+                          fontSize: 14,
+                          height: 1.45,
+                        ),
+                      ),
+
+                      const SizedBox(height: 40),
+
+                      // Interlocking Circle Avatars
+                      SizedBox(
+                        height: 120,
+                        width: 190,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            // Left Avatar (Current User)
+                            Positioned(
+                              left: 0,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppTheme.black,
+                                    width: 3,
+                                  ),
+                                ),
+                                child: CircleAvatar(
+                                  radius: 48,
+                                  backgroundColor: AppTheme.darkGray,
+                                  backgroundImage: getUserImageProvider(
+                                    currentUserImageUrl,
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            // Right Avatar (Matched User)
+                            Positioned(
+                              right: 0,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppTheme.black,
+                                    width: 3,
+                                  ),
+                                ),
+                                child: CircleAvatar(
+                                  radius: 48,
+                                  backgroundColor: AppTheme.darkGray,
+                                  backgroundImage: getUserImageProvider(
+                                    matchedUserImageUrl,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 44),
+
+                      // Action Button 1: Send Message (Primary)
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: FilledButton.icon(
+                          style: AppButtons.primary(borderRadius: AppTheme.radiusMd),
+                          onPressed: () {
+                            Navigator.pop(context);
+                            widget.onSendMessage();
+                          },
+                          icon: const Icon(Icons.chat_bubble_rounded, size: 18),
+                          label: const Text('Send a Message'),
+                        ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      // Action Button 2: Keep Looking (Secondary)
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: OutlinedButton(
+                          style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
+                          onPressed: () {
+                            Navigator.pop(context);
+                            widget.onKeepLooking();
+                          },
+                          child: const Text('Keep Exploring'),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
         ],
       ),
     );
   }
-}
-
-/// Floating particle painter for the match celebration
-class _ParticlePainter extends CustomPainter {
-  final double progress;
-  static final Random _random = Random(42);
-  static final List<_Particle> _particles = List.generate(
-    20,
-    (i) => _Particle(
-      x: _random.nextDouble(),
-      y: _random.nextDouble(),
-      size: _random.nextDouble() * 3 + 1,
-      speed: _random.nextDouble() * 0.5 + 0.3,
-      opacity: _random.nextDouble() * 0.4 + 0.1,
-    ),
-  );
-
-  _ParticlePainter({required this.progress});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (final p in _particles) {
-      final y = ((p.y + progress * p.speed) % 1.0) * size.height;
-      final x = p.x * size.width + sin(progress * 2 * pi + p.x * 10) * 20;
-      final paint = Paint()
-        ..color = Colors.white.withValues(alpha: p.opacity)
-        ..style = PaintingStyle.fill;
-      canvas.drawCircle(Offset(x, y), p.size, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ParticlePainter oldDelegate) =>
-      oldDelegate.progress != progress;
-}
-
-class _Particle {
-  final double x, y, size, speed, opacity;
-  const _Particle({
-    required this.x,
-    required this.y,
-    required this.size,
-    required this.speed,
-    required this.opacity,
-  });
 }

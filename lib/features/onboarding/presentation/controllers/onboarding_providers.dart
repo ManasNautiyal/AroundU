@@ -149,7 +149,7 @@ class OnboardingController extends _$OnboardingController {
 
       final storageSvc = ref.read(storageServiceProvider);
 
-      // Process image upload via StorageService (Cloudflare R2 -> Firebase Storage -> Base64 fallback)
+      // Process image upload via StorageService (Cloudflare R2 direct SigV4 -> Firebase Storage)
       Future<String> uploadOrEncode(String path, String slot) async {
         return await storageSvc.uploadImage(
           filePath: path,
@@ -172,13 +172,14 @@ class OnboardingController extends _$OnboardingController {
       );
 
       // Assemble final profilePictures:
-      // - Index 0: Profile Picture
+      // - Index 0: Profile Picture (or '' if none set)
       // - Indices 1..: Posts
       final List<String> finalPictures = [];
-      if (slot0Url != null) {
+      if (slot0Url != null && slot0Url.isNotEmpty) {
         finalPictures.add(slot0Url);
         finalPictures.addAll(uploadedPosts);
       } else if (uploadedPosts.isNotEmpty) {
+        finalPictures.add('');
         finalPictures.addAll(uploadedPosts);
       }
 
@@ -211,6 +212,8 @@ class OnboardingController extends _$OnboardingController {
             uid: uid,
             name: state.name.trim(),
             bio: state.bio.trim(),
+            profilePicture: slot0Url ?? '',
+            posts: uploadedPosts,
             profilePictures: finalPictures,
             email: email,
             authProvider: providerId,

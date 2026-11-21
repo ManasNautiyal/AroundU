@@ -103,6 +103,8 @@ class AuthRepository {
         await _firestore.collection('users').doc(newUser.uid).set({
           'name': profileName,
           'bio': 'Hey there! I am using AroundU.',
+          'profilePicture': '',
+          'posts': <String>[],
           'profilePictures': <String>[],
           'isGhostMode': false,
           'isDeleted': false,
@@ -352,6 +354,8 @@ class AuthRepository {
       await _firestore.collection('users').doc(authUser.uid).set({
         'name': effectiveName,
         'bio': 'Hey there! I am using AroundU.',
+        'profilePicture': authUser.photoURL ?? '',
+        'posts': <String>[],
         if (photoList.isNotEmpty) 'profilePictures': photoList,
         'isGhostMode': false,
         'isDeleted': false,
@@ -411,6 +415,8 @@ class AuthRepository {
           await _firestore.collection('users').doc(authUser.uid).set({
             'name': effectiveName,
             'bio': 'Hey there! I am using AroundU.',
+            'profilePicture': '',
+            'posts': <String>[],
             'profilePictures': <String>[],
             'isGhostMode': false,
             'isDeleted': false,

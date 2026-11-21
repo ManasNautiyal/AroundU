@@ -238,14 +238,14 @@ final locationPermissionAndServiceStatusProvider = FutureProvider<bool>((
   try {
     final locService = ref.watch(locationServiceProvider);
     final serviceEnabled = await locService.isLocationServiceEnabled().timeout(
-      const Duration(seconds: 3),
+      const Duration(seconds: 6),
       onTimeout: () => false,
     );
     if (!serviceEnabled) {
       return false;
     }
     final permission = await locService.checkPermission().timeout(
-      const Duration(seconds: 3),
+      const Duration(seconds: 6),
       onTimeout: () => LocationPermission.denied,
     );
     if (permission == LocationPermission.denied ||

@@ -121,12 +121,12 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
               // ── Left Navigation Sidebar ─────────────────────────────────────
               Container(
                 width: sidebarWidth,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF000000),
+                decoration: const BoxDecoration(
+                  color: AppTheme.offBlack,
                   border: Border(
                     right: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.08),
-                      width: 1.0,
+                      color: AppTheme.borderGray,
+                      width: 0.8,
                     ),
                   ),
                 ),
@@ -445,23 +445,23 @@ class _SidebarNavTileState extends State<_SidebarNavTile> {
         onTap: widget.onTap,
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: const Duration(milliseconds: 140),
           curve: Curves.easeOutCubic,
-          margin: const EdgeInsets.symmetric(vertical: 3),
+          margin: const EdgeInsets.symmetric(vertical: 2),
           padding: EdgeInsets.symmetric(
-            horizontal: widget.isCompact ? 0 : 16,
-            vertical: 12,
+            horizontal: widget.isCompact ? 0 : 14,
+            vertical: 10,
           ),
           decoration: BoxDecoration(
             color: widget.isSelected
-                ? Colors.white.withValues(alpha: widget.isSpecial ? 0.16 : 0.11)
+                ? AppTheme.darkGray
                 : (_isHovered
-                    ? Colors.white.withValues(alpha: 0.05)
+                    ? AppTheme.mediumGray.withValues(alpha: 0.5)
                     : Colors.transparent),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             border: widget.isSelected
                 ? Border.all(
-                    color: Colors.white.withValues(alpha: 0.12),
+                    color: AppTheme.borderGray,
                     width: 0.8,
                   )
                 : null,
@@ -477,10 +477,10 @@ class _SidebarNavTileState extends State<_SidebarNavTile> {
                 children: [
                   Icon(
                     widget.isSelected ? widget.activeIcon : widget.icon,
-                    size: 24,
+                    size: 22,
                     color: widget.isSelected
-                        ? Colors.white
-                        : (_isHovered ? Colors.white : const Color(0xFFA0A0A0)),
+                        ? AppTheme.white
+                        : (_isHovered ? AppTheme.white : AppTheme.textSecondary),
                   ),
                   if (widget.badgeCount != null && widget.badgeCount! > 0)
                     Positioned(
@@ -488,13 +488,12 @@ class _SidebarNavTileState extends State<_SidebarNavTile> {
                       right: -6,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
+                          horizontal: 4.5,
                           vertical: 1.5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFF3B30),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.black, width: 1.5),
+                          color: AppTheme.heartRed,
+                          borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                         ),
                         constraints: const BoxConstraints(
                           minWidth: 16,
@@ -518,35 +517,29 @@ class _SidebarNavTileState extends State<_SidebarNavTile> {
                 ],
               ),
               if (!widget.isCompact) ...[
-                const SizedBox(width: 15),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Text(
                     widget.label,
                     style: GoogleFonts.inter(
-                      fontSize: 15,
+                      fontSize: 14,
                       fontWeight: widget.isSelected
-                          ? FontWeight.w700
-                          : (_isHovered ? FontWeight.w600 : FontWeight.w500),
+                          ? FontWeight.w600
+                          : (_isHovered ? FontWeight.w500 : FontWeight.w400),
                       color: widget.isSelected
-                          ? Colors.white
-                          : (_isHovered ? Colors.white : const Color(0xFFA0A0A0)),
-                      letterSpacing: -0.2,
+                          ? AppTheme.white
+                          : (_isHovered ? AppTheme.white : AppTheme.textSecondary),
+                      letterSpacing: -0.1,
                     ),
                   ),
                 ),
                 if (widget.isSelected)
                   Container(
-                    width: 4,
-                    height: 16,
+                    width: 3,
+                    height: 14,
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.white.withValues(alpha: 0.5),
-                          blurRadius: 6,
-                        ),
-                      ],
+                      color: AppTheme.white,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                     ),
                   ),
               ],
@@ -596,21 +589,21 @@ class _SidebarUserProfileCardState
     final displayName = userModel != null && userModel.name.isNotEmpty
         ? userModel.name
         : (widget.currentUser?.displayName ?? 'AroundU User');
-    final photoUrl = userModel != null && userModel.profilePictures.isNotEmpty
-        ? userModel.profilePictures[0]
+    final photoUrl = (userModel != null && userModel.profilePicture.isNotEmpty)
+        ? userModel.profilePicture
         : widget.currentUser?.photoURL;
 
     final avatar = Stack(
       clipBehavior: Clip.none,
       children: [
         Container(
-          width: 40,
-          height: 40,
+          width: 38,
+          height: 38,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.15),
-              width: 1.2,
+              color: AppTheme.borderGray,
+              width: 1.0,
             ),
           ),
           child: ClipOval(
@@ -635,23 +628,14 @@ class _SidebarUserProfileCardState
           bottom: 0,
           right: 0,
           child: Container(
-            width: 11,
-            height: 11,
+            width: 10,
+            height: 10,
             decoration: BoxDecoration(
               color: isGhostMode
-                  ? const Color(0xFFFFB300)
-                  : const Color(0xFF00E676),
+                  ? AppTheme.warningAmber
+                  : AppTheme.activeGreen,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.black, width: 2),
-              boxShadow: [
-                BoxShadow(
-                  color: (isGhostMode
-                          ? const Color(0xFFFFB300)
-                          : const Color(0xFF00E676))
-                      .withValues(alpha: 0.5),
-                  blurRadius: 4,
-                ),
-              ],
+              border: Border.all(color: AppTheme.offBlack, width: 1.8),
             ),
           ),
         ),
@@ -679,11 +663,11 @@ class _SidebarUserProfileCardState
       margin: const EdgeInsets.fromLTRB(10, 8, 10, 14),
       decoration: BoxDecoration(
         color: _isHovered
-            ? Colors.white.withValues(alpha: 0.08)
-            : Colors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(16),
+            ? AppTheme.darkGray
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.08),
+          color: _isHovered ? AppTheme.borderGray : Colors.transparent,
           width: 0.8,
         ),
       ),
@@ -693,7 +677,7 @@ class _SidebarUserProfileCardState
         onExit: (_) => setState(() => _isHovered = false),
         child: InkWell(
           onTap: widget.onSelectProfile,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
@@ -708,29 +692,24 @@ class _SidebarUserProfileCardState
                       Text(
                         displayName,
                         style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
                           color: Colors.white,
-                          letterSpacing: -0.2,
+                          letterSpacing: -0.1,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          const SizedBox(width: 5),
-                          Text(
-                            isGhostMode ? 'Ghost Mode' : 'Visible',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: isGhostMode
-                                  ? const Color(0xFFFFB300)
-                                  : AppTheme.textTertiary,
-                            ),
-                          ),
-                        ],
+                      Text(
+                        isGhostMode ? 'Ghost Mode' : 'Visible nearby',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w400,
+                          color: isGhostMode
+                              ? AppTheme.warningAmber
+                              : AppTheme.textTertiary,
+                        ),
                       ),
                     ],
                   ),

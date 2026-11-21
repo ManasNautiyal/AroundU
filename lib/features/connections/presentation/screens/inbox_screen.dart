@@ -45,6 +45,51 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     super.dispose();
   }
 
+  Widget _buildSegmentButton({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+    IconData? icon,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected ? AppTheme.darkGray : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm - 2),
+          border: isSelected
+              ? Border.all(color: AppTheme.borderGray, width: 0.8)
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Icon(
+                icon,
+                size: 14,
+                color: isSelected ? Colors.white : AppTheme.textSecondary,
+              ),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected ? Colors.white : AppTheme.textSecondary,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showProfileDetail(BuildContext context, UserModel user) {
     showModalBottomSheet(
       context: context,
@@ -123,17 +168,17 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             Text(
                               'Chats',
                               style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 20,
                                 color: Colors.white,
-                                letterSpacing: -0.4,
+                                letterSpacing: -0.3,
                               ),
                             ),
                             const Spacer(),
                             IconButton(
-                              icon: const Icon(Icons.add_circle_outline_rounded),
+                              icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
                               tooltip: 'Create Chat Room',
-                              color: Colors.white,
+                              color: AppTheme.textSecondary,
                               onPressed: () {
                                 showModalBottomSheet(
                                   context: context,
@@ -153,7 +198,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           height: 38,
                           decoration: BoxDecoration(
                             color: AppTheme.darkGray,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                             border: Border.all(color: AppTheme.borderGray, width: 0.8),
                           ),
                           child: TextField(
@@ -195,68 +240,42 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      // Filter Choice Chips
+                      // Segmented Tab Filter
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: ChoiceChip(
-                                label: Center(
-                                  child: Text(
-                                    'Primary (${connections.length})',
-                                    style: GoogleFonts.inter(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 11.5,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                        child: Container(
+                          height: 36,
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: AppTheme.offBlack,
+                            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                            border: Border.all(color: AppTheme.borderGray, width: 0.8),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: _buildSegmentButton(
+                                  label: 'Primary (${connections.length})',
+                                  isSelected: _chatsSubTab == 0,
+                                  onTap: () => setState(() => _chatsSubTab = 0),
                                 ),
-                                selected: _chatsSubTab == 0,
-                                onSelected: (selected) {
-                                  if (selected) setState(() => _chatsSubTab = 0);
-                                },
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: ChoiceChip(
-                                label: Center(
-                                  child: Text(
-                                    'Rooms (${proximityRooms.length})',
-                                    style: GoogleFonts.inter(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 11.5,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                              Expanded(
+                                child: _buildSegmentButton(
+                                  label: 'Rooms (${proximityRooms.length})',
+                                  isSelected: _chatsSubTab == 1,
+                                  onTap: () => setState(() => _chatsSubTab = 1),
                                 ),
-                                selected: _chatsSubTab == 1,
-                                onSelected: (selected) {
-                                  if (selected) setState(() => _chatsSubTab = 1);
-                                },
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: ChoiceChip(
-                                label: Center(
-                                  child: Text(
-                                    'Requests (${requests.length})',
-                                    style: GoogleFonts.inter(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 11.5,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                              Expanded(
+                                child: _buildSegmentButton(
+                                  label: 'Requests (${requests.length})',
+                                  isSelected: _chatsSubTab == 2,
+                                  onTap: () => setState(() => _chatsSubTab = 2),
                                 ),
-                                selected: _chatsSubTab == 2,
-                                onSelected: (selected) {
-                                  if (selected) setState(() => _chatsSubTab = 2);
-                                },
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -342,90 +361,45 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 constraints: const BoxConstraints(maxWidth: 860),
                 child: Column(
                   children: [
-                // Choice Chips filter
+                // Segmented subtabs
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16.0,
-                    vertical: 12.0,
+                    vertical: 8.0,
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          label: Center(
-                            child: Text(
-                              'Primary (${connections.length})',
-                              style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: AppTheme.offBlack,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                      border: Border.all(color: AppTheme.borderGray, width: 0.8),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _buildSegmentButton(
+                            label: 'Primary (${connections.length})',
+                            isSelected: _chatsSubTab == 0,
+                            onTap: () => setState(() => _chatsSubTab = 0),
                           ),
-                          selected: _chatsSubTab == 0,
-                          onSelected: (selected) {
-                            if (selected) {
-                              setState(() {
-                                _chatsSubTab = 0;
-                              });
-                            }
-                          },
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: ChoiceChip(
-                          avatar: Icon(
-                            Icons.forum_rounded,
-                            size: 16,
-                            color: _chatsSubTab == 1
-                                ? theme.colorScheme.onPrimary
-                                : theme.colorScheme.primary,
+                        Expanded(
+                          child: _buildSegmentButton(
+                            label: 'Rooms (${proximityRooms.length})',
+                            isSelected: _chatsSubTab == 1,
+                            onTap: () => setState(() => _chatsSubTab = 1),
                           ),
-                          label: Center(
-                            child: Text(
-                              'Chatrooms (${proximityRooms.length})',
-                              style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          selected: _chatsSubTab == 1,
-                          onSelected: (selected) {
-                            if (selected) {
-                              setState(() {
-                                _chatsSubTab = 1;
-                              });
-                            }
-                          },
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: ChoiceChip(
-                          label: Center(
-                            child: Text(
-                              'Requests (${requests.length})',
-                              style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                        Expanded(
+                          child: _buildSegmentButton(
+                            label: 'Requests (${requests.length})',
+                            isSelected: _chatsSubTab == 2,
+                            onTap: () => setState(() => _chatsSubTab = 2),
                           ),
-                          selected: _chatsSubTab == 2,
-                          onSelected: (selected) {
-                            if (selected) {
-                              setState(() {
-                                _chatsSubTab = 2;
-                              });
-                            }
-                          },
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
 
@@ -491,58 +465,38 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 constraints: const BoxConstraints(maxWidth: 860),
                 child: Column(
                   children: [
-                // Choice Chips filter
+                // Segmented filter
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16.0,
-                    vertical: 12.0,
+                    vertical: 8.0,
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          label: Center(
-                            child: Text(
-                              'Likes (${filterBlockedLikes(receivedLikesAsync.valueOrNull ?? []).length})',
-                              style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12,
-                              ),
-                            ),
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: AppTheme.offBlack,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                      border: Border.all(color: AppTheme.borderGray, width: 0.8),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _buildSegmentButton(
+                            label: 'Received (${filterBlockedLikes(receivedLikesAsync.valueOrNull ?? []).length})',
+                            isSelected: _showReceivedLikes,
+                            onTap: () => setState(() => _showReceivedLikes = true),
                           ),
-                          selected: _showReceivedLikes,
-                          onSelected: (selected) {
-                            if (selected) {
-                              setState(() {
-                                _showReceivedLikes = true;
-                              });
-                            }
-                          },
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ChoiceChip(
-                          label: Center(
-                            child: Text(
-                              'Liked (${filterBlockedLikes(sentLikesAsync.valueOrNull ?? []).length})',
-                              style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12,
-                              ),
-                            ),
+                        Expanded(
+                          child: _buildSegmentButton(
+                            label: 'Sent (${filterBlockedLikes(sentLikesAsync.valueOrNull ?? []).length})',
+                            isSelected: !_showReceivedLikes,
+                            onTap: () => setState(() => _showReceivedLikes = false),
                           ),
-                          selected: !_showReceivedLikes,
-                          onSelected: (selected) {
-                            if (selected) {
-                              setState(() {
-                                _showReceivedLikes = false;
-                              });
-                            }
-                          },
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
 
@@ -686,43 +640,38 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 80,
-                height: 80,
+                width: 64,
+                height: 64,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: AppTheme.darkGray,
-                  border: Border.all(color: AppTheme.borderGray, width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.05),
-                      blurRadius: 30,
-                    ),
-                  ],
+                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
                 ),
                 child: const Icon(
                   Icons.chat_bubble_outline_rounded,
-                  size: 36,
-                  color: Colors.white70,
+                  size: 28,
+                  color: AppTheme.textSecondary,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 18),
               Text(
                 'Your Conversations',
                 style: GoogleFonts.inter(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
                   color: Colors.white,
+                  letterSpacing: -0.2,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 380),
+                constraints: const BoxConstraints(maxWidth: 340),
                 child: Text(
-                  'Select a conversation on the left to start chatting. Every great connection starts with a simple "hello"!',
+                  'Select a conversation on the left to start chatting.',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.inter(
                     color: AppTheme.textSecondary,
-                    fontSize: 14,
+                    fontSize: 13,
                     height: 1.5,
                   ),
                 ),
@@ -925,15 +874,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final currentUserId = ref.watch(authRepositoryProvider).currentUser?.uid;
     return Container(
       decoration: BoxDecoration(
-        color: isSelected
-            ? Colors.white.withValues(alpha: 0.12)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        color: isSelected ? AppTheme.darkGray : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: isSelected ? Border.all(color: AppTheme.borderGray, width: 0.8) : null,
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           onTap: () {
             if (onTap != null) {
               onTap();
@@ -950,29 +898,36 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 8.0),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: theme.colorScheme.primary.withAlpha(20),
-                child: Icon(
-                  Icons.store_rounded,
-                  color: theme.colorScheme.primary,
-                  size: 28,
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppTheme.darkGray,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
+                ),
+                child: const Icon(
+                  Icons.storefront_rounded,
+                  color: Colors.white70,
+                  size: 22,
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       room.name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                      style: GoogleFonts.inter(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Row(
                       children: [
                         Container(
@@ -980,14 +935,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           width: 6,
                           decoration: const BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Colors.green,
+                            color: AppTheme.activeGreen,
                           ),
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'Proximity Chat Room',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: subTextColor,
+                          'Proximity Room',
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: AppTheme.textSecondary,
                           ),
                         ),
                       ],
@@ -998,27 +954,28 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               // Trailing Proximity Badge
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
+                  horizontal: 8,
+                  vertical: 3,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: borderBg, width: 1.0),
+                  color: AppTheme.darkGray,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
                 ),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.location_on_rounded,
-                      size: 12,
-                      color: theme.colorScheme.primary,
+                    const Icon(
+                      Icons.near_me_rounded,
+                      size: 11,
+                      color: AppTheme.textSecondary,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       'Nearby',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.bold,
+                      style: GoogleFonts.inter(
+                        color: AppTheme.textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -1071,60 +1028,38 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
     return Column(
       children: [
-        // Sent / Received Choice Chips Toggle
+        // Sent / Received Segmented Toggle
         Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: 16.0,
-            vertical: 10.0,
+            vertical: 8.0,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: ChoiceChip(
-                  label: Center(
-                    child: Text(
-                      'Received (${receivedRequests.length})',
-                      style: GoogleFonts.inter(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: AppTheme.offBlack,
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+              border: Border.all(color: AppTheme.borderGray, width: 0.8),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildSegmentButton(
+                    label: 'Received (${receivedRequests.length})',
+                    isSelected: _showReceivedRequests,
+                    onTap: () => setState(() => _showReceivedRequests = true),
                   ),
-                  selected: _showReceivedRequests,
-                  onSelected: (selected) {
-                    if (selected) {
-                      setState(() {
-                        _showReceivedRequests = true;
-                      });
-                    }
-                  },
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ChoiceChip(
-                  label: Center(
-                    child: Text(
-                      'Sent (${sentRequests.length})',
-                      style: GoogleFonts.inter(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                Expanded(
+                  child: _buildSegmentButton(
+                    label: 'Sent (${sentRequests.length})',
+                    isSelected: !_showReceivedRequests,
+                    onTap: () => setState(() => _showReceivedRequests = false),
                   ),
-                  selected: !_showReceivedRequests,
-                  onSelected: (selected) {
-                    if (selected) {
-                      setState(() {
-                        _showReceivedRequests = false;
-                      });
-                    }
-                  },
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         Divider(color: AppTheme.borderGray, height: 1, thickness: 0.8),
@@ -1423,15 +1358,14 @@ class MatchTile extends ConsumerWidget {
 
       return Container(
         decoration: BoxDecoration(
-          color: isSelected
-              ? Colors.white.withValues(alpha: 0.12)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          color: isSelected ? AppTheme.darkGray : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          border: isSelected ? Border.all(color: AppTheme.borderGray, width: 0.8) : null,
         ),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             onTap: () {
               if (onTap != null) {
                 onTap!(effectiveUser);
@@ -1450,11 +1384,11 @@ class MatchTile extends ConsumerWidget {
               child: Row(
                 children: [
                   CircleAvatar(
-                    radius: 28,
+                    radius: 24,
                     backgroundColor: AppTheme.mediumGray,
                     backgroundImage: getUserImageProvider(avatarUrl),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1465,11 +1399,10 @@ class MatchTile extends ConsumerWidget {
                             Expanded(
                               child: Text(
                                 displayName,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: hasUnread
-                                      ? FontWeight.bold
-                                      : FontWeight.w600,
-                                  color: isDeleted ? AppTheme.textSecondary : null,
+                                style: GoogleFonts.inter(
+                                  fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w500,
+                                  fontSize: 14.5,
+                                  color: isDeleted ? AppTheme.textSecondary : Colors.white,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -1478,29 +1411,28 @@ class MatchTile extends ConsumerWidget {
                             if (formattedTime.isNotEmpty)
                               Text(
                                 formattedTime,
-                                style: theme.textTheme.bodySmall?.copyWith(
+                                style: GoogleFonts.inter(
                                   color: hasUnread
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.onSurfaceVariant,
+                                      ? Colors.white
+                                      : AppTheme.textSecondary,
                                   fontWeight: hasUnread
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
                                   fontSize: 11,
                                 ),
                               ),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Row(
                           children: [
                             if (isOutgoing) ...[
                               Icon(
                                 Icons.done_all_rounded,
-                                size: 16,
+                                size: 15,
                                 color: lastMsgIsRead
-                                    ? Colors.blue
-                                    : theme.colorScheme.onSurfaceVariant
-                                          .withValues(alpha: 0.6),
+                                    ? AppTheme.activeGreen
+                                    : AppTheme.textTertiary,
                               ),
                               const SizedBox(width: 4),
                             ],
@@ -1513,15 +1445,14 @@ class MatchTile extends ConsumerWidget {
                                                 ? 'Voice Note'
                                                 : lastMsgText))
                                     : 'Start chatting...',
-                                style: theme.textTheme.bodyMedium?.copyWith(
+                                style: GoogleFonts.inter(
                                   color: hasUnread
-                                      ? theme.colorScheme.onSurface
-                                      : theme.colorScheme.onSurfaceVariant
-                                            .withValues(alpha: 0.7),
+                                      ? Colors.white
+                                      : AppTheme.textSecondary,
                                   fontWeight: hasUnread
-                                      ? FontWeight.w600
-                                      : FontWeight.normal,
-                                  fontSize: 13.5,
+                                      ? FontWeight.w500
+                                      : FontWeight.w400,
+                                  fontSize: 13,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -1530,10 +1461,10 @@ class MatchTile extends ConsumerWidget {
                             if (hasUnread) ...[
                               const SizedBox(width: 8),
                               Container(
-                                width: 10,
-                                height: 10,
+                                width: 8,
+                                height: 8,
                                 decoration: const BoxDecoration(
-                                  color: Colors.green,
+                                  color: AppTheme.activeGreen,
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -1614,8 +1545,6 @@ class MessageRequestTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cardBg = theme.colorScheme.surface;
-    final borderBg = theme.colorScheme.outline;
     final subTextColor = theme.colorScheme.onSurface.withValues(alpha: 0.7);
 
     final currentUserId =
@@ -1683,18 +1612,18 @@ class MessageRequestTile extends ConsumerWidget {
                 // Intro Message Box
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    color: cardBg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: borderBg, width: 1.0),
+                    color: AppTheme.darkGray,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                    border: Border.all(color: AppTheme.borderGray, width: 0.8),
                   ),
                   child: Text(
                     request.introMessage,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontStyle: FontStyle.italic,
-                      height: 1.4,
-                      color: subTextColor,
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      height: 1.45,
+                      color: AppTheme.textSecondary,
                     ),
                   ),
                 ),

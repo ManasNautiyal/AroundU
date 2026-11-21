@@ -25,6 +25,8 @@ class UserRepository {
     required String uid,
     required String name,
     required String bio,
+    String? profilePicture,
+    List<String>? posts,
     List<String> profilePictures = const [],
     String? email,
     String? authProvider,
@@ -48,12 +50,24 @@ class UserRepository {
     }
 
     final cleanEmail = email?.trim().toLowerCase();
+    final cleanPfp = profilePicture?.trim() ?? '';
+    final cleanPosts =
+        posts?.where((p) => p.trim().isNotEmpty).toList() ?? <String>[];
+
+    final effectivePictures = profilePictures.isNotEmpty
+        ? profilePictures
+        : (cleanPfp.isNotEmpty
+            ? [cleanPfp, ...cleanPosts]
+            : (cleanPosts.isNotEmpty ? ['', ...cleanPosts] : <String>[]));
+
     // B-14: Build public map directly without going through toMap() to avoid
     // fragile manual field deletion and accidental PII leakage if toMap() changes.
     final publicData = <String, dynamic>{
       'name': sanitizedName,
       'bio': sanitizedBio,
-      'profilePictures': profilePictures,
+      'profilePicture': cleanPfp,
+      'posts': cleanPosts,
+      'profilePictures': effectivePictures,
       'isGhostMode': false,
       'lastActive': FieldValue.serverTimestamp(),
       'isDeleted': false,
@@ -90,7 +104,9 @@ class UserRepository {
     required String uid,
     required String name,
     required String bio,
-    required List<String> profilePictures,
+    String? profilePicture,
+    List<String>? posts,
+    List<String>? profilePictures,
   }) async {
     final sanitizedName = name.trim();
     final sanitizedBio = bio.trim();
@@ -109,12 +125,36 @@ class UserRepository {
       throw UserProfileValidationException('Bio cannot exceed 150 characters.');
     }
 
-    await _firestore.collection('users').doc(uid).set({
+    final updateData = <String, dynamic>{
       'name': sanitizedName,
       'bio': sanitizedBio,
-      'profilePictures': profilePictures,
       'lastActive': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    };
+
+    if (profilePicture != null) {
+      final cleanPfp = profilePicture.trim();
+      updateData['profilePicture'] = cleanPfp;
+    }
+    if (posts != null) {
+      final cleanPosts = posts.where((p) => p.trim().isNotEmpty).toList();
+      updateData['posts'] = cleanPosts;
+    }
+
+    if (profilePictures != null) {
+      updateData['profilePictures'] = profilePictures;
+    } else if (profilePicture != null || posts != null) {
+      final pfp = (profilePicture != null) ? profilePicture.trim() : '';
+      final postList =
+          posts?.where((p) => p.trim().isNotEmpty).toList() ?? <String>[];
+      updateData['profilePictures'] = pfp.isNotEmpty
+          ? [pfp, ...postList]
+          : (postList.isNotEmpty ? ['', ...postList] : <String>[]);
+    }
+
+    await _firestore
+        .collection('users')
+        .doc(uid)
+        .set(updateData, SetOptions(merge: true));
   }
 
   /// Fetches a user profile.
@@ -216,6 +256,8 @@ class UserRepository {
           name: model.name,
           bio: model.bio,
           profilePictures: model.profilePictures,
+          profilePicture: model.profilePicture,
+          posts: model.posts,
           isGhostMode: model.isGhostMode,
           lastActive: model.lastActive,
           location: model.location,
@@ -279,6 +321,8 @@ class UserRepository {
         'name': 'Deleted User',
         'bio': 'This account has been deleted.',
         'profilePictures': <String>[],
+        'profilePicture': '',
+        'posts': <String>[],
         'isGhostMode': true,
         'isDeleted': true,
         'location': FieldValue.delete(),
@@ -290,6 +334,8 @@ class UserRepository {
         'name': 'Deleted User',
         'bio': 'This account has been deleted.',
         'profilePictures': <String>[],
+        'profilePicture': '',
+        'posts': <String>[],
         'isGhostMode': true,
         'isDeleted': true,
         'lastActive': FieldValue.serverTimestamp(),
@@ -345,6 +391,8 @@ Future<UserModel?> currentUserModel(CurrentUserModelRef ref) async {
         uid: user.uid,
         name: effectiveName,
         bio: 'Hey there! I am using AroundU.',
+        profilePicture: user.photoURL ?? '',
+        posts: const [],
         profilePictures: photoList,
         email: user.email,
         authProvider: user.providerData.any((p) => p.providerId == 'google.com')
@@ -362,6 +410,8 @@ Future<UserModel?> currentUserModel(CurrentUserModelRef ref) async {
       name: effectiveName,
       bio: 'Hey there! I am using AroundU.',
       profilePictures: photoList,
+      profilePicture: user.photoURL ?? '',
+      posts: const [],
       isGhostMode: false,
       lastActive: DateTime.now(),
       email: user.email,

@@ -62,14 +62,14 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         color: AppTheme.darkGray,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: const Color(0xFFFF6B6B).withValues(alpha: 0.4),
+                          color: AppTheme.heartRed.withValues(alpha: 0.4),
                           width: 1,
                         ),
                       ),
                       child: const Icon(
                         Icons.shield_outlined,
                         size: 52,
-                        color: Color(0xFFFF6B6B),
+                        color: AppTheme.heartRed,
                       ),
                     ),
                     const SizedBox(height: 22),
@@ -205,7 +205,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         body: Center(
           child: Text(
             'Error validating admin rights: $err',
-            style: GoogleFonts.inter(color: const Color(0xFFFF6B6B)),
+            style: GoogleFonts.inter(color: AppTheme.heartRed),
           ),
         ),
       ),
@@ -278,7 +278,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             ),
             error: (err, _) => Text(
               'Error loading stats: $err',
-              style: GoogleFonts.inter(color: const Color(0xFFFF6B6B)),
+              style: GoogleFonts.inter(color: AppTheme.heartRed),
             ),
           ),
           const SizedBox(height: 32),
@@ -331,7 +331,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isAlert
-              ? const Color(0xFFFF6B6B).withValues(alpha: 0.4)
+              ? AppTheme.heartRed.withValues(alpha: 0.4)
               : AppTheme.borderGray,
           width: 0.8,
         ),
@@ -355,13 +355,13 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
                   color: isAlert
-                      ? const Color(0xFFFF6B6B).withValues(alpha: 0.15)
+                      ? AppTheme.heartRed.withValues(alpha: 0.15)
                       : Colors.white.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
                   icon,
-                  color: isAlert ? const Color(0xFFFF6B6B) : Colors.white,
+                  color: isAlert ? AppTheme.heartRed : Colors.white,
                   size: 18,
                 ),
               ),
@@ -468,8 +468,13 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   final email = (data['email'] ?? 'No email').toString();
                   final isBanned = data['isBanned'] == true;
                   final isVerified = data['isVerified'] == true;
+                  final pfp = data['profilePicture']?.toString() ?? '';
                   final photos = data['profilePictures'] as List? ?? [];
-                  final photoUrl = photos.isNotEmpty ? photos[0].toString() : null;
+                  final photoUrl = pfp.isNotEmpty
+                      ? pfp
+                      : (photos.isNotEmpty && photos[0].toString().isNotEmpty
+                          ? photos[0].toString()
+                          : null);
 
                   return Container(
                     decoration: BoxDecoration(
@@ -477,7 +482,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: isBanned
-                            ? const Color(0xFFFF6B6B).withValues(alpha: 0.5)
+                            ? AppTheme.heartRed.withValues(alpha: 0.5)
                             : AppTheme.borderGray,
                         width: 0.8,
                       ),
@@ -514,17 +519,17 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFF6B6B).withValues(alpha: 0.15),
+                                color: AppTheme.heartRed.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(4),
                                 border: Border.all(
-                                  color: const Color(0xFFFF6B6B).withValues(alpha: 0.4),
+                                  color: AppTheme.heartRed.withValues(alpha: 0.4),
                                   width: 0.6,
                                 ),
                               ),
                               child: Text(
                                 'BANNED',
                                 style: GoogleFonts.inter(
-                                  color: const Color(0xFFFF6B6B),
+                                  color: AppTheme.heartRed,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -578,7 +583,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                             child: Text(
                               isBanned ? 'Unban User' : 'Ban User',
                               style: GoogleFonts.inter(
-                                color: isBanned ? Colors.white : const Color(0xFFFF6B6B),
+                                color: isBanned ? Colors.white : AppTheme.heartRed,
                                 fontSize: 13.5,
                               ),
                             ),
@@ -594,7 +599,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             error: (err, _) => Center(
               child: Text(
                 'Error loading users: $err',
-                style: GoogleFonts.inter(color: const Color(0xFFFF6B6B)),
+                style: GoogleFonts.inter(color: AppTheme.heartRed),
               ),
             ),
           ),
@@ -659,7 +664,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 border: Border.all(
                   color: isDismissed
                       ? AppTheme.borderGray
-                      : const Color(0xFFFF6B6B).withValues(alpha: 0.4),
+                      : AppTheme.heartRed.withValues(alpha: 0.4),
                   width: 0.8,
                 ),
               ),
@@ -674,19 +679,19 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         decoration: BoxDecoration(
                           color: isDismissed
                               ? AppTheme.mediumGray
-                              : const Color(0xFFFF6B6B).withValues(alpha: 0.15),
+                              : AppTheme.heartRed.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
                             color: isDismissed
                                 ? AppTheme.borderGray
-                                : const Color(0xFFFF6B6B).withValues(alpha: 0.4),
+                                : AppTheme.heartRed.withValues(alpha: 0.4),
                             width: 0.6,
                           ),
                         ),
                         child: Text(
                           status.toString().toUpperCase(),
                           style: GoogleFonts.inter(
-                            color: isDismissed ? AppTheme.textSecondary : const Color(0xFFFF6B6B),
+                            color: isDismissed ? AppTheme.textSecondary : AppTheme.heartRed,
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
                           ),
@@ -754,7 +759,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       error: (err, _) => Center(
         child: Text(
           'Error loading reports: $err',
-          style: GoogleFonts.inter(color: const Color(0xFFFF6B6B)),
+          style: GoogleFonts.inter(color: AppTheme.heartRed),
         ),
       ),
     );
@@ -821,7 +826,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFF6B6B)),
+                    icon: const Icon(Icons.delete_outline_rounded, color: AppTheme.heartRed),
                     tooltip: 'Delete Room',
                     onPressed: () async {
                       final confirmed = await AppDialogs.showConfirmDialog(
@@ -851,7 +856,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       error: (err, _) => Center(
         child: Text(
           'Error loading rooms: $err',
-          style: GoogleFonts.inter(color: const Color(0xFFFF6B6B)),
+          style: GoogleFonts.inter(color: AppTheme.heartRed),
         ),
       ),
     );

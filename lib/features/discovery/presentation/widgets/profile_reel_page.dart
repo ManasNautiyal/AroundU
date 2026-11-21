@@ -272,18 +272,18 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
             bottom: 0,
             left: 0,
             right: 0,
-            height: 380,
+            height: 360,
             child: const IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.bottomCenter,
                     end: Alignment.topCenter,
-                    stops: [0.0, 0.45, 0.8, 1.0],
+                    stops: [0.0, 0.4, 0.75, 1.0],
                     colors: [
-                      Color(0xF0000000),
-                      Color(0xAA000000),
-                      Color(0x44000000),
+                      Color(0xDD000000),
+                      Color(0x88000000),
+                      Color(0x33000000),
                       Colors.transparent,
                     ],
                   ),
@@ -494,14 +494,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
                 height: 36,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.5),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black45,
-                      blurRadius: 8,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
+                  border: Border.all(color: AppTheme.borderGray, width: 1.0),
                 ),
                 child: ClipOval(
                   child: getUserImageWidget(
@@ -612,18 +605,18 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
           icon: hasLiked
               ? Icons.favorite_rounded
               : Icons.favorite_border_rounded,
-          iconColor: hasLiked ? const Color(0xFFFF4D67) : Colors.white,
+          iconColor: hasLiked ? AppTheme.heartRed : Colors.white,
           label: hasLiked ? 'Liked' : 'Like',
           tooltip: hasLiked ? 'Unlike (L)' : 'Like profile (L)',
           isLoading: _isLiking,
           onTap: () => _handleLikeToggle(currentUserId, user, hasLiked),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
 
         // ── 2. Text / Chat Button ───────────────────────────────────
         _buildActionButton(
           icon: isMatched
-              ? Icons.chat_rounded
+              ? Icons.chat_bubble_rounded
               : (pendingRequest != null
                   ? (pendingRequest.senderId == currentUserId
                       ? Icons.mark_chat_read_rounded
@@ -633,8 +626,8 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
               ? Colors.white
               : (pendingRequest != null
                   ? (pendingRequest.senderId == currentUserId
-                      ? Colors.white70
-                      : const Color(0xFF64D2FF))
+                      ? AppTheme.textSecondary
+                      : AppTheme.infoBlue)
                   : Colors.white),
           label: isMatched
               ? 'Chat'
@@ -656,12 +649,12 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
             pendingRequest: pendingRequest,
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
 
         // ── 3. More / Safety Options ────────────────────────────────
         _buildActionButton(
           icon: Icons.more_horiz_rounded,
-          iconColor: Colors.white70,
+          iconColor: AppTheme.textSecondary,
           label: 'More',
           tooltip: 'Safety & profile options',
           onTap: () => _showMoreSheet(context, currentUserId, user),
@@ -689,36 +682,28 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                width: 48,
-                height: 48,
+              Container(
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.black.withValues(alpha: 0.5),
+                  color: AppTheme.offBlack.withValues(alpha: 0.75),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.22),
+                    color: AppTheme.borderGray,
                     width: 0.8,
                   ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black38,
-                      blurRadius: 8,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
                 ),
                 child: Center(
                   child: isLoading
                       ? const SizedBox(
-                          width: 20,
-                          height: 20,
+                          width: 18,
+                          height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
                             color: Colors.white,
                           ),
                         )
-                      : Icon(icon, color: iconColor, size: 24),
+                      : Icon(icon, color: iconColor, size: 22),
                 ),
               ),
               const SizedBox(height: 4),
@@ -727,14 +712,8 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
                 style: GoogleFonts.inter(
                   color: Colors.white,
                   fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  shadows: const [
-                    Shadow(
-                      blurRadius: 8,
-                      color: Colors.black,
-                      offset: Offset(0, 1),
-                    ),
-                  ],
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 0.1,
                 ),
               ),
             ],

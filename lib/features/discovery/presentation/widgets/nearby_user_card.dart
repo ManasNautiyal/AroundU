@@ -37,11 +37,11 @@ class NearbyUserCard extends ConsumerWidget {
       child: Container(
         decoration: BoxDecoration(
           color: AppTheme.darkGray,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppTheme.borderGray, width: 0.5),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+          border: Border.all(color: AppTheme.borderGray, width: 0.8),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg - 0.5),
           child: Stack(
             fit: StackFit.expand,
             children: [

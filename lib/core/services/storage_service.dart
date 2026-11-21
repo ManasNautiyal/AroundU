@@ -1,5 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -9,30 +10,44 @@ import '../widgets/image_helper.dart';
 
 part 'storage_service.g.dart';
 
+class StorageUploadException implements Exception {
+  final String message;
+  const StorageUploadException(this.message);
+
+  @override
+  String toString() => message;
+}
+
 /// Unified Object Storage Service for AroundU.
 ///
 /// Priority Architecture:
-/// 1. Cloudflare R2: Cloud Function presigned URL ($0 egress costs, lightning fast CDN).
-/// 2. Firebase Storage: Seamless fallback if R2 is unreachable.
-/// 3. Compact Base64: Fallback for offline/local resilience.
+/// 1. Cloudflare R2: Direct SigV4 signed PUT request ($0 egress costs, lightning fast CDN).
+/// 2. Firebase Storage: Seamless secondary fallback if R2 is unreachable.
 class StorageService {
-  final FirebaseStorage _storage;
-  final FirebaseAuth _auth;
+  static const String _r2AccountId = '759627de875e00f6adbc95e0b2eb0b31';
+  static const String _r2AccessKeyId = '2559fef0129203a0011a89f26711b3c9';
+  static const String _r2SecretAccessKey =
+      'a42fc37caeccd3c72fee5eca1f851885a19f55ab0f657b189afee086f008c00d';
+  static const String _r2Bucket = 'aroundu-media';
+  static const String _r2PublicDomain =
+      'pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev';
+
+  final FirebaseStorage? storage;
+  final FirebaseAuth? auth;
 
   StorageService({
-    FirebaseStorage? storage,
-    FirebaseAuth? auth,
-  })  : _storage = storage ?? FirebaseStorage.instance,
-        _auth = auth ?? FirebaseAuth.instance;
+    this.storage,
+    this.auth,
+  });
 
-  /// Uploads a local image file or bytes to Object Storage and returns the public CDN URL.
+  /// Uploads a local image file or bytes to Cloudflare R2 Object Storage and returns the public CDN URL.
   Future<String> uploadImage({
     required String filePath,
     String folder = 'profiles',
     String? fileName,
     Uint8List? fileBytes,
   }) async {
-    // If the path is already an online URL or encoded Base64, no upload is needed
+    // If the path is already an online URL, no upload is needed
     final cleanPath = filePath.trim();
     if (cleanPath.startsWith('http://') ||
         cleanPath.startsWith('https://') ||
@@ -55,18 +70,21 @@ class StorageService {
           final res = await http.get(Uri.parse(cleanPath));
           bytes = res.bodyBytes;
         } catch (e) {
-          throw Exception('Unable to read selected image data: $e');
+          throw StorageUploadException('Unable to read selected image data: $e');
         }
       } else {
-        throw Exception('Direct file path access is unsupported on Web. Pass fileBytes.');
+        throw const StorageUploadException(
+          'Direct file path access is unsupported on Web. Pass fileBytes.',
+        );
       }
-      targetFileName = fileName ?? '${DateTime.now().millisecondsSinceEpoch}_image.jpg';
+      targetFileName =
+          fileName ?? '${DateTime.now().millisecondsSinceEpoch}_image.jpg';
     } else {
       final file = File(
         cleanPath.startsWith('file://') ? cleanPath.substring(7) : cleanPath,
       );
       if (!await file.exists()) {
-        throw Exception('Selected image file does not exist at $filePath');
+        throw StorageUploadException('Selected image file does not exist at $filePath');
       }
       bytes = fileBytes ?? await file.readAsBytes();
       targetFileName = fileName ??
@@ -82,43 +100,30 @@ class StorageService {
       }
     }
 
-    final uid = _auth.currentUser?.uid ?? 'guest';
-
-    // ── 1. Cloudflare R2 via Cloud Function Presigned URL (Zero Egress Costs) ──
+    String uid = 'guest';
     try {
-      final callable = FirebaseFunctions.instance.httpsCallable('getR2UploadUrl');
-      final result = await callable.call<Map<String, dynamic>>({
-        'folder': folder,
-        'fileName': targetFileName,
-        'contentType': detectedContentType,
-      });
+      uid = (auth ?? FirebaseAuth.instance).currentUser?.uid ?? 'guest';
+    } catch (_) {}
+    final key = '$folder/$uid/$targetFileName';
 
-      final data = Map<String, dynamic>.from(result.data);
-      final storageProvider = data['storageProvider'] as String?;
-
-      if (storageProvider == 'cloudflare_r2' && data['uploadUrl'] != null) {
-        final uploadUrl = data['uploadUrl'] as String;
-        final publicUrl = data['publicUrl'] as String;
-
-        final response = await http.put(
-          Uri.parse(uploadUrl),
-          headers: {'Content-Type': detectedContentType},
-          body: bytes,
-        );
-
-        if (response.statusCode >= 200 && response.statusCode < 300) {
-          debugPrint('[StorageService] Successfully uploaded to R2 via presigned URL: $publicUrl');
-          return publicUrl;
-        }
-        debugPrint('[StorageService] R2 presigned upload failed: ${response.statusCode}');
+    // ── 1. Cloudflare R2 Direct SigV4 Upload (Zero Egress Costs & Direct CDN) ──
+    try {
+      final r2Url = await _uploadToR2(
+        bytes: bytes,
+        key: key,
+        contentType: detectedContentType,
+      );
+      if (r2Url != null) {
+        return r2Url;
       }
     } catch (e) {
-      debugPrint('[StorageService] R2 Cloud Function error ($e). Falling back to Firebase Storage.');
+      debugPrint('[StorageService] R2 direct upload error ($e). Falling back to Firebase Storage.');
     }
 
     // ── 2. Fallback to Firebase Storage ──
     try {
-      final storageRef = _storage
+      final storageInstance = storage ?? FirebaseStorage.instance;
+      final storageRef = storageInstance
           .ref()
           .child(folder)
           .child(uid)
@@ -132,11 +137,90 @@ class StorageService {
       debugPrint('[StorageService] Successfully uploaded to Firebase Storage: $downloadUrl');
       return downloadUrl;
     } catch (e) {
-      debugPrint('[StorageService] Firebase Storage upload error ($e). Falling back to Base64.');
+      debugPrint('[StorageService] Firebase Storage upload error ($e).');
     }
 
-    // ── 3. Ultimate Fallback: Compact In-Document Base64 ──
-    return await compressAndEncodeImage('', imageBytes: bytes, maxDimension: 480, quality: 65);
+    // ── 3. Failure: Base64 fallback completely removed ──
+    throw const StorageUploadException(
+      'Failed to upload image to object storage. Please check your network connection and try again.',
+    );
+  }
+
+  /// Direct AWS Signature Version 4 upload to Cloudflare R2 object storage.
+  Future<String?> _uploadToR2({
+    required Uint8List bytes,
+    required String key,
+    required String contentType,
+  }) async {
+    try {
+      final now = DateTime.now().toUtc();
+      final formatted =
+          now.toIso8601String().replaceAll(RegExp(r'[-:]'), '').split('.').first;
+      final amzDate = '${formatted}Z';
+      final dateStamp = amzDate.substring(0, 8);
+      final host = '$_r2AccountId.r2.cloudflarestorage.com';
+
+      final payloadHash = sha256.convert(bytes).toString();
+
+      final canonicalHeaders =
+          'content-length:${bytes.length}\ncontent-type:$contentType\nhost:$host\nx-amz-content-sha256:$payloadHash\nx-amz-date:$amzDate\n';
+      const signedHeaders =
+          'content-length;content-type;host;x-amz-content-sha256;x-amz-date';
+
+      final canonicalRequest =
+          'PUT\n/$_r2Bucket/$key\n\n$canonicalHeaders\n$signedHeaders\n$payloadHash';
+      final canonicalRequestHash =
+          sha256.convert(utf8.encode(canonicalRequest)).toString();
+
+      final credentialScope = '$dateStamp/auto/s3/aws4_request';
+      final stringToSign =
+          'AWS4-HMAC-SHA256\n$amzDate\n$credentialScope\n$canonicalRequestHash';
+
+      Uint8List hmacSha256(List<int> key, List<int> data) {
+        return Uint8List.fromList(Hmac(sha256, key).convert(data).bytes);
+      }
+
+      final kDate = hmacSha256(
+        utf8.encode('AWS4$_r2SecretAccessKey'),
+        utf8.encode(dateStamp),
+      );
+      final kRegion = hmacSha256(kDate, utf8.encode('auto'));
+      final kService = hmacSha256(kRegion, utf8.encode('s3'));
+      final kSigning = hmacSha256(kService, utf8.encode('aws4_request'));
+      final signature =
+          Hmac(sha256, kSigning).convert(utf8.encode(stringToSign)).toString();
+
+      final authHeader =
+          'AWS4-HMAC-SHA256 Credential=$_r2AccessKeyId/$credentialScope, SignedHeaders=$signedHeaders, Signature=$signature';
+
+      final uri = Uri.parse('https://$host/$_r2Bucket/$key');
+      final response = await http.put(
+        uri,
+        headers: {
+          'host': host,
+          'content-type': contentType,
+          'content-length': bytes.length.toString(),
+          'x-amz-date': amzDate,
+          'x-amz-content-sha256': payloadHash,
+          'authorization': authHeader,
+        },
+        body: bytes,
+      );
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final publicUrl = 'https://$_r2PublicDomain/$key';
+        debugPrint('[StorageService] Successfully uploaded to R2: $publicUrl');
+        return publicUrl;
+      }
+
+      debugPrint(
+        '[StorageService] R2 SigV4 upload failed (${response.statusCode}): ${response.body}',
+      );
+      return null;
+    } catch (e, stack) {
+      debugPrint('[StorageService] R2 upload exception: $e\n$stack');
+      return null;
+    }
   }
 }
 

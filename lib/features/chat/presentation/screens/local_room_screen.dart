@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,6 +45,20 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   bool _isSending = false;
   bool _isUploadingImage = false;
   bool _isLeaving = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _messageController.addListener(_onTextChanged);
+  }
+
+  void _onTextChanged() {
+    final hasText = _messageController.text.trim().isNotEmpty;
+    if (hasText != _hasText) {
+      setState(() => _hasText = hasText);
+    }
+  }
 
   Future<void> _handleOutOfRange(bool isCreator) async {
     if (_isLeaving) return;
@@ -85,6 +98,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     _messageController.clear();
     final replyPayload = _replyTo;
     setState(() {
+      _hasText = false;
       _replyTo = null;
       _isSending = true;
     });
@@ -172,6 +186,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
 
   @override
   void dispose() {
+    _messageController.removeListener(_onTextChanged);
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -286,7 +301,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
             IconButton(
               icon: const Icon(
                 Icons.delete_outline_rounded,
-                color: Colors.redAccent,
+                color: AppTheme.heartRed,
               ),
               tooltip: 'Delete Room',
               onPressed: _confirmDeleteRoom,
@@ -356,17 +371,18 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                   ),
                                   const SizedBox(height: 16),
                                   Text(
-                                    'Welcome to ${widget.room.name}! 🌟',
+                                    'Welcome to ${widget.room.name}',
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.inter(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 17,
                                       color: Colors.white,
+                                      letterSpacing: -0.2,
                                     ),
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Anyone within ${widget.room.radiusInMeters.round()}m can chat here in real time.\nBe the first to say hello!',
+                                    'Anyone within ${widget.room.radiusInMeters.round()}m can chat here in real time.\nBe the first to say hello.',
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.inter(
                                       color: AppTheme.textSecondary,
@@ -379,7 +395,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                     cursor: SystemMouseCursors.click,
                                     child: ActionChip(
                                       label: Text(
-                                        'Hey everyone! 👋',
+                                        'Hey everyone!',
                                         style: GoogleFonts.inter(
                                           fontSize: 12.5,
                                           color: Colors.white,
@@ -389,7 +405,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                       backgroundColor: AppTheme.darkGray,
                                       side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
                                       onPressed: () {
-                                        _messageController.text = 'Hey everyone! 👋';
+                                        _messageController.text = 'Hey everyone!';
                                       },
                                     ),
                                   ),
@@ -642,16 +658,16 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                               ? AppTheme.subtleGray
                               : bubbleColor,
                           borderRadius: BorderRadius.only(
-                            topLeft: const Radius.circular(20),
-                            topRight: const Radius.circular(20),
-                            bottomLeft: Radius.circular(isMe ? 20 : 6),
-                            bottomRight: Radius.circular(isMe ? 6 : 20),
+                            topLeft: const Radius.circular(AppTheme.radiusLg),
+                            topRight: const Radius.circular(AppTheme.radiusLg),
+                            bottomLeft: Radius.circular(isMe ? AppTheme.radiusLg : AppTheme.radiusXs),
+                            bottomRight: Radius.circular(isMe ? AppTheme.radiusXs : AppTheme.radiusLg),
                           ),
                           border: isMe
                               ? null
                               : Border.all(
                                   color: AppTheme.borderGray,
-                                  width: 0.5,
+                                  width: 0.8,
                                 ),
                         ),
                         child: Column(
@@ -744,52 +760,68 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
 
   Widget _buildInputArea(ThemeData theme) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.black,
-        border: Border(top: BorderSide(color: AppTheme.borderGray, width: 0.5)),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: const BoxDecoration(
+        color: AppTheme.black,
+        border: Border(top: BorderSide(color: AppTheme.borderGray, width: 0.8)),
       ),
       child: SafeArea(
+        top: false,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            // Media Attachment Button
+            Container(
+              margin: const EdgeInsets.only(bottom: 2),
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppTheme.darkGray,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppTheme.borderGray, width: 0.8),
+              ),
+              child: IconButton(
+                icon: _isUploadingImage
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.add_photo_alternate_outlined,
+                        color: AppTheme.textSecondary,
+                        size: 20,
+                      ),
+                onPressed: (_isUploadingImage || _isSending || _isLeaving)
+                    ? null
+                    : _pickAndSendImage,
+                tooltip: 'Attach photo',
+                padding: EdgeInsets.zero,
+              ),
+            ),
+            const SizedBox(width: 10),
+
+            // Message Input Capsule
             Expanded(
               child: Container(
-                constraints: const BoxConstraints(minHeight: 46),
+                constraints: const BoxConstraints(minHeight: 44),
                 decoration: BoxDecoration(
                   color: AppTheme.darkGray,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppTheme.borderGray, width: 0.5),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.only(
+                  left: 16,
+                  right: 6,
+                  top: 2,
+                  bottom: 2,
+                ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    IconButton(
-                      icon: _isUploadingImage
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(
-                              Icons.image_outlined,
-                              color: AppTheme.textSecondary,
-                              size: 22,
-                            ),
-                      onPressed: (_isUploadingImage || _isSending || _isLeaving)
-                          ? null
-                          : _pickAndSendImage,
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(
-                        minHeight: 34,
-                        minWidth: 34,
-                      ),
-                      padding: const EdgeInsets.all(4),
-                      tooltip: 'Send Photo',
-                    ),
-                    const SizedBox(width: 4),
                     Expanded(
                       child: Focus(
                         onKeyEvent: (node, event) {
@@ -798,7 +830,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                             if (HardwareKeyboard.instance.isShiftPressed) {
                               return KeyEventResult.ignored;
                             } else {
-                              _sendMessage();
+                              if (_hasText) {
+                                _sendMessage();
+                              }
                               return KeyEventResult.handled;
                             }
                           }
@@ -807,16 +841,15 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                         child: TextField(
                           controller: _messageController,
                           textCapitalization: TextCapitalization.sentences,
-                          maxLines: 4,
+                          maxLines: 5,
                           minLines: 1,
                           style: GoogleFonts.inter(
                             color: Colors.white,
                             fontSize: 14,
+                            height: 1.4,
                           ),
                           decoration: InputDecoration(
-                            hintText: kIsWeb
-                                ? 'Share something with the zone... (Enter to send)'
-                                : 'Share something with the zone...',
+                            hintText: 'Share something with the room...',
                             hintStyle: GoogleFonts.inter(
                               color: AppTheme.textTertiary,
                               fontSize: 14,
@@ -827,35 +860,52 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                             errorBorder: InputBorder.none,
                             disabledBorder: InputBorder.none,
                             contentPadding: const EdgeInsets.symmetric(
-                              vertical: 10,
+                              vertical: 11,
                             ),
                             filled: false,
+                            isDense: true,
                           ),
-                          onSubmitted: (_) => _sendMessage(),
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
 
-                    Container(
-                      margin: const EdgeInsets.only(right: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: IconButton(
-                        onPressed: () => _sendMessage(),
-                        tooltip: 'Send (Enter)',
-                        icon: const Icon(
-                          Icons.arrow_upward_rounded,
-                          color: Colors.black,
-                          size: 18,
+                    // Circular Send Button
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: _hasText
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
                         ),
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints(
-                          minHeight: 32,
-                          minWidth: 32,
+                        child: IconButton(
+                          onPressed: _hasText && !_isSending && !_isLeaving
+                              ? () => _sendMessage()
+                              : null,
+                          tooltip: _hasText ? 'Send' : null,
+                          padding: EdgeInsets.zero,
+                          icon: _isSending
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.black,
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.arrow_upward_rounded,
+                                  color: _hasText
+                                      ? Colors.black
+                                      : AppTheme.textTertiary,
+                                  size: 18,
+                                ),
                         ),
-                        padding: const EdgeInsets.all(6),
                       ),
                     ),
                   ],

@@ -11,6 +11,7 @@ import '../../../../core/widgets/image_helper.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/widgets/create_room_sheet.dart';
 import '../../data/repositories/discovery_repository.dart';
+import '../../data/repositories/user_repository.dart';
 import '../widgets/profile_reel_page.dart';
 
 /// Discover / Radar screen redesigned as full-screen scrolling Reels / Shorts.
@@ -28,14 +29,16 @@ class RadarScreen extends ConsumerStatefulWidget {
 }
 
 class _RadarScreenState extends ConsumerState<RadarScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final PageController _verticalPageController;
   late final AnimationController _pulseController;
   int _currentProfileIndex = 0;
+  bool _isGrantingPermission = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _verticalPageController = PageController();
     _pulseController = AnimationController(
       vsync: this,
@@ -45,12 +48,37 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _verticalPageController.dispose();
     _pulseController.dispose();
     super.dispose();
   }
 
-  void _refreshDiscovery(String currentUserId) {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final currentUserId =
+          ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+      if (currentUserId.isNotEmpty) {
+        _handleAppResumed(currentUserId);
+      }
+    }
+  }
+
+  Future<void> _handleAppResumed(String currentUserId) async {
+    try {
+      final locService = ref.read(locationServiceProvider);
+      final isEnabled = await locService.isLocationServiceEnabled();
+      if (!isEnabled) return;
+      final perm = await locService.checkPermission();
+      if (perm == LocationPermission.always ||
+          perm == LocationPermission.whileInUse) {
+        await _refreshDiscovery(currentUserId);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _refreshDiscovery(String currentUserId) async {
     if (_verticalPageController.hasClients) {
       _verticalPageController.jumpToPage(0);
     }
@@ -64,6 +92,24 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     ref.invalidate(geoQueryCenterProvider);
     ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
     ref.invalidate(nearbyUsersProvider(currentUserId: currentUserId));
+
+    // Actively write location to Firestore when permission is active
+    try {
+      final locService = ref.read(locationServiceProvider);
+      final perm = await locService.checkPermission();
+      if (perm == LocationPermission.always ||
+          perm == LocationPermission.whileInUse) {
+        final pos = await locService.getCurrentPosition().timeout(
+          const Duration(seconds: 5),
+        );
+        await ref.read(discoveryRepositoryProvider).updateUserLocation(
+          uid: currentUserId,
+          latitude: pos.latitude,
+          longitude: pos.longitude,
+        );
+        ref.invalidate(currentUserModelProvider);
+      }
+    } catch (_) {}
   }
 
   void _precacheNextProfile(int currentIndex, List<dynamic> users) {
@@ -188,44 +234,45 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                     'Discover',
                     style: GoogleFonts.inter(
                       color: Colors.white,
-                      fontSize: 20,
+                      fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                      shadows: const [
-                        Shadow(
-                          blurRadius: 8,
-                          color: Colors.black,
-                          offset: Offset(0, 1),
-                        ),
-                      ],
+                      letterSpacing: -0.3,
                     ),
                   ),
                   const Spacer(),
-                  // Proximity room FAB shortcut
-                  GestureDetector(
-                    onTap: () {
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (context) => const CreateRoomSheet(),
-                      );
-                    },
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.black.withValues(alpha: 0.5),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          width: 0.8,
+                  // Proximity room shortcut
+                  Tooltip(
+                    message: 'Create Chat Room',
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () {
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (context) => const CreateRoomSheet(),
+                          );
+                        },
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppTheme.offBlack.withValues(alpha: 0.75),
+                            border: Border.all(
+                              color: AppTheme.borderGray,
+                              width: 0.8,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.add_rounded,
+                            color: Colors.white,
+                            size: 19,
+                          ),
                         ),
-                      ),
-                      child: const Icon(
-                        Icons.add_rounded,
-                        color: Colors.white,
-                        size: 19,
                       ),
                     ),
                   ),
@@ -294,17 +341,17 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                   ),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Colors.black,
-                      borderRadius: BorderRadius.circular(22),
+                      color: AppTheme.black,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXl),
                       border: Border.all(
                         color: AppTheme.borderGray,
                         width: 0.8,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.8),
-                          blurRadius: 35,
-                          offset: const Offset(0, 10),
+                          color: Colors.black.withValues(alpha: 0.5),
+                          blurRadius: 16,
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),
@@ -387,46 +434,33 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AnimatedBuilder(
-            animation: _pulseController,
-            builder: (context, child) {
-              return Container(
-                width: 70,
-                height: 70,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(
-                    alpha: 0.05 + 0.1 * _pulseController.value,
-                  ),
-                  border: Border.all(
-                    color: Colors.white.withValues(
-                      alpha: 0.3 * (1.0 - _pulseController.value),
-                    ),
-                    width: 1.5,
-                  ),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.radar_rounded,
-                    color: Colors.white70,
-                    size: 32,
-                  ),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Scanning 500m around you...',
-            style: GoogleFonts.inter(
+          Container(
+            width: 48,
+            height: 48,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppTheme.darkGray,
+              border: Border.all(color: AppTheme.borderGray, width: 0.8),
+            ),
+            child: const CircularProgressIndicator(
+              strokeWidth: 2.2,
               color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 18),
           Text(
-            'Finding people nearby',
+            'Scanning 500m around you',
+            style: GoogleFonts.inter(
+              color: Colors.white,
+              fontSize: 14.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.1,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Finding active people in your vicinity',
             style: GoogleFonts.inter(
               color: AppTheme.textSecondary,
               fontSize: 13,
@@ -449,7 +483,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: AppTheme.darkGray,
@@ -457,24 +491,24 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
               ),
               child: const Icon(
                 Icons.radar_rounded,
-                size: 48,
-                color: Colors.white70,
+                size: 36,
+                color: AppTheme.textSecondary,
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             Text(
-              'Quiet around here right now ☕',
+              'No one in range right now',
               style: GoogleFonts.inter(
                 color: Colors.white,
-                fontSize: 20,
+                fontSize: 18,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.3,
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Text(
-              'Nobody is within 500 meters at this moment. Take a stroll to your favorite local spot, or create a chat room to connect with people nearby!',
+              'There are no active profiles within 500 meters at this moment. You can start a local chat room to connect with nearby people or scan again when moving.',
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 color: AppTheme.textSecondary,
@@ -487,17 +521,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
+                  style: AppButtons.primary(borderRadius: AppTheme.radiusMd),
                   onPressed: () {
                     showModalBottomSheet(
                       context: context,
@@ -506,37 +530,15 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                       builder: (context) => const CreateRoomSheet(),
                     );
                   },
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: Text(
-                    'Create Room',
-                    style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13.5,
-                    ),
-                  ),
+                  icon: const Icon(Icons.add_rounded, size: 17),
+                  label: const Text('Create Room'),
                 ),
                 const SizedBox(width: 10),
                 OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
+                  style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
                   onPressed: () => _refreshDiscovery(currentUserId),
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: Text(
-                    'Scan Again',
-                    style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w500,
-                      fontSize: 13.5,
-                    ),
-                  ),
+                  icon: const Icon(Icons.refresh_rounded, size: 17),
+                  label: const Text('Scan Again'),
                 ),
               ],
             ),
@@ -576,22 +578,61 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           'AroundU uses precise location to discover people within 500m of you.';
       primaryBtnLabel = 'Grant Permission';
       primaryBtnAction = () async {
+        if (_isGrantingPermission) return;
+        setState(() => _isGrantingPermission = true);
+
         try {
           final locService = ref.read(locationServiceProvider);
-          final permission = await locService.requestPermission();
-          if (permission == LocationPermission.deniedForever ||
-              permission == LocationPermission.denied) {
+
+          // 1. Check if device location service is enabled
+          final serviceEnabled = await locService.isLocationServiceEnabled();
+          if (!serviceEnabled) {
+            await Geolocator.openLocationSettings();
+            if (mounted) {
+              await _refreshDiscovery(currentUserId);
+            }
+            return;
+          }
+
+          // 2. Check current permission status
+          var permission = await locService.checkPermission();
+          if (permission == LocationPermission.denied) {
+            permission = await locService.requestPermission();
+          }
+
+          if (permission == LocationPermission.deniedForever) {
             await Geolocator.openAppSettings();
+            if (mounted) {
+              await _refreshDiscovery(currentUserId);
+            }
+          } else if (permission == LocationPermission.always ||
+              permission == LocationPermission.whileInUse) {
+            await _refreshDiscovery(currentUserId);
           } else {
-            _refreshDiscovery(currentUserId);
+            if (mounted) {
+              AppFeedback.showInfo(
+                context,
+                'Location access is required to find people near you.',
+              );
+            }
           }
         } catch (_) {
           await Geolocator.openAppSettings();
+          if (mounted) {
+            await _refreshDiscovery(currentUserId);
+          }
+        } finally {
+          if (mounted) {
+            setState(() => _isGrantingPermission = false);
+          }
         }
       };
       secondaryBtn = TextButton(
         onPressed: () async {
           await Geolocator.openAppSettings();
+          if (mounted) {
+            await _refreshDiscovery(currentUserId);
+          }
         },
         child: Text(
           'Open App Settings',
@@ -608,7 +649,18 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           'Your device GPS or location services are turned off. Please turn them on to start scanning.';
       primaryBtnLabel = 'Open Location Settings';
       primaryBtnAction = () async {
-        await Geolocator.openLocationSettings();
+        if (_isGrantingPermission) return;
+        setState(() => _isGrantingPermission = true);
+        try {
+          await Geolocator.openLocationSettings();
+          if (mounted) {
+            await _refreshDiscovery(currentUserId);
+          }
+        } finally {
+          if (mounted) {
+            setState(() => _isGrantingPermission = false);
+          }
+        }
       };
     }
 
@@ -652,14 +704,23 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
             const SizedBox(height: 24),
             FilledButton(
               style: AppButtons.primary(borderRadius: 16),
-              onPressed: primaryBtnAction,
-              child: Text(
-                primaryBtnLabel,
-                style: GoogleFonts.inter(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
+              onPressed: _isGrantingPermission ? null : primaryBtnAction,
+              child: _isGrantingPermission
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.black,
+                      ),
+                    )
+                  : Text(
+                      primaryBtnLabel,
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
             ),
             if (secondaryBtn != null) ...[
               const SizedBox(height: 8),

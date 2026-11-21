@@ -116,10 +116,10 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
               controller: _nameController,
               autofocus: true,
               style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-              decoration: const InputDecoration(
-                labelText: 'Room Name',
-                hintText: 'e.g., Library Study Desk, Table 5',
-                prefixIcon: Icon(Icons.store_rounded),
+              decoration: AppDecorations.input(
+                label: 'Room Name',
+                hint: 'e.g., Library Study Desk, Table 5',
+                prefixIcon: const Icon(Icons.storefront_rounded, size: 20, color: AppTheme.textSecondary),
               ),
               validator: (val) {
                 if (val == null || val.trim().isEmpty) {
@@ -147,8 +147,8 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.darkGray,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.borderGray, width: 0.5),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                    border: Border.all(color: AppTheme.borderGray, width: 0.8),
                   ),
                   child: Text(
                     '${_radius.toInt()} meters',
@@ -176,7 +176,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
             ),
             const SizedBox(height: 24),
             FilledButton(
-              style: AppButtons.primary(borderRadius: 16),
+              style: AppButtons.primary(),
               onPressed: _isLoading ? null : _createRoom,
               child: _isLoading
                   ? const SizedBox(

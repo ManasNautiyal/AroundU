@@ -422,23 +422,20 @@ class _LocationPermissionScreenState
                       ),
                       // Center Icon
                       Container(
-                        height: 80,
-                        width: 80,
+                        height: 72,
+                        width: 72,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppTheme.darkGray,
                           shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.white.withAlpha(40),
-                              blurRadius: 20,
-                              spreadRadius: 4,
-                            ),
-                          ],
+                          border: Border.all(
+                            color: AppTheme.borderGray,
+                            width: 1.0,
+                          ),
                         ),
                         child: const Icon(
-                          Icons.location_on_rounded,
-                          size: 40,
-                          color: Colors.black,
+                          Icons.near_me_rounded,
+                          size: 32,
+                          color: Colors.white,
                         ),
                       ),
                     ],
@@ -446,17 +443,17 @@ class _LocationPermissionScreenState
                 ),
               ),
 
-              const SizedBox(height: 48),
+              const SizedBox(height: 36),
 
               // Headers
               Text(
-                'Find Your Crowd',
+                'Enable Location',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: Colors.white,
-                  fontSize: 24,
-                  letterSpacing: -0.5,
+                  fontSize: 22,
+                  letterSpacing: -0.4,
                 ),
               ),
               const SizedBox(height: 14),

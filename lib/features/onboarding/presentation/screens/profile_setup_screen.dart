@@ -290,15 +290,17 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             children: [
               Text(
                 'Step ${currentPage + 1} of 2',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.primary,
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  color: Colors.white,
                 ),
               ),
               Text(
                 currentPage == 0 ? 'Basic Info' : 'Profile Pictures',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                style: GoogleFonts.inter(
+                  color: AppTheme.textSecondary,
+                  fontSize: 13,
                 ),
               ),
             ],
@@ -309,13 +311,12 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               final active = index <= currentPage;
               return Expanded(
                 child: Container(
-                  height: 6,
+                  height: 4,
                   margin: EdgeInsets.only(right: index < 1 ? 8.0 : 0.0),
                   decoration: BoxDecoration(
-                    color: active
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.primaryContainer.withAlpha(80),
-                    borderRadius: BorderRadius.circular(3),
+                    color: active ? Colors.white : AppTheme.darkGray,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                    border: Border.all(color: AppTheme.borderGray, width: 0.5),
                   ),
                 ),
               );
@@ -326,42 +327,42 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     );
   }
 
-  InputDecoration funInputDecoration(String label, String hint, IconData icon) {
+  InputDecoration buildInputDecoration(String label, String hint, IconData icon) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
       labelStyle: GoogleFonts.inter(
         color: AppTheme.textSecondary,
-        fontSize: 14,
+        fontSize: 13.5,
       ),
       hintStyle: GoogleFonts.inter(
-        color: AppTheme.textSecondary.withValues(alpha: 0.5),
-        fontSize: 14,
+        color: AppTheme.textTertiary,
+        fontSize: 13.5,
       ),
-      prefixIcon: Icon(icon, color: AppTheme.textSecondary, size: 22),
+      prefixIcon: Icon(icon, color: AppTheme.textSecondary, size: 20),
       filled: true,
       fillColor: AppTheme.darkGray,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
-        borderSide: BorderSide.none,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        borderSide: const BorderSide(color: AppTheme.borderGray, width: 0.8),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: Colors.transparent),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        borderSide: const BorderSide(color: AppTheme.borderGray, width: 0.8),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: Colors.white, width: 1.5),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        borderSide: const BorderSide(color: Colors.white, width: 1.0),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: Color(0xFFFF6B6B), width: 1.5),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        borderSide: const BorderSide(color: AppTheme.errorRed, width: 1.0),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: Color(0xFFFF6B6B), width: 1.5),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        borderSide: const BorderSide(color: AppTheme.errorRed, width: 1.2),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     );
   }
 
@@ -374,43 +375,43 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           Text(
             'Tell us about yourself',
             style: GoogleFonts.inter(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: Colors.white,
-              fontSize: 26,
-              letterSpacing: -0.5,
+              fontSize: 22,
+              letterSpacing: -0.4,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Text(
             'This is the first thing people in range will see when you cross paths.',
             style: GoogleFonts.inter(
               color: AppTheme.textSecondary,
-              fontSize: 15,
-              height: 1.5,
+              fontSize: 14,
+              height: 1.45,
             ),
           ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 32),
           TextFormField(
             controller: _nameController,
             style: GoogleFonts.inter(
               color: Colors.white,
               fontWeight: FontWeight.w600,
             ),
-            decoration: funInputDecoration(
+            decoration: buildInputDecoration(
               'Name',
               'What should we call you?',
-              Icons.person_rounded,
+              Icons.person_outline_rounded,
             ),
             onChanged: (val) =>
                 ref.read(onboardingControllerProvider.notifier).updateName(val),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           TextFormField(
             controller: _bioController,
             maxLines: 4,
             maxLength: 150,
             style: GoogleFonts.inter(color: Colors.white, height: 1.4),
-            decoration: funInputDecoration(
+            decoration: buildInputDecoration(
               'Bio',
               'Share a little about yourself',
               Icons.edit_note_rounded,
