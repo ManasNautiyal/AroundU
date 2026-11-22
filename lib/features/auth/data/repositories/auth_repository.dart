@@ -102,7 +102,7 @@ class AuthRepository {
         // Create root profile with full initial fields
         await _firestore.collection('users').doc(newUser.uid).set({
           'name': profileName,
-          'bio': 'Hey there! I am using AroundU.',
+          'bio': '',
           'profilePicture': '',
           'posts': <String>[],
           'profilePictures': <String>[],
@@ -353,7 +353,7 @@ class AuthRepository {
 
       await _firestore.collection('users').doc(authUser.uid).set({
         'name': effectiveName,
-        'bio': 'Hey there! I am using AroundU.',
+        'bio': '',
         'profilePicture': authUser.photoURL ?? '',
         'posts': <String>[],
         if (photoList.isNotEmpty) 'profilePictures': photoList,
@@ -414,7 +414,7 @@ class AuthRepository {
 
           await _firestore.collection('users').doc(authUser.uid).set({
             'name': effectiveName,
-            'bio': 'Hey there! I am using AroundU.',
+            'bio': '',
             'profilePicture': '',
             'posts': <String>[],
             'profilePictures': <String>[],

@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/widgets/image_helper.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../discovery/data/repositories/discovery_repository.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
@@ -151,8 +152,10 @@ class OnboardingController extends _$OnboardingController {
 
       // Process image upload via StorageService (Cloudflare R2 direct SigV4 -> Firebase Storage)
       Future<String> uploadOrEncode(String path, String slot) async {
+        final cached = XFileCache.get(path) ?? XFileCache.get(path.trim());
         return await storageSvc.uploadImage(
           filePath: path,
+          fileBytes: cached,
           folder: 'profiles',
           fileName: '${uid}_${slot}_${DateTime.now().millisecondsSinceEpoch}.jpg',
         );

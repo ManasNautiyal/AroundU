@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -32,8 +33,15 @@ class ProfileReelPage extends ConsumerStatefulWidget {
   ConsumerState<ProfileReelPage> createState() => _ProfileReelPageState();
 }
 
-class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
+class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
+    with SingleTickerProviderStateMixin {
   late final PageController _horizontalPageController;
+  late final AnimationController _heartAnimController;
+  late final Animation<double> _heartScaleAnimation;
+  late final Animation<double> _heartOpacityAnimation;
+  late final Animation<double> _heartFloatAnimation;
+  bool _showHeartBurst = false;
+  TapUpDetails? _lastTapDetails;
   int _currentSlideIndex = 0;
   bool _isLiking = false;
   bool? _optimisticLike;
@@ -61,12 +69,104 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
   void initState() {
     super.initState();
     _horizontalPageController = PageController();
+    _heartAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
+    _heartScaleAnimation = TweenSequence<double>([
+      // 0 - 350ms (25%): Energetic entrance with bounce overshoot
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.0, end: 1.35)
+            .chain(CurveTween(curve: Curves.easeOutBack)),
+        weight: 25,
+      ),
+      // 350 - 560ms (15%): Settle to rest size
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.35, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeInQuad)),
+        weight: 15,
+      ),
+      // 560 - 840ms (20%): Subtle, satisfying heartbeat pulse
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 1.14)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 10,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.14, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 10,
+      ),
+      // 840 - 1400ms (40%): Gentle float scale
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 1.08)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 40,
+      ),
+    ]).animate(_heartAnimController);
+
+    _heartOpacityAnimation = TweenSequence<double>([
+      // 0 - 210ms (15%): Quick fade in
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.0, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 15,
+      ),
+      // 210 - 980ms (55%): Sustained full glory hold
+      TweenSequenceItem(
+        tween: ConstantTween<double>(1.0),
+        weight: 55,
+      ),
+      // 980 - 1400ms (30%): Smooth fade out
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 0.0)
+            .chain(CurveTween(curve: Curves.easeInQuad)),
+        weight: 30,
+      ),
+    ]).animate(_heartAnimController);
+
+    _heartFloatAnimation = TweenSequence<double>([
+      // 0 - 980ms (70%): Centered
+      TweenSequenceItem(
+        tween: ConstantTween<double>(0.0),
+        weight: 70,
+      ),
+      // 980 - 1400ms (30%): Floats upward gently as it fades out
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.0, end: -45.0)
+            .chain(CurveTween(curve: Curves.easeOutCubic)),
+        weight: 30,
+      ),
+    ]).animate(_heartAnimController);
+
+    _heartAnimController.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        if (mounted) {
+          setState(() => _showHeartBurst = false);
+        }
+      }
+    });
   }
 
   @override
   void dispose() {
     _horizontalPageController.dispose();
+    _heartAnimController.dispose();
     super.dispose();
+  }
+
+  void _triggerHeartBurst() {
+    if (!mounted) return;
+    setState(() => _showHeartBurst = true);
+    _heartAnimController.forward(from: 0.0);
+    HapticFeedback.mediumImpact();
+  }
+
+  void _triggerDoubleTapLike(String currentUserId, UserModel user, bool hasLiked) {
+    _triggerHeartBurst();
+    if (!hasLiked) {
+      _handleLikeToggle(currentUserId, user, false, isFromDoubleTap: true);
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -184,10 +284,13 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
               setState(() => _currentSlideIndex = idx);
             },
             itemBuilder: (context, index) {
+              final slide = slides[index];
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTapUp: (details) {
-                  if (slides.length <= 1) return;
+                onTapUp: (details) => _lastTapDetails = details,
+                onTap: () {
+                  final details = _lastTapDetails;
+                  if (details == null || slides.length <= 1) return;
                   final box = context.findRenderObject() as RenderBox?;
                   final cardWidth = box?.size.width ?? MediaQuery.of(context).size.width;
                   final dx = details.localPosition.dx;
@@ -209,35 +312,62 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
                     }
                   }
                 },
+                onDoubleTap: () => _triggerDoubleTapLike(currentUserId, user, hasLiked),
                 child: SizedBox.expand(
-                  child: Container(
-                    color: Colors.black,
-                    alignment: Alignment.center,
-                    child: getUserImageWidget(
-                      slides[index],
-                      fit: BoxFit.contain,
-                      width: double.infinity,
-                      height: double.infinity,
-                      errorWidget: Container(
-                        color: Colors.black,
-                        child: const Center(
-                          child: Icon(
-                            Icons.person_rounded,
-                            size: 72,
-                            color: AppTheme.subtleGray,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // Ambient blurred background to fill letterboxing seamlessly
+                      if (slide.trim().isNotEmpty)
+                        Positioned.fill(
+                          child: ClipRect(
+                            child: ImageFiltered(
+                              imageFilter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                              child: Transform.scale(
+                                scale: 1.15,
+                                child: Opacity(
+                                  opacity: 0.38,
+                                  child: getUserImageWidget(
+                                    slide,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      // Main foreground photo
+                      Container(
+                        alignment: Alignment.center,
+                        child: getUserImageWidget(
+                          slide,
+                          fit: BoxFit.contain,
+                          width: double.infinity,
+                          height: double.infinity,
+                          errorWidget: Container(
+                            color: Colors.black,
+                            child: const Center(
+                              child: Icon(
+                                Icons.person_rounded,
+                                size: 72,
+                                color: AppTheme.subtleGray,
+                              ),
+                            ),
+                          ),
+                          placeholder: Container(
+                            color: Colors.black,
+                            child: const Center(
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                      placeholder: Container(
-                        color: Colors.black,
-                        child: const Center(
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
+                    ],
                   ),
                 ),
               );
@@ -450,6 +580,55 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
               pendingRequest: pendingRequest,
             ),
           ),
+
+          // ── 7. Heart Burst Animation Overlay (Double-Tap & Like Action) ──
+          if (_showHeartBurst)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Center(
+                  child: AnimatedBuilder(
+                    animation: _heartAnimController,
+                    builder: (context, child) {
+                      final scale = _heartScaleAnimation.value;
+                      final opacity = _heartOpacityAnimation.value.clamp(0.0, 1.0);
+                      final floatY = _heartFloatAnimation.value;
+                      return Opacity(
+                        opacity: opacity,
+                        child: Transform.translate(
+                          offset: Offset(0, floatY),
+                          child: Transform.scale(
+                            scale: scale,
+                            child: Container(
+                              padding: const EdgeInsets.all(26),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppTheme.heartRed.withValues(alpha: 0.60),
+                                    blurRadius: 55,
+                                    spreadRadius: 14,
+                                  ),
+                                  BoxShadow(
+                                    color: Colors.white.withValues(alpha: 0.25),
+                                    blurRadius: 25,
+                                    spreadRadius: 3,
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.favorite_rounded,
+                                color: AppTheme.heartRed,
+                                size: 108,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     ),
@@ -482,7 +661,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Name & Online/Avatar row (Clickable to redirect to their profile page)
+        // Name & Avatar row (Clickable to redirect to their profile page)
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => _openProfileDetail(context, user),
@@ -730,8 +909,9 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
   Future<void> _handleLikeToggle(
     String currentUserId,
     UserModel user,
-    bool hasLiked,
-  ) async {
+    bool hasLiked, {
+    bool isFromDoubleTap = false,
+  }) async {
     if (currentUserId.isEmpty || _isLiking) return;
 
     final targetLiked = !hasLiked;
@@ -740,6 +920,10 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage> {
       _isLiking = true;
     });
     HapticFeedback.mediumImpact();
+
+    if (targetLiked && !isFromDoubleTap) {
+      _triggerHeartBurst();
+    }
 
     try {
       final repo = ref.read(interactionRepositoryProvider);

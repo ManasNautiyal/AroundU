@@ -13,6 +13,7 @@ import '../../../../core/widgets/image_helper.dart';
 import 'edit_profile_screen.dart';
 import 'legal_screens.dart';
 import '../../../safety/presentation/screens/blocked_users_screen.dart';
+import '../../../connections/presentation/screens/inbox_screen.dart';
 import '../../../admin/presentation/screens/admin_portal_screen.dart';
 import '../../../admin/presentation/controllers/admin_controller.dart';
 import '../../../../main.dart';
@@ -167,46 +168,59 @@ class SettingsScreen extends ConsumerWidget {
     int value,
     IconData icon, {
     String? tooltip,
+    VoidCallback? onTap,
   }) {
+    final cardContent = Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+      decoration: BoxDecoration(
+        color: AppTheme.darkGray,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: Border.all(color: AppTheme.borderGray, width: 0.8),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: AppTheme.textSecondary, size: 20),
+          const SizedBox(height: 8),
+          Text(
+            '$value',
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w700,
+              fontSize: 18,
+              color: Colors.white,
+              letterSpacing: -0.2,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.w400,
+              color: AppTheme.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Expanded(
       child: Tooltip(
         message: tooltip ?? label,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-          decoration: BoxDecoration(
-            color: AppTheme.darkGray,
-            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            border: Border.all(color: AppTheme.borderGray, width: 0.8),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: AppTheme.textSecondary, size: 20),
-              const SizedBox(height: 8),
-              Text(
-                '$value',
-                style: GoogleFonts.inter(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 18,
-                  color: Colors.white,
-                  letterSpacing: -0.2,
+        child: onTap != null
+            ? Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  onTap: onTap,
+                  child: cardContent,
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w400,
-                  color: AppTheme.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
+              )
+            : cardContent,
       ),
     );
   }
@@ -388,21 +402,47 @@ class SettingsScreen extends ConsumerWidget {
                             'Photos',
                             totalPhotosCount,
                             Icons.photo_library_outlined,
-                            tooltip: 'Photos on your profile',
+                            tooltip: 'View and edit profile photos',
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const EditProfileScreen(),
+                                ),
+                              );
+                            },
                           ),
                           const SizedBox(width: 10),
                           _buildStatCard(
                             'Likes',
                             likesCount,
                             Icons.favorite_outline_rounded,
-                            tooltip: 'People who liked your profile',
+                            tooltip: 'See who liked your profile',
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const InboxScreen(selectedTabOverride: 1),
+                                ),
+                              );
+                            },
                           ),
                           const SizedBox(width: 10),
                           _buildStatCard(
                             'Liked',
                             sentLikesCount,
                             Icons.send_outlined,
-                            tooltip: 'Profiles you expressed interest in',
+                            tooltip: 'Profiles you liked',
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const InboxScreen(selectedTabOverride: 1),
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),

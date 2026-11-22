@@ -223,6 +223,7 @@ class OnboardingRouter extends ConsumerWidget {
               // Route directly to the main app; bypass onboarding step state
               // to avoid race conditions with stale step values.
               return locationStatusAsync.when(
+                skipLoadingOnRefresh: true,
                 data: (locationOk) {
                   if (locationOk) {
                     return const MainLayout();
@@ -241,6 +242,7 @@ class OnboardingRouter extends ConsumerWidget {
             if (step == 3) {
               // Profile was just created in this session; enter the main app.
               return locationStatusAsync.when(
+                skipLoadingOnRefresh: true,
                 data: (locationOk) {
                   if (locationOk) {
                     return const MainLayout();

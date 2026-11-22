@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -147,9 +148,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 80,
+        maxWidth: kIsWeb ? null : 1600,
+        maxHeight: kIsWeb ? null : 1600,
+        imageQuality: kIsWeb ? null : 80,
       );
       if (!mounted || picked == null) return;
 
@@ -431,12 +432,39 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                     ?.uid ??
                                 '';
                             final isMe = message.senderId == currentUserId;
-                            return _buildGroupMessageItem(
+
+                            // Group message continuity: detect consecutive bursts from same sender within 2 min
+                            final isConsecutive = index + 1 < roomMessages.length &&
+                                roomMessages[index + 1].senderId == message.senderId &&
+                                message.timestamp
+                                        .difference(roomMessages[index + 1].timestamp)
+                                        .inMinutes
+                                        .abs() < 2;
+
+                            final isFirstOfDay = index == roomMessages.length - 1 ||
+                                _isDifferentDay(
+                                  message.timestamp,
+                                  roomMessages[index + 1].timestamp,
+                                );
+
+                            final messageWidget = _buildGroupMessageItem(
                               message,
                               isMe,
                               message.senderId,
                               theme,
+                              isConsecutive: isConsecutive,
                             );
+
+                            if (isFirstOfDay) {
+                              return Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _buildDateDivider(message.timestamp),
+                                  messageWidget,
+                                ],
+                              );
+                            }
+                            return messageWidget;
                           },
                         );
                       },
@@ -511,12 +539,56 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     );
   }
 
+  bool _isDifferentDay(DateTime date1, DateTime date2) {
+    return date1.year != date2.year ||
+        date1.month != date2.month ||
+        date1.day != date2.day;
+  }
+
+  Widget _buildDateDivider(DateTime timestamp) {
+    final now = DateTime.now();
+    final isToday = timestamp.year == now.year &&
+        timestamp.month == now.month &&
+        timestamp.day == now.day;
+    final yesterday = now.subtract(const Duration(days: 1));
+    final isYesterday = timestamp.year == yesterday.year &&
+        timestamp.month == yesterday.month &&
+        timestamp.day == yesterday.day;
+
+    final text = isToday
+        ? 'Today'
+        : (isYesterday
+            ? 'Yesterday'
+            : DateFormat('MMMM d, yyyy').format(timestamp));
+
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        decoration: BoxDecoration(
+          color: AppTheme.darkGray,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.borderGray, width: 0.8),
+        ),
+        child: Text(
+          text,
+          style: GoogleFonts.inter(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: AppTheme.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildGroupMessageItem(
     MessageModel message,
     bool isMe,
     String senderId,
-    ThemeData theme,
-  ) {
+    ThemeData theme, {
+    bool isConsecutive = false,
+  }) {
     return Consumer(
       builder: (context, ref, child) {
         final senderAsync = ref.watch(userProfileProvider(senderId));
@@ -527,6 +599,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
           key: Key('preply_${message.id}'),
           direction: DismissDirection.startToEnd,
           confirmDismiss: (_) async {
+            HapticFeedback.lightImpact();
             setState(() {
               _replyTo = ReplyToModel(
                 messageId: message.id,
@@ -539,7 +612,15 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
           background: Container(
             alignment: Alignment.centerLeft,
             padding: const EdgeInsets.only(left: 16),
-            child: Icon(Icons.reply_rounded, color: theme.colorScheme.primary),
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppTheme.darkGray,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppTheme.borderGray, width: 0.8),
+              ),
+              child: const Icon(Icons.reply_rounded, color: Colors.white, size: 18),
+            ),
           ),
           child: GestureDetector(
             onLongPress: () {
@@ -586,6 +667,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
               senderId,
               sender,
               theme,
+              isConsecutive: isConsecutive,
             ),
           ),
         );
@@ -598,15 +680,24 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     bool isMe,
     String senderId,
     UserModel? sender,
-    ThemeData theme,
-  ) {
+    ThemeData theme, {
+    bool isConsecutive = false,
+  }) {
     final bubbleColor = isMe ? Colors.white : AppTheme.darkGray;
     final textColor = isMe ? Colors.black : Colors.white;
 
     final align = isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start;
     final margin = isMe
-        ? const EdgeInsets.only(left: 64, top: 3, bottom: 3)
-        : const EdgeInsets.only(right: 64, top: 3, bottom: 3);
+        ? EdgeInsets.only(
+            left: 64,
+            top: isConsecutive ? 1.5 : 4,
+            bottom: isConsecutive ? 1.5 : 3,
+          )
+        : EdgeInsets.only(
+            right: 64,
+            top: isConsecutive ? 1.5 : 4,
+            bottom: isConsecutive ? 1.5 : 3,
+          );
 
     final formattedTime = DateFormat('h:mm a').format(message.timestamp);
     final avatarUrl = sender?.profilePicture ?? '';
@@ -623,31 +714,35 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (!isMe) ...[
-                  CircleAvatar(
-                    radius: 16,
-                    backgroundImage: getUserImageProvider(avatarUrl),
-                  ),
+                  if (!isConsecutive)
+                    CircleAvatar(
+                      radius: 16,
+                      backgroundImage: getUserImageProvider(avatarUrl),
+                    )
+                  else
+                    const SizedBox(width: 32),
                   const SizedBox(width: 8),
                 ],
                 Flexible(
                   child: Column(
                     crossAxisAlignment: align,
                     children: [
-                      Padding(
-                        padding: EdgeInsets.only(
-                          left: isMe ? 0 : 4.0,
-                          right: isMe ? 4.0 : 0,
-                          bottom: 3.0,
-                        ),
-                        child: Text(
-                          isMe ? 'You' : (sender?.name ?? 'Member'),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 11,
-                            color: theme.colorScheme.primary,
+                      if (!isConsecutive)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            left: isMe ? 0 : 4.0,
+                            right: isMe ? 4.0 : 0,
+                            bottom: 3.0,
+                          ),
+                          child: Text(
+                            isMe ? 'You' : (sender?.name ?? 'Member'),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                              color: theme.colorScheme.primary,
+                            ),
                           ),
                         ),
-                      ),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,

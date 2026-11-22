@@ -450,7 +450,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           ),
           const SizedBox(height: 18),
           Text(
-            'Scanning 500m around you',
+            'Scanning for people nearby',
             style: GoogleFonts.inter(
               color: Colors.white,
               fontSize: 14.5,

@@ -390,7 +390,7 @@ Future<UserModel?> currentUserModel(CurrentUserModelRef ref) async {
       await userRepo.createUserProfile(
         uid: user.uid,
         name: effectiveName,
-        bio: 'Hey there! I am using AroundU.',
+        bio: '',
         profilePicture: user.photoURL ?? '',
         posts: const [],
         profilePictures: photoList,
@@ -408,7 +408,7 @@ Future<UserModel?> currentUserModel(CurrentUserModelRef ref) async {
     model ??= UserModel(
       uid: user.uid,
       name: effectiveName,
-      bio: 'Hey there! I am using AroundU.',
+      bio: '',
       profilePictures: photoList,
       profilePicture: user.photoURL ?? '',
       posts: const [],

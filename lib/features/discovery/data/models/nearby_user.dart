@@ -44,7 +44,14 @@ class UserModel {
         rawName == '[Deleted Account]';
 
     final rawBio = (map['bio'] ?? map['about'] ?? '') as dynamic;
-    final bioStr = rawBio?.toString() ?? '';
+    var bioStr = rawBio?.toString() ?? '';
+    final lowerBio = bioStr.trim().toLowerCase();
+    if (lowerBio == 'hey there! i am using aroundu.' ||
+        lowerBio == 'hey there! i am using aroundu' ||
+        lowerBio == 'hey there i am using aroundu.' ||
+        lowerBio == 'hey there i am using aroundu') {
+      bioStr = '';
+    }
 
     // Check for explicit 'profilePicture' and 'posts' fields (separated schema)
     final hasExplicitPfp = map.containsKey('profilePicture');
@@ -165,6 +172,38 @@ class UserModel {
         .sublist(1)
         .where((p) => p.trim().isNotEmpty)
         .toList();
+  }
+
+  UserModel copyWith({
+    String? uid,
+    String? name,
+    String? bio,
+    List<String>? profilePictures,
+    String? profilePicture,
+    List<String>? posts,
+    bool? isGhostMode,
+    DateTime? lastActive,
+    Map<String, dynamic>? location,
+    int? likesCount,
+    String? email,
+    String? authProvider,
+    bool? isDeleted,
+  }) {
+    return UserModel(
+      uid: uid ?? this.uid,
+      name: name ?? this.name,
+      bio: bio ?? this.bio,
+      profilePictures: profilePictures ?? this.profilePictures,
+      profilePicture: profilePicture ?? _rawProfilePicture,
+      posts: posts ?? _rawPosts,
+      isGhostMode: isGhostMode ?? this.isGhostMode,
+      lastActive: lastActive ?? this.lastActive,
+      location: location ?? this.location,
+      likesCount: likesCount ?? this.likesCount,
+      email: email ?? this.email,
+      authProvider: authProvider ?? this.authProvider,
+      isDeleted: isDeleted ?? this.isDeleted,
+    );
   }
 }
 

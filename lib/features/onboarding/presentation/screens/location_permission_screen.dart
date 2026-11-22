@@ -65,13 +65,16 @@ class _LocationPermissionScreenState
 
   Future<void> _checkLocationAndAutoAdvance() async {
     if (!mounted || _isAdvancing) return;
-    _isRequesting = false;
     try {
       final locService = ref.read(locationServiceProvider);
-      final serviceEnabled = await locService.isLocationServiceEnabled();
+      final serviceEnabled = await locService
+          .isLocationServiceEnabled()
+          .timeout(const Duration(seconds: 2), onTimeout: () => false);
       if (!serviceEnabled) return;
 
-      final permission = await locService.checkPermission();
+      final permission = await locService
+          .checkPermission()
+          .timeout(const Duration(seconds: 2), onTimeout: () => LocationPermission.denied);
       if (permission == LocationPermission.always ||
           permission == LocationPermission.whileInUse) {
         _onPermissionGranted();
@@ -84,37 +87,49 @@ class _LocationPermissionScreenState
     _isAdvancing = true;
     _pollingTimer?.cancel();
     _pollingTimer = null;
+
+    // Immediately advance onboarding step and invalidate status provider to avoid blocking UI navigation
+    if (mounted) {
+      ref.read(onboardingStepProvider.notifier).setStep(3);
+    }
     ref.invalidate(locationPermissionAndServiceStatusProvider);
     ref.invalidate(userPositionProvider);
 
+    // Initial position capture & Firestore location update executed asynchronously in background
     final uid = ref.read(authRepositoryProvider).currentUser?.uid;
     if (uid != null) {
-      try {
-        final pos = await ref
-            .read(locationServiceProvider)
-            .getCurrentPosition()
-            .timeout(kIsWeb ? const Duration(seconds: 20) : const Duration(seconds: 4));
-        await ref.read(discoveryRepositoryProvider).updateUserLocation(
-          uid: uid,
-          latitude: pos.latitude,
-          longitude: pos.longitude,
-        );
-        ref.invalidate(currentUserModelProvider);
-      } catch (_) {}
-    }
-
-    if (mounted) {
-      ref.read(onboardingStepProvider.notifier).setStep(3);
+      unawaited(() async {
+        try {
+          final pos = await ref
+              .read(locationServiceProvider)
+              .getCurrentPosition()
+              .timeout(const Duration(seconds: 4));
+          await ref
+              .read(discoveryRepositoryProvider)
+              .updateUserLocation(
+                uid: uid,
+                latitude: pos.latitude,
+                longitude: pos.longitude,
+              )
+              .timeout(const Duration(seconds: 4));
+          ref.invalidate(currentUserModelProvider);
+        } catch (e) {
+          debugPrint('[LocationPermissionScreen] Initial location update notice: $e');
+        }
+      }());
     }
   }
 
   Future<void> _requestLocationPermission() async {
+    if (_isRequesting) return;
     setState(() => _isRequesting = true);
 
     try {
       final locService = ref.read(locationServiceProvider);
 
-      final serviceEnabled = await locService.isLocationServiceEnabled();
+      final serviceEnabled = await locService
+          .isLocationServiceEnabled()
+          .timeout(const Duration(seconds: 3), onTimeout: () => true);
       if (!serviceEnabled) {
         if (mounted) {
           _showLocationServiceDisabledDialog();
@@ -122,18 +137,17 @@ class _LocationPermissionScreenState
         return;
       }
 
-      var permission = await locService.checkPermission();
+      var permission = await locService
+          .checkPermission()
+          .timeout(const Duration(seconds: 3), onTimeout: () => LocationPermission.denied);
+
       if (permission == LocationPermission.denied) {
         permission = await locService.requestPermission();
       }
 
       if (permission == LocationPermission.always ||
-          (kIsWeb && permission == LocationPermission.whileInUse)) {
-        _onPermissionGranted();
-      } else if (permission == LocationPermission.whileInUse) {
-        if (mounted) {
-          _showAlwaysLocationDialog();
-        }
+          permission == LocationPermission.whileInUse) {
+        await _onPermissionGranted();
       } else if (permission == LocationPermission.deniedForever) {
         if (mounted) {
           _showPermissionDeniedForeverDialog();
@@ -144,6 +158,7 @@ class _LocationPermissionScreenState
         }
       }
     } catch (e) {
+      debugPrint('[LocationPermissionScreen] Error requesting location: $e');
       if (mounted) {
         AppFeedback.showError(
           context,
@@ -253,59 +268,6 @@ class _LocationPermissionScreenState
               }
             },
             child: Text(kIsWeb ? 'Got It' : 'Open App Settings'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showAlwaysLocationDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppTheme.darkGray,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        title: Text(
-          'Always-On Location Recommended',
-          style: GoogleFonts.inter(
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
-            fontSize: 18,
-          ),
-        ),
-        content: Text(
-          'To ensure you never miss any nearby connections or local chat zones (even when the app runs in the background), please set location permission to "Always Allow" in your system settings.',
-          style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _onPermissionGranted();
-            },
-            child: Text(
-              'Keep "While Using"',
-              style: GoogleFonts.inter(
-                color: AppTheme.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          FilledButton(
-            style: AppButtons.primary(borderRadius: 14),
-            onPressed: () async {
-              Navigator.pop(dialogContext);
-              if (!kIsWeb) {
-                await Geolocator.openAppSettings();
-              }
-            },
-            child: const Text('Change to "Always"'),
           ),
         ],
       ),

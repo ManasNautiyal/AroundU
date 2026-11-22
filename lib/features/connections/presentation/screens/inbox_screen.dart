@@ -145,6 +145,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       if (widget.selectedTabOverride == 0) {
         final requests = filterBlockedRequests(pendingRequestsAsync.valueOrNull ?? []);
         final connections = filterBlockedMatches(activeConnectionsAsync.valueOrNull ?? []);
+        final primaryChats = connections.where((c) => c.lastMessage != null).toList();
         final proximityRoomsAsync = ref.watch(proximityRoomsProvider);
         final List<ProximityRoomModel> proximityRooms =
             proximityRoomsAsync.valueOrNull ?? [];
@@ -255,7 +256,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             children: [
                               Expanded(
                                 child: _buildSegmentButton(
-                                  label: 'Primary (${connections.length})',
+                                  label: 'Primary (${primaryChats.length})',
                                   isSelected: _chatsSubTab == 0,
                                   onTap: () => setState(() => _chatsSubTab = 0),
                                 ),
@@ -379,7 +380,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       children: [
                         Expanded(
                           child: _buildSegmentButton(
-                            label: 'Primary (${connections.length})',
+                            label: 'Primary (${primaryChats.length})',
                             isSelected: _chatsSubTab == 0,
                             onTap: () => setState(() => _chatsSubTab = 0),
                           ),
@@ -556,7 +557,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             tabs: [
               Tab(
                 text: activeConnectionsAsync.when(
-                  data: (list) => 'Messages (${filterBlockedMatches(list).length})',
+                  data: (list) => 'Messages (${filterBlockedMatches(list).where((c) => c.lastMessage != null).length})',
                   error: (err, stack) => 'Messages (0)',
                   loading: () => 'Messages (...)',
                 ),
@@ -689,9 +690,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     ThemeData theme, {
     bool isDesktop = false,
   }) {
+    // Only display connections where a conversation has actually started (at least one message sent)
+    final startedConnections = connections.where((c) => c.lastMessage != null).toList();
+
     final filteredConnections = _searchQuery.isEmpty
-        ? connections
-        : connections.where((c) {
+        ? startedConnections
+        : startedConnections.where((c) {
             final lastMsg = c.lastMessage?.text.toLowerCase() ?? '';
             final user1 = c.user1Id.toLowerCase();
             final user2 = c.user2Id.toLowerCase();
@@ -714,7 +718,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         icon: Icons.chat_bubble_outline_rounded,
         title: 'No Primary Chats',
         body:
-            'Your 1-on-1 matched connections and accepted text requests will appear here. Explore the Discover tab to connect with people around you!',
+            'Conversations with your connections will appear here once you start chatting. Explore the Map or Likes tab to connect with people around you!',
       );
     }
 
@@ -814,23 +818,24 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     String currentUserId,
     ThemeData theme,
   ) {
+    final startedConnections = connections.where((c) => c.lastMessage != null).toList();
     final borderBg = theme.colorScheme.outline;
     final subTextColor = theme.colorScheme.onSurface.withValues(alpha: 0.7);
     final proximityRoomsAsync = ref.watch(proximityRoomsProvider);
     final List<ProximityRoomModel> proximityRooms =
         proximityRoomsAsync.valueOrNull ?? [];
 
-    if (connections.isEmpty && proximityRooms.isEmpty) {
+    if (startedConnections.isEmpty && proximityRooms.isEmpty) {
       return _buildEmptyState(
         theme: theme,
         icon: Icons.chat_bubble_outline_rounded,
         title: 'No Chats Yet',
         body:
-            'Your matched connections and nearby proximity rooms will appear here. Explore the Map tab to discover people around you!',
+            'Your conversations and nearby proximity rooms will appear here once you start chatting. Explore the Map tab to discover people around you!',
       );
     }
 
-    final int totalCount = connections.length + proximityRooms.length;
+    final int totalCount = startedConnections.length + proximityRooms.length;
 
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -841,7 +846,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           return Column(
             children: [
               _buildProximityRoomTile(room, theme, borderBg, subTextColor),
-              if (index < proximityRooms.length - 1 || connections.isNotEmpty)
+              if (index < proximityRooms.length - 1 || startedConnections.isNotEmpty)
                 Divider(color: borderBg, height: 1, thickness: 1.0),
             ],
           );
@@ -851,11 +856,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         return Column(
           children: [
             MatchTile(
-              connection: connections[connectionIndex],
+              connection: startedConnections[connectionIndex],
               currentUserId: currentUserId,
               theme: theme,
             ),
-            if (connectionIndex < connections.length - 1)
+            if (connectionIndex < startedConnections.length - 1)
               Divider(color: borderBg, height: 1, thickness: 1.0),
           ],
         );
@@ -1461,11 +1466,19 @@ class MatchTile extends ConsumerWidget {
                             if (hasUnread) ...[
                               const SizedBox(width: 8),
                               Container(
-                                width: 8,
-                                height: 8,
-                                decoration: const BoxDecoration(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
                                   color: AppTheme.activeGreen,
-                                  shape: BoxShape.circle,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  'NEW',
+                                  style: GoogleFonts.inter(
+                                    color: Colors.black,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.5,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1560,7 +1573,7 @@ class MessageRequestTile extends ConsumerWidget {
           return const SizedBox.shrink();
         }
         final avatarUrl = user.profilePicture;
-        return Material(
+        final content = Material(
           color: Colors.transparent,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12.0),
@@ -1779,6 +1792,107 @@ class MessageRequestTile extends ConsumerWidget {
             ),
           ),
         );
+
+        if (isOutgoing) {
+          return Dismissible(
+            key: Key('out_req_${request.id}'),
+            direction: DismissDirection.endToStart,
+            confirmDismiss: (_) async {
+              final repo = ref.read(interactionRepositoryProvider);
+              try {
+                await repo.declineConnectionRequest(request.id);
+                ref.invalidate(connectionRequestsStreamProvider(currentUserId: currentUserId));
+                if (context.mounted) {
+                  AppFeedback.showInfo(context, 'Cancelled request to ${user.name}.');
+                }
+                return true;
+              } catch (_) {
+                return false;
+              }
+            },
+            background: Container(
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.only(right: 20),
+              decoration: BoxDecoration(
+                color: AppTheme.errorRed.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text('Cancel', style: TextStyle(color: AppTheme.errorRed, fontWeight: FontWeight.w600)),
+                  SizedBox(width: 8),
+                  Icon(Icons.close_rounded, color: AppTheme.errorRed),
+                ],
+              ),
+            ),
+            child: content,
+          );
+        }
+
+        return Dismissible(
+          key: Key('in_req_${request.id}'),
+          direction: DismissDirection.horizontal,
+          confirmDismiss: (direction) async {
+            final repo = ref.read(interactionRepositoryProvider);
+            if (direction == DismissDirection.startToEnd) {
+              try {
+                await repo.acceptConnectionRequest(request);
+                ref.invalidate(connectionRequestsStreamProvider(currentUserId: currentUserId));
+                ref.invalidate(matchesStreamProvider(currentUserId: currentUserId));
+                if (context.mounted) {
+                  AppFeedback.showSuccess(context, 'Connected with ${user.name}!');
+                }
+                return true;
+              } catch (_) {
+                return false;
+              }
+            } else {
+              try {
+                await repo.declineConnectionRequest(request.id);
+                ref.invalidate(connectionRequestsStreamProvider(currentUserId: currentUserId));
+                if (context.mounted) {
+                  AppFeedback.showInfo(context, 'Declined request from ${user.name}.');
+                }
+                return true;
+              } catch (_) {
+                return false;
+              }
+            }
+          },
+          background: Container(
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.only(left: 20),
+            decoration: BoxDecoration(
+              color: AppTheme.activeGreen.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.check_rounded, color: AppTheme.activeGreen),
+                SizedBox(width: 8),
+                Text('Accept', style: TextStyle(color: AppTheme.activeGreen, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+          secondaryBackground: Container(
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 20),
+            decoration: BoxDecoration(
+              color: AppTheme.errorRed.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            ),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text('Decline', style: TextStyle(color: AppTheme.errorRed, fontWeight: FontWeight.w600)),
+                SizedBox(width: 8),
+                Icon(Icons.close_rounded, color: AppTheme.errorRed),
+              ],
+            ),
+          ),
+          child: content,
+        );
       },
       loading: () => Padding(
         padding: const EdgeInsets.symmetric(vertical: 12.0),
@@ -1936,18 +2050,6 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                                   );
                                   if (context.mounted) {
                                     if (mutual) {
-                                      final matchId = widget.currentUserId.compareTo(sender.uid) < 0
-                                          ? '${widget.currentUserId}_${sender.uid}'
-                                          : '${sender.uid}_${widget.currentUserId}';
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => ChatScreen(
-                                            matchId: matchId,
-                                            targetUser: sender,
-                                          ),
-                                        ),
-                                      );
                                       AppFeedback.showLike(
                                         context,
                                         'You and ${sender.name} matched!',

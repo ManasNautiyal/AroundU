@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -333,9 +334,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 80,
+        maxWidth: kIsWeb ? null : 1600,
+        maxHeight: kIsWeb ? null : 1600,
+        imageQuality: kIsWeb ? null : 80,
       );
       if (!mounted || picked == null) return;
 
@@ -554,7 +555,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         itemBuilder: (context, index) {
                           final message = messages[index];
                           final isMe = message.senderId == currentUserId;
-                          return _buildMessageItem(message, isMe, theme);
+                          final messageWidget = _buildMessageItem(message, isMe, theme);
+
+                          final isFirstOfDay = index == messages.length - 1 ||
+                              _isDifferentDay(
+                                message.timestamp,
+                                messages[index + 1].timestamp,
+                              );
+
+                          if (isFirstOfDay) {
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _buildDateDivider(message.timestamp),
+                                messageWidget,
+                              ],
+                            );
+                          }
+                          return messageWidget;
                         },
                       );
                     },
@@ -585,11 +603,55 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
+  bool _isDifferentDay(DateTime date1, DateTime date2) {
+    return date1.year != date2.year ||
+        date1.month != date2.month ||
+        date1.day != date2.day;
+  }
+
+  Widget _buildDateDivider(DateTime timestamp) {
+    final now = DateTime.now();
+    final isToday = timestamp.year == now.year &&
+        timestamp.month == now.month &&
+        timestamp.day == now.day;
+    final yesterday = now.subtract(const Duration(days: 1));
+    final isYesterday = timestamp.year == yesterday.year &&
+        timestamp.month == yesterday.month &&
+        timestamp.day == yesterday.day;
+
+    final text = isToday
+        ? 'Today'
+        : (isYesterday
+            ? 'Yesterday'
+            : DateFormat('MMMM d, yyyy').format(timestamp));
+
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        decoration: BoxDecoration(
+          color: AppTheme.darkGray,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.borderGray, width: 0.8),
+        ),
+        child: Text(
+          text,
+          style: GoogleFonts.inter(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: AppTheme.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildMessageItem(MessageModel message, bool isMe, ThemeData theme) {
     return Dismissible(
       key: Key('reply_${message.id}'),
       direction: DismissDirection.startToEnd,
       confirmDismiss: (_) async {
+        HapticFeedback.lightImpact();
         setState(() {
           _replyTo = ReplyToModel(
             messageId: message.id,
@@ -602,7 +664,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       background: Container(
         alignment: Alignment.centerLeft,
         padding: const EdgeInsets.only(left: 16),
-        child: Icon(Icons.reply_rounded, color: theme.colorScheme.primary),
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: AppTheme.darkGray,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppTheme.borderGray, width: 0.8),
+          ),
+          child: const Icon(Icons.reply_rounded, color: Colors.white, size: 18),
+        ),
       ),
       child: GestureDetector(
         onLongPress: () {

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
+import '../../../discovery/presentation/widgets/profile_detail_sheet.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../../../core/widgets/image_helper.dart';
@@ -23,6 +24,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   String? _profilePicture;
   List<String> _posts = [];
   bool _isSaving = false;
+  bool _isPickingImage = false;
 
   @override
   void initState() {
@@ -30,7 +32,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final user = ref.read(currentUserModelProvider).valueOrNull;
     if (user != null) {
       _nameController.text = user.name;
-      _bioController.text = user.bio;
+      final rawBio = user.bio.trim();
+      final lowerBio = rawBio.toLowerCase();
+      final isDefaultBio = lowerBio == 'hey there! i am using aroundu.' ||
+          lowerBio == 'hey there! i am using aroundu' ||
+          lowerBio == 'hey there i am using aroundu.' ||
+          lowerBio == 'hey there i am using aroundu';
+      _bioController.text = isDefaultBio ? '' : user.bio;
       _profilePicture =
           user.profilePicture.isNotEmpty ? user.profilePicture : null;
       _posts = List<String>.from(user.posts.take(6));
@@ -45,13 +53,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   Future<void> _pickProfilePicture() async {
+    if (_isPickingImage) return;
+    _isPickingImage = true;
     final picker = ImagePicker();
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1080,
-        maxHeight: 1080,
-        imageQuality: 80,
+        maxWidth: kIsWeb ? null : 1080,
+        maxHeight: kIsWeb ? null : 1080,
+        imageQuality: kIsWeb ? null : 80,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -61,12 +71,18 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         });
       }
     } catch (e) {
+      debugPrint('[EditProfile] Error picking profile picture: $e');
+      if (e.toString().contains('already_active')) return;
       if (mounted) {
         AppFeedback.showError(
           context,
-          'Unable to open your photo gallery. Please check app permissions in Settings.',
+          kIsWeb
+              ? 'Unable to load selected photo. Please try again.'
+              : 'Unable to open your photo gallery. Please check app permissions in Settings.',
         );
       }
+    } finally {
+      _isPickingImage = false;
     }
   }
 
@@ -77,17 +93,19 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   Future<void> _addPost() async {
+    if (_isPickingImage) return;
     if (_posts.length >= 6) {
       AppFeedback.showInfo(context, 'You can add up to 6 photos.');
       return;
     }
+    _isPickingImage = true;
     final picker = ImagePicker();
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1080,
-        maxHeight: 1080,
-        imageQuality: 80,
+        maxWidth: kIsWeb ? null : 1080,
+        maxHeight: kIsWeb ? null : 1080,
+        imageQuality: kIsWeb ? null : 80,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -97,12 +115,18 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         });
       }
     } catch (e) {
+      debugPrint('[EditProfile] Error adding post image: $e');
+      if (e.toString().contains('already_active')) return;
       if (mounted) {
         AppFeedback.showError(
           context,
-          'Unable to open your photo gallery. Please check app permissions in Settings.',
+          kIsWeb
+              ? 'Unable to load selected photo. Please try again.'
+              : 'Unable to open your photo gallery. Please check app permissions in Settings.',
         );
       }
+    } finally {
+      _isPickingImage = false;
     }
   }
 
@@ -112,6 +136,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         _posts.removeAt(index);
       });
     }
+  }
+
+  void _movePost(int from, int to) {
+    if (to < 0 || to >= _posts.length) return;
+    setState(() {
+      final item = _posts.removeAt(from);
+      _posts.insert(to, item);
+    });
   }
 
   Future<void> _saveProfile() async {
@@ -128,8 +160,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
       // Process image upload via StorageService (Cloudflare R2 direct SigV4 -> Firebase Storage)
       Future<String> uploadOrEncode(String path, String slot) async {
+        final cached = XFileCache.get(path) ?? XFileCache.get(path.trim());
         return await storageSvc.uploadImage(
           filePath: path,
+          fileBytes: cached,
           folder: 'profiles',
           fileName: '${user.uid}_${slot}_${DateTime.now().millisecondsSinceEpoch}.jpg',
         );
@@ -294,6 +328,33 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               ),
             ),
             actions: [
+              IconButton(
+                icon: const Icon(Icons.visibility_outlined, size: 20, color: Colors.white),
+                tooltip: 'Preview profile',
+                onPressed: () {
+                  final user = ref.read(currentUserModelProvider).valueOrNull;
+                  if (user == null) return;
+                  final previewUser = user.copyWith(
+                    name: _nameController.text.trim().isNotEmpty
+                        ? _nameController.text.trim()
+                        : user.name,
+                    bio: _bioController.text.trim().isNotEmpty
+                        ? _bioController.text.trim()
+                        : user.bio,
+                    profilePictures: [
+                      if (_profilePicture != null && _profilePicture!.isNotEmpty)
+                        _profilePicture!,
+                      ..._posts,
+                    ],
+                  );
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (ctx) => ProfileDetailSheet(userModel: previewUser),
+                  );
+                },
+              ),
               if (_isSaving)
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20.0),
@@ -543,6 +604,28 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                 ),
                               ),
                             ),
+                            // Position index tag
+                            Positioned(
+                              top: 6,
+                              left: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.75),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: Colors.white.withValues(alpha: 0.2), width: 0.6),
+                                ),
+                                child: Text(
+                                  '#${index + 1}',
+                                  style: GoogleFonts.inter(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            // Remove photo button
                             Positioned(
                               top: 6,
                               right: 6,
@@ -576,6 +659,64 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                 ),
                               ),
                             ),
+                            // Reorder arrows
+                            if (_posts.length > 1)
+                              Positioned(
+                                bottom: 6,
+                                left: 6,
+                                right: 6,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    if (index > 0)
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => _movePost(index, index - 1),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(4),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(alpha: 0.75),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Colors.white.withValues(alpha: 0.25),
+                                              width: 0.8,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.arrow_back_rounded,
+                                            size: 12,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      const SizedBox(width: 20),
+                                    if (index < _posts.length - 1)
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => _movePost(index, index + 1),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(4),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(alpha: 0.75),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Colors.white.withValues(alpha: 0.25),
+                                              width: 0.8,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.arrow_forward_rounded,
+                                            size: 12,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      const SizedBox(width: 20),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
                       );
@@ -678,6 +819,18 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   controller: _bioController,
                   maxLines: 4,
                   maxLength: 150,
+                  buildCounter: (context, {required currentLength, required isFocused, maxLength}) {
+                    return Text(
+                      '$currentLength / $maxLength',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: currentLength >= (maxLength ?? 150)
+                            ? AppTheme.errorRed
+                            : AppTheme.textTertiary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    );
+                  },
                   textInputAction: TextInputAction.newline,
                   style: GoogleFonts.inter(color: Colors.white, height: 1.4, fontSize: 14),
                   decoration: buildInputDecoration(

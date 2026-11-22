@@ -46,6 +46,22 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isDesktop = screenWidth >= 768;
 
+    // Unread message count across active matched conversations
+    final matches = currentUser != null
+        ? (ref.watch(matchesStreamProvider(currentUserId: currentUser.uid)).valueOrNull ?? [])
+        : <MatchModel>[];
+    final unreadChatsCount = matches.where((m) =>
+        m.lastMessage != null &&
+        !m.lastMessage!.isRead &&
+        m.lastMessage!.senderId != currentUser?.uid).length;
+
+    // Pending connection requests count for badge
+    final pendingCount = currentUser != null
+        ? (ref.watch(connectionRequestsStreamProvider(currentUserId: currentUser.uid)).valueOrNull ?? [])
+            .where((r) => r.receiverId == currentUser.uid)
+            .length
+        : 0;
+
     // Listen for incoming mutual matches
     if (currentUser != null) {
       ref.listen<AsyncValue<List<MatchModel>>>(
@@ -82,13 +98,6 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     if (isDesktop) {
       final isCompact = screenWidth < 980;
       final sidebarWidth = isCompact ? 80.0 : 258.0;
-
-      // Pending connection requests count for badge
-      final pendingCount = currentUser != null
-          ? (ref.watch(connectionRequestsStreamProvider(currentUserId: currentUser.uid)).valueOrNull ?? [])
-              .where((r) => r.receiverId == currentUser.uid)
-              .length
-          : 0;
 
       return Scaffold(
         backgroundColor: AppTheme.black,
@@ -161,6 +170,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                             index: 1,
                             isSelected: activeIndex == 1,
                             isCompact: isCompact,
+                            badgeCount: unreadChatsCount,
                             onTap: () => setState(() => _currentIndex = 1),
                           ),
                           _SidebarNavTile(
@@ -266,23 +276,51 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 _currentIndex = index;
               });
             },
-            destinations: const [
-              NavigationDestination(
+            destinations: [
+              const NavigationDestination(
                 icon: Icon(Icons.explore_outlined),
                 selectedIcon: Icon(Icons.explore_rounded),
                 label: 'Discover',
               ),
               NavigationDestination(
-                icon: Icon(Icons.chat_bubble_outline_rounded),
-                selectedIcon: Icon(Icons.chat_bubble_rounded),
+                icon: Badge.count(
+                  count: unreadChatsCount,
+                  isLabelVisible: unreadChatsCount > 0,
+                  backgroundColor: AppTheme.activeGreen,
+                  textColor: Colors.black,
+                  textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 10),
+                  child: const Icon(Icons.chat_bubble_outline_rounded),
+                ),
+                selectedIcon: Badge.count(
+                  count: unreadChatsCount,
+                  isLabelVisible: unreadChatsCount > 0,
+                  backgroundColor: AppTheme.activeGreen,
+                  textColor: Colors.black,
+                  textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 10),
+                  child: const Icon(Icons.chat_bubble_rounded),
+                ),
                 label: 'Chats',
               ),
               NavigationDestination(
-                icon: Icon(Icons.favorite_outline_rounded),
-                selectedIcon: Icon(Icons.favorite_rounded),
+                icon: Badge.count(
+                  count: pendingCount,
+                  isLabelVisible: pendingCount > 0,
+                  backgroundColor: AppTheme.heartRed,
+                  textColor: Colors.white,
+                  textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 10),
+                  child: const Icon(Icons.favorite_outline_rounded),
+                ),
+                selectedIcon: Badge.count(
+                  count: pendingCount,
+                  isLabelVisible: pendingCount > 0,
+                  backgroundColor: AppTheme.heartRed,
+                  textColor: Colors.white,
+                  textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 10),
+                  child: const Icon(Icons.favorite_rounded),
+                ),
                 label: 'Connections',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.person_outline_rounded),
                 selectedIcon: Icon(Icons.person_rounded),
                 label: 'Profile',
@@ -533,6 +571,32 @@ class _SidebarNavTileState extends State<_SidebarNavTile> {
                     ),
                   ),
                 ),
+                if (widget.index < 4) ...[
+                  AnimatedOpacity(
+                    duration: const Duration(milliseconds: 150),
+                    opacity: widget.isSelected || _isHovered ? 0.9 : 0.45,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: widget.isSelected ? 0.12 : 0.05),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.1),
+                          width: 0.6,
+                        ),
+                      ),
+                      child: Text(
+                        '${widget.index + 1}',
+                        style: GoogleFonts.inter(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textTertiary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 if (widget.isSelected)
                   Container(
                     width: 3,

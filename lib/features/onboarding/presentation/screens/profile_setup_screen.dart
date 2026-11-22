@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -18,6 +19,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   late PageController _pageController;
   final _nameController = TextEditingController();
   final _bioController = TextEditingController();
+  bool _isPickingImage = false;
 
   @override
   void initState() {
@@ -71,13 +73,15 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   }
 
   Future<void> _pickProfilePicture() async {
+    if (_isPickingImage) return;
+    _isPickingImage = true;
     final picker = ImagePicker();
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1080,
-        maxHeight: 1080,
-        imageQuality: 80,
+        maxWidth: kIsWeb ? null : 1080,
+        maxHeight: kIsWeb ? null : 1080,
+        imageQuality: kIsWeb ? null : 80,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -87,28 +91,36 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             .setProfilePicture(image.path);
       }
     } catch (e) {
+      debugPrint('[ProfileSetup] Error picking profile picture: $e');
+      if (e.toString().contains('already_active')) return;
       if (mounted) {
         AppFeedback.showError(
           context,
-          'Unable to open your photo gallery. Please check app permissions in Settings.',
+          kIsWeb
+              ? 'Unable to load selected photo. Please try again.'
+              : 'Unable to open your photo gallery. Please check app permissions in Settings.',
         );
       }
+    } finally {
+      _isPickingImage = false;
     }
   }
 
   Future<void> _addPost() async {
+    if (_isPickingImage) return;
     final currentPosts = ref.read(onboardingControllerProvider).posts;
     if (currentPosts.length >= 6) {
       AppFeedback.showInfo(context, 'You can add up to 6 photos.');
       return;
     }
+    _isPickingImage = true;
     final picker = ImagePicker();
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1080,
-        maxHeight: 1080,
-        imageQuality: 80,
+        maxWidth: kIsWeb ? null : 1080,
+        maxHeight: kIsWeb ? null : 1080,
+        imageQuality: kIsWeb ? null : 80,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -116,12 +128,18 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         ref.read(onboardingControllerProvider.notifier).addPost(image.path);
       }
     } catch (e) {
+      debugPrint('[ProfileSetup] Error adding post image: $e');
+      if (e.toString().contains('already_active')) return;
       if (mounted) {
         AppFeedback.showError(
           context,
-          'Unable to open your photo gallery. Please check app permissions in Settings.',
+          kIsWeb
+              ? 'Unable to load selected photo. Please try again.'
+              : 'Unable to open your photo gallery. Please check app permissions in Settings.',
         );
       }
+    } finally {
+      _isPickingImage = false;
     }
   }
 

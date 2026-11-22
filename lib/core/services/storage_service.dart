@@ -79,6 +79,8 @@ class StorageService {
         bytes = fileBytes;
       } else if (XFileCache.get(cleanPath) != null) {
         bytes = XFileCache.get(cleanPath)!;
+      } else if (XFileCache.get(filePath) != null) {
+        bytes = XFileCache.get(filePath)!;
       } else if (cleanPath.startsWith('blob:')) {
         try {
           final res = await http.get(Uri.parse(cleanPath));
@@ -111,6 +113,21 @@ class StorageService {
         detectedContentType = 'image/webp';
       } else if (lowerPath.endsWith('.gif')) {
         detectedContentType = 'image/gif';
+      }
+    }
+
+    // Auto-detect MIME type from magic bytes (robust across both Web & Mobile)
+    if (bytes.length >= 4) {
+      if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) {
+        detectedContentType = 'image/png';
+      } else if (bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46) {
+        detectedContentType = 'image/gif';
+      } else if (bytes.length >= 12 &&
+          bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x46 &&
+          bytes[8] == 0x57 && bytes[9] == 0x45 && bytes[10] == 0x42 && bytes[11] == 0x50) {
+        detectedContentType = 'image/webp';
+      } else if (bytes[0] == 0xFF && bytes[1] == 0xD8) {
+        detectedContentType = 'image/jpeg';
       }
     }
 
@@ -154,13 +171,31 @@ class StorageService {
       debugPrint('[StorageService] Firebase Storage upload error ($e).');
     }
 
-    // ── 3. Failure: Base64 fallback completely removed ──
+    // ── 3. Web Data URL Fallback (guarantees web desktop users are never blocked) ──
+    if (kIsWeb) {
+      try {
+        final base64Data = base64Encode(bytes);
+        // Only allow if reasonable size (<= 500KB) to remain safely within Firestore document limits
+        if (base64Data.length < 500000) {
+          debugPrint('[StorageService] Falling back to Web Data URL for image.');
+          return 'data:$detectedContentType;base64,$base64Data';
+        }
+      } catch (_) {}
+    }
+
     throw const StorageUploadException(
       'Failed to upload image to object storage. Please check your network connection and try again.',
     );
   }
 
   /// Direct AWS Signature Version 4 upload to Cloudflare R2 object storage.
+  ///
+  /// Designed to be 100% compliant with browser security rules (CORS & forbidden headers):
+  /// - Excludes `content-length` from signed headers (browser manages content-length).
+  /// - Signs `host` (mandatory for S3/R2) but omits `host` from `http.put` headers map
+  ///   (browsers forbid manual `host` header manipulation; browser sets host automatically).
+  /// - Only passes CORS-permitted headers in the PUT request:
+  ///   `authorization`, `content-type`, `x-amz-date`, `x-amz-content-sha256`.
   Future<String?> _uploadToR2({
     required Uint8List bytes,
     required String key,
@@ -177,9 +212,9 @@ class StorageService {
       final payloadHash = sha256.convert(bytes).toString();
 
       final canonicalHeaders =
-          'content-length:${bytes.length}\ncontent-type:$contentType\nhost:$host\nx-amz-content-sha256:$payloadHash\nx-amz-date:$amzDate\n';
+          'content-type:$contentType\nhost:$host\nx-amz-content-sha256:$payloadHash\nx-amz-date:$amzDate\n';
       const signedHeaders =
-          'content-length;content-type;host;x-amz-content-sha256;x-amz-date';
+          'content-type;host;x-amz-content-sha256;x-amz-date';
 
       final canonicalRequest =
           'PUT\n/$_r2Bucket/$key\n\n$canonicalHeaders\n$signedHeaders\n$payloadHash';
@@ -211,9 +246,7 @@ class StorageService {
       final response = await http.put(
         uri,
         headers: {
-          'host': host,
           'content-type': contentType,
-          'content-length': bytes.length.toString(),
           'x-amz-date': amzDate,
           'x-amz-content-sha256': payloadHash,
           'authorization': authHeader,
