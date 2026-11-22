@@ -126,6 +126,7 @@ class BlockService {
 
   /// Streams the list of user IDs that the current user has blocked or has been blocked by.
   Stream<List<String>> getBlockedUsersStream(String blockerId) {
+    if (blockerId.trim().isEmpty) return Stream.value(const []);
     return _firestore
         .collection('blocks')
         .where(

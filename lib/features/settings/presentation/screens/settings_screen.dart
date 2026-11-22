@@ -279,10 +279,9 @@ class SettingsScreen extends ConsumerWidget {
                         decoration: BoxDecoration(
                           color: AppTheme.darkGray,
                           borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-                          border: Border.all(color: AppTheme.borderGray, width: 0.8),
                         ),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(AppTheme.radiusLg - 0.5),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                           child: Stack(
                             alignment: Alignment.bottomLeft,
                             children: [
@@ -400,7 +399,7 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                           const SizedBox(width: 10),
                           _buildStatCard(
-                            'Likes Sent',
+                            'Liked',
                             sentLikesCount,
                             Icons.send_outlined,
                             tooltip: 'Profiles you expressed interest in',
@@ -487,10 +486,9 @@ class SettingsScreen extends ConsumerWidget {
                             decoration: BoxDecoration(
                               color: AppTheme.darkGray,
                               borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-                              border: Border.all(color: AppTheme.borderGray, width: 0.8),
                             ),
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(AppTheme.radiusLg - 0.5),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                               child: AspectRatio(
                                 aspectRatio: 4 / 5,
                                 child: Tooltip(

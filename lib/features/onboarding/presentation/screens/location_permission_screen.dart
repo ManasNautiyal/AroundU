@@ -24,6 +24,7 @@ class _LocationPermissionScreenState
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late AnimationController _pulseController;
   bool _isRequesting = false;
+  bool _isAdvancing = false;
   Timer? _pollingTimer;
 
   @override
@@ -63,7 +64,7 @@ class _LocationPermissionScreenState
   }
 
   Future<void> _checkLocationAndAutoAdvance() async {
-    if (!mounted) return;
+    if (!mounted || _isAdvancing) return;
     _isRequesting = false;
     try {
       final locService = ref.read(locationServiceProvider);
@@ -79,7 +80,10 @@ class _LocationPermissionScreenState
   }
 
   Future<void> _onPermissionGranted() async {
+    if (_isAdvancing) return;
+    _isAdvancing = true;
     _pollingTimer?.cancel();
+    _pollingTimer = null;
     ref.invalidate(locationPermissionAndServiceStatusProvider);
     ref.invalidate(userPositionProvider);
 

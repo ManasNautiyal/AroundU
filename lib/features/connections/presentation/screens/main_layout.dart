@@ -702,7 +702,7 @@ class _SidebarUserProfileCardState
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        isGhostMode ? 'Ghost Mode' : 'Visible nearby',
+                        isGhostMode ? 'Ghost Mode' : 'Visible',
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           fontWeight: FontWeight.w400,

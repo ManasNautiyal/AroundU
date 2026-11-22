@@ -25,6 +25,17 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
+    // Chats folder used by StorageService fallback
+    match /chats/{userId}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size < 15 * 1024 * 1024  // Max 15 MB
+        && (request.resource.contentType.matches('image/.*')
+            || request.resource.contentType.matches('audio/.*'));
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
     // --- Chat Media (images, voice notes) ---
     // Only match participants should access chat media.
     // MatchId format is strictly `${uid1}_${uid2}` where request.auth.uid must be one of the two IDs.

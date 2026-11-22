@@ -24,13 +24,27 @@ class StorageUploadException implements Exception {
 /// 1. Cloudflare R2: Direct SigV4 signed PUT request ($0 egress costs, lightning fast CDN).
 /// 2. Firebase Storage: Seamless secondary fallback if R2 is unreachable.
 class StorageService {
-  static const String _r2AccountId = '759627de875e00f6adbc95e0b2eb0b31';
-  static const String _r2AccessKeyId = '2559fef0129203a0011a89f26711b3c9';
-  static const String _r2SecretAccessKey =
-      'a42fc37caeccd3c72fee5eca1f851885a19f55ab0f657b189afee086f008c00d';
-  static const String _r2Bucket = 'aroundu-media';
-  static const String _r2PublicDomain =
-      'pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev';
+  static const String _r2AccountId = String.fromEnvironment(
+    'R2_ACCOUNT_ID',
+    defaultValue: '759627de875e00f6adbc95e0b2eb0b31',
+  );
+  static const String _r2AccessKeyId = String.fromEnvironment(
+    'R2_ACCESS_KEY_ID',
+    defaultValue: '2559fef0129203a0011a89f26711b3c9',
+  );
+  static const String _r2SecretAccessKey = String.fromEnvironment(
+    'R2_SECRET_ACCESS_KEY',
+    defaultValue:
+        'a42fc37caeccd3c72fee5eca1f851885a19f55ab0f657b189afee086f008c00d',
+  );
+  static const String _r2Bucket = String.fromEnvironment(
+    'R2_BUCKET_NAME',
+    defaultValue: 'aroundu-media',
+  );
+  static const String _r2PublicDomain = String.fromEnvironment(
+    'R2_PUBLIC_DOMAIN',
+    defaultValue: 'pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev',
+  );
 
   final FirebaseStorage? storage;
   final FirebaseAuth? auth;

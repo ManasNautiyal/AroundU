@@ -166,9 +166,23 @@ class _BlockedUserTile extends ConsumerWidget {
           ),
         );
       },
-      loading: () => const ListTile(
-        leading: CircleAvatar(backgroundColor: AppTheme.darkGray),
-        title: Text('Loading...'),
+      loading: () => ListTile(
+        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+        leading: Container(
+          width: 44,
+          height: 44,
+          decoration: const BoxDecoration(
+            color: AppTheme.darkGray,
+            shape: BoxShape.circle,
+          ),
+        ),
+        title: Text(
+          'Loading...',
+          style: GoogleFonts.inter(
+            color: AppTheme.textSecondary,
+            fontSize: 13.5,
+          ),
+        ),
       ),
       error: (error, stack) => ListTile(
         title: Text('User ($blockedId)', style: GoogleFonts.inter(color: Colors.white)),
