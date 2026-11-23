@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 /// Represents a user profile in AroundU.
 class UserModel {
   final String uid;
@@ -96,8 +94,8 @@ class UserModel {
       posts: isExplicitDeleted ? const [] : explicitPosts,
       isGhostMode: map['isGhostMode'] == true,
       lastActive: () {
-        final la = map['lastActive'];
-        if (la is Timestamp) return la.toDate();
+        final la = map['lastActive'] ?? map['last_active'];
+        if (la is DateTime) return la;
         if (la is String) return DateTime.tryParse(la) ?? DateTime.now();
         if (la is int) return DateTime.fromMillisecondsSinceEpoch(la);
         return DateTime.now();
@@ -106,7 +104,6 @@ class UserModel {
         final loc = map['location'];
         if (loc is Map<String, dynamic>) return loc;
         if (loc is Map) return Map<String, dynamic>.from(loc);
-        if (loc is GeoPoint) return {'geopoint': loc};
         return null;
       }(),
       likesCount: (map['likesCount'] is num)
@@ -130,7 +127,8 @@ class UserModel {
               ? [profilePicture, ...posts]
               : (posts.isNotEmpty ? ['', ...posts] : <String>[])),
       'isGhostMode': isGhostMode,
-      'lastActive': Timestamp.fromDate(lastActive),
+      'lastActive': lastActive.toIso8601String(),
+      'last_active': lastActive.toIso8601String(),
       if (location != null && !isDeleted) 'location': location,
       'likesCount': likesCount,
       // Note: Sensitive PII (email, authProvider) is stored strictly in the

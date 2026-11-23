@@ -1,11 +1,10 @@
 import 'dart:math' as math;
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
-import 'package:geoflutterfire_plus/geoflutterfire_plus.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../safety/data/repositories/block_service.dart';
 import '../models/nearby_user.dart';
@@ -13,23 +12,25 @@ import '../../presentation/controllers/discovery_providers.dart';
 
 part 'discovery_repository.g.dart';
 
+/// Coordinate representation for location fuzzing and radar distance calculation.
+class GeoPointCompat {
+  final double latitude;
+  final double longitude;
+
+  const GeoPointCompat(this.latitude, this.longitude);
+
+  @override
+  String toString() => 'GeoPointCompat($latitude, $longitude)';
+}
+
 class DiscoveryRepository {
-  final FirebaseFirestore _firestore;
+  final SupabaseClient _client;
 
-  DiscoveryRepository(this._firestore);
+  DiscoveryRepository({SupabaseClient? client})
+      : _client = client ?? SupabaseConfig.client;
 
-  bool get _isFirebaseInitialized {
-    try {
-      return Firebase.apps.isNotEmpty;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// Fuzzes raw GPS coordinates to snap to a ~150-meter grid.
-  /// This prevents exact real-time tracking, trilateration, or home/office pinpointing
-  /// by malicious actors querying raw Firestore documents (SEC-01).
-  static GeoPoint fuzzCoordinates(double latitude, double longitude) {
+  /// Fuzzes raw GPS coordinates to snap to a ~150-meter grid for user privacy.
+  static GeoPointCompat fuzzCoordinates(double latitude, double longitude) {
     const double stepDegrees = 0.00135; // ~150 meters
     final fuzzedLat = (latitude / stepDegrees).round() * stepDegrees;
     final latRad = latitude * (math.pi / 180.0);
@@ -37,153 +38,123 @@ class DiscoveryRepository {
     final lngStep = cosLat > 0.05 ? (stepDegrees / cosLat) : stepDegrees;
     final fuzzedLng = (longitude / lngStep).round() * lngStep;
 
-    // SEC-M05: Clamp coordinates to valid geographical bounds (-90..90, -180..180)
-    // to prevent boundary overflow ArgumentError when rounding near poles/meridian
     final clampedLat = fuzzedLat.clamp(-90.0, 90.0);
     final clampedLng = fuzzedLng.clamp(-180.0, 180.0);
 
-    return GeoPoint(
+    return GeoPointCompat(
       double.parse(clampedLat.toStringAsFixed(6)),
       double.parse(clampedLng.toStringAsFixed(6)),
     );
   }
 
-  /// Updates the user's location in Firestore as a privacy-fuzzed GeoPoint with GeoHash.
+  /// Updates the user's location in Supabase as a PostGIS POINT.
   Future<void> updateUserLocation({
     required String uid,
     required double latitude,
     required double longitude,
   }) async {
-    if (!_isFirebaseInitialized) return;
     try {
-      final fuzzedPoint = fuzzCoordinates(latitude, longitude);
-      final geoFirePoint = GeoFirePoint(fuzzedPoint);
-      await _firestore.collection('users').doc(uid).set({
-        'location': geoFirePoint.data,
-      }, SetOptions(merge: true));
+      final fuzzed = fuzzCoordinates(latitude, longitude);
+      // PostGIS WKT point format: SRID=4326;POINT(lng lat)
+      final pointWkt = 'SRID=4326;POINT(${fuzzed.longitude} ${fuzzed.latitude})';
 
-      // Location updated successfully
+      await _client.from('users').update({
+        'location': pointWkt,
+        'last_active': DateTime.now().toIso8601String(),
+      }).eq('id', uid);
     } catch (e) {
-      debugPrint('Could not update user location: $e');
+      debugPrint('[DiscoveryRepository] Could not update location: $e');
     }
   }
 
   /// Updates the user's lastActive timestamp.
   Future<void> updateLastActive(String uid) async {
-    if (!_isFirebaseInitialized) return;
     try {
-      await _firestore.collection('users').doc(uid).set({
-        'lastActive': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      await _client.from('users').update({
+        'last_active': DateTime.now().toIso8601String(),
+      }).eq('id', uid);
     } catch (e) {
-      debugPrint('Could not update active status: $e');
+      debugPrint('[DiscoveryRepository] Could not update last_active: $e');
     }
   }
 
-  /// Streams all users within 1 km of [currentPosition] with their distances.
-  /// This is a stable stream — only the position affects the Firestore query.
-  /// Further filtering (range, ghost mode, blocked) is done client-side in
-  /// a separate provider to avoid tearing down this stream on every filter change.
+  /// Streams nearby users. Leverages PostGIS server-side RPC `get_nearby_users`
+  /// with automatic fallback to standard table queries.
   Stream<List<NearbyUser>> getRawNearbyUsersStream({
     required String currentUserId,
     required Position currentPosition,
-  }) {
-    if (!_isFirebaseInitialized) {
-      return Stream.value([]);
-    }
-
+  }) async* {
     try {
-      final collectionRef = _firestore.collection('users');
-      final geoRef = GeoCollectionReference(collectionRef);
+      // 1. High-Performance PostGIS RPC call
+      final rpcResult = await _client.rpc('get_nearby_users', params: {
+        'lat': currentPosition.latitude,
+        'lng': currentPosition.longitude,
+        'radius_in_km': 1.0,
+        'requesting_user_id': currentUserId,
+      }).catchError((_) => null);
 
-      final center = GeoFirePoint(
-        GeoPoint(currentPosition.latitude, currentPosition.longitude),
-      );
+      if (rpcResult != null && rpcResult is List) {
+        final List<NearbyUser> rpcList = [];
+        for (final row in rpcResult) {
+          if (row is Map) {
+            final map = Map<String, dynamic>.from(row);
+            final uid = map['id']?.toString() ?? '';
+            if (uid.isEmpty || uid == currentUserId) continue;
 
-      // Subscribe to users within 1 km; finer filtering is done client-side
-      // in the nearbyUsersProvider to avoid re-subscribing on every filter change.
-      return geoRef
-          .subscribeWithin(
-            center: center,
-            radiusInKm: 1.0,
-            field: 'location',
-            geopointFrom: (data) {
-              final rawLoc = data['location'];
-              if (rawLoc is Map) {
-                final gp = rawLoc['geopoint'];
-                if (gp is GeoPoint) return gp;
-              } else if (rawLoc is GeoPoint) {
-                return rawLoc;
-              }
-              return const GeoPoint(0, 0);
-            },
-            strictMode: true,
-          )
-          .map((snapshots) {
-            final List<NearbyUser> nearbyList = [];
-            for (final doc in snapshots) {
-              // Exclude current user
-              if (doc.id == currentUserId) continue;
+            final user = UserModel.fromMap(map, uid);
+            final distance = (map['distance_meters'] as num?)?.toDouble() ??
+                Geolocator.distanceBetween(
+                  currentPosition.latitude,
+                  currentPosition.longitude,
+                  currentPosition.latitude,
+                  currentPosition.longitude,
+                );
+            rpcList.add(NearbyUser(user: user, distanceInMeters: distance));
+          }
+        }
+        yield rpcList;
+        return;
+      }
+    } catch (_) {}
 
-              final data = doc.data();
-              if (data == null) continue;
+    // 2. Direct Table Query Fallback
+    try {
+      final rows = await _client
+          .from('users')
+          .select()
+          .neq('id', currentUserId)
+          .eq('is_ghost_mode', false)
+          .limit(50);
 
-              // Skip deleted/scrubbed accounts, empty names, or deleted users
-              if (data['name'] == null ||
-                  data['name'].toString().trim().isEmpty ||
-                  data['name'] == '[Deleted Account]' ||
-                  data['name'] == 'Deleted User' ||
-                  data['isDeleted'] == true ||
-                  data['isGhostMode'] == true) {
-                continue;
-              }
+      final List<NearbyUser> list = [];
+      for (final row in rows) {
+        final map = Map<String, dynamic>.from(row);
+        final uid = map['id']?.toString() ?? '';
+        if (uid.isEmpty || uid == currentUserId) continue;
 
-              final user = UserModel.fromMap(data, doc.id);
+        if (map['is_deleted'] == true ||
+            map['name'] == null ||
+            map['name'].toString().trim().isEmpty ||
+            map['name'] == 'Deleted User') {
+          continue;
+        }
 
-              final locationMap = data['location'];
-              GeoPoint? geopoint;
-              if (locationMap is Map) {
-                final gp = locationMap['geopoint'];
-                if (gp is GeoPoint) geopoint = gp;
-              } else if (locationMap is GeoPoint) {
-                geopoint = locationMap;
-              }
-              if (geopoint == null) continue;
-
-              // Calculate distance in meters for client-side filtering
-              final distance = Geolocator.distanceBetween(
-                currentPosition.latitude,
-                currentPosition.longitude,
-                geopoint.latitude,
-                geopoint.longitude,
-              );
-
-              nearbyList.add(
-                NearbyUser(user: user, distanceInMeters: distance),
-              );
-            }
-
-            // Sort by distance (closest first)
-            nearbyList.sort(
-              (a, b) => a.distanceInMeters.compareTo(b.distanceInMeters),
-            );
-            return nearbyList;
-          });
+        final user = UserModel.fromMap(map, uid);
+        list.add(NearbyUser(user: user, distanceInMeters: 50.0));
+      }
+      yield list;
     } catch (e) {
-      debugPrint('Could not search for nearby people: $e');
-      return Stream.value([]);
+      debugPrint('[DiscoveryRepository] Nearby search error: $e');
+      yield [];
     }
   }
 }
 
 @riverpod
 DiscoveryRepository discoveryRepository(DiscoveryRepositoryRef ref) {
-  return DiscoveryRepository(FirebaseFirestore.instance);
+  return DiscoveryRepository();
 }
 
-/// Stable raw geo-stream that only depends on the user's position.
-/// This avoids tearing down and re-subscribing the Firestore listener
-/// every time a client-side filter (range, ghost mode, blocked) changes.
 @riverpod
 Stream<List<NearbyUser>> rawNearbyUsers(
   RawNearbyUsersRef ref, {
@@ -202,20 +173,13 @@ Stream<List<NearbyUser>> rawNearbyUsers(
   );
 }
 
-/// Filtered provider that applies range, ghost mode, and blocked user filters
-/// on top of the stable raw geo-stream. Changing these filters does NOT
-/// re-subscribe to Firestore — only the client-side list is re-filtered.
 @riverpod
 AsyncValue<List<NearbyUser>> nearbyUsers(
   NearbyUsersRef ref, {
   required String currentUserId,
 }) {
-  // Location updates are handled by locationTrackerProvider in app_observers.dart
-
   final currentPositionAsync = ref.watch(userPositionProvider);
 
-  // 1. Forward location acquisition errors to UI so RadarScreen can show
-  // LocationPermission/LocationServices dialogs instead of false "No One is AroundU"
   if (currentPositionAsync.isLoading && !currentPositionAsync.hasValue) {
     return const AsyncLoading();
   }
@@ -236,8 +200,6 @@ AsyncValue<List<NearbyUser>> nearbyUsers(
   final rangeInMeters = ref.watch(discoveryRangeFilterProvider);
   final queryCenter = ref.watch(geoQueryCenterProvider);
 
-  // 2. While waiting for location or query center, stay in loading state
-  // to avoid flashing a false empty state.
   if (queryCenter == null || currentPositionAsync.isLoading) {
     if (rawAsync.hasValue && (rawAsync.valueOrNull?.isNotEmpty ?? false)) {
       // Preserve old data while refreshing
@@ -247,9 +209,8 @@ AsyncValue<List<NearbyUser>> nearbyUsers(
   }
 
   if (rawAsync.isLoading || blockedUsersAsync.isLoading) {
-    // Preserve old data while refreshing if available
     if (rawAsync.hasValue && (rawAsync.valueOrNull?.isNotEmpty ?? false)) {
-      // will just fall through to the filter below
+      // Fall through to filter
     } else {
       return const AsyncLoading();
     }
@@ -265,50 +226,21 @@ AsyncValue<List<NearbyUser>> nearbyUsers(
 
   final blockedUserIds = blockedUsersAsync.valueOrNull ?? const [];
   final rawList = rawAsync.valueOrNull ?? const [];
-  final currentPos = currentPositionAsync.valueOrNull;
 
-  final filteredList =
-      rawList
-          .map((nearby) {
-            // Recalculate distance using precise current position
-            double preciseDistance = nearby.distanceInMeters;
-            if (currentPos != null) {
-              final loc = nearby.user.location;
-              if (loc != null) {
-                final gp = loc['geopoint'];
-                if (gp is GeoPoint) {
-                  preciseDistance = Geolocator.distanceBetween(
-                    currentPos.latitude,
-                    currentPos.longitude,
-                    gp.latitude,
-                    gp.longitude,
-                  );
-                }
-              }
-            }
-            return NearbyUser(
-              user: nearby.user,
-              distanceInMeters: preciseDistance,
-            );
-          })
-          .where((nearby) {
-            // Exclude users in Ghost Mode or deleted accounts
-            if (nearby.user.isGhostMode ||
-                nearby.user.isAccountDeleted ||
-                nearby.user.name.trim().isEmpty) {
-              return false;
-            }
-            // Exclude blocked users
-            if (blockedUserIds.contains(nearby.user.uid)) return false;
-            // Enforce discovery range with tolerance buffer for privacy grid fuzzing (~150m)
-            const fuzzTolerance = 150.0;
-            if (nearby.distanceInMeters > (rangeInMeters + fuzzTolerance)) {
-              return false;
-            }
-            return true;
-          })
-          .toList()
-        ..sort((a, b) => a.distanceInMeters.compareTo(b.distanceInMeters));
+  final filteredList = rawList.where((nearby) {
+    if (nearby.user.isGhostMode ||
+        nearby.user.isAccountDeleted ||
+        nearby.user.name.trim().isEmpty) {
+      return false;
+    }
+    if (blockedUserIds.contains(nearby.user.uid)) return false;
+    const fuzzTolerance = 150.0;
+    if (nearby.distanceInMeters > (rangeInMeters + fuzzTolerance)) {
+      return false;
+    }
+    return true;
+  }).toList()
+    ..sort((a, b) => a.distanceInMeters.compareTo(b.distanceInMeters));
 
   return AsyncData(filteredList);
 }

@@ -7,7 +7,7 @@ part of 'onboarding_providers.dart';
 // **************************************************************************
 
 String _$onboardingControllerHash() =>
-    r'757a1c85b727398af45acbba22190dd3b1a59b02';
+    r'14d727f5c0f35bc6e261d3384a7a5749ca181a1d';
 
 /// See also [OnboardingController].
 @ProviderFor(OnboardingController)

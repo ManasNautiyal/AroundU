@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
@@ -650,8 +649,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             final status = data['status'] ?? 'pending';
 
             DateTime? time;
-            if (data['timestamp'] is Timestamp) {
-              time = (data['timestamp'] as Timestamp).toDate();
+            final rawTs = data['timestamp'] ?? data['created_at'];
+            if (rawTs is DateTime) {
+              time = rawTs;
+            } else if (rawTs is String) {
+              time = DateTime.tryParse(rawTs);
             }
 
             final isDismissed = status == 'dismissed';

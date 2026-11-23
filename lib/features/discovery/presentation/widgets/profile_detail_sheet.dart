@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../core/config/supabase_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -140,13 +140,12 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
           ref.read(authRepositoryProvider).currentUser?.uid ?? '';
       if (currentUserId.isNotEmpty) {
         try {
-          await FirebaseFirestore.instance.collection('reports').add({
-            'reporterId': currentUserId,
-            'reportedUserId': user.uid,
-            'reportedUserName': user.name,
+          await SupabaseConfig.client.from('reports').insert({
+            'reporter_id': currentUserId,
+            'reported_user_id': user.uid,
             'reason': selectedReason,
-            'context': 'profile',
-            'timestamp': FieldValue.serverTimestamp(),
+            'details': 'profile report',
+            'created_at': DateTime.now().toIso8601String(),
           });
           // Auto-block for immediate safety
           await ref.read(blockServiceProvider).blockUser(

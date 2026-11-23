@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 enum MessageType { text, image, voiceNote, location }
 
 class ReplyToModel {
@@ -15,14 +13,14 @@ class ReplyToModel {
 
   factory ReplyToModel.fromMap(Map<String, dynamic> map) {
     return ReplyToModel(
-      messageId: map['messageId'] ?? '',
-      senderName: map['senderName'] ?? '',
+      messageId: map['messageId'] ?? map['message_id'] ?? '',
+      senderName: map['senderName'] ?? map['sender_name'] ?? '',
       text: map['text'] ?? '',
     );
   }
 
   Map<String, dynamic> toMap() {
-    return {'messageId': messageId, 'senderName': senderName, 'text': text};
+    return {'message_id': messageId, 'sender_name': senderName, 'text': text};
   }
 }
 
@@ -61,14 +59,17 @@ class MessageModel {
     final typeStr = map['type'] as String?;
     if (typeStr != null) {
       if (typeStr == 'image') parsedType = MessageType.image;
-      if (typeStr == 'voiceNote') parsedType = MessageType.voiceNote;
+      if (typeStr == 'voiceNote' || typeStr == 'voice_note') {
+        parsedType = MessageType.voiceNote;
+      }
       if (typeStr == 'location') parsedType = MessageType.location;
     }
 
     ReplyToModel? replyToData;
-    if (map['replyTo'] is Map) {
+    final rawReply = map['replyTo'] ?? map['reply_to'];
+    if (rawReply is Map) {
       replyToData = ReplyToModel.fromMap(
-        Map<String, dynamic>.from(map['replyTo'] as Map),
+        Map<String, dynamic>.from(rawReply),
       );
     }
 
@@ -81,35 +82,47 @@ class MessageModel {
       });
     }
 
+    final rawTs = map['timestamp'] ?? map['created_at'];
+    final DateTime parsedTimestamp;
+    if (rawTs is DateTime) {
+      parsedTimestamp = rawTs;
+    } else if (rawTs is String) {
+      parsedTimestamp = DateTime.tryParse(rawTs) ?? DateTime.now();
+    } else if (rawTs is int) {
+      parsedTimestamp = DateTime.fromMillisecondsSinceEpoch(rawTs);
+    } else {
+      parsedTimestamp = DateTime.now();
+    }
+
     return MessageModel(
       id: id,
-      senderId: map['senderId'] ?? '',
+      senderId: map['senderId'] ?? map['sender_id'] ?? '',
       text: map['text'] ?? '',
-      timestamp: (map['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      isRead: map['isRead'] ?? false,
+      timestamp: parsedTimestamp,
+      isRead: map['isRead'] ?? map['is_read'] ?? false,
       type: parsedType,
-      mediaUrl: map['mediaUrl'],
-      durationSeconds: map['durationSeconds'] as int?,
+      mediaUrl: map['mediaUrl'] ?? map['media_url'],
+      durationSeconds: (map['durationSeconds'] ?? map['duration_seconds']) as int?,
       replyTo: replyToData,
       reactions: reactionsMap,
-      isDeleted: map['isDeleted'] ?? false,
-      isStarred: map['isStarred'] ?? false,
+      isDeleted: map['isDeleted'] ?? map['is_deleted'] ?? false,
+      isStarred: map['isStarred'] ?? map['is_starred'] ?? false,
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
-      'senderId': senderId,
+      'sender_id': senderId,
       'text': text,
-      'timestamp': Timestamp.fromDate(timestamp),
-      'isRead': isRead,
+      'created_at': timestamp.toIso8601String(),
+      'is_read': isRead,
       'type': type.name,
-      if (mediaUrl != null) 'mediaUrl': mediaUrl,
-      if (durationSeconds != null) 'durationSeconds': durationSeconds,
-      if (replyTo != null) 'replyTo': replyTo!.toMap(),
+      if (mediaUrl != null) 'media_url': mediaUrl,
+      if (durationSeconds != null) 'duration_seconds': durationSeconds,
+      if (replyTo != null) 'reply_to': replyTo!.toMap(),
       'reactions': reactions,
-      'isDeleted': isDeleted,
-      'isStarred': isStarred,
+      'is_deleted': isDeleted,
+      'is_starred': isStarred,
     };
   }
 

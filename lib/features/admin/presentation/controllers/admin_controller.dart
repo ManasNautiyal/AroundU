@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../data/repositories/admin_repository.dart';
@@ -20,21 +19,21 @@ final adminStatsProvider = FutureProvider.autoDispose<AdminStats>((ref) async {
 
 /// Real-time stream of reported accounts and content.
 final adminReportsStreamProvider =
-    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+    StreamProvider.autoDispose<AdminQuerySnapshot>((ref) {
   final adminRepo = ref.watch(adminRepositoryProvider);
   return adminRepo.streamReports();
 });
 
 /// Real-time stream of users for user management.
 final adminUsersStreamProvider =
-    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+    StreamProvider.autoDispose<AdminQuerySnapshot>((ref) {
   final adminRepo = ref.watch(adminRepositoryProvider);
   return adminRepo.streamUsers();
 });
 
 /// Real-time stream of proximity rooms for community oversight.
 final adminProximityRoomsStreamProvider =
-    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+    StreamProvider.autoDispose<AdminQuerySnapshot>((ref) {
   final adminRepo = ref.watch(adminRepositoryProvider);
   return adminRepo.streamProximityRooms();
 });

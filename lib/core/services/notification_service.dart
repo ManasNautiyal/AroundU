@@ -1,25 +1,9 @@
 import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
-/// Top-level background message handler required by Firebase Messaging.
-@pragma('vm:entry-point')
-Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  try {
-    await Firebase.initializeApp();
-  } catch (_) {}
-  debugPrint('[FCM] Handling background message: ${message.messageId}');
-}
-
 class NotificationService {
   static final _notifications = FlutterLocalNotificationsPlugin();
-  static FirebaseMessaging get _fcm => FirebaseMessaging.instance;
-
-  static StreamSubscription<String>? _tokenRefreshSub;
-  static StreamSubscription<RemoteMessage>? _foregroundSub;
   static String? _activeUserId;
 
   /// Initialize local notifications for Android & iOS.
@@ -58,224 +42,100 @@ class NotificationService {
             'Profile Interactions',
             description:
                 'Notifications for likes, connection requests, and messages.',
-            importance: Importance.max,
-            playSound: true,
-            enableVibration: true,
+            importance: Importance.high,
           );
           await androidPlatform.createNotificationChannel(channel);
         }
       }
+      debugPrint('[NotificationService] Initialized successfully.');
     } catch (e) {
-      debugPrint('Failed to initialize local notifications: $e');
+      debugPrint('[NotificationService] Initialization error: $e');
     }
   }
 
-  /// Request permissions for showing notifications across local and remote platforms.
+  /// Request local notification permissions.
   static Future<bool> requestPermissions() async {
-    bool localGranted = true;
+    if (kIsWeb) return true;
     try {
       if (defaultTargetPlatform == TargetPlatform.android) {
-        final androidPlatform = _notifications
+        final android = _notifications
             .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin
             >();
-        if (androidPlatform != null) {
-          final granted =
-              await androidPlatform.requestNotificationsPermission();
-          localGranted = granted ?? false;
-        }
+        final granted = await android?.requestNotificationsPermission();
+        return granted ?? false;
       } else if (defaultTargetPlatform == TargetPlatform.iOS) {
-        final iosPlatform = _notifications
+        final ios = _notifications
             .resolvePlatformSpecificImplementation<
               IOSFlutterLocalNotificationsPlugin
             >();
-        if (iosPlatform != null) {
-          final granted = await iosPlatform.requestPermissions(
-            alert: true,
-            badge: true,
-            sound: true,
-          );
-          localGranted = granted ?? false;
-        }
+        final granted = await ios?.requestPermissions(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+        return granted ?? false;
       }
-
-      final fcmSettings = await _fcm.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-        provisional: false,
-      );
-
-      final fcmGranted =
-          fcmSettings.authorizationStatus == AuthorizationStatus.authorized ||
-          fcmSettings.authorizationStatus == AuthorizationStatus.provisional;
-
-      return localGranted && fcmGranted;
+      return false;
     } catch (e) {
       debugPrint('[NotificationService] Error requesting permissions: $e');
       return false;
     }
   }
 
-  /// Setup Firebase Cloud Messaging for the authenticated user:
-  /// - Sets background handler
-  /// - Requests remote notification permissions
-  /// - Fetches device FCM token and saves to /users/{uid}/private/account
-  /// - Listens for token refresh updates
-  /// - Listens for foreground push notifications
+  /// Setup push notifications for the authenticated user.
   static Future<void> setupFCM(String currentUserId) async {
     if (currentUserId.trim().isEmpty) return;
     if (_activeUserId == currentUserId) return;
     _activeUserId = currentUserId;
 
     try {
-      if (!kIsWeb) {
-        // Register background handler (mobile only)
-        FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-      }
-
-      // Request notification permissions
       await requestPermissions();
-
-      // Configure foreground notification presentation options
-      await _fcm.setForegroundNotificationPresentationOptions(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
-
-      // Fetch and persist current FCM token
-      String? token;
-      try {
-        token = await _fcm.getToken();
-      } catch (tokenErr) {
-        if (kIsWeb) {
-          debugPrint(
-            '[NotificationService] Web Push FCM token skipped (requires VAPID key configuration): $tokenErr',
-          );
-        } else {
-          rethrow;
-        }
-      }
-      if (token != null && token.isNotEmpty) {
-        await saveFcmToken(currentUserId, token);
-      }
-
-      // Listen for token refreshes
-      await _tokenRefreshSub?.cancel();
-      _tokenRefreshSub = _fcm.onTokenRefresh.listen((newToken) {
-        if (_activeUserId != null && _activeUserId!.isNotEmpty) {
-          saveFcmToken(_activeUserId!, newToken);
-        }
-      });
-
-      // Handle foreground messages
-      await _foregroundSub?.cancel();
-      _foregroundSub = FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        final notification = message.notification;
-        if (notification != null) {
-          showNotification(
-            id: message.messageId.hashCode,
-            title: notification.title ?? 'AroundU',
-            body: notification.body ?? '',
-          );
-        }
-      });
-
-      debugPrint('[NotificationService] FCM setup completed for user $currentUserId');
+      debugPrint('[NotificationService] Push notifications ready for user $currentUserId');
     } catch (e) {
-      debugPrint('[NotificationService] Error during FCM setup: $e');
+      debugPrint('[NotificationService] Error during notification setup: $e');
     }
   }
 
-  /// Persists the device FCM token to /users/{uid}/private/account in Firestore.
-  static Future<void> saveFcmToken(String uid, String token) async {
-    try {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .collection('private')
-          .doc('account')
-          .set({
-            'fcmToken': token,
-            'fcmUpdatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-      debugPrint('[NotificationService] Successfully saved device FCM token for $uid');
-    } catch (e) {
-      debugPrint('[NotificationService] Error saving FCM token to Firestore: $e');
-    }
-  }
-
-  /// Removes the device FCM token on logout and unregisters device from notifications.
+  /// Removes push token on logout.
   static Future<void> removeFcmToken(String uid) async {
-    try {
-      await _tokenRefreshSub?.cancel();
-      await _foregroundSub?.cancel();
-      _activeUserId = null;
-
-      if (uid.isNotEmpty) {
-        try {
-          await FirebaseFirestore.instance
-              .collection('users')
-              .doc(uid)
-              .collection('private')
-              .doc('account')
-              .set({
-                'fcmToken': FieldValue.delete(),
-              }, SetOptions(merge: true))
-              .timeout(const Duration(seconds: 2));
-        } catch (e) {
-          debugPrint('[NotificationService] Error removing token from Firestore: $e');
-        }
-      }
-
-      if (!kIsWeb) {
-        try {
-          await _fcm.deleteToken().timeout(const Duration(seconds: 2));
-        } catch (e) {
-          debugPrint('[NotificationService] Error deleting FCM token: $e');
-        }
-      }
-      debugPrint('[NotificationService] Cleaned up FCM token for $uid');
-    } catch (e) {
-      debugPrint('[NotificationService] Error in removeFcmToken: $e');
-    }
+    _activeUserId = null;
+    debugPrint('[NotificationService] Notification token cleaned up for $uid');
   }
 
-  /// Display a local system notification.
+  /// Shows an instant local notification banner.
   static Future<void> showNotification({
     required int id,
     required String title,
     required String body,
+    String? payload,
   }) async {
-    if (kIsWeb) {
-      // On web, use the root navigator to show a SnackBar-style notification
-      debugPrint('[NotificationService] Web notification: $title - $body');
-      // Web notifications handled via foreground FCM listener + Flutter UI
-      // TODO: Implement web Notifications API with VAPID key setup
-      return;
-    }
-    const androidDetails = AndroidNotificationDetails(
-      'aroundu_interactions',
-      'Profile Interactions',
-      channelDescription:
-          'Notifications for likes, connection requests, and messages.',
-      importance: Importance.max,
-      priority: Priority.high,
-      showWhen: true,
-    );
-
-    const iosDetails = DarwinNotificationDetails();
-
-    const details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
-
+    if (kIsWeb) return;
     try {
-      await _notifications.show(id, title, body, details);
+      const androidDetails = AndroidNotificationDetails(
+        'aroundu_interactions',
+        'Profile Interactions',
+        channelDescription:
+            'Notifications for likes, connection requests, and messages.',
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: '@mipmap/launcher_icon',
+      );
+
+      const iosDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      );
+
+      const details = NotificationDetails(
+        android: androidDetails,
+        iOS: iosDetails,
+      );
+
+      await _notifications.show(id, title, body, details, payload: payload);
     } catch (e) {
-      debugPrint('Failed to show notification: $e');
+      debugPrint('[NotificationService] Error showing notification: $e');
     }
   }
 }

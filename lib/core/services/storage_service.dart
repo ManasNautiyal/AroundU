@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../config/supabase_config.dart';
 import '../widgets/image_helper.dart';
 
 part 'storage_service.g.dart';
@@ -22,7 +22,7 @@ class StorageUploadException implements Exception {
 ///
 /// Priority Architecture:
 /// 1. Cloudflare R2: Direct SigV4 signed PUT request ($0 egress costs, lightning fast CDN).
-/// 2. Firebase Storage: Seamless secondary fallback if R2 is unreachable.
+/// 2. Supabase Storage: Robust fallback with automatic CDN optimization.
 class StorageService {
   static const String _r2AccountId = String.fromEnvironment(
     'R2_ACCOUNT_ID',
@@ -46,13 +46,7 @@ class StorageService {
     defaultValue: 'pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev',
   );
 
-  final FirebaseStorage? storage;
-  final FirebaseAuth? auth;
-
-  StorageService({
-    this.storage,
-    this.auth,
-  });
+  StorageService();
 
   /// Uploads a local image file or bytes to Cloudflare R2 Object Storage and returns the public CDN URL.
   Future<String> uploadImage({
@@ -133,7 +127,7 @@ class StorageService {
 
     String uid = 'guest';
     try {
-      uid = (auth ?? FirebaseAuth.instance).currentUser?.uid ?? 'guest';
+      uid = SupabaseConfig.client.auth.currentUser?.id ?? 'guest';
     } catch (_) {}
     final key = '$folder/$uid/$targetFileName';
 
@@ -148,34 +142,33 @@ class StorageService {
         return r2Url;
       }
     } catch (e) {
-      debugPrint('[StorageService] R2 direct upload error ($e). Falling back to Firebase Storage.');
+      debugPrint('[StorageService] R2 direct upload error ($e). Falling back to Supabase Storage.');
     }
 
-    // ── 2. Fallback to Firebase Storage ──
+    // ── 2. Fallback to Supabase Storage ──
     try {
-      final storageInstance = storage ?? FirebaseStorage.instance;
-      final storageRef = storageInstance
-          .ref()
-          .child(folder)
-          .child(uid)
-          .child(targetFileName);
-
-      final uploadTask = await storageRef.putData(
-        bytes,
-        SettableMetadata(contentType: detectedContentType),
-      );
-      final downloadUrl = await uploadTask.ref.getDownloadURL();
-      debugPrint('[StorageService] Successfully uploaded to Firebase Storage: $downloadUrl');
-      return downloadUrl;
+      if (SupabaseConfig.isConfigured) {
+        final bucket = SupabaseConfig.client.storage.from('avatars');
+        await bucket.uploadBinary(
+          key,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: detectedContentType,
+            upsert: true,
+          ),
+        );
+        final downloadUrl = bucket.getPublicUrl(key);
+        debugPrint('[StorageService] Successfully uploaded to Supabase Storage: $downloadUrl');
+        return downloadUrl;
+      }
     } catch (e) {
-      debugPrint('[StorageService] Firebase Storage upload error ($e).');
+      debugPrint('[StorageService] Supabase Storage upload error ($e).');
     }
 
     // ── 3. Web Data URL Fallback (guarantees web desktop users are never blocked) ──
     if (kIsWeb) {
       try {
         final base64Data = base64Encode(bytes);
-        // Only allow if reasonable size (<= 500KB) to remain safely within Firestore document limits
         if (base64Data.length < 500000) {
           debugPrint('[StorageService] Falling back to Web Data URL for image.');
           return 'data:$detectedContentType;base64,$base64Data';
@@ -189,13 +182,6 @@ class StorageService {
   }
 
   /// Direct AWS Signature Version 4 upload to Cloudflare R2 object storage.
-  ///
-  /// Designed to be 100% compliant with browser security rules (CORS & forbidden headers):
-  /// - Excludes `content-length` from signed headers (browser manages content-length).
-  /// - Signs `host` (mandatory for S3/R2) but omits `host` from `http.put` headers map
-  ///   (browsers forbid manual `host` header manipulation; browser sets host automatically).
-  /// - Only passes CORS-permitted headers in the PUT request:
-  ///   `authorization`, `content-type`, `x-amz-date`, `x-amz-content-sha256`.
   Future<String?> _uploadToR2({
     required Uint8List bytes,
     required String key,

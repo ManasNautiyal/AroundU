@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:geoflutterfire_plus/geoflutterfire_plus.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/services/location_service.dart';
@@ -205,8 +204,10 @@ class OnboardingController extends _$OnboardingController {
             pos.latitude,
             pos.longitude,
           );
-          final geoFirePoint = GeoFirePoint(fuzzedPoint);
-          locationData = geoFirePoint.data;
+          locationData = {
+            'latitude': fuzzedPoint.latitude,
+            'longitude': fuzzedPoint.longitude,
+          };
         }
       } catch (_) {}
 

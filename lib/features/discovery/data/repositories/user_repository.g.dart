@@ -6,7 +6,7 @@ part of 'user_repository.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$userRepositoryHash() => r'f236342d54eacda55050d8c83ce55d5e3fd85ce8';
+String _$userRepositoryHash() => r'f57c5c0b9b0485125e28199e7485d48a63f8ef70';
 
 /// See also [userRepository].
 @ProviderFor(userRepository)
@@ -23,7 +23,7 @@ final userRepositoryProvider = AutoDisposeProvider<UserRepository>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef UserRepositoryRef = AutoDisposeProviderRef<UserRepository>;
-String _$currentUserModelHash() => r'c722f486409f743b1fe20a10f043df2ac9319e7c';
+String _$currentUserModelHash() => r'9b8e459a297cdc88d527c262e0383d55386713c0';
 
 /// See also [currentUserModel].
 @ProviderFor(currentUserModel)

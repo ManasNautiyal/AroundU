@@ -6,7 +6,7 @@ part of 'chat_repository.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$chatRepositoryHash() => r'6b50a68d8a99fbecd1ca3f51b9f0ca5c0a0b21cf';
+String _$chatRepositoryHash() => r'4e668cd5db5aeae7dad128438e83a12c06db0d51';
 
 /// See also [chatRepository].
 @ProviderFor(chatRepository)
@@ -288,7 +288,7 @@ class _TypingStatusStreamProviderElement
   String get matchId => (origin as TypingStatusStreamProvider).matchId;
 }
 
-String _$proximityStatusHash() => r'eb077eb1f758d3c8c114d41e65f44b32192e1d70';
+String _$proximityStatusHash() => r'e87b4178dc32b9cde7db96817ba4c6df7cc0e511';
 
 abstract class _$ProximityStatus extends BuildlessAutoDisposeNotifier<bool> {
   late final String userId;

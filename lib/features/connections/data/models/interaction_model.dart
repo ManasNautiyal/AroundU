@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 enum InteractionType { like }
 
 /// Represents an interaction (Like) between two users.
@@ -19,21 +17,33 @@ class InteractionModel {
   });
 
   factory InteractionModel.fromMap(Map<String, dynamic> map, String id) {
+    final rawTs = map['timestamp'] ?? map['created_at'];
+    DateTime parsed;
+    if (rawTs is DateTime) {
+      parsed = rawTs;
+    } else if (rawTs is String) {
+      parsed = DateTime.tryParse(rawTs) ?? DateTime.now();
+    } else if (rawTs is int) {
+      parsed = DateTime.fromMillisecondsSinceEpoch(rawTs);
+    } else {
+      parsed = DateTime.now();
+    }
+
     return InteractionModel(
       id: id,
-      senderId: map['senderId'] ?? '',
-      receiverId: map['receiverId'] ?? '',
+      senderId: map['senderId'] ?? map['sender_id'] ?? '',
+      receiverId: map['receiverId'] ?? map['receiver_id'] ?? '',
       type: InteractionType.like,
-      timestamp: (map['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      timestamp: parsed,
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
-      'senderId': senderId,
-      'receiverId': receiverId,
+      'sender_id': senderId,
+      'receiver_id': receiverId,
       'type': 'like',
-      'timestamp': Timestamp.fromDate(timestamp),
+      'created_at': timestamp.toIso8601String(),
     };
   }
 }
@@ -57,8 +67,8 @@ class MatchModel {
   });
 
   factory MatchModel.fromMap(Map<String, dynamic> map, String id) {
-    String u1 = map['user1Id'] as String? ?? '';
-    String u2 = map['user2Id'] as String? ?? '';
+    String u1 = map['user1Id'] as String? ?? map['user1_id'] as String? ?? '';
+    String u2 = map['user2Id'] as String? ?? map['user2_id'] as String? ?? '';
     List<String> userIdsList = [];
     if (map['userIds'] is List) {
       userIdsList = (map['userIds'] as List).map((e) => e.toString()).toList();
@@ -79,10 +89,10 @@ class MatchModel {
       if (u2.isEmpty && userIdsList.length > 1) u2 = userIdsList[1];
     }
 
-    final rawTs = map['timestamp'];
+    final rawTs = map['timestamp'] ?? map['created_at'];
     final DateTime parsedTimestamp;
-    if (rawTs is Timestamp) {
-      parsedTimestamp = rawTs.toDate();
+    if (rawTs is DateTime) {
+      parsedTimestamp = rawTs;
     } else if (rawTs is String) {
       parsedTimestamp = DateTime.tryParse(rawTs) ?? DateTime.now();
     } else if (rawTs is int) {
@@ -91,15 +101,17 @@ class MatchModel {
       parsedTimestamp = DateTime.now();
     }
 
+    final lastMsgData = map['lastMessage'] ?? map['last_message'];
+
     return MatchModel(
       id: id,
       user1Id: u1,
       user2Id: u2,
       userIds: userIdsList,
       timestamp: parsedTimestamp,
-      lastMessage: map['lastMessage'] != null && map['lastMessage'] is Map
+      lastMessage: lastMsgData != null && lastMsgData is Map
           ? LastMessagePreview.fromMap(
-              Map<String, dynamic>.from(map['lastMessage'] as Map),
+              Map<String, dynamic>.from(lastMsgData),
             )
           : null,
     );
@@ -107,17 +119,15 @@ class MatchModel {
 
   Map<String, dynamic> toMap() {
     return {
-      'user1Id': user1Id,
-      'user2Id': user2Id,
-      'userIds': userIds,
-      'timestamp': Timestamp.fromDate(timestamp),
-      if (lastMessage != null) 'lastMessage': lastMessage!.toMap(),
+      'user1_id': user1Id,
+      'user2_id': user2Id,
+      'created_at': timestamp.toIso8601String(),
+      if (lastMessage != null) 'last_message': lastMessage!.toMap(),
     };
   }
 }
 
-/// Lightweight snapshot of the last chat message in a match to avoid
-/// opening subcollection streams in the Inbox list.
+/// Lightweight snapshot of the last chat message in a match.
 class LastMessagePreview {
   final String text;
   final String senderId;
@@ -134,10 +144,10 @@ class LastMessagePreview {
   });
 
   factory LastMessagePreview.fromMap(Map<String, dynamic> map) {
-    final rawTs = map['timestamp'];
+    final rawTs = map['timestamp'] ?? map['created_at'];
     final DateTime parsedTimestamp;
-    if (rawTs is Timestamp) {
-      parsedTimestamp = rawTs.toDate();
+    if (rawTs is DateTime) {
+      parsedTimestamp = rawTs;
     } else if (rawTs is String) {
       parsedTimestamp = DateTime.tryParse(rawTs) ?? DateTime.now();
     } else if (rawTs is int) {
@@ -148,9 +158,9 @@ class LastMessagePreview {
 
     return LastMessagePreview(
       text: map['text'] as String? ?? '',
-      senderId: map['senderId'] as String? ?? '',
+      senderId: map['senderId'] as String? ?? map['sender_id'] as String? ?? '',
       timestamp: parsedTimestamp,
-      isRead: map['isRead'] as bool? ?? false,
+      isRead: map['isRead'] as bool? ?? map['is_read'] as bool? ?? false,
       type: map['type'] as String? ?? 'text',
     );
   }
@@ -158,9 +168,9 @@ class LastMessagePreview {
   Map<String, dynamic> toMap() {
     return {
       'text': text,
-      'senderId': senderId,
-      'timestamp': Timestamp.fromDate(timestamp),
-      'isRead': isRead,
+      'sender_id': senderId,
+      'created_at': timestamp.toIso8601String(),
+      'is_read': isRead,
       'type': type,
     };
   }

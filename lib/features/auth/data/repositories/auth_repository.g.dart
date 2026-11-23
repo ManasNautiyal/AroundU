@@ -6,7 +6,7 @@ part of 'auth_repository.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$authRepositoryHash() => r'8ee2ff19c054c39e160fd4afbb1cac78d6987acc';
+String _$authRepositoryHash() => r'e3b22fd7863ea1be0b322870da43112c60f80087';
 
 /// See also [authRepository].
 @ProviderFor(authRepository)

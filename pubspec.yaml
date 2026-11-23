@@ -40,17 +40,11 @@ dependencies:
   flutter_riverpod: ^2.5.1
   riverpod_annotation: ^2.3.5
 
-  # Firebase
-  firebase_core: ^3.1.0
-  firebase_auth: ^5.1.0
-  cloud_firestore: ^5.0.1
-  firebase_storage: ^12.0.1
-  firebase_messaging: ^15.1.0
-  cloud_functions: 5.6.2
+  # Supabase (Postgres, Auth, Realtime, Storage)
+  supabase_flutter: ^2.8.0
 
-  # Location and GeoHash
+  # Location (PostGIS native spatial indexing on backend)
   geolocator: ^12.0.0
-  geoflutterfire_plus: ^0.0.32
 
   # Image Picker & Utilities
   image_picker: ^1.1.1
@@ -62,6 +56,7 @@ dependencies:
   cached_network_image: ^3.4.1
   http: ^1.6.0
   crypto: ^3.0.3
+  sign_in_with_apple: ^8.2.0
 
 dev_dependencies:
   flutter_test:

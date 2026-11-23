@@ -6,7 +6,7 @@ part of 'block_service.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$blockServiceHash() => r'2f4b2f266356907432d79ed19470dccd35a1029a';
+String _$blockServiceHash() => r'f3117af752c8f8302708006e2dc1c06bbb438ad2';
 
 /// See also [blockService].
 @ProviderFor(blockService)

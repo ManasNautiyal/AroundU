@@ -1,6 +1,6 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/config/supabase_config.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/image_helper.dart';
@@ -19,6 +19,18 @@ import '../../../chat/data/repositories/chat_repository.dart';
 import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
 import '../../../chat/presentation/widgets/create_room_sheet.dart';
 import '../../../safety/data/repositories/block_service.dart';
+
+/// Checks if a match has at least one message in its conversation.
+final chatHasStartedStreamProvider =
+    StreamProvider.family<bool, String>((ref, matchId) {
+  return SupabaseConfig.client
+      .from('messages')
+      .stream(primaryKey: ['id'])
+      .eq('match_id', matchId)
+      .limit(1)
+      .map((rows) => rows.isNotEmpty)
+      .handleError((_) => false);
+});
 
 class InboxScreen extends ConsumerStatefulWidget {
   final int? selectedTabOverride;
@@ -43,6 +55,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// Determines if a chat conversation has actually started (at least one message exists).
+  /// Checks denormalized lastMessage first; falls back to reactive subcollection stream for legacy matches.
+  bool _hasChatStarted(MatchModel c) {
+    if (c.lastMessage != null) return true;
+    return ref.watch(chatHasStartedStreamProvider(c.id)).valueOrNull ?? false;
   }
 
   Widget _buildSegmentButton({
@@ -145,7 +164,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       if (widget.selectedTabOverride == 0) {
         final requests = filterBlockedRequests(pendingRequestsAsync.valueOrNull ?? []);
         final connections = filterBlockedMatches(activeConnectionsAsync.valueOrNull ?? []);
-        final primaryChats = connections.where((c) => c.lastMessage != null).toList();
+        final primaryChats = connections.where(_hasChatStarted).toList();
         final proximityRoomsAsync = ref.watch(proximityRoomsProvider);
         final List<ProximityRoomModel> proximityRooms =
             proximityRoomsAsync.valueOrNull ?? [];
@@ -557,7 +576,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             tabs: [
               Tab(
                 text: activeConnectionsAsync.when(
-                  data: (list) => 'Messages (${filterBlockedMatches(list).where((c) => c.lastMessage != null).length})',
+                  data: (list) => 'Messages (${filterBlockedMatches(list).where(_hasChatStarted).length})',
                   error: (err, stack) => 'Messages (0)',
                   loading: () => 'Messages (...)',
                 ),
@@ -691,7 +710,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     bool isDesktop = false,
   }) {
     // Only display connections where a conversation has actually started (at least one message sent)
-    final startedConnections = connections.where((c) => c.lastMessage != null).toList();
+    final startedConnections = connections.where(_hasChatStarted).toList();
 
     final filteredConnections = _searchQuery.isEmpty
         ? startedConnections
@@ -818,7 +837,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     String currentUserId,
     ThemeData theme,
   ) {
-    final startedConnections = connections.where((c) => c.lastMessage != null).toList();
+    final startedConnections = connections.where(_hasChatStarted).toList();
     final borderBg = theme.colorScheme.outline;
     final subTextColor = theme.colorScheme.onSurface.withValues(alpha: 0.7);
     final proximityRoomsAsync = ref.watch(proximityRoomsProvider);
@@ -1332,6 +1351,23 @@ class MatchTile extends ConsumerWidget {
       hasUnread = messages
           .where((m) => m.senderId != currentUserId && !m.isRead)
           .isNotEmpty;
+
+      // Backfill denormalized preview onto match document
+      Future.microtask(() async {
+        try {
+          await SupabaseConfig.client
+              .from('matches')
+              .update({
+            'last_message': {
+              'text': lastMsgText,
+              'sender_id': lastMsgSenderId,
+              'created_at': lastMsgTimestamp?.toIso8601String() ?? DateTime.now().toIso8601String(),
+              'is_read': lastMsgIsRead,
+              'type': lastMsgType,
+            }
+          }).eq('id', connection.id);
+        } catch (_) {}
+      });
     } else {
       lastMsgText = null;
       lastMsgSenderId = null;
@@ -1977,13 +2013,13 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
     return senderAsync.when(
       data: (sender) {
         if (sender == null || sender.isAccountDeleted) {
-          // Permanently scrub the orphan like from Firestore so it disappears from lists and counts
+          // Permanently scrub the orphan like so it disappears from lists and counts
           Future.microtask(() async {
             try {
-              await FirebaseFirestore.instance
-                  .collection('likes')
-                  .doc(widget.like.id)
-                  .delete();
+              await SupabaseConfig.client
+                  .from('likes')
+                  .delete()
+                  .eq('id', widget.like.id);
             } catch (_) {}
           });
           return const SizedBox.shrink();
@@ -2173,13 +2209,13 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
     return receiverAsync.when(
       data: (receiver) {
         if (receiver == null || receiver.isAccountDeleted) {
-          // Permanently scrub the orphan sent like from Firestore
+          // Permanently scrub the orphan sent like
           Future.microtask(() async {
             try {
-              await FirebaseFirestore.instance
-                  .collection('likes')
-                  .doc(widget.like.id)
-                  .delete();
+              await SupabaseConfig.client
+                  .from('likes')
+                  .delete()
+                  .eq('id', widget.like.id);
             } catch (_) {}
           });
           return const SizedBox.shrink();

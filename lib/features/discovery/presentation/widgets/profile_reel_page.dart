@@ -1,5 +1,5 @@
 import 'dart:ui' show ImageFilter;
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../core/config/supabase_config.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1494,14 +1494,13 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                   onTap: () async {
                     Navigator.pop(sheetContext);
                     try {
-                      await FirebaseFirestore.instance
-                          .collection('reports')
-                          .add({
-                        'reporterId': currentUserId,
-                        'reportedUserId': user.uid,
-                        'reportedUserName': user.name,
+                      await SupabaseConfig.client
+                          .from('reports')
+                          .insert({
+                        'reporter_id': currentUserId,
+                        'reported_user_id': user.uid,
                         'reason': reason,
-                        'timestamp': FieldValue.serverTimestamp(),
+                        'created_at': DateTime.now().toIso8601String(),
                       });
                       // Also block the reported user for immediate safety
                       await ref.read(blockServiceProvider).blockUser(

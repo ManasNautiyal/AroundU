@@ -1,8 +1,12 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:convert';
+import 'dart:math';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/notification_service.dart';
 
 part 'auth_repository.g.dart';
@@ -15,51 +19,88 @@ class AuthException implements Exception {
   String toString() => message;
 }
 
-class AuthRepository {
-  final FirebaseAuth _auth;
-  final FirebaseFirestore _firestore;
+class RequiresRecentLoginException implements Exception {
+  final String providerId;
+  const RequiresRecentLoginException([this.providerId = '']);
 
-  static const String googleServerClientId =
-      '863029322406-9c0lu7nu1ofen0q8d5f03kihlt3tpe05.apps.googleusercontent.com';
+  @override
+  String toString() =>
+      'For security reasons, please re-authenticate before deleting your account.';
+}
 
-  AuthRepository(this._auth, {FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+/// Compatibility extension so existing UI code (e.g. user.uid, user.emailVerified) continues to work.
+extension SupabaseUserCompat on User {
+  String get uid => id;
+  bool get emailVerified => emailConfirmedAt != null;
+  String? get displayName =>
+      (userMetadata?['name'] as String?) ??
+      (userMetadata?['full_name'] as String?);
+  String? get photoURL =>
+      (userMetadata?['avatar_url'] as String?) ??
+      (userMetadata?['picture'] as String?);
 
-  /// Returns true if the given Firestore doc represents a deleted/scrubbed account.
-  bool _isDeletedAccount(Map<String, dynamic> data) {
-    final name = data['name'] as String? ?? '';
-    final isDeleted = data['isDeleted'] as bool? ?? false;
-    return isDeleted ||
-        name == 'Deleted User' ||
-        name == '[Deleted Account]' ||
-        name.trim().isEmpty;
+  Future<void> reload() async {
+    try {
+      await SupabaseConfig.client.auth.getUser();
+    } catch (_) {}
   }
 
-  Stream<User?> get authStateChanges => _auth.userChanges();
+  Future<void> sendEmailVerification() async {
+    final userEmail = email;
+    if (userEmail != null && userEmail.isNotEmpty) {
+      await SupabaseConfig.client.auth.resend(
+        type: OtpType.signup,
+        email: userEmail,
+      );
+    }
+  }
 
-  User? get currentUser => _auth.currentUser;
+  List<dynamic> get providerData => [
+        {'providerId': appMetadata['provider'] ?? 'password'}
+      ];
+}
 
-  Future<UserCredential> signIn(String email, String password) async {
+class AuthRepository {
+  final SupabaseClient _client;
+
+  AuthRepository({SupabaseClient? client})
+      : _client = client ?? SupabaseConfig.client;
+
+  Stream<User?> get authStateChanges => _client.auth.onAuthStateChange.map(
+        (data) => data.session?.user ?? _client.auth.currentUser,
+      );
+
+  User? get currentUser => _client.auth.currentUser;
+
+  Future<AuthResponse> signIn(String email, String password) async {
     final cleanEmail = email.trim().toLowerCase();
     try {
-      final userCredential = await _auth.signInWithEmailAndPassword(
+      final response = await _client.auth.signInWithPassword(
         email: cleanEmail,
         password: password,
       );
 
-      return userCredential;
-    } on FirebaseAuthException catch (e) {
-      throw AuthException(_getFriendlyErrorMessage(e));
-    } on AuthException {
-      rethrow;
+      final user = response.user;
+      if (user != null) {
+        try {
+          await _client.from('users').update({
+            'last_active': DateTime.now().toIso8601String(),
+          }).eq('id', user.id);
+        } catch (_) {}
+      }
+
+      return response;
+    } on AuthApiException catch (e) {
+      throw AuthException(_getFriendlyErrorMessage(e.message));
     } catch (e) {
+      if (e is AuthException) rethrow;
       throw AuthException(
         'Unable to sign in right now. Please check your connection and try again.',
       );
     }
   }
 
-  Future<UserCredential> signUp(
+  Future<AuthResponse> signUp(
     String email,
     String password, {
     String? name,
@@ -67,65 +108,56 @@ class AuthRepository {
     final cleanEmail = email.trim().toLowerCase();
     final sanitizedName = name?.trim();
     try {
-      // Attempt account creation with Firebase Auth
-      final userCredential = await _auth.createUserWithEmailAndPassword(
+      final response = await _client.auth.signUp(
         email: cleanEmail,
         password: password,
+        data: sanitizedName != null && sanitizedName.isNotEmpty
+            ? {'name': sanitizedName}
+            : null,
       );
 
-      final newUser = userCredential.user;
+      final newUser = response.user;
       if (newUser != null) {
-        if (sanitizedName != null && sanitizedName.isNotEmpty) {
-          try {
-            await newUser.updateDisplayName(sanitizedName);
-          } catch (_) {}
-        }
-
-        // SEC-02: Isolate sensitive PII in the protected private subcollection
-        await _firestore
-            .collection('users')
-            .doc(newUser.uid)
-            .collection('private')
-            .doc('account')
-            .set({
-          'email': cleanEmail,
-          'authProvider': 'password',
-          'createdAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-
         final profileName = (sanitizedName != null && sanitizedName.isNotEmpty)
             ? sanitizedName
             : (cleanEmail.contains('@')
                 ? cleanEmail.split('@').first
                 : 'AroundU User');
 
-        // Create root profile with full initial fields
-        await _firestore.collection('users').doc(newUser.uid).set({
-          'name': profileName,
-          'bio': '',
-          'profilePicture': '',
-          'posts': <String>[],
-          'profilePictures': <String>[],
-          'isGhostMode': false,
-          'isDeleted': false,
-          'createdAt': FieldValue.serverTimestamp(),
-          'lastActive': FieldValue.serverTimestamp(),
-          'email': FieldValue.delete(),
-          'authProvider': FieldValue.delete(),
-        }, SetOptions(merge: true));
+        try {
+          await _client.from('users').upsert({
+            'id': newUser.id,
+            'email': cleanEmail,
+            'name': profileName,
+            'bio': '',
+            'gender': 'other',
+            'interests': <String>[],
+            'photos': <String>[],
+            'profile_picture': '',
+            'is_ghost_mode': false,
+            'discovery_radius': 5.0,
+            'is_email_verified': newUser.emailConfirmedAt != null,
+            'is_admin': false,
+            'likes_count': 0,
+            'last_active': DateTime.now().toIso8601String(),
+            'created_at': DateTime.now().toIso8601String(),
+          });
+        } catch (e) {
+          debugPrint('[AuthRepository] Profile table upsert warning: $e');
+        }
       }
 
-      return userCredential;
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'email-already-in-use') {
+      return response;
+    } on AuthApiException catch (e) {
+      if (e.message.toLowerCase().contains('already registered') ||
+          e.message.toLowerCase().contains('already in use')) {
         throw AuthException(
-          'An account already exists with this email address. If you previously signed up with Google, please continue with Google.',
+          'An account already exists with this email address. Please sign in.',
         );
       }
-      throw AuthException(_getFriendlyErrorMessage(e));
-    } on AuthException {
-      rethrow;
+      throw AuthException(_getFriendlyErrorMessage(e.message));
     } catch (e) {
+      if (e is AuthException) rethrow;
       throw AuthException(
         'Unable to create your account right now. Please check your connection and try again.',
       );
@@ -133,52 +165,76 @@ class AuthRepository {
   }
 
   Future<void> signOut() async {
-    final currentUser = _auth.currentUser;
-    final isGoogleUser = currentUser?.providerData
-            .any((p) => p.providerId == 'google.com') ??
-        false;
-
-    // 1. FCM cleanup (best effort with timeout)
-    if (currentUser != null) {
+    final user = currentUser;
+    if (user != null) {
       try {
-        await NotificationService.removeFcmToken(currentUser.uid)
+        await NotificationService.removeFcmToken(user.id)
             .timeout(const Duration(seconds: 2));
-      } catch (e) {
-        debugPrint('[AuthRepository] FCM cleanup warning on sign out: $e');
-      }
+      } catch (_) {}
     }
-
-    // 2. Google sign out (only if authenticated with Google, with timeout)
-    if (isGoogleUser) {
-      try {
-        final GoogleSignIn googleSignIn = GoogleSignIn(
-          serverClientId: googleServerClientId,
-        );
-        await googleSignIn.signOut().timeout(const Duration(seconds: 2));
-      } catch (e) {
-        debugPrint('[AuthRepository] Google sign out warning: $e');
-      }
+    try {
+      await _client.auth.signOut();
+    } catch (e) {
+      debugPrint('[AuthRepository] SignOut error: $e');
     }
-
-    // 3. Core Firebase Auth sign out (guaranteed to execute)
-    await _auth.signOut();
   }
 
-  /// Deletes the current authenticated user's account from Firebase Authentication.
-  /// This triggers backend cleanup functions/extensions to purge all Firestore data.
-  Future<void> deleteCurrentUser() async {
-    final user = _auth.currentUser;
-    if (user == null) return;
+  String getPrimaryAuthProvider() {
+    final user = currentUser;
+    if (user == null) return '';
+    return user.appMetadata['provider'] as String? ?? 'password';
+  }
+
+  Future<void> reauthenticateWithPassword(String password) async {
+    final user = currentUser;
+    final email = user?.email;
+    if (user == null || email == null || email.isEmpty) {
+      throw AuthException('No account email found for verification.');
+    }
     try {
-      await user.delete();
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'requires-recent-login') {
-        throw AuthException(
-          'For security reasons, please log in again before deleting your account.',
-        );
+      await _client.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
+    } on AuthApiException catch (e) {
+      if (e.message.toLowerCase().contains('invalid') ||
+          e.message.toLowerCase().contains('credentials')) {
+        throw AuthException('Incorrect password. Please try again.');
       }
-      throw AuthException(_getFriendlyErrorMessage(e));
+      throw AuthException(_getFriendlyErrorMessage(e.message));
     } catch (e) {
+      if (e is AuthException) rethrow;
+      throw AuthException('Verification failed: $e');
+    }
+  }
+
+  Future<void> reauthenticateWithGoogle() async {
+    await signInWithGoogle();
+  }
+
+  Future<void> reauthenticateWithApple() async {
+    await signInWithApple();
+  }
+
+  Future<void> deleteCurrentUser() async {
+    final user = currentUser;
+    if (user == null) {
+      throw AuthException('No active user to delete.');
+    }
+
+    try {
+      try {
+        await NotificationService.removeFcmToken(user.id)
+            .timeout(const Duration(seconds: 2));
+      } catch (_) {}
+
+      // Delete user's row from the database (cascades via ON DELETE CASCADE)
+      await _client.from('users').delete().eq('id', user.id);
+
+      // Sign out from Supabase
+      await _client.auth.signOut();
+    } catch (e) {
+      debugPrint('[AuthRepository] Delete account warning: $e');
       throw AuthException(
         'Something went wrong while deleting your account. Please try again later.',
       );
@@ -187,9 +243,9 @@ class AuthRepository {
 
   Future<void> sendPasswordResetEmail(String email) async {
     try {
-      await _auth.sendPasswordResetEmail(email: email.trim().toLowerCase());
-    } on FirebaseAuthException catch (e) {
-      throw AuthException(_getFriendlyErrorMessage(e));
+      await _client.auth.resetPasswordForEmail(email.trim().toLowerCase());
+    } on AuthApiException catch (e) {
+      throw AuthException(_getFriendlyErrorMessage(e.message));
     } catch (e) {
       throw AuthException(
         'Unable to send password reset email. Please try again later.',
@@ -197,350 +253,137 @@ class AuthRepository {
     }
   }
 
-  /// Sign in using Google Account.
-  Future<UserCredential> signInWithGoogle() async {
-    // ── Web Authentication Path ──────────────────────────────────────────────
-    if (kIsWeb) {
-      try {
-        final GoogleAuthProvider googleProvider = GoogleAuthProvider();
-        googleProvider.addScope('email');
-        googleProvider.addScope('profile');
-        googleProvider.setCustomParameters({'prompt': 'select_account'});
+  static String _generateNonce([int length = 32]) {
+    const charset =
+        '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
+    final random = Random.secure();
+    return List.generate(length, (_) => charset[random.nextInt(charset.length)])
+        .join();
+  }
 
-        final userCredential = await _auth.signInWithPopup(googleProvider);
-        final authUser = userCredential.user;
-
-        if (authUser != null) {
-          final cleanEmail = (authUser.email ?? '').trim().toLowerCase();
-          await _handlePostGoogleAuth(authUser, userCredential, cleanEmail);
-        }
-
-        return userCredential;
-      } on FirebaseAuthException catch (e) {
-        if (e.code == 'popup-closed-by-user' ||
-            e.code == 'cancelled-popup-request') {
-          throw AuthException('Google Sign-In was cancelled.');
-        }
-        if (e.code == 'account-exists-with-different-credential' ||
-            e.code == 'email-already-in-use') {
-          throw AuthException(
-            'An account already exists with this email address using email and password. Please sign in with your email and password.',
-          );
-        }
-        if (e.code == 'operation-not-allowed') {
-          throw AuthException(
-            'Google Sign-In is not enabled in Firebase Console. Please enable Google under Authentication > Sign-in method.',
-          );
-        }
-        if (e.code == 'unauthorized-domain') {
-          throw AuthException(
-            'This domain is not authorized in Firebase Console. Please add localhost to Authentication > Settings > Authorized domains.',
-          );
-        }
-        throw AuthException(_getFriendlyErrorMessage(e));
-      } on AuthException {
-        rethrow;
-      } catch (e) {
-        throw AuthException(
-          'Google sign-in could not be completed on web: $e',
+  Future<bool> signInWithGoogle() async {
+    try {
+      if (kIsWeb) {
+        return await _client.auth.signInWithOAuth(
+          OAuthProvider.google,
         );
       }
-    }
 
-    // ── Mobile Authentication Path ───────────────────────────────────────────
-    final GoogleSignIn googleSignIn = GoogleSignIn(
-      serverClientId: googleServerClientId,
-    );
-
-    try {
-      // Ensure Google sign in presents account selection modal
+      // 1. Try Native Google Sign-In on iOS & Android
       try {
-        await googleSignIn.signOut();
-      } catch (_) {}
-
-      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-      if (googleUser == null) {
-        throw AuthException('Google Sign-In was cancelled by the user.');
-      }
-
-      final cleanEmail = googleUser.email.trim().toLowerCase();
-
-      final GoogleSignInAuthentication googleAuth =
-          await googleUser.authentication;
-      final OAuthCredential credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
-      );
-
-      final userCredential = await _auth.signInWithCredential(credential);
-      final authUser = userCredential.user;
-
-      if (authUser != null) {
-        await _handlePostGoogleAuth(authUser, userCredential, cleanEmail);
-      }
-
-      return userCredential;
-    } on FirebaseAuthException catch (e) {
-      try {
-        await googleSignIn.signOut();
-      } catch (_) {}
-      if (e.code == 'account-exists-with-different-credential' ||
-          e.code == 'email-already-in-use') {
-        throw AuthException(
-          'An account already exists with this email address using email and password. Please sign in with your email and password.',
+        final GoogleSignIn googleSignIn = GoogleSignIn(
+          serverClientId: SupabaseConfig.googleClientId,
+          scopes: ['email', 'profile'],
+        );
+        final googleUser = await googleSignIn.signIn();
+        if (googleUser == null) {
+          return false; // User cancelled the account picker
+        }
+        final googleAuth = await googleUser.authentication;
+        if (googleAuth.idToken != null) {
+          final res = await _client.auth.signInWithIdToken(
+            provider: OAuthProvider.google,
+            idToken: googleAuth.idToken!,
+            accessToken: googleAuth.accessToken,
+          );
+          return res.user != null;
+        }
+      } catch (nativeErr) {
+        debugPrint(
+          '[AuthRepository] Native Google sign-in fallback: $nativeErr',
         );
       }
-      throw AuthException(_getFriendlyErrorMessage(e));
-    } on AuthException {
-      try {
-        await googleSignIn.signOut();
-      } catch (_) {}
-      rethrow;
-    } catch (e) {
-      try {
-        await googleSignIn.signOut();
-      } catch (_) {}
-      throw AuthException(
-        'Google sign-in could not be completed. Please try again.',
+
+      // 2. Fallback to Supabase OAuth browser flow with deep link redirect
+      return await _client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: 'aroundu://login-callback',
       );
+    } on AuthApiException catch (e) {
+      throw AuthException(_getFriendlyErrorMessage(e.message));
+    } catch (e) {
+      if (e is AuthException) rethrow;
+      throw AuthException('Google sign-in could not be completed: $e');
     }
   }
 
-  /// Handles Firestore profile initialization after successful Google Authentication
-  /// on both Web and Mobile.
-  Future<void> _handlePostGoogleAuth(
-    User authUser,
-    UserCredential userCredential,
-    String cleanEmail,
-  ) async {
-    // SEC-02: Record email and provider in the private subcollection
-    if (cleanEmail.isNotEmpty) {
-      await _firestore
-          .collection('users')
-          .doc(authUser.uid)
-          .collection('private')
-          .doc('account')
-          .set({
-        'email': cleanEmail,
-        'authProvider': 'google.com',
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    }
-
-    final userDoc =
-        await _firestore.collection('users').doc(authUser.uid).get();
-    final isExisting =
-        userDoc.exists && !_isDeletedAccount(userDoc.data() ?? {});
-
-    if (isExisting) {
-      // Returning user — only update lastActive, don't overwrite profile
-      await _firestore.collection('users').doc(authUser.uid).update({
-        'lastActive': FieldValue.serverTimestamp(),
-      });
-    } else {
-      // New user or scrubbed account — create full profile
-      final sanitizedGoogleName = authUser.displayName?.trim();
-      final effectiveName = (sanitizedGoogleName != null &&
-              sanitizedGoogleName.isNotEmpty)
-          ? sanitizedGoogleName
-          : (cleanEmail.contains('@')
-              ? cleanEmail.split('@').first
-              : 'AroundU User');
-      final photoList =
-          (authUser.photoURL != null && authUser.photoURL!.isNotEmpty)
-              ? [authUser.photoURL!]
-              : <String>[];
-
-      await _firestore.collection('users').doc(authUser.uid).set({
-        'name': effectiveName,
-        'bio': '',
-        'profilePicture': authUser.photoURL ?? '',
-        'posts': <String>[],
-        if (photoList.isNotEmpty) 'profilePictures': photoList,
-        'isGhostMode': false,
-        'isDeleted': false,
-        'createdAt': FieldValue.serverTimestamp(),
-        'lastActive': FieldValue.serverTimestamp(),
-        'email': FieldValue.delete(),
-        'authProvider': FieldValue.delete(),
-      }, SetOptions(merge: true));
-    }
-  }
-
-  /// Sign in using Apple Account (SEC-09 App Store compliance).
-  Future<UserCredential> signInWithApple() async {
-    final appleProvider = OAuthProvider('apple.com');
-    appleProvider.addScope('email');
-    appleProvider.addScope('name');
-
+  Future<bool> signInWithApple() async {
     try {
-      final userCredential = await _auth.signInWithProvider(appleProvider);
-      final authUser = userCredential.user;
-      if (authUser != null) {
-        final cleanEmail = authUser.email?.trim().toLowerCase();
-        if (cleanEmail != null && cleanEmail.isNotEmpty) {
-          // Store email and authProvider in private subcollection
-          await _firestore
-              .collection('users')
-              .doc(authUser.uid)
-              .collection('private')
-              .doc('account')
-              .set({
-            'email': cleanEmail,
-            'authProvider': 'apple.com',
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-        }
-
-        final userDoc =
-            await _firestore.collection('users').doc(authUser.uid).get();
-        final isExisting =
-            userDoc.exists && !_isDeletedAccount(userDoc.data() ?? {});
-
-        if (isExisting) {
-          // Returning user — only update lastActive, don't overwrite profile
-          await _firestore.collection('users').doc(authUser.uid).update({
-            'lastActive': FieldValue.serverTimestamp(),
-          });
-        } else {
-          // New user or scrubbed account — create full profile
-          final sanitizedAppleName = authUser.displayName?.trim();
-          final effectiveName = (sanitizedAppleName != null &&
-                  sanitizedAppleName.isNotEmpty)
-              ? sanitizedAppleName
-              : (cleanEmail != null && cleanEmail.contains('@')
-                  ? cleanEmail.split('@').first
-                  : 'AroundU User');
-
-          await _firestore.collection('users').doc(authUser.uid).set({
-            'name': effectiveName,
-            'bio': '',
-            'profilePicture': '',
-            'posts': <String>[],
-            'profilePictures': <String>[],
-            'isGhostMode': false,
-            'isDeleted': false,
-            'createdAt': FieldValue.serverTimestamp(),
-            'lastActive': FieldValue.serverTimestamp(),
-            'email': FieldValue.delete(),
-            'authProvider': FieldValue.delete(),
-          }, SetOptions(merge: true));
-        }
-      }
-
-      return userCredential;
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'account-exists-with-different-credential' ||
-          e.code == 'email-already-in-use') {
-        throw AuthException(
-          'An account already exists with this email address using another sign-in method. Please sign in with your email and password.',
+      if (kIsWeb) {
+        return await _client.auth.signInWithOAuth(
+          OAuthProvider.apple,
         );
       }
-      throw AuthException(_getFriendlyErrorMessage(e));
-    } on AuthException {
-      rethrow;
-    } catch (e) {
-      throw AuthException(
-        'Apple sign-in could not be completed. Please try again.',
-      );
-    }
-  }
 
-  /// Requests sending an SMS verification OTP to the given phone number.
-  Future<void> verifyPhoneNumber({
-    required String phoneNumber,
-    required void Function(FirebaseAuthException error) onVerificationFailed,
-    required void Function(String verificationId, int? resendToken) onCodeSent,
-    required void Function(String verificationId)
-    onVerificationCompletedAutomatically,
-  }) async {
-    try {
-      await _auth.verifyPhoneNumber(
-        phoneNumber: phoneNumber,
-        verificationCompleted: (PhoneAuthCredential credential) async {
-          await _auth.signInWithCredential(credential);
-          onVerificationCompletedAutomatically(credential.verificationId ?? '');
-        },
-        verificationFailed: (FirebaseAuthException e) {
-          onVerificationFailed(e);
-        },
-        codeSent: (String verificationId, int? resendToken) {
-          onCodeSent(verificationId, resendToken);
-        },
-        codeAutoRetrievalTimeout: (String verificationId) {
-          // Timeout callback
-        },
-        timeout: const Duration(seconds: 60),
-      );
-    } catch (e) {
-      throw AuthException(
-        'Could not send verification code. Please check your phone number and try again.',
-      );
-    }
-  }
+      // 1. Try Native Apple Sign-In on iOS / macOS
+      if (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS) {
+        try {
+          final rawNonce = _generateNonce();
+          final hashedNonce = sha256.convert(utf8.encode(rawNonce)).toString();
 
-  /// Signs in the user using the verification code received via SMS.
-  Future<UserCredential> signInWithPhoneCode({
-    required String verificationId,
-    required String smsCode,
-  }) async {
-    try {
-      final credential = PhoneAuthProvider.credential(
-        verificationId: verificationId,
-        smsCode: smsCode,
-      );
-      return await _auth.signInWithCredential(credential);
-    } on FirebaseAuthException catch (e) {
-      throw AuthException(_getFriendlyErrorMessage(e));
-    } catch (e) {
-      throw AuthException(
-        'Verification code could not be verified. Please try again.',
-      );
-    }
-  }
+          final credential = await SignInWithApple.getAppleIDCredential(
+            scopes: [
+              AppleIDAuthorizationScopes.email,
+              AppleIDAuthorizationScopes.fullName,
+            ],
+            nonce: hashedNonce,
+          );
 
-  String _getFriendlyErrorMessage(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'user-not-found':
-        return 'No account found with this email. Please check the email or sign up.';
-      case 'wrong-password':
-      case 'invalid-credential':
-        return 'Incorrect email or password. Please try again.';
-      case 'email-already-in-use':
-        return 'An account already exists with this email address.';
-      case 'account-exists-with-different-credential':
-        return 'An account already exists with this email address using a different sign-in method. Please sign in with your email and password.';
-      case 'weak-password':
-        return 'The password is too weak. Please use at least 6 characters.';
-      case 'network-request-failed':
-        return 'Network connection failed. Please check your internet connection and try again.';
-      case 'invalid-email':
-        return 'The email address format is invalid.';
-      case 'user-disabled':
-        return 'This user account has been disabled.';
-      case 'operation-not-allowed':
-        return 'Sign in method not enabled. Please contact support.';
-      case 'too-many-requests':
-        return 'Too many attempts. Please wait a moment and try again.';
-      case 'invalid-verification-code':
-        return 'Invalid verification code. Please check and try again.';
-      case 'session-expired':
-        return 'Verification session has expired. Please request a new code.';
-      case 'requires-recent-login':
-        return 'Please sign out and sign in again before performing this sensitive action.';
-      default:
-        final msg = e.message;
-        if (msg != null && !msg.startsWith('[') && !msg.contains('Exception')) {
-          return msg;
+          if (credential.identityToken != null) {
+            final res = await _client.auth.signInWithIdToken(
+              provider: OAuthProvider.apple,
+              idToken: credential.identityToken!,
+              nonce: rawNonce,
+            );
+            return res.user != null;
+          }
+        } catch (nativeErr) {
+          debugPrint(
+            '[AuthRepository] Native Apple sign-in fallback: $nativeErr',
+          );
         }
-        return 'Something went wrong. Please check your connection and try again.';
+      }
+
+      // 2. Fallback to Supabase OAuth flow with deep link redirect
+      return await _client.auth.signInWithOAuth(
+        OAuthProvider.apple,
+        redirectTo: 'aroundu://login-callback',
+      );
+    } on AuthApiException catch (e) {
+      throw AuthException(_getFriendlyErrorMessage(e.message));
+    } catch (e) {
+      if (e is AuthException) rethrow;
+      throw AuthException('Apple sign-in could not be completed: $e');
     }
+  }
+
+  String _getFriendlyErrorMessage(String rawMessage) {
+    final lower = rawMessage.toLowerCase();
+    if (lower.contains('invalid login credentials') ||
+        lower.contains('invalid grant')) {
+      return 'Incorrect email or password. Please try again.';
+    }
+    if (lower.contains('user not found')) {
+      return 'No account found with this email. Please check the email or sign up.';
+    }
+    if (lower.contains('already registered') ||
+        lower.contains('already in use')) {
+      return 'An account already exists with this email address.';
+    }
+    if (lower.contains('password should be at least')) {
+      return 'The password is too weak. Please use at least 6 characters.';
+    }
+    if (lower.contains('rate limit') || lower.contains('too many requests')) {
+      return 'Too many attempts. Please wait a moment and try again.';
+    }
+    return rawMessage.isNotEmpty ? rawMessage : 'An unexpected error occurred.';
   }
 }
 
 @riverpod
 AuthRepository authRepository(AuthRepositoryRef ref) {
-  return AuthRepository(FirebaseAuth.instance);
+  return AuthRepository();
 }
 
 @riverpod

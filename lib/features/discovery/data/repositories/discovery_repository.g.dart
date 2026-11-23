@@ -7,7 +7,7 @@ part of 'discovery_repository.dart';
 // **************************************************************************
 
 String _$discoveryRepositoryHash() =>
-    r'0572d651b3648ab50299f65c3e5fb6ed14cb7620';
+    r'fca0a29dc0dbc147c0a3e6428bf6623f55f92c8b';
 
 /// See also [discoveryRepository].
 @ProviderFor(discoveryRepository)
@@ -48,32 +48,16 @@ class _SystemHash {
   }
 }
 
-/// Stable raw geo-stream that only depends on the user's position.
-/// This avoids tearing down and re-subscribing the Firestore listener
-/// every time a client-side filter (range, ghost mode, blocked) changes.
-///
-/// Copied from [rawNearbyUsers].
+/// See also [rawNearbyUsers].
 @ProviderFor(rawNearbyUsers)
 const rawNearbyUsersProvider = RawNearbyUsersFamily();
 
-/// Stable raw geo-stream that only depends on the user's position.
-/// This avoids tearing down and re-subscribing the Firestore listener
-/// every time a client-side filter (range, ghost mode, blocked) changes.
-///
-/// Copied from [rawNearbyUsers].
+/// See also [rawNearbyUsers].
 class RawNearbyUsersFamily extends Family<AsyncValue<List<NearbyUser>>> {
-  /// Stable raw geo-stream that only depends on the user's position.
-  /// This avoids tearing down and re-subscribing the Firestore listener
-  /// every time a client-side filter (range, ghost mode, blocked) changes.
-  ///
-  /// Copied from [rawNearbyUsers].
+  /// See also [rawNearbyUsers].
   const RawNearbyUsersFamily();
 
-  /// Stable raw geo-stream that only depends on the user's position.
-  /// This avoids tearing down and re-subscribing the Firestore listener
-  /// every time a client-side filter (range, ghost mode, blocked) changes.
-  ///
-  /// Copied from [rawNearbyUsers].
+  /// See also [rawNearbyUsers].
   RawNearbyUsersProvider call({required String currentUserId}) {
     return RawNearbyUsersProvider(currentUserId: currentUserId);
   }
@@ -100,18 +84,10 @@ class RawNearbyUsersFamily extends Family<AsyncValue<List<NearbyUser>>> {
   String? get name => r'rawNearbyUsersProvider';
 }
 
-/// Stable raw geo-stream that only depends on the user's position.
-/// This avoids tearing down and re-subscribing the Firestore listener
-/// every time a client-side filter (range, ghost mode, blocked) changes.
-///
-/// Copied from [rawNearbyUsers].
+/// See also [rawNearbyUsers].
 class RawNearbyUsersProvider
     extends AutoDisposeStreamProvider<List<NearbyUser>> {
-  /// Stable raw geo-stream that only depends on the user's position.
-  /// This avoids tearing down and re-subscribing the Firestore listener
-  /// every time a client-side filter (range, ghost mode, blocked) changes.
-  ///
-  /// Copied from [rawNearbyUsers].
+  /// See also [rawNearbyUsers].
   RawNearbyUsersProvider({required String currentUserId})
     : this._internal(
         (ref) => rawNearbyUsers(
@@ -195,34 +171,18 @@ class _RawNearbyUsersProviderElement
   String get currentUserId => (origin as RawNearbyUsersProvider).currentUserId;
 }
 
-String _$nearbyUsersHash() => r'c3b3ab44abd7bc7992123b8dd0cecc88078efba1';
+String _$nearbyUsersHash() => r'5232773c01193034223e45b10429600d6c948294';
 
-/// Filtered provider that applies range, ghost mode, and blocked user filters
-/// on top of the stable raw geo-stream. Changing these filters does NOT
-/// re-subscribe to Firestore — only the client-side list is re-filtered.
-///
-/// Copied from [nearbyUsers].
+/// See also [nearbyUsers].
 @ProviderFor(nearbyUsers)
 const nearbyUsersProvider = NearbyUsersFamily();
 
-/// Filtered provider that applies range, ghost mode, and blocked user filters
-/// on top of the stable raw geo-stream. Changing these filters does NOT
-/// re-subscribe to Firestore — only the client-side list is re-filtered.
-///
-/// Copied from [nearbyUsers].
+/// See also [nearbyUsers].
 class NearbyUsersFamily extends Family<AsyncValue<List<NearbyUser>>> {
-  /// Filtered provider that applies range, ghost mode, and blocked user filters
-  /// on top of the stable raw geo-stream. Changing these filters does NOT
-  /// re-subscribe to Firestore — only the client-side list is re-filtered.
-  ///
-  /// Copied from [nearbyUsers].
+  /// See also [nearbyUsers].
   const NearbyUsersFamily();
 
-  /// Filtered provider that applies range, ghost mode, and blocked user filters
-  /// on top of the stable raw geo-stream. Changing these filters does NOT
-  /// re-subscribe to Firestore — only the client-side list is re-filtered.
-  ///
-  /// Copied from [nearbyUsers].
+  /// See also [nearbyUsers].
   NearbyUsersProvider call({required String currentUserId}) {
     return NearbyUsersProvider(currentUserId: currentUserId);
   }
@@ -249,18 +209,10 @@ class NearbyUsersFamily extends Family<AsyncValue<List<NearbyUser>>> {
   String? get name => r'nearbyUsersProvider';
 }
 
-/// Filtered provider that applies range, ghost mode, and blocked user filters
-/// on top of the stable raw geo-stream. Changing these filters does NOT
-/// re-subscribe to Firestore — only the client-side list is re-filtered.
-///
-/// Copied from [nearbyUsers].
+/// See also [nearbyUsers].
 class NearbyUsersProvider
     extends AutoDisposeProvider<AsyncValue<List<NearbyUser>>> {
-  /// Filtered provider that applies range, ghost mode, and blocked user filters
-  /// on top of the stable raw geo-stream. Changing these filters does NOT
-  /// re-subscribe to Firestore — only the client-side list is re-filtered.
-  ///
-  /// Copied from [nearbyUsers].
+  /// See also [nearbyUsers].
   NearbyUsersProvider({required String currentUserId})
     : this._internal(
         (ref) =>

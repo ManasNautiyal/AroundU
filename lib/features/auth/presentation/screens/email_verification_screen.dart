@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import '../../../../core/config/supabase_config.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../data/repositories/auth_repository.dart';
 
 /// Screen shown after email sign-up, prompting the user to verify their email.
 /// Polls Firebase Auth every 3 seconds to detect verification.
@@ -61,10 +62,10 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
 
   Future<void> _checkVerification() async {
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = SupabaseConfig.client.auth.currentUser;
       if (user == null) return;
       await user.reload();
-      final refreshedUser = FirebaseAuth.instance.currentUser;
+      final refreshedUser = SupabaseConfig.client.auth.currentUser;
       if (refreshedUser != null && refreshedUser.emailVerified) {
         _pollTimer?.cancel();
         if (mounted) {
@@ -105,7 +106,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
 
     setState(() => _isResending = true);
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = SupabaseConfig.client.auth.currentUser;
       if (user != null) {
         await user.sendEmailVerification();
         if (mounted) {
@@ -145,7 +146,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         final navigator = Navigator.of(context);
-        await FirebaseAuth.instance.signOut();
+        await SupabaseConfig.client.auth.signOut();
         if (mounted && navigator.canPop()) {
           navigator.pop(false);
         }
@@ -158,7 +159,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
             onPressed: () async {
               final navigator = Navigator.of(context);
-              await FirebaseAuth.instance.signOut();
+              await SupabaseConfig.client.auth.signOut();
               if (mounted && navigator.canPop()) {
                 navigator.pop(false);
               }
@@ -307,7 +308,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                 TextButton(
                   onPressed: () async {
                     _pollTimer?.cancel();
-                    await FirebaseAuth.instance.signOut();
+                    await SupabaseConfig.client.auth.signOut();
                   },
                   child: Text(
                     'Wrong email? Log out',

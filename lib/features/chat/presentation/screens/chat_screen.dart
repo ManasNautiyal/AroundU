@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../core/config/supabase_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -148,10 +148,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       );
       // Dissolve the match session
       try {
-        await FirebaseFirestore.instance
-            .collection('matches')
-            .doc(widget.matchId)
-            .delete();
+        await SupabaseConfig.client
+            .from('matches')
+            .delete()
+            .eq('id', widget.matchId);
       } catch (_) {}
       if (mounted) {
         Navigator.pop(context);
@@ -241,14 +241,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           ref.read(authRepositoryProvider).currentUser?.uid ?? '';
       if (currentUserId.isNotEmpty) {
         try {
-          await FirebaseFirestore.instance.collection('reports').add({
-            'reporterId': currentUserId,
-            'reportedUserId': widget.targetUser.uid,
-            'reportedUserName': widget.targetUser.name,
-            'reason': selectedReason,
-            'context': 'chat',
-            'matchId': widget.matchId,
-            'timestamp': FieldValue.serverTimestamp(),
+          await SupabaseConfig.client.from('reports').insert({
+            'reporter_id': currentUserId,
+            'reported_user_id': widget.targetUser.uid,
+            'reason': selectedReason ?? 'Inappropriate behavior',
+            'details': 'chat report: ${widget.matchId}',
+            'created_at': DateTime.now().toIso8601String(),
           });
           // Auto-block for immediate safety
           await ref.read(blockServiceProvider).blockUser(

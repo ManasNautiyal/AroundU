@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../../core/services/storage_service.dart';
@@ -227,13 +226,17 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     ref.listen<AsyncValue<Position>>(userPositionProvider, (previous, next) {
       final position = next.valueOrNull;
       if (position != null) {
-        final geopoint = widget.room.location['geopoint'] as GeoPoint?;
-        if (geopoint != null) {
+        final loc = widget.room.location;
+        final lat = (loc['latitude'] as num?)?.toDouble() ??
+            (loc['geopoint'] is Map ? (loc['geopoint']['latitude'] as num?)?.toDouble() : null);
+        final lng = (loc['longitude'] as num?)?.toDouble() ??
+            (loc['geopoint'] is Map ? (loc['geopoint']['longitude'] as num?)?.toDouble() : null);
+        if (lat != null && lng != null) {
           final distance = Geolocator.distanceBetween(
             position.latitude,
             position.longitude,
-            geopoint.latitude,
-            geopoint.longitude,
+            lat,
+            lng,
           );
           if (distance > widget.room.radiusInMeters) {
             _handleOutOfRange(isCreator);
@@ -246,13 +249,17 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     final position = positionAsync.valueOrNull;
     bool isInRange = true;
     if (position != null) {
-      final geopoint = widget.room.location['geopoint'] as GeoPoint?;
-      if (geopoint != null) {
+      final loc = widget.room.location;
+      final lat = (loc['latitude'] as num?)?.toDouble() ??
+          (loc['geopoint'] is Map ? (loc['geopoint']['latitude'] as num?)?.toDouble() : null);
+      final lng = (loc['longitude'] as num?)?.toDouble() ??
+          (loc['geopoint'] is Map ? (loc['geopoint']['longitude'] as num?)?.toDouble() : null);
+      if (lat != null && lng != null) {
         final distance = Geolocator.distanceBetween(
           position.latitude,
           position.longitude,
-          geopoint.latitude,
-          geopoint.longitude,
+          lat,
+          lng,
         );
         isInRange = distance <= widget.room.radiusInMeters;
         if (!isInRange) {
