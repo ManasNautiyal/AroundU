@@ -10,6 +10,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
+import '../../../connections/data/models/interaction_model.dart';
 import '../../../connections/data/models/message_request_model.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
 import '../../../safety/data/repositories/block_service.dart';
@@ -71,71 +72,76 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
     _horizontalPageController = PageController();
     _heartAnimController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 2400),
     );
     _heartScaleAnimation = TweenSequence<double>([
-      // 0 - 350ms (25%): Energetic entrance with bounce overshoot
+      // 0 - 288ms (12%): Snappy entrance with bounce overshoot
       TweenSequenceItem(
         tween: Tween<double>(begin: 0.0, end: 1.35)
             .chain(CurveTween(curve: Curves.easeOutBack)),
-        weight: 25,
+        weight: 12,
       ),
-      // 350 - 560ms (15%): Settle to rest size
+      // 288 - 480ms (8%): Settle to rest size
       TweenSequenceItem(
         tween: Tween<double>(begin: 1.35, end: 1.0)
             .chain(CurveTween(curve: Curves.easeInQuad)),
-        weight: 15,
+        weight: 8,
       ),
-      // 560 - 840ms (20%): Subtle, satisfying heartbeat pulse
+      // 480 - 960ms (20%): Heartbeat pulse
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 1.14)
+        tween: Tween<double>(begin: 1.0, end: 1.15)
             .chain(CurveTween(curve: Curves.easeInOut)),
         weight: 10,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.14, end: 1.0)
+        tween: Tween<double>(begin: 1.15, end: 1.0)
             .chain(CurveTween(curve: Curves.easeInOut)),
         weight: 10,
       ),
-      // 840 - 1400ms (40%): Gentle float scale
+      // 960 - 1560ms (25%): Sustained center hold before float-out
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 1.08)
+        tween: ConstantTween<double>(1.0),
+        weight: 25,
+      ),
+      // 1560 - 2400ms (35%): Gentle float scale
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 1.10)
             .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 40,
+        weight: 35,
       ),
     ]).animate(_heartAnimController);
 
     _heartOpacityAnimation = TweenSequence<double>([
-      // 0 - 210ms (15%): Quick fade in
+      // 0 - 192ms (8%): Quick fade in
       TweenSequenceItem(
         tween: Tween<double>(begin: 0.0, end: 1.0)
             .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 15,
+        weight: 8,
       ),
-      // 210 - 980ms (55%): Sustained full glory hold
+      // 192 - 1824ms (68%): Sustained full visibility hold (~1.63s)
       TweenSequenceItem(
         tween: ConstantTween<double>(1.0),
-        weight: 55,
+        weight: 68,
       ),
-      // 980 - 1400ms (30%): Smooth fade out
+      // 1824 - 2400ms (24%): Smooth fade out
       TweenSequenceItem(
         tween: Tween<double>(begin: 1.0, end: 0.0)
             .chain(CurveTween(curve: Curves.easeInQuad)),
-        weight: 30,
+        weight: 24,
       ),
     ]).animate(_heartAnimController);
 
     _heartFloatAnimation = TweenSequence<double>([
-      // 0 - 980ms (70%): Centered
+      // 0 - 1824ms (76%): Centered
       TweenSequenceItem(
         tween: ConstantTween<double>(0.0),
-        weight: 70,
+        weight: 76,
       ),
-      // 980 - 1400ms (30%): Floats upward gently as it fades out
+      // 1824 - 2400ms (24%): Floats upward smoothly as it fades out
       TweenSequenceItem(
-        tween: Tween<double>(begin: 0.0, end: -45.0)
+        tween: Tween<double>(begin: 0.0, end: -48.0)
             .chain(CurveTween(curve: Curves.easeOutCubic)),
-        weight: 30,
+        weight: 24,
       ),
     ]).animate(_heartAnimController);
 
@@ -203,16 +209,20 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
       });
     }
 
+    final isOwnProfile = currentUserId.isNotEmpty && user.uid == currentUserId;
+
     // Watch match state
     final matchesAsync = ref.watch(
       matchesStreamProvider(currentUserId: currentUserId),
     );
     final matches = matchesAsync.valueOrNull ?? [];
-    final isMatched = matches.any(
+    final matchedRecord = matches.cast<MatchModel?>().firstWhere(
       (m) =>
-          m.userIds.contains(user.uid) ||
-          m.user1Id == user.uid ||
-          m.user2Id == user.uid,
+          m != null &&
+          (m.userIds.contains(user.uid) ||
+              m.user1Id == user.uid ||
+              m.user2Id == user.uid),
+      orElse: () => null,
     );
 
     // Watch message request state
@@ -232,19 +242,23 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
       body: Focus(
         autofocus: true,
         onKeyEvent: (node, event) {
+          if (!(ModalRoute.of(context)?.isCurrent ?? false)) {
+            return KeyEventResult.ignored;
+          }
           if (event is KeyDownEvent) {
             final focusScope = FocusManager.instance.primaryFocus;
             final isEditingText = focusScope?.context?.widget is EditableText;
             if (!isEditingText) {
-              if (event.logicalKey == LogicalKeyboardKey.keyL) {
+              if (!isOwnProfile && event.logicalKey == LogicalKeyboardKey.keyL) {
                 _handleLikeToggle(currentUserId, user, hasLiked);
                 return KeyEventResult.handled;
-              } else if (event.logicalKey == LogicalKeyboardKey.keyC) {
+              } else if (!isOwnProfile &&
+                  event.logicalKey == LogicalKeyboardKey.keyC) {
                 _handleTextTap(
                   context,
                   currentUserId: currentUserId,
                   user: user,
-                  isMatched: isMatched,
+                  matchedId: matchedRecord?.id,
                   pendingRequest: pendingRequest,
                 );
                 return KeyEventResult.handled;
@@ -312,7 +326,9 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                     }
                   }
                 },
-                onDoubleTap: () => _triggerDoubleTapLike(currentUserId, user, hasLiked),
+                onDoubleTap: isOwnProfile
+                    ? null
+                    : () => _triggerDoubleTapLike(currentUserId, user, hasLiked),
                 child: SizedBox.expand(
                   child: Stack(
                     fit: StackFit.expand,
@@ -568,18 +584,19 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
           ),
 
           // ── 6. Right-side action column (Like, Text/Chat, More) ─────────
-          Positioned(
-            right: 14,
-            bottom: bottomPadding + 22,
-            child: _buildActionColumn(
-              context,
-              currentUserId: currentUserId,
-              user: user,
-              hasLiked: hasLiked,
-              isMatched: isMatched,
-              pendingRequest: pendingRequest,
+          if (!isOwnProfile)
+            Positioned(
+              right: 14,
+              bottom: bottomPadding + 22,
+              child: _buildActionColumn(
+                context,
+                currentUserId: currentUserId,
+                user: user,
+                hasLiked: hasLiked,
+                matchedId: matchedRecord?.id,
+                pendingRequest: pendingRequest,
+              ),
             ),
-          ),
 
           // ── 7. Heart Burst Animation Overlay (Double-Tap & Like Action) ──
           if (_showHeartBurst)
@@ -598,33 +615,34 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                           offset: Offset(0, floatY),
                           child: Transform.scale(
                             scale: scale,
-                            child: Container(
-                              padding: const EdgeInsets.all(26),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppTheme.heartRed.withValues(alpha: 0.60),
-                                    blurRadius: 55,
-                                    spreadRadius: 14,
-                                  ),
-                                  BoxShadow(
-                                    color: Colors.white.withValues(alpha: 0.25),
-                                    blurRadius: 25,
-                                    spreadRadius: 3,
-                                  ),
-                                ],
-                              ),
-                              child: const Icon(
-                                Icons.favorite_rounded,
-                                color: AppTheme.heartRed,
-                                size: 108,
-                              ),
-                            ),
+                            child: child,
                           ),
                         ),
                       );
                     },
+                    child: Container(
+                      padding: const EdgeInsets.all(26),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppTheme.heartRed.withValues(alpha: 0.60),
+                            blurRadius: 55,
+                            spreadRadius: 14,
+                          ),
+                          BoxShadow(
+                            color: Colors.white.withValues(alpha: 0.25),
+                            blurRadius: 25,
+                            spreadRadius: 3,
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.favorite_rounded,
+                        color: AppTheme.heartRed,
+                        size: 108,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -691,7 +709,9 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                   children: [
                     Flexible(
                       child: Text(
-                        user.displayName,
+                        user.age != null
+                            ? '${user.displayName}, ${user.age}'
+                            : user.displayName,
                         style: GoogleFonts.inter(
                           color: Colors.white,
                           fontSize: 20,
@@ -736,6 +756,37 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
           ),
         ],
 
+        // Interests chips (up to 4)
+        if (user.interests.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: user.interests.take(4).map((interest) {
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.25),
+                    width: 0.6,
+                  ),
+                ),
+                child: Text(
+                  interest,
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    shadows: textShadows,
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+
         // Swipe horizontal hint for posts
         if (totalSlides > 1 && _currentSlideIndex == 0) ...[
           const SizedBox(height: 10),
@@ -773,9 +824,10 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
     required String currentUserId,
     required UserModel user,
     required bool hasLiked,
-    required bool isMatched,
+    required String? matchedId,
     required MessageRequestModel? pendingRequest,
   }) {
+    final isMatched = matchedId != null && matchedId.isNotEmpty;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -824,7 +876,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
             context,
             currentUserId: currentUserId,
             user: user,
-            isMatched: isMatched,
+            matchedId: matchedId,
             pendingRequest: pendingRequest,
           ),
         ),
@@ -977,20 +1029,17 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
     BuildContext context, {
     required String currentUserId,
     required UserModel user,
-    required bool isMatched,
+    required String? matchedId,
     required MessageRequestModel? pendingRequest,
   }) {
     HapticFeedback.selectionClick();
 
-    if (isMatched) {
-      final matchId = currentUserId.compareTo(user.uid) < 0
-          ? '${currentUserId}_${user.uid}'
-          : '${user.uid}_$currentUserId';
+    if (matchedId != null && matchedId.isNotEmpty) {
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => ChatScreen(
-            matchId: matchId,
+            matchId: matchedId,
             targetUser: user,
           ),
         ),
@@ -1133,16 +1182,13 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                                 : () async {
                                     setSheetState(() => isProcessing = true);
                                     try {
-                                      await ref
+                                      final matchId = await ref
                                           .read(interactionRepositoryProvider)
                                           .acceptConnectionRequest(request);
-                                      final matchId = currentUserId.compareTo(user.uid) < 0
-                                          ? '${currentUserId}_${user.uid}'
-                                          : '${user.uid}_$currentUserId';
                                       if (sheetContext.mounted) {
                                         Navigator.pop(sheetContext);
                                       }
-                                      if (context.mounted) {
+                                      if (context.mounted && matchId.isNotEmpty) {
                                         Navigator.push(
                                           context,
                                           MaterialPageRoute(

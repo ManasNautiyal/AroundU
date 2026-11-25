@@ -38,11 +38,14 @@ class InteractionRepository {
 
     try {
       // 2. Write Like
-      await _client.from('likes').upsert({
-        'sender_id': currentUserId,
-        'receiver_id': targetUserId,
-        'created_at': DateTime.now().toIso8601String(),
-      });
+      await _client.from('likes').upsert(
+        {
+          'sender_id': currentUserId,
+          'receiver_id': targetUserId,
+          'created_at': DateTime.now().toIso8601String(),
+        },
+        onConflict: 'sender_id,receiver_id',
+      );
 
       // 3. Check for mutual like
       final mutual = await _client
@@ -53,24 +56,43 @@ class InteractionRepository {
           .maybeSingle();
 
       if (mutual != null) {
-        final u1 = currentUserId.compareTo(targetUserId) < 0
-            ? currentUserId
-            : targetUserId;
-        final u2 = currentUserId.compareTo(targetUserId) < 0
-            ? targetUserId
-            : currentUserId;
+        final existingMatch = await _client
+            .from('matches')
+            .select('id')
+            .or('and(user1_id.eq.$currentUserId,user2_id.eq.$targetUserId),and(user1_id.eq.$targetUserId,user2_id.eq.$currentUserId)')
+            .maybeSingle();
 
-        await _client.from('matches').upsert({
-          'user1_id': u1,
-          'user2_id': u2,
-          'created_at': DateTime.now().toIso8601String(),
-        });
+        if (existingMatch == null) {
+          final u1 = currentUserId.compareTo(targetUserId) < 0
+              ? currentUserId
+              : targetUserId;
+          final u2 = currentUserId.compareTo(targetUserId) < 0
+              ? targetUserId
+              : currentUserId;
+
+          await _client.from('matches').upsert(
+            {
+              'user1_id': u1,
+              'user2_id': u2,
+              'created_at': DateTime.now().toIso8601String(),
+            },
+            onConflict: 'user1_id,user2_id',
+          );
+        }
         return true;
       }
     } catch (e) {
       debugPrint('[InteractionRepository] sendLike error: $e');
+      rethrow;
     }
     return false;
+  }
+
+  StreamTransformer<List<T>, List<T>> _fallbackEmptyOnError<T>() {
+    return StreamTransformer<List<T>, List<T>>.fromHandlers(
+      handleData: (data, sink) => sink.add(data),
+      handleError: (error, stackTrace, sink) => sink.add(const []),
+    );
   }
 
   /// Streams mutual matches for the user
@@ -94,10 +116,14 @@ class InteractionRepository {
                     r['id']?.toString() ?? '',
                   ))
               .toList();
-          list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+          list.sort((a, b) {
+            final aTime = a.lastMessage?.timestamp ?? a.timestamp;
+            final bTime = b.lastMessage?.timestamp ?? b.timestamp;
+            return bTime.compareTo(aTime);
+          });
           return list;
         })
-        .handleError((_) => <MatchModel>[]);
+        .transform(_fallbackEmptyOnError<MatchModel>());
   }
 
   /// Sends a connection request with an intro message note.
@@ -132,12 +158,43 @@ class InteractionRepository {
       if (e.toString().contains('Cannot send connection request')) rethrow;
     }
 
-    await _client.from('connection_requests').upsert({
-      'sender_id': currentUserId,
-      'receiver_id': targetUserId,
-      'intro_message': sanitizedIntro,
-      'created_at': DateTime.now().toIso8601String(),
-    });
+    // Prevent creating a pending request if already matched
+    final existingMatch = await _client
+        .from('matches')
+        .select('id')
+        .or('and(user1_id.eq.$currentUserId,user2_id.eq.$targetUserId),and(user1_id.eq.$targetUserId,user2_id.eq.$currentUserId)')
+        .maybeSingle();
+    if (existingMatch != null) {
+      throw Exception('You are already connected with this user.');
+    }
+
+    // If the target user already sent us a pending request, accept it immediately
+    final reversePending = await _client
+        .from('connection_requests')
+        .select()
+        .eq('sender_id', targetUserId)
+        .eq('receiver_id', currentUserId)
+        .eq('status', 'pending')
+        .maybeSingle();
+    if (reversePending != null) {
+      final reverseReq = MessageRequestModel.fromMap(
+        Map<String, dynamic>.from(reversePending),
+        reversePending['id']?.toString() ?? '',
+      );
+      await acceptConnectionRequest(reverseReq);
+      return;
+    }
+
+    await _client.from('connection_requests').upsert(
+      {
+        'sender_id': currentUserId,
+        'receiver_id': targetUserId,
+        'intro_message': sanitizedIntro,
+        'status': 'pending',
+        'created_at': DateTime.now().toIso8601String(),
+      },
+      onConflict: 'sender_id,receiver_id',
+    );
   }
 
   /// Streams incoming and outgoing connection requests.
@@ -156,7 +213,9 @@ class InteractionRepository {
               .where((r) {
                 final sId = r['sender_id']?.toString() ?? '';
                 final rId = r['receiver_id']?.toString() ?? '';
-                return sId == currentUserId || rId == currentUserId;
+                final status = r['status']?.toString() ?? 'pending';
+                return status == 'pending' &&
+                    (sId == currentUserId || rId == currentUserId);
               })
               .map((r) => MessageRequestModel.fromMap(
                     Map<String, dynamic>.from(r),
@@ -166,11 +225,11 @@ class InteractionRepository {
           list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
           return list;
         })
-        .handleError((_) => <MessageRequestModel>[]);
+        .transform(_fallbackEmptyOnError<MessageRequestModel>());
   }
 
-  /// Accepts a connection request.
-  Future<void> acceptConnectionRequest(MessageRequestModel request) async {
+  /// Accepts a connection request. Returns the match ID (UUID).
+  Future<String> acceptConnectionRequest(MessageRequestModel request) async {
     final u1 = request.senderId.compareTo(request.receiverId) < 0
         ? request.senderId
         : request.receiverId;
@@ -183,41 +242,111 @@ class InteractionRepository {
         : 'Connected!';
 
     try {
-      // 1. Create or fetch Match
-      final matchRes = await _client.from('matches').upsert({
-        'user1_id': u1,
-        'user2_id': u2,
-        'last_message': {
-          'text': introText,
-          'sender_id': request.senderId,
-          'created_at': DateTime.now().toIso8601String(),
-          'is_read': false,
-          'type': 'text',
-        },
-        'created_at': DateTime.now().toIso8601String(),
-      }).select('id').single();
-
-      final matchId = matchRes['id']?.toString() ?? '';
-
-      // 2. Add first message
-      if (matchId.isNotEmpty) {
-        await _client.from('messages').insert({
-          'match_id': matchId,
-          'sender_id': request.senderId,
-          'text': introText,
-          'type': 'text',
-          'is_read': false,
-          'created_at': DateTime.now().toIso8601String(),
-        });
+      // 1. First, attempt atomic RPC execution if installed on backend
+      if (request.id.isNotEmpty) {
+        try {
+          final rpcRes = await _client.rpc(
+            'accept_connection_request',
+            params: {'p_request_id': request.id},
+          );
+          if (rpcRes != null && rpcRes.toString().isNotEmpty) {
+            return rpcRes.toString();
+          }
+        } catch (rpcErr) {
+          debugPrint(
+            '[InteractionRepository] RPC accept_connection_request warning: $rpcErr. Falling back to direct client operations.',
+          );
+        }
       }
 
-      // 3. Delete connection request
-      await _client
-          .from('connection_requests')
-          .delete()
-          .or('and(sender_id.eq.${request.senderId},receiver_id.eq.${request.receiverId}),and(sender_id.eq.${request.receiverId},receiver_id.eq.${request.senderId})');
+      // 2. Fallback: Upsert Match record
+      String matchId = '';
+      try {
+        final matchRes = await _client.from('matches').upsert({
+          'user1_id': u1,
+          'user2_id': u2,
+          'last_message': {
+            'text': introText,
+            'sender_id': request.senderId,
+            'created_at': DateTime.now().toIso8601String(),
+            'is_read': false,
+            'type': 'text',
+          },
+          'created_at': DateTime.now().toIso8601String(),
+        }, onConflict: 'user1_id,user2_id').select('id').maybeSingle();
+
+        matchId = matchRes?['id']?.toString() ?? '';
+      } catch (upsertErr) {
+        debugPrint('[InteractionRepository] matches upsert error: $upsertErr');
+      }
+
+      // If upsert didn't return an id directly, query the existing match
+      if (matchId.isEmpty) {
+        try {
+          final existing = await _client
+              .from('matches')
+              .select('id')
+              .eq('user1_id', u1)
+              .eq('user2_id', u2)
+              .maybeSingle();
+          matchId = existing?['id']?.toString() ?? '';
+        } catch (fetchErr) {
+          debugPrint('[InteractionRepository] matches select error: $fetchErr');
+        }
+      }
+
+      // 3. Add first message (best effort: avoid blocking match creation if cross-user RLS restricts sender_id)
+      if (matchId.isNotEmpty) {
+        try {
+          await _client.from('messages').insert({
+            'match_id': matchId,
+            'sender_id': request.senderId,
+            'text': introText,
+            'type': 'text',
+            'is_read': false,
+            'created_at': DateTime.now().toIso8601String(),
+          });
+        } catch (msgErr) {
+          debugPrint(
+            '[InteractionRepository] initial message insert warning: $msgErr',
+          );
+          try {
+            final myUid = _client.auth.currentUser?.id;
+            if (myUid != null && myUid.isNotEmpty) {
+              await _client.from('messages').insert({
+                'match_id': matchId,
+                'sender_id': myUid,
+                'text': introText,
+                'type': 'text',
+                'is_read': false,
+                'created_at': DateTime.now().toIso8601String(),
+              });
+            }
+          } catch (_) {}
+        }
+      }
+
+      // 4. Delete connection request cleanly
+      try {
+        if (request.id.isNotEmpty) {
+          await _client
+              .from('connection_requests')
+              .delete()
+              .eq('id', request.id);
+        }
+        await _client.from('connection_requests').delete().or(
+          'and(sender_id.eq.${request.senderId},receiver_id.eq.${request.receiverId}),and(sender_id.eq.${request.receiverId},receiver_id.eq.${request.senderId})',
+        );
+      } catch (delErr) {
+        debugPrint(
+          '[InteractionRepository] delete connection request warning: $delErr',
+        );
+      }
+
+      return matchId;
     } catch (e) {
       debugPrint('[InteractionRepository] acceptConnectionRequest error: $e');
+      return '';
     }
   }
 
@@ -261,7 +390,7 @@ class InteractionRepository {
                   r['id']?.toString() ?? '',
                 ))
             .toList())
-        .handleError((_) => <InteractionModel>[]);
+        .transform(_fallbackEmptyOnError<InteractionModel>());
   }
 
   /// Streams sent likes by a user.
@@ -278,7 +407,7 @@ class InteractionRepository {
                   r['id']?.toString() ?? '',
                 ))
             .toList())
-        .handleError((_) => <InteractionModel>[]);
+        .transform(_fallbackEmptyOnError<InteractionModel>());
   }
 
   /// Streams the total number of matches for any user.

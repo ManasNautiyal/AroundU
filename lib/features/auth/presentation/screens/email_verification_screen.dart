@@ -1,37 +1,53 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/repositories/auth_repository.dart';
 
 /// Screen shown after email sign-up, prompting the user to verify their email.
-/// Polls Firebase Auth every 3 seconds to detect verification.
-/// Once verified, shows a success message and navigates back to login.
-class EmailVerificationScreen extends StatefulWidget {
+/// Polls Supabase Auth every 3 seconds to detect verification, or accepts a verification OTP code.
+class EmailVerificationScreen extends ConsumerStatefulWidget {
   final String email;
 
   const EmailVerificationScreen({super.key, required this.email});
 
   @override
-  State<EmailVerificationScreen> createState() =>
+  ConsumerState<EmailVerificationScreen> createState() =>
       _EmailVerificationScreenState();
 }
 
-class _EmailVerificationScreenState extends State<EmailVerificationScreen>
+class _EmailVerificationScreenState
+    extends ConsumerState<EmailVerificationScreen>
     with WidgetsBindingObserver {
   Timer? _pollTimer;
   int _pollCount = 0;
   static const int _maxPolls = 100; // ~5 minutes cap to prevent infinite battery drain / rate limits
+  static const int _maxResendsPerSession = 3;
   bool _isVerified = false;
   bool _isResending = false;
+  int _resendCount = 0;
   int _resendCooldown = 0;
   Timer? _cooldownTimer;
+  final TextEditingController _otpController = TextEditingController();
+  bool _isVerifyingOtp = false;
+  StreamSubscription<AuthState>? _authSubscription;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    try {
+      _authSubscription =
+          SupabaseConfig.client.auth.onAuthStateChange.listen((data) {
+        final sessionUser = data.session?.user;
+        if (sessionUser != null && sessionUser.emailVerified) {
+          _handleVerifiedSuccess();
+        }
+      });
+    } catch (_) {}
     _startPolling();
     _startResendCooldown();
   }
@@ -60,32 +76,69 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
     });
   }
 
+  Future<void> _handleVerifiedSuccess() async {
+    if (_isVerified) return;
+    _pollTimer?.cancel();
+    if (!mounted) return;
+    setState(() => _isVerified = true);
+    await Future.delayed(const Duration(milliseconds: 1200));
+    if (!mounted) return;
+    ref.invalidate(authStateChangesProvider);
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.popUntil((route) => route.isFirst);
+    }
+  }
+
   Future<void> _checkVerification() async {
+    if (_isVerified) return;
     try {
-      final user = SupabaseConfig.client.auth.currentUser;
-      if (user == null) return;
-      await user.reload();
+      final session = SupabaseConfig.client.auth.currentSession;
+      if (session != null) {
+        try {
+          await SupabaseConfig.client.auth.refreshSession();
+        } catch (_) {}
+        await SupabaseConfig.client.auth.getUser();
+      }
       final refreshedUser = SupabaseConfig.client.auth.currentUser;
       if (refreshedUser != null && refreshedUser.emailVerified) {
-        _pollTimer?.cancel();
-        if (mounted) {
-          setState(() => _isVerified = true);
-          // Brief delay to show success state, then smoothly continue to profile setup
-          await Future.delayed(const Duration(milliseconds: 1500));
-          if (mounted) {
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop(true);
-            }
-          }
-        }
+        await _handleVerifiedSuccess();
       }
     } catch (_) {
       // Silently retry on next tick
     }
   }
 
+  Future<void> _verifyOtp() async {
+    final code = _otpController.text.trim();
+    if (code.isEmpty) return;
+    setState(() => _isVerifyingOtp = true);
+    try {
+      final res = await SupabaseConfig.client.auth.verifyOTP(
+        email: widget.email,
+        token: code,
+        type: OtpType.signup,
+      );
+      if (res.user != null) {
+        await _handleVerifiedSuccess();
+      }
+    } catch (e) {
+      if (mounted) {
+        AppFeedback.showError(
+          context,
+          'Invalid verification code. Please check your email or resend.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isVerifyingOtp = false);
+      }
+    }
+  }
+
   void _startResendCooldown() {
-    setState(() => _resendCooldown = 60);
+    final cooldownSeconds = (60 + (_resendCount * 30)).clamp(60, 180);
+    setState(() => _resendCooldown = cooldownSeconds);
     _cooldownTimer?.cancel();
     _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
@@ -102,27 +155,45 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
   }
 
   Future<void> _resendVerification() async {
-    if (_resendCooldown > 0 || _isResending) return;
+    if (_resendCooldown > 0 ||
+        _isResending ||
+        _resendCount >= _maxResendsPerSession) {
+      return;
+    }
 
-    setState(() => _isResending = true);
-    try {
-      final user = SupabaseConfig.client.auth.currentUser;
-      if (user != null) {
-        await user.sendEmailVerification();
-        if (mounted) {
-          AppFeedback.showSuccess(
-            context,
-            'Verification email resent to ${widget.email}',
-          );
-          _startResendCooldown();
-        }
-      }
-    } catch (e) {
+    final targetEmail = widget.email.trim().isNotEmpty
+        ? widget.email.trim()
+        : (SupabaseConfig.client.auth.currentUser?.email ?? '').trim();
+
+    if (targetEmail.isEmpty) {
       if (mounted) {
         AppFeedback.showError(
           context,
-          'Could not resend verification email right now. Please wait a moment and try again.',
+          'No email address found. Please log out and sign up again.',
         );
+      }
+      return;
+    }
+
+    setState(() => _isResending = true);
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .resendSignupVerification(targetEmail);
+      if (mounted) {
+        setState(() => _resendCount++);
+        AppFeedback.showSuccess(
+          context,
+          'Verification email resent to $targetEmail',
+        );
+        _startResendCooldown();
+      }
+    } catch (e) {
+      if (mounted) {
+        final msg = e is AuthException
+            ? e.message
+            : 'Could not resend verification email right now. Please wait a moment and try again.';
+        AppFeedback.showError(context, msg);
       }
     } finally {
       if (mounted) {
@@ -134,9 +205,20 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _authSubscription?.cancel();
     _pollTimer?.cancel();
     _cooldownTimer?.cancel();
+    _otpController.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleSignOutAndBack() async {
+    final navigator = Navigator.of(context);
+    _pollTimer?.cancel();
+    await SupabaseConfig.client.auth.signOut();
+    if (mounted && navigator.canPop()) {
+      navigator.pop(false);
+    }
   }
 
   @override
@@ -145,11 +227,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
-        final navigator = Navigator.of(context);
-        await SupabaseConfig.client.auth.signOut();
-        if (mounted && navigator.canPop()) {
-          navigator.pop(false);
-        }
+        await _handleSignOutAndBack();
       },
       child: Scaffold(
         backgroundColor: Colors.black,
@@ -157,13 +235,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
           backgroundColor: Colors.transparent,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-            onPressed: () async {
-              final navigator = Navigator.of(context);
-              await SupabaseConfig.client.auth.signOut();
-              if (mounted && navigator.canPop()) {
-                navigator.pop(false);
-              }
-            },
+            onPressed: _handleSignOutAndBack,
           ),
         ),
         body: SafeArea(
@@ -246,7 +318,98 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                       ),
               ),
 
-              const SizedBox(height: 36),
+              const SizedBox(height: 28),
+
+              // OTP Code verification input (Direct confirmation)
+              if (!_isVerified) ...[
+                TextField(
+                  controller: _otpController,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  maxLength: 8,
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 6,
+                  ),
+                  decoration: InputDecoration(
+                    counterText: '',
+                    hintText: 'Enter verification code',
+                    hintStyle: GoogleFonts.inter(
+                      color: AppTheme.textTertiary,
+                      fontSize: 14,
+                      letterSpacing: 0,
+                    ),
+                    filled: true,
+                    fillColor: AppTheme.darkGray,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: AppTheme.borderGray),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: AppTheme.borderGray),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: Colors.white),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.black,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      elevation: 0,
+                    ),
+                    onPressed: _isVerifyingOtp ? null : _verifyOtp,
+                    child: _isVerifyingOtp
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.black,
+                            ),
+                          )
+                        : Text(
+                            'Verify Code',
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    const Expanded(child: Divider(color: AppTheme.borderGray)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'OR',
+                        style: GoogleFonts.inter(
+                          color: AppTheme.textTertiary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const Expanded(child: Divider(color: AppTheme.borderGray)),
+                  ],
+                ),
+                const SizedBox(height: 20),
+              ],
 
               // Resend button (only show when not yet verified)
               if (!_isVerified) ...[
@@ -255,7 +418,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                   height: 48,
                   child: OutlinedButton.icon(
                     style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
-                    onPressed: (_resendCooldown > 0 || _isResending)
+                    onPressed: (_resendCooldown > 0 ||
+                            _isResending ||
+                            _resendCount >= _maxResendsPerSession)
                         ? null
                         : _resendVerification,
                     icon: _isResending
@@ -269,9 +434,11 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                           )
                         : const Icon(Icons.refresh_rounded, size: 18),
                     label: Text(
-                      _resendCooldown > 0
-                          ? 'Resend in ${_resendCooldown}s'
-                          : 'Resend Verification Email',
+                      _resendCount >= _maxResendsPerSession
+                          ? 'Resend Limit Reached'
+                          : (_resendCooldown > 0
+                              ? 'Resend in ${_resendCooldown}s'
+                              : 'Resend Verification Email'),
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.w600,
                         fontSize: 13.5,
@@ -279,6 +446,18 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                     ),
                   ),
                 ),
+                if (_resendCount >= _maxResendsPerSession) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Please check your Spam/Junk folder or tap below if you entered the wrong email.',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
+                      color: AppTheme.textSecondary,
+                      fontSize: 12,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 // Waiting indicator
                 Row(
@@ -293,25 +472,24 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      'Waiting for verification…',
-                      style: GoogleFonts.inter(
-                        color: AppTheme.textTertiary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w400,
+                    Flexible(
+                      child: Text(
+                        'Waiting for verification…',
+                        style: GoogleFonts.inter(
+                          color: AppTheme.textTertiary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w400,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 24),
-                // Logout option for typos
+                // Logout / go back option for typos
                 TextButton(
-                  onPressed: () async {
-                    _pollTimer?.cancel();
-                    await SupabaseConfig.client.auth.signOut();
-                  },
+                  onPressed: _handleSignOutAndBack,
                   child: Text(
-                    'Wrong email? Log out',
+                    'Wrong email or typo? Go back',
                     style: GoogleFonts.inter(
                       color: AppTheme.textSecondary,
                       fontSize: 13,

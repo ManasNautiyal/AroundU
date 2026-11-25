@@ -53,9 +53,16 @@ class LocationService {
     try {
       return await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
-        timeLimit: const Duration(seconds: 10),
+        timeLimit: const Duration(seconds: 8),
       );
     } catch (_) {
+      // Check cached last known position first to avoid multi-second indoor stalls
+      try {
+        final lastKnown = await Geolocator.getLastKnownPosition();
+        if (lastKnown != null) {
+          return lastKnown;
+        }
+      } catch (_) {}
       // Fallback to medium accuracy (uses cell tower / WiFi) if GPS takes too long indoors
       try {
         return await Geolocator.getCurrentPosition(
@@ -63,13 +70,6 @@ class LocationService {
           timeLimit: const Duration(seconds: 5),
         );
       } catch (_) {
-        // Fallback to last known position if cached on device
-        try {
-          final lastKnown = await Geolocator.getLastKnownPosition();
-          if (lastKnown != null) {
-            return lastKnown;
-          }
-        } catch (_) {}
         // Final fallback to low accuracy
         return await Geolocator.getCurrentPosition(
           desiredAccuracy: LocationAccuracy.low,
@@ -302,5 +302,9 @@ class GeoQueryCenter extends _$GeoQueryCenter {
     });
 
     return null;
+  }
+
+  void setCenter(Position position) {
+    state = position;
   }
 }

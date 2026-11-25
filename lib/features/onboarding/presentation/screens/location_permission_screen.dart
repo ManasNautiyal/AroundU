@@ -95,24 +95,26 @@ class _LocationPermissionScreenState
     ref.invalidate(locationPermissionAndServiceStatusProvider);
     ref.invalidate(userPositionProvider);
 
-    // Initial position capture & Firestore location update executed asynchronously in background
+    // Initial position capture & location update executed asynchronously in background
     final uid = ref.read(authRepositoryProvider).currentUser?.uid;
     if (uid != null) {
+      final locService = ref.read(locationServiceProvider);
+      final discoveryRepo = ref.read(discoveryRepositoryProvider);
       unawaited(() async {
         try {
-          final pos = await ref
-              .read(locationServiceProvider)
+          final pos = await locService
               .getCurrentPosition()
               .timeout(const Duration(seconds: 4));
-          await ref
-              .read(discoveryRepositoryProvider)
+          await discoveryRepo
               .updateUserLocation(
                 uid: uid,
                 latitude: pos.latitude,
                 longitude: pos.longitude,
               )
               .timeout(const Duration(seconds: 4));
-          ref.invalidate(currentUserModelProvider);
+          if (mounted) {
+            ref.invalidate(currentUserModelProvider);
+          }
         } catch (e) {
           debugPrint('[LocationPermissionScreen] Initial location update notice: $e');
         }

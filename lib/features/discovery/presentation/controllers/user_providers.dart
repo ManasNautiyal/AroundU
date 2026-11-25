@@ -26,5 +26,7 @@ Future<UserModel?> userProfile(UserProfileRef ref, String uid) async {
     timer?.cancel();
   });
 
-  return ref.watch(userRepositoryProvider).getUserProfile(uid, forceServer: false);
+  return ref
+      .watch(userRepositoryProvider)
+      .getUserProfile(uid, forceServer: false, throwOnError: true);
 }

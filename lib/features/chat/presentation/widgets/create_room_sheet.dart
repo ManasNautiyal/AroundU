@@ -16,7 +16,7 @@ class CreateRoomSheet extends ConsumerStatefulWidget {
 class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
   final _nameController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  double _radius = 100.0;
+  double _radius = 200.0;
   bool _isLoading = false;
 
   @override
@@ -164,9 +164,9 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
             const SizedBox(height: 4),
             Slider(
               value: _radius,
-              min: 20.0,
-              max: 300.0,
-              divisions: 14,
+              min: 50.0,
+              max: 1000.0,
+              divisions: 19,
               label: '${_radius.toInt()}m',
               onChanged: (val) {
                 setState(() {

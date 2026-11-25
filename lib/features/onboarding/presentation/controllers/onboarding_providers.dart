@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../../../core/widgets/image_helper.dart';
@@ -15,6 +17,9 @@ class OnboardingState {
   final int currentPage;
   final String name;
   final String bio;
+  final int? age;
+  final String? gender;
+  final List<String> interests;
   final String? profilePicture;
   final List<String> posts; // Maximum 6 posts
   final bool isLoading;
@@ -23,6 +28,9 @@ class OnboardingState {
     this.currentPage = 0,
     this.name = '',
     this.bio = '',
+    this.age,
+    this.gender,
+    this.interests = const [],
     this.profilePicture,
     this.posts = const [],
     this.isLoading = false,
@@ -32,6 +40,11 @@ class OnboardingState {
     int? currentPage,
     String? name,
     String? bio,
+    int? age,
+    bool clearAge = false,
+    String? gender,
+    bool clearGender = false,
+    List<String>? interests,
     String? profilePicture,
     bool clearProfilePicture = false,
     List<String>? posts,
@@ -41,6 +54,9 @@ class OnboardingState {
       currentPage: currentPage ?? this.currentPage,
       name: name ?? this.name,
       bio: bio ?? this.bio,
+      age: clearAge ? null : (age ?? this.age),
+      gender: clearGender ? null : (gender ?? this.gender),
+      interests: interests ?? this.interests,
       profilePicture: clearProfilePicture
           ? null
           : (profilePicture ?? this.profilePicture),
@@ -50,7 +66,10 @@ class OnboardingState {
   }
 
   /// Helper to check if step 1 (Basic Info) is valid and complete.
-  bool get isBasicInfoValid => name.trim().isNotEmpty && bio.trim().isNotEmpty;
+  /// Only name is required; bio, age, gender, interests are optional.
+  /// If age is provided, user must be at least 18.
+  bool get isBasicInfoValid =>
+      name.trim().isNotEmpty && (age == null || (age! >= 18 && age! <= 100));
 
   /// Helper to check if a profile picture is set.
   bool get isPicturesValid => profilePicture != null;
@@ -61,19 +80,48 @@ class OnboardingController extends _$OnboardingController {
   @override
   OnboardingState build() {
     final user = ref.watch(authRepositoryProvider).currentUser;
+    final userModel = ref.read(currentUserModelProvider).valueOrNull;
     String initialName = '';
     String? initialPfp;
 
-    if (user != null) {
+    if (userModel != null &&
+        userModel.name.trim().isNotEmpty &&
+        userModel.name.trim() != 'AroundU User' &&
+        userModel.name.trim() != 'Deleted User') {
+      initialName = userModel.name.trim();
+    } else if (user != null) {
       if (user.displayName != null && user.displayName!.trim().isNotEmpty) {
         initialName = user.displayName!.trim();
       } else if (user.email != null && user.email!.contains('@')) {
         initialName = user.email!.split('@').first;
       }
-      if (user.photoURL != null && user.photoURL!.isNotEmpty) {
-        initialPfp = user.photoURL;
-      }
     }
+
+    if (userModel != null && userModel.profilePicture.isNotEmpty) {
+      initialPfp = userModel.profilePicture;
+    } else if (user?.photoURL != null && user!.photoURL!.isNotEmpty) {
+      initialPfp = user.photoURL;
+    }
+
+    // Seed name / avatar asynchronously if currentUserModelProvider resolves later,
+    // without clobbering any form fields the user has already edited.
+    ref.listen(currentUserModelProvider, (prev, next) {
+      final loaded = next.valueOrNull;
+      if (loaded == null) return;
+      final loadedName = loaded.name.trim();
+      final shouldSeedName = state.name.trim().isEmpty &&
+          loadedName.isNotEmpty &&
+          loadedName != 'AroundU User' &&
+          loadedName != 'Deleted User';
+      final shouldSeedPfp =
+          state.profilePicture == null && loaded.profilePicture.isNotEmpty;
+      if (shouldSeedName || shouldSeedPfp) {
+        state = state.copyWith(
+          name: shouldSeedName ? loadedName : null,
+          profilePicture: shouldSeedPfp ? loaded.profilePicture : null,
+        );
+      }
+    });
 
     return OnboardingState(name: initialName, profilePicture: initialPfp);
   }
@@ -108,6 +156,35 @@ class OnboardingController extends _$OnboardingController {
     );
   }
 
+  void updateAge(int? age) {
+    if (age == null) {
+      state = state.copyWith(clearAge: true);
+    } else {
+      state = state.copyWith(age: age);
+    }
+  }
+
+  void updateGender(String? gender) {
+    if (gender == null) {
+      state = state.copyWith(clearGender: true);
+    } else {
+      state = state.copyWith(gender: gender);
+    }
+  }
+
+  void addInterest(String interest) {
+    final trimmed = interest.trim();
+    if (trimmed.isNotEmpty && !state.interests.contains(trimmed) && state.interests.length < 10) {
+      state = state.copyWith(interests: [...state.interests, trimmed]);
+    }
+  }
+
+  void removeInterest(String interest) {
+    state = state.copyWith(
+      interests: state.interests.where((i) => i != interest).toList(),
+    );
+  }
+
   void setProfilePicture(String? path) {
     if (path == null) {
       state = state.copyWith(clearProfilePicture: true);
@@ -129,11 +206,16 @@ class OnboardingController extends _$OnboardingController {
     }
   }
 
-  /// Real Firebase profile completion upload.
+  /// Real Supabase profile completion upload.
   Future<void> finishProfile() async {
-    if (!state.isBasicInfoValid) {
+    if (state.name.trim().isEmpty) {
       throw UserProfileValidationException(
-        'Please complete all steps before finishing.',
+        'Please enter your name before finishing.',
+      );
+    }
+    if (state.age != null && state.age! < 18) {
+      throw UserProfileValidationException(
+        'You must be at least 18 years old to join AroundU.',
       );
     }
 
@@ -187,9 +269,7 @@ class OnboardingController extends _$OnboardingController {
 
       final currentUser = authRepo.currentUser;
       final email = currentUser?.email?.trim().toLowerCase();
-      final providerId = currentUser?.providerData.isNotEmpty == true
-          ? currentUser!.providerData.first.providerId
-          : 'password';
+      final providerId = currentUser?.appMetadata['provider'] as String? ?? 'password';
 
       Map<String, dynamic>? locationData;
       try {
@@ -222,20 +302,33 @@ class OnboardingController extends _$OnboardingController {
             email: email,
             authProvider: providerId,
             location: locationData,
+            age: state.age,
+            gender: state.gender,
+            interests: state.interests.isNotEmpty ? state.interests : null,
           )
           .timeout(
-            const Duration(seconds: 10),
+            const Duration(seconds: 20),
             onTimeout: () => throw Exception(
               'Save timed out. Please check your internet connection and try again.',
             ),
           );
 
-      ref.invalidate(currentUserModelProvider);
       state = state.copyWith(isLoading: false);
     } catch (e) {
+      debugPrint('[OnboardingController] finishProfile error: $e');
       state = state.copyWith(isLoading: false);
       rethrow;
     }
+  }
+
+  /// Finalizes onboarding routing after the user acknowledges the success dialog.
+  Future<void> completeOnboarding() async {
+    try {
+      await SupabaseConfig.client.auth.updateUser(
+        UserAttributes(data: {'profile_completed': true}),
+      );
+    } catch (_) {}
+    ref.invalidate(currentUserModelProvider);
   }
 }
 

@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../discovery/data/models/nearby_user.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
 import '../../../discovery/presentation/widgets/profile_detail_sheet.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -21,27 +23,72 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _bioController = TextEditingController();
+  final _ageController = TextEditingController();
+  final _interestController = TextEditingController();
   String? _profilePicture;
   List<String> _posts = [];
+  int? _age;
+  String? _gender;
+  List<String> _interests = [];
   bool _isSaving = false;
   bool _isPickingImage = false;
+  bool _hasPopulated = false;
+
+  static const _genderOptions = [
+    'Male',
+    'Female',
+    'Non-binary',
+    'Other',
+    'Prefer not to say',
+  ];
+
+  static const _interestSuggestions = [
+    'Music', 'Sports', 'Travel', 'Photography', 'Gaming',
+    'Cooking', 'Reading', 'Fitness', 'Art', 'Movies',
+    'Hiking', 'Dancing', 'Tech', 'Fashion', 'Food',
+  ];
+
+  String? _normalizeGender(String? raw) {
+    final trimmed = raw?.trim().toLowerCase();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    for (final opt in _genderOptions) {
+      if (opt.toLowerCase() == trimmed) {
+        return opt.toLowerCase();
+      }
+    }
+    return null;
+  }
+
+  void _populateFromUser(UserModel user) {
+    if (_hasPopulated) return;
+    _hasPopulated = true;
+    _nameController.text = user.name;
+    final rawBio = user.bio.trim();
+    final lowerBio = rawBio.toLowerCase();
+    final isDefaultBio = lowerBio == 'hey there! i am using aroundu.' ||
+        lowerBio == 'hey there! i am using aroundu' ||
+        lowerBio == 'hey there i am using aroundu.' ||
+        lowerBio == 'hey there i am using aroundu';
+    _bioController.text = isDefaultBio ? '' : user.bio;
+    _profilePicture =
+        user.profilePicture.isNotEmpty ? user.profilePicture : null;
+    _posts = List<String>.from(
+      user.posts.where((p) => p.isNotEmpty && p != _profilePicture).take(6),
+    );
+    _age = user.age;
+    _gender = _normalizeGender(user.gender);
+    _interests = List<String>.from(user.interests);
+    if (_age != null) {
+      _ageController.text = _age.toString();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     final user = ref.read(currentUserModelProvider).valueOrNull;
     if (user != null) {
-      _nameController.text = user.name;
-      final rawBio = user.bio.trim();
-      final lowerBio = rawBio.toLowerCase();
-      final isDefaultBio = lowerBio == 'hey there! i am using aroundu.' ||
-          lowerBio == 'hey there! i am using aroundu' ||
-          lowerBio == 'hey there i am using aroundu.' ||
-          lowerBio == 'hey there i am using aroundu';
-      _bioController.text = isDefaultBio ? '' : user.bio;
-      _profilePicture =
-          user.profilePicture.isNotEmpty ? user.profilePicture : null;
-      _posts = List<String>.from(user.posts.take(6));
+      _populateFromUser(user);
     }
   }
 
@@ -49,6 +96,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   void dispose() {
     _nameController.dispose();
     _bioController.dispose();
+    _ageController.dispose();
+    _interestController.dispose();
     super.dispose();
   }
 
@@ -59,9 +108,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: kIsWeb ? null : 1080,
-        maxHeight: kIsWeb ? null : 1080,
-        imageQuality: kIsWeb ? null : 80,
+        maxWidth: 1080,
+        maxHeight: 1080,
+        imageQuality: 80,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -103,9 +152,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: kIsWeb ? null : 1080,
-        maxHeight: kIsWeb ? null : 1080,
-        imageQuality: kIsWeb ? null : 80,
+        maxWidth: 1080,
+        maxHeight: 1080,
+        imageQuality: 80,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -176,11 +225,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       }
 
       // Posts (up to 6) processed concurrently
-      final List<String> uploadedPosts = await Future.wait(
+      final List<String> rawUploadedPosts = await Future.wait(
         _posts.asMap().entries.map(
           (entry) => uploadOrEncode(entry.value, 'post_${entry.key}'),
         ),
       );
+
+      // Prevent secondary photos from duplicating the profile picture
+      final List<String> uploadedPosts = rawUploadedPosts
+          .where((p) => p.isNotEmpty && p != uploadedProfilePic)
+          .toList();
 
       // Assemble final profilePictures:
       // - Index 0: Profile Picture (or '' if none set, provided posts exist)
@@ -202,6 +256,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             profilePicture: uploadedProfilePic ?? '',
             posts: uploadedPosts,
             profilePictures: finalPictures,
+            age: _age,
+            clearAge: _age == null,
+            gender: _gender,
+            clearGender: _gender == null,
+            interests: _interests,
           )
           .timeout(
             const Duration(seconds: 10),
@@ -216,22 +275,29 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         AppFeedback.showSuccess(context, 'Profile updated successfully.');
         Navigator.pop(context);
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('[EditProfile] Save error: $e\n$stackTrace');
       if (mounted) {
         String errorMsg;
         if (e is UserProfileValidationException) {
           errorMsg = e.message;
+        } else if (e is StorageUploadException) {
+          errorMsg = e.message;
+        } else if (e is PostgrestException) {
+          errorMsg = e.message;
+        } else if (e is AuthApiException) {
+          errorMsg = e.message;
         } else {
-          errorMsg = e.toString();
-          if (errorMsg.contains(']')) {
-            errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
-          } else if (errorMsg.startsWith('Exception:')) {
-            errorMsg = errorMsg.replaceFirst('Exception:', '').trim();
+          final raw = e.toString();
+          final match = RegExp(r'^\[.*?\]\s*(.+)').firstMatch(raw);
+          if (match != null && match.group(1)?.isNotEmpty == true) {
+            errorMsg = match.group(1)!.trim();
+          } else if (raw.startsWith('Exception:')) {
+            errorMsg = raw.replaceFirst('Exception:', '').trim();
+          } else {
+            errorMsg = raw;
           }
-          if (errorMsg.isEmpty ||
-              errorMsg.contains('PlatformException') ||
-              errorMsg.contains('FirebaseException') ||
-              errorMsg.contains('SocketException')) {
+          if (errorMsg.isEmpty || errorMsg.contains('SocketException')) {
             errorMsg =
                 'Could not save your changes. Please check your connection and try again.';
           }
@@ -247,6 +313,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<UserModel?>>(currentUserModelProvider, (prev, next) {
+      final user = next.valueOrNull;
+      if (user != null && !_hasPopulated && mounted) {
+        setState(() {
+          _populateFromUser(user);
+        });
+      }
+    });
+
     final cardBg = AppTheme.darkGray;
     final borderBg = AppTheme.borderGray;
 
@@ -334,16 +409,21 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 onPressed: () {
                   final user = ref.read(currentUserModelProvider).valueOrNull;
                   if (user == null) return;
+                  final previewPfp = (_profilePicture ?? '').trim();
                   final previewUser = user.copyWith(
                     name: _nameController.text.trim().isNotEmpty
                         ? _nameController.text.trim()
                         : user.name,
-                    bio: _bioController.text.trim().isNotEmpty
-                        ? _bioController.text.trim()
-                        : user.bio,
+                    bio: _bioController.text.trim(),
+                    age: _age,
+                    clearAge: _age == null,
+                    gender: _gender,
+                    clearGender: _gender == null,
+                    interests: List<String>.from(_interests),
+                    profilePicture: previewPfp,
+                    posts: List<String>.from(_posts),
                     profilePictures: [
-                      if (_profilePicture != null && _profilePicture!.isNotEmpty)
-                        _profilePicture!,
+                      if (previewPfp.isNotEmpty) previewPfp,
                       ..._posts,
                     ],
                   );
@@ -838,11 +918,194 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     Icons.edit_note_rounded,
                   ).copyWith(alignLabelWithHint: true),
                   validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Please write a short bio';
+                    // Bio is optional
+                    if (value != null && value.trim().length > 150) {
+                      return 'Bio cannot exceed 150 characters';
                     }
                     return null;
                   },
+                ),
+                const SizedBox(height: 16),
+
+                // Age & Gender row
+                Row(
+                  children: [
+                    // Age
+                    Expanded(
+                      child: TextFormField(
+                        controller: _ageController,
+                        keyboardType: TextInputType.number,
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w500,
+                          fontSize: 14,
+                        ),
+                        decoration: buildInputDecoration('Age', Icons.cake_outlined),
+                        onChanged: (val) {
+                          setState(() {
+                            _age = int.tryParse(val.trim());
+                          });
+                        },
+                        validator: (value) {
+                          if (value != null && value.trim().isNotEmpty) {
+                            final age = int.tryParse(value.trim());
+                            if (age == null || age < 18 || age > 100) {
+                              return '18-100';
+                            }
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    // Gender
+                    Expanded(
+                      flex: 2,
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey('gender_$_hasPopulated'),
+                        initialValue: _normalizeGender(_gender),
+                        isExpanded: true,
+                        dropdownColor: AppTheme.darkGray,
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w500,
+                          fontSize: 14,
+                        ),
+                        decoration: buildInputDecoration('Gender', Icons.person_search_outlined),
+                        items: [
+                          const DropdownMenuItem<String>(
+                            value: null,
+                            child: Text('Prefer not to say', style: TextStyle(color: Colors.white70)),
+                          ),
+                          ..._genderOptions.map(
+                            (g) => DropdownMenuItem(value: g.toLowerCase(), child: Text(g)),
+                          ),
+                        ],
+                        onChanged: (val) {
+                          setState(() {
+                            _gender = val;
+                          });
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // Interests
+                Text(
+                  'Interests',
+                  style: GoogleFonts.inter(
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    fontSize: 16,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'What are you into? Pick a few or add your own',
+                  style: GoogleFonts.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // Selected interest chips
+                if (_interests.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _interests
+                        .map(
+                          (interest) => InputChip(
+                            label: Text(
+                              interest,
+                              style: GoogleFonts.inter(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            backgroundColor: Colors.white.withValues(alpha: 0.1),
+                            side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+                            deleteIconColor: Colors.white70,
+                            onDeleted: () {
+                              setState(() {
+                                _interests.remove(interest);
+                              });
+                            },
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                // Suggestions
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _interestSuggestions
+                      .where((s) => !_interests.contains(s))
+                      .take(10)
+                      .map(
+                        (suggestion) => ActionChip(
+                          label: Text(
+                            suggestion,
+                            style: GoogleFonts.inter(
+                              color: AppTheme.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                          backgroundColor: AppTheme.darkGray,
+                          side: const BorderSide(color: AppTheme.borderGray),
+                          onPressed: _interests.length < 10
+                              ? () {
+                                  setState(() {
+                                    _interests.add(suggestion);
+                                  });
+                                }
+                              : null,
+                        ),
+                      )
+                      .toList(),
+                ),
+                const SizedBox(height: 10),
+                // Custom interest input
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _interestController,
+                        style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+                        decoration: buildInputDecoration('Add custom interest', Icons.add_circle_outline),
+                        onFieldSubmitted: (val) {
+                          if (val.trim().isNotEmpty && _interests.length < 10) {
+                            setState(() {
+                              _interests.add(val.trim());
+                            });
+                            _interestController.clear();
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      onPressed: () {
+                        final val = _interestController.text;
+                        if (val.trim().isNotEmpty && _interests.length < 10) {
+                          setState(() {
+                            _interests.add(val.trim());
+                          });
+                          _interestController.clear();
+                        }
+                      },
+                      icon: const Icon(Icons.add_rounded, color: Colors.white),
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.1),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 40),
 

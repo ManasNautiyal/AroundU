@@ -1,4 +1,5 @@
-import 'dart:ui' show PointerDeviceKind;
+import 'dart:async';
+import 'dart:ui' show PlatformDispatcher, PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import 'core/services/location_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/email_verification_screen.dart';
+import 'features/auth/presentation/screens/reset_password_screen.dart';
 import 'features/onboarding/presentation/screens/location_permission_screen.dart';
 import 'features/onboarding/presentation/screens/profile_setup_screen.dart';
 import 'features/connections/presentation/screens/main_layout.dart';
@@ -24,6 +26,10 @@ import 'features/admin/presentation/controllers/admin_controller.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('[AroundU] Unhandled async error: $error');
+    return true;
+  };
   if (kIsWeb) {
     usePathUrlStrategy();
   }
@@ -51,11 +57,76 @@ class AppScrollBehavior extends MaterialScrollBehavior {
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-class MyApp extends ConsumerWidget {
+class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends ConsumerState<MyApp> {
+  StreamSubscription<AuthState>? _authSubscription;
+  bool _pendingPasswordRecovery = false;
+  bool _isShowingPasswordRecovery = false;
+
+  void _openResetPasswordScreen() {
+    if (_isShowingPasswordRecovery) return;
+    final nav = rootNavigatorKey.currentState;
+    if (nav == null) {
+      _pendingPasswordRecovery = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pendingPasswordRecovery) {
+          _pendingPasswordRecovery = false;
+          _openResetPasswordScreen();
+        }
+      });
+      return;
+    }
+    _pendingPasswordRecovery = false;
+    _isShowingPasswordRecovery = true;
+    nav
+        .push(
+          MaterialPageRoute(
+            builder: (_) => const ResetPasswordScreen(isFromRecovery: true),
+          ),
+        )
+        .whenComplete(() {
+      if (mounted) {
+        _isShowingPasswordRecovery = false;
+      }
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    try {
+      _authSubscription =
+          SupabaseConfig.client.auth.onAuthStateChange.listen((data) {
+        if (data.event == AuthChangeEvent.passwordRecovery) {
+          _openResetPasswordScreen();
+        }
+      });
+    } catch (_) {
+      // Ignored if Supabase client is not yet initialized (e.g. in unit/widget tests)
+    }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_pendingPasswordRecovery) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pendingPasswordRecovery) {
+          _openResetPasswordScreen();
+        }
+      });
+    }
     return MaterialApp(
       navigatorKey: rootNavigatorKey,
       title: 'AroundU',
@@ -68,32 +139,42 @@ class MyApp extends ConsumerWidget {
   }
 }
 
-class OnboardingRouter extends ConsumerWidget {
+class OnboardingRouter extends ConsumerStatefulWidget {
   const OnboardingRouter({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OnboardingRouter> createState() => _OnboardingRouterState();
+}
+
+class _OnboardingRouterState extends ConsumerState<OnboardingRouter> {
+  String? _lastSetupFcmUid;
+
+  void _invalidateUserScopedProviders() {
+    ref.invalidate(onboardingStepProvider);
+    ref.invalidate(onboardingControllerProvider);
+    ref.invalidate(currentUserModelProvider);
+    ref.invalidate(ghostModeControllerProvider);
+    ref.invalidate(proximityRoomsProvider);
+    ref.invalidate(isAdminProvider);
+    ref.invalidate(geoQueryCenterProvider);
+    ref.invalidate(userPositionProvider);
+    ref.invalidate(locationPermissionAndServiceStatusProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     ref.listen<AsyncValue<User?>>(authStateChangesProvider, (previous, next) {
       if (next is AsyncData<User?>) {
-        final user = next.value;
+        final user = next.valueOrNull;
         if (user == null) {
-          final previousUid = previous?.value?.id;
+          _lastSetupFcmUid = null;
+          final previousUid = previous?.valueOrNull?.id;
           if (previousUid != null && previousUid.isNotEmpty) {
             NotificationService.removeFcmToken(previousUid);
           }
-          ref.invalidate(onboardingStepProvider);
-          ref.invalidate(onboardingControllerProvider);
-          ref.invalidate(currentUserModelProvider);
-          ref.invalidate(ghostModeControllerProvider);
-          ref.invalidate(proximityRoomsProvider);
-          ref.invalidate(isAdminProvider);
-        } else if (previous?.value?.id != user.id) {
-          ref.invalidate(currentUserModelProvider);
-          ref.invalidate(onboardingStepProvider);
-          ref.invalidate(isAdminProvider);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            NotificationService.setupFCM(user.id);
-          });
+          _invalidateUserScopedProviders();
+        } else if (previous?.valueOrNull?.id != user.id) {
+          _invalidateUserScopedProviders();
         }
       }
     });
@@ -106,12 +187,14 @@ class OnboardingRouter extends ConsumerWidget {
           return const LoginScreen();
         }
 
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          NotificationService.setupFCM(user.id);
-        });
+        if (_lastSetupFcmUid != user.id) {
+          _lastSetupFcmUid = user.id;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            NotificationService.setupFCM(user.id);
+          });
+        }
 
-        final isGoogleUser = user.appMetadata['provider'] == 'google';
-        if (!user.emailVerified && !isGoogleUser) {
+        if (!user.emailVerified && !user.isOAuthUser) {
           return EmailVerificationScreen(email: user.email ?? '');
         }
 
@@ -129,18 +212,25 @@ class OnboardingRouter extends ConsumerWidget {
         return userModelAsync.when(
           skipLoadingOnRefresh: true,
           data: (userModel) {
-            final isScrubbed = userModel != null && userModel.isDeleted;
-            final effectiveName = userModel?.name.trim().isNotEmpty == true
-                ? userModel!.name.trim()
-                : (user.displayName?.trim().isNotEmpty == true
-                    ? user.displayName!.trim()
-                    : (user.email != null && user.email!.contains('@')
-                        ? user.email!.split('@').first
-                        : 'AroundU User'));
+            if (userModel != null && userModel.isAccountRestricted) {
+              return AccountRestrictedScreen(isBanned: userModel.isBanned);
+            }
+            final isProfileCompletedMeta =
+                user.userMetadata?['profile_completed'] == true;
+            final isProfileCompletedDb =
+                userModel?.isProfileCompleted == true;
+            final isExistingCompletedProfile = userModel != null &&
+                userModel.name.trim().isNotEmpty &&
+                (userModel.age != null ||
+                    userModel.bio.trim().isNotEmpty ||
+                    userModel.interests.isNotEmpty);
 
-            final hasValidProfile = !isScrubbed && effectiveName.isNotEmpty;
+            final hasCompletedProfile = userModel != null &&
+                (isProfileCompletedMeta ||
+                    isProfileCompletedDb ||
+                    isExistingCompletedProfile);
 
-            if (hasValidProfile) {
+            if (hasCompletedProfile) {
               return locationStatusAsync.when(
                 skipLoadingOnRefresh: true,
                 data: (locationOk) {
@@ -156,7 +246,7 @@ class OnboardingRouter extends ConsumerWidget {
             }
 
             final step = ref.watch(onboardingStepProvider);
-            if (step == 3) {
+            if (step >= 2) {
               return locationStatusAsync.when(
                 skipLoadingOnRefresh: true,
                 data: (locationOk) {
@@ -177,7 +267,17 @@ class OnboardingRouter extends ConsumerWidget {
           error: (error, stack) => const ProfileSetupScreen(),
         );
       },
-      loading: () => const LoadingScreen(),
+      loading: () {
+        try {
+          final current = SupabaseConfig.client.auth.currentUser;
+          if (current == null) {
+            return const LoginScreen();
+          }
+        } catch (_) {
+          return const LoginScreen();
+        }
+        return const LoadingScreen();
+      },
       error: (error, stack) => const LoginScreen(),
     );
   }
@@ -188,11 +288,115 @@ class LoadingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       backgroundColor: Colors.black,
       body: Center(
-        child: CircularProgressIndicator(
-          valueColor: AlwaysStoppedAnimation(Colors.white),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppTheme.darkGray,
+                border: Border.all(color: AppTheme.borderGray, width: 0.8),
+              ),
+              child: const CircularProgressIndicator(
+                strokeWidth: 2.2,
+                valueColor: AlwaysStoppedAnimation(Colors.white),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Loading AroundU...',
+              style: TextStyle(
+                color: AppTheme.textSecondary,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class AccountRestrictedScreen extends StatelessWidget {
+  final bool isBanned;
+
+  const AccountRestrictedScreen({super.key, required this.isBanned});
+
+  @override
+  Widget build(BuildContext context) {
+    final title = isBanned ? 'Account Suspended' : 'Account Deleted';
+    final description = isBanned
+        ? 'Your AroundU account has been suspended due to a violation of our community guidelines.'
+        : 'This AroundU account has been deleted or deactivated and can no longer access discovery or chat.';
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32.0),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppTheme.darkGray,
+                      border: Border.all(color: AppTheme.borderGray),
+                    ),
+                    child: Icon(
+                      isBanned
+                          ? Icons.gavel_rounded
+                          : Icons.person_off_outlined,
+                      color: AppTheme.errorRed,
+                      size: 40,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    description,
+                    style: const TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 14,
+                      height: 1.5,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      style: AppButtons.primary(borderRadius: 14),
+                      onPressed: () async {
+                        await SupabaseConfig.client.auth.signOut();
+                      },
+                      child: const Text('Sign Out'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

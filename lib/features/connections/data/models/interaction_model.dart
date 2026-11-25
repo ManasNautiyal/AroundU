@@ -42,7 +42,6 @@ class InteractionModel {
     return {
       'sender_id': senderId,
       'receiver_id': receiverId,
-      'type': 'like',
       'created_at': timestamp.toIso8601String(),
     };
   }
@@ -124,6 +123,16 @@ class MatchModel {
       'created_at': timestamp.toIso8601String(),
       if (lastMessage != null) 'last_message': lastMessage!.toMap(),
     };
+  }
+
+  /// Returns the UID of the other participant in this match.
+  String otherUserId(String currentUserId) {
+    if (user1Id.isNotEmpty && user1Id != currentUserId) return user1Id;
+    if (user2Id.isNotEmpty && user2Id != currentUserId) return user2Id;
+    return userIds.firstWhere(
+      (id) => id.isNotEmpty && id != currentUserId,
+      orElse: () => user1Id == currentUserId ? user2Id : user1Id,
+    );
   }
 }
 

@@ -99,9 +99,9 @@ class NearbyUserCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Name
+                    // Name and Age
                     Text(
-                      user.name,
+                      user.age != null ? '${user.name}, ${user.age}' : user.name,
                       style: GoogleFonts.inter(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,

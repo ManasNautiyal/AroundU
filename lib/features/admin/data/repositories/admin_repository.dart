@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
@@ -77,17 +78,21 @@ class AdminRepository {
   Future<AdminStats> fetchStats() async {
     try {
       final results = await Future.wait([
-        _client.from('users').count(),
-        _client.from('reports').count(),
-        _client.from('proximity_rooms').count(),
-        _client.from('matches').count(),
+        _client.from('users').select().count(CountOption.exact),
+        _client
+            .from('reports')
+            .select()
+            .eq('status', 'pending')
+            .count(CountOption.exact),
+        _client.from('proximity_rooms').select().count(CountOption.exact),
+        _client.from('matches').select().count(CountOption.exact),
       ]);
 
       return AdminStats(
-        totalUsers: results[0],
-        totalReports: results[1],
-        activeProximityRooms: results[2],
-        totalMatches: results[3],
+        totalUsers: results[0].count,
+        totalReports: results[1].count,
+        activeProximityRooms: results[2].count,
+        totalMatches: results[3].count,
       );
     } catch (e) {
       return const AdminStats(
@@ -152,27 +157,39 @@ class AdminRepository {
         .handleError((_) => const AdminQuerySnapshot([]));
   }
 
-  /// Ban or unban a user.
+  /// Ban or unban a user (sets both is_banned and is_deleted flags).
   Future<void> setBanStatus(String uid, bool isBanned) async {
     await _client.from('users').update({
       'is_banned': isBanned,
-      'banned_at': isBanned ? DateTime.now().toIso8601String() : null,
+      'is_deleted': isBanned,
+      'is_ghost_mode': isBanned,
+      'updated_at': DateTime.now().toIso8601String(),
     }).eq('id', uid);
   }
 
   /// Verify or revoke verification badge for a user.
   Future<void> setVerificationStatus(String uid, bool isVerified) async {
-    await _client.from('users').update({
-      'is_verified': isVerified,
-    }).eq('id', uid);
+    try {
+      await _client.from('users').update({
+        'is_email_verified': isVerified,
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', uid);
+    } catch (e) {
+      debugPrint('[AdminRepository] setVerificationStatus error: $e');
+      rethrow;
+    }
   }
 
   /// Update the status of a user report.
   Future<void> updateReportStatus(String reportId, String status) async {
-    await _client.from('reports').update({
-      'status': status,
-      'reviewed_at': DateTime.now().toIso8601String(),
-    }).eq('id', reportId);
+    try {
+      await _client.from('reports').update({
+        'status': status,
+      }).eq('id', reportId);
+    } catch (e) {
+      debugPrint('[AdminRepository] updateReportStatus error: $e');
+      rethrow;
+    }
   }
 
   /// Delete a reported proximity room.

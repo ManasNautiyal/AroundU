@@ -1,23 +1,33 @@
+import '../../../../core/utils/geo_parser.dart';
+
 /// Represents a user profile in AroundU.
 class UserModel {
   final String uid;
   final String name;
   final String bio;
+  final int? age;
+  final String? gender;
+  final List<String> interests;
   final List<String> profilePictures;
   final String? _rawProfilePicture;
   final List<String>? _rawPosts;
   final bool isGhostMode;
   final DateTime lastActive;
-  final Map<String, dynamic>? location; // Contains 'geopoint' and 'geohash'
+  final Map<String, dynamic>? location; // Contains 'latitude', 'longitude', and 'geopoint'
   final int likesCount;
   final String? email;
   final String? authProvider;
   final bool isDeleted;
+  final bool isBanned;
+  final bool isProfileCompleted;
 
   UserModel({
     required this.uid,
     required this.name,
     required this.bio,
+    this.age,
+    this.gender,
+    this.interests = const [],
     required this.profilePictures,
     String? profilePicture,
     List<String>? posts,
@@ -28,6 +38,8 @@ class UserModel {
     this.email,
     this.authProvider,
     this.isDeleted = false,
+    this.isBanned = false,
+    this.isProfileCompleted = false,
   })  : _rawProfilePicture = profilePicture,
         _rawPosts = posts;
 
@@ -37,7 +49,9 @@ class UserModel {
             map['username'] ??
             map['fullName']) as dynamic)?.toString().trim() ??
         '';
-    final isExplicitDeleted = map['isDeleted'] == true ||
+    final isExplicitBanned = map['is_banned'] == true || map['isBanned'] == true;
+    final isExplicitDeleted = map['is_deleted'] == true ||
+        map['isDeleted'] == true ||
         rawName == 'Deleted User' ||
         rawName == '[Deleted Account]';
 
@@ -51,48 +65,83 @@ class UserModel {
       bioStr = '';
     }
 
-    // Check for explicit 'profilePicture' and 'posts' fields (separated schema)
-    final hasExplicitPfp = map.containsKey('profilePicture');
+    // Check for explicit 'profile_picture'/'profilePicture' and 'photos'/'posts' fields
+    final hasExplicitPfp = map.containsKey('profile_picture') || map.containsKey('profilePicture');
     final explicitPfp =
-        hasExplicitPfp ? map['profilePicture']?.toString() : null;
+        hasExplicitPfp ? (map['profile_picture'] ?? map['profilePicture'])?.toString() : null;
 
-    final hasExplicitPosts = map.containsKey('posts');
-    final explicitPosts = (hasExplicitPosts && map['posts'] is List)
-        ? (map['posts'] as List)
-            .map((e) => e?.toString() ?? '')
-            .where((s) => s.trim().isNotEmpty)
-            .toList()
-        : null;
-
-    List<String> pics = [];
-    final rawPics = map['profilePictures'];
-    if (rawPics is List) {
-      pics = rawPics
+    final rawPhotosList = map['photos'] ?? map['profilePictures'];
+    List<String> rawAllPhotos = [];
+    if (rawPhotosList is List) {
+      rawAllPhotos = rawPhotosList
           .map((e) => e?.toString() ?? '')
-          .toList(); // Preserve all entries including potential empty string at index 0
-    } else if (map['photoURL'] != null &&
-        map['photoURL'].toString().isNotEmpty) {
-      pics = [map['photoURL'].toString()];
+          .where((s) => s.trim().isNotEmpty)
+          .toList();
+    } else if (map['photoURL'] != null && map['photoURL'].toString().isNotEmpty) {
+      rawAllPhotos = [map['photoURL'].toString()];
     }
 
-    // Keep pics synchronized with explicit fields if present
-    if (hasExplicitPfp || hasExplicitPosts) {
-      final pfp = explicitPfp ?? (pics.isNotEmpty ? pics[0] : '');
-      final postList = explicitPosts ??
-          (pics.length > 1
-              ? pics.sublist(1).where((s) => s.trim().isNotEmpty).toList()
-              : <String>[]);
-      pics = [pfp, ...postList];
+    final pfp = (explicitPfp != null && explicitPfp.isNotEmpty)
+        ? explicitPfp
+        : (rawAllPhotos.isNotEmpty ? rawAllPhotos.first : '');
+
+    // Secondary photos (posts) must NEVER duplicate the primary profile picture
+    List<String> secondaryPosts = [];
+    if (map['posts'] is List) {
+      secondaryPosts = (map['posts'] as List)
+          .map((e) => e?.toString() ?? '')
+          .where((s) => s.trim().isNotEmpty && s != pfp)
+          .toList();
+    } else if (rawAllPhotos.isNotEmpty) {
+      if (rawAllPhotos.first == pfp) {
+        secondaryPosts = rawAllPhotos.sublist(1);
+      } else {
+        secondaryPosts = rawAllPhotos.where((s) => s != pfp).toList();
+      }
+    }
+
+    final pics = pfp.isNotEmpty ? [pfp, ...secondaryPosts] : secondaryPosts;
+
+    // Parse age
+    final rawAge = map['age'];
+    final parsedAge = rawAge is int
+        ? rawAge
+        : (rawAge is num ? rawAge.toInt() : (rawAge is String ? int.tryParse(rawAge) : null));
+
+    // Parse gender
+    final parsedGender = map['gender']?.toString();
+
+    // Parse interests
+    final rawInterests = map['interests'];
+    final List<String> parsedInterests;
+    if (rawInterests is List) {
+      parsedInterests = rawInterests
+          .map((e) => e?.toString() ?? '')
+          .where((s) => s.trim().isNotEmpty)
+          .toList();
+    } else if (rawInterests is String && rawInterests.trim().isNotEmpty) {
+      final s = rawInterests.trim();
+      final cleaned = s.replaceAll(RegExp(r'^[\{\[]|[\}\]]$'), '');
+      parsedInterests = cleaned
+          .split(',')
+          .map((e) => e.replaceAll('"', '').trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    } else {
+      parsedInterests = <String>[];
     }
 
     return UserModel(
       uid: uid,
       name: isExplicitDeleted ? 'Deleted User' : rawName,
       bio: bioStr,
+      age: isExplicitDeleted ? null : parsedAge,
+      gender: isExplicitDeleted ? null : parsedGender,
+      interests: isExplicitDeleted ? const [] : parsedInterests,
       profilePictures: isExplicitDeleted ? const [] : pics,
-      profilePicture: isExplicitDeleted ? '' : explicitPfp,
-      posts: isExplicitDeleted ? const [] : explicitPosts,
-      isGhostMode: map['isGhostMode'] == true,
+      profilePicture: isExplicitDeleted ? '' : pfp,
+      posts: isExplicitDeleted ? const [] : secondaryPosts,
+      isGhostMode: map['is_ghost_mode'] == true || map['isGhostMode'] == true,
       lastActive: () {
         final la = map['lastActive'] ?? map['last_active'];
         if (la is DateTime) return la;
@@ -100,46 +149,51 @@ class UserModel {
         if (la is int) return DateTime.fromMillisecondsSinceEpoch(la);
         return DateTime.now();
       }(),
-      location: () {
-        final loc = map['location'];
-        if (loc is Map<String, dynamic>) return loc;
-        if (loc is Map) return Map<String, dynamic>.from(loc);
-        return null;
-      }(),
-      likesCount: (map['likesCount'] is num)
-          ? (map['likesCount'] as num).toInt()
+      location: parseGeoLocation(map),
+      likesCount: ((map['likes_count'] ?? map['likesCount']) is num)
+          ? ((map['likes_count'] ?? map['likesCount']) as num).toInt()
           : 0,
       email: map['email']?.toString(),
       authProvider: map['authProvider']?.toString(),
-      isDeleted: isExplicitDeleted,
+      isDeleted: isExplicitDeleted || map['is_deleted'] == true,
+      isBanned: isExplicitBanned,
+      isProfileCompleted: map['is_profile_completed'] == true ||
+          map['isProfileCompleted'] == true,
     );
   }
 
   Map<String, dynamic> toMap() {
+    final lat = location?['latitude'] as num?;
+    final lng = location?['longitude'] as num?;
     return {
       'name': isDeleted ? 'Deleted User' : name,
       'bio': bio,
-      'profilePicture': isDeleted ? '' : profilePicture,
-      'posts': isDeleted ? <String>[] : posts,
-      'profilePictures': isDeleted
+      if (age != null) 'age': age,
+      if (gender != null) 'gender': gender,
+      'interests': interests,
+      'profile_picture': isDeleted ? '' : profilePicture,
+      'photos': isDeleted
           ? <String>[]
           : (profilePicture.isNotEmpty
               ? [profilePicture, ...posts]
               : (posts.isNotEmpty ? ['', ...posts] : <String>[])),
-      'isGhostMode': isGhostMode,
-      'lastActive': lastActive.toIso8601String(),
+      'is_ghost_mode': isGhostMode,
       'last_active': lastActive.toIso8601String(),
-      if (location != null && !isDeleted) 'location': location,
-      'likesCount': likesCount,
-      // Note: Sensitive PII (email, authProvider) is stored strictly in the
-      // private subcollection (/users/{uid}/private/account) per SEC-02 to prevent public harvesting.
-      'isDeleted': isDeleted,
+      if (lat != null && lng != null && !isDeleted && !isBanned)
+        'location': 'SRID=4326;POINT($lng $lat)',
+      'likes_count': likesCount,
+      'is_deleted': isDeleted,
+      'is_banned': isBanned,
+      'is_profile_completed': isProfileCompleted,
     };
   }
 
   /// Whether this account has been deleted/scrubbed.
   bool get isAccountDeleted =>
       isDeleted || name == 'Deleted User' || name == '[Deleted Account]';
+
+  /// Whether this account is unavailable due to deletion or ban.
+  bool get isAccountRestricted => isAccountDeleted || isBanned;
 
   /// Safe display name, returning 'Deleted User' if scrubbed.
   String get displayName => isAccountDeleted ? 'Deleted User' : name;
@@ -176,6 +230,11 @@ class UserModel {
     String? uid,
     String? name,
     String? bio,
+    int? age,
+    bool clearAge = false,
+    String? gender,
+    bool clearGender = false,
+    List<String>? interests,
     List<String>? profilePictures,
     String? profilePicture,
     List<String>? posts,
@@ -186,11 +245,16 @@ class UserModel {
     String? email,
     String? authProvider,
     bool? isDeleted,
+    bool? isBanned,
+    bool? isProfileCompleted,
   }) {
     return UserModel(
       uid: uid ?? this.uid,
       name: name ?? this.name,
       bio: bio ?? this.bio,
+      age: clearAge ? null : (age ?? this.age),
+      gender: clearGender ? null : (gender ?? this.gender),
+      interests: interests ?? this.interests,
       profilePictures: profilePictures ?? this.profilePictures,
       profilePicture: profilePicture ?? _rawProfilePicture,
       posts: posts ?? _rawPosts,
@@ -201,6 +265,8 @@ class UserModel {
       email: email ?? this.email,
       authProvider: authProvider ?? this.authProvider,
       isDeleted: isDeleted ?? this.isDeleted,
+      isBanned: isBanned ?? this.isBanned,
+      isProfileCompleted: isProfileCompleted ?? this.isProfileCompleted,
     );
   }
 }

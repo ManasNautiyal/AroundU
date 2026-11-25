@@ -17,6 +17,7 @@ import '../../../connections/presentation/screens/inbox_screen.dart';
 import '../../../admin/presentation/screens/admin_portal_screen.dart';
 import '../../../admin/presentation/controllers/admin_controller.dart';
 import '../../../onboarding/presentation/controllers/onboarding_providers.dart';
+import '../../../auth/presentation/screens/reset_password_screen.dart';
 import '../../../../main.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -359,17 +360,53 @@ class SettingsScreen extends ConsumerWidget {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      user.name,
+                                    RichText(
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.inter(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 24,
-                                        color: Colors.white,
-                                        letterSpacing: -0.4,
+                                      text: TextSpan(
+                                        children: [
+                                          TextSpan(
+                                            text: user.name,
+                                            style: GoogleFonts.inter(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 24,
+                                              color: Colors.white,
+                                              letterSpacing: -0.4,
+                                            ),
+                                          ),
+                                          if (user.age != null)
+                                            TextSpan(
+                                              text: ', ${user.age}',
+                                              style: GoogleFonts.inter(
+                                                fontWeight: FontWeight.w400,
+                                                fontSize: 22,
+                                                color: Colors.white.withValues(alpha: 0.9),
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ),
+                                    if (user.gender != null &&
+                                        user.gender!.trim().isNotEmpty &&
+                                        user.gender!.toLowerCase() != 'other' &&
+                                        user.gender!.toLowerCase() != 'prefer not to say') ...[
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          user.gender![0].toUpperCase() + user.gender!.substring(1),
+                                          style: GoogleFonts.inter(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                     if (user.bio.isNotEmpty) ...[
                                       const SizedBox(height: 6),
                                       Text(
@@ -498,6 +535,63 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
 
+                    // Interests Section
+                    if (user.interests.isNotEmpty) ...[
+                      const SizedBox(height: 24),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18.0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Interests',
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                              letterSpacing: -0.2,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18.0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: user.interests
+                                .map(
+                                  (interest) => Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.darkGray,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: AppTheme.borderGray,
+                                        width: 0.8,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      interest,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.white.withValues(alpha: 0.9),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ),
+                      ),
+                    ],
+
                     if (posts.isNotEmpty) ...[
                       const SizedBox(height: 28),
                       Padding(
@@ -593,7 +687,7 @@ class _SettingsBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isGhostMode = ref.watch(ghostModeControllerProvider);
-    final isAdmin = ref.watch(isAdminProvider).value ?? false;
+    final isAdmin = ref.watch(isAdminProvider).valueOrNull ?? false;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -811,6 +905,27 @@ class _SettingsBody extends ConsumerWidget {
         Container(height: 0.5, color: AppTheme.borderGray),
         const SizedBox(height: 16),
 
+        // Change Password Button (hidden for Google / Apple OAuth accounts)
+        if (!ref.read(authRepositoryProvider).isGoogleUser &&
+            !ref.read(authRepositoryProvider).isAppleUser) ...[
+          OutlinedButton.icon(
+            style: AppButtons.secondary(borderRadius: 14),
+            onPressed: () {
+              Navigator.of(parentContext).push(
+                MaterialPageRoute(
+                  builder: (_) => const ResetPasswordScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.lock_reset_rounded, size: 18),
+            label: Text(
+              'Change Password',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+
         // Log Out Button
         FilledButton.icon(
           style: AppButtons.primary(borderRadius: 14),
@@ -930,17 +1045,12 @@ class _SettingsBody extends ConsumerWidget {
                   .deleteUserStorageData(currentUid)
                   .catchError((_) {});
 
-              // 2. Remove all user likes, received likes, and connection requests
+              // 2. Remove all user likes, received likes, and connection requests (best effort)
               await interactionRepo
                   .removeAllUserLikesAndLiked(currentUid)
                   .catchError((_) {});
 
-              // 3. Scrub and deactivate user profile in Firestore
-              await userRepo
-                  .scrubAndDeactivateAccount(currentUid)
-                  .catchError((_) {});
-
-              // 4. Delete user from Firebase Authentication
+              // 3. Atomically delete user account & profile
               await authRepo.deleteCurrentUser();
 
               // Close loading spinner
@@ -1025,14 +1135,18 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     super.dispose();
   }
 
-  Future<void> _handleConfirm(String provider) async {
+  Future<void> _handleConfirm() async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      if (provider == 'password') {
+      final isGoogle = widget.authRepo.isGoogleUser;
+      final isApple = widget.authRepo.isAppleUser;
+      final isPassword = !isGoogle && !isApple;
+
+      if (isPassword) {
         final password = _passwordController.text;
         if (password.isEmpty) {
           setState(() {
@@ -1042,10 +1156,6 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
           return;
         }
         await widget.authRepo.reauthenticateWithPassword(password);
-      } else if (provider == 'google.com') {
-        await widget.authRepo.reauthenticateWithGoogle();
-      } else if (provider == 'apple.com') {
-        await widget.authRepo.reauthenticateWithApple();
       }
 
       if (mounted) {
@@ -1067,10 +1177,9 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = widget.authRepo.getPrimaryAuthProvider();
-    final isPasswordUser = provider == 'password';
-    final isGoogleUser = provider == 'google.com';
-    final isAppleUser = provider == 'apple.com';
+    final isGoogleUser = widget.authRepo.isGoogleUser;
+    final isAppleUser = widget.authRepo.isAppleUser;
+    final isPasswordUser = !isGoogleUser && !isAppleUser;
 
     return AlertDialog(
       backgroundColor: AppTheme.offBlack,
@@ -1135,7 +1244,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                 obscureText: _obscurePassword,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) =>
-                    _isLoading ? null : _handleConfirm(provider),
+                    _isLoading ? null : _handleConfirm(),
                 style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
                 decoration: InputDecoration(
                   hintText: 'Enter password',
@@ -1197,14 +1306,14 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                 child: Row(
                   children: [
                     const Icon(
-                      Icons.security_rounded,
-                      color: AppTheme.warningAmber,
+                      Icons.account_circle_outlined,
+                      color: Colors.white,
                       size: 20,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'You will be prompted to verify with your Google account before deletion.',
+                        'Signed in with Google (${widget.authRepo.currentUser?.email ?? "account"}). No password is required to delete this account.',
                         style: GoogleFonts.inter(
                           color: AppTheme.textSecondary,
                           fontSize: 12.5,
@@ -1225,14 +1334,14 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                 child: Row(
                   children: [
                     const Icon(
-                      Icons.security_rounded,
-                      color: AppTheme.warningAmber,
+                      Icons.apple,
+                      color: Colors.white,
                       size: 20,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'You will be prompted to verify with Apple before deletion.',
+                        'Signed in with Apple. No password is required to delete this account.',
                         style: GoogleFonts.inter(
                           color: AppTheme.textSecondary,
                           fontSize: 12.5,
@@ -1271,7 +1380,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
         ),
         FilledButton(
           style: AppButtons.destructive(borderRadius: AppTheme.radiusMd),
-          onPressed: _isLoading ? null : () => _handleConfirm(provider),
+          onPressed: _isLoading ? null : () => _handleConfirm(),
           child: _isLoading
               ? const SizedBox(
                   width: 18,
@@ -1282,11 +1391,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                   ),
                 )
               : Text(
-                  isGoogleUser
-                      ? 'Verify with Google & Delete'
-                      : isAppleUser
-                          ? 'Verify with Apple & Delete'
-                          : 'Delete Permanently',
+                  'Delete Permanently',
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.w600,
                     fontSize: 13.5,

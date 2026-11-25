@@ -88,28 +88,35 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       });
     }
     ref.invalidate(locationPermissionAndServiceStatusProvider);
-    ref.invalidate(userPositionProvider);
-    ref.invalidate(geoQueryCenterProvider);
     ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
     ref.invalidate(nearbyUsersProvider(currentUserId: currentUserId));
 
-    // Actively write location to Firestore when permission is active
+    // Fetch latest GPS once, update DB location + GeoQueryCenter, then refresh
     try {
       final locService = ref.read(locationServiceProvider);
       final perm = await locService.checkPermission();
       if (perm == LocationPermission.always ||
           perm == LocationPermission.whileInUse) {
         final pos = await locService.getCurrentPosition().timeout(
-          const Duration(seconds: 5),
+          const Duration(seconds: 6),
         );
+        if (!mounted) return;
+        ref.read(geoQueryCenterProvider.notifier).setCenter(pos);
         await ref.read(discoveryRepositoryProvider).updateUserLocation(
           uid: currentUserId,
           latitude: pos.latitude,
           longitude: pos.longitude,
         );
+        if (!mounted) return;
         ref.invalidate(currentUserModelProvider);
+        ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
+      } else {
+        ref.invalidate(userPositionProvider);
+        ref.invalidate(geoQueryCenterProvider);
       }
-    } catch (_) {}
+    } catch (_) {
+      ref.invalidate(userPositionProvider);
+    }
   }
 
   void _precacheNextProfile(int currentIndex, List<dynamic> users) {
@@ -175,10 +182,11 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
               });
             }
 
-            // Warm up cache for the 2nd profile if first opening
+            // Warm up cache for the next profile after the currently active page
+            final precacheIdx = _currentProfileIndex.clamp(0, users.length - 1);
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && users.length > 1) {
-                _precacheNextProfile(0, users);
+              if (mounted && users.length > precacheIdx + 1) {
+                _precacheNextProfile(precacheIdx, users);
               }
             });
 
@@ -299,6 +307,13 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
         body: Focus(
           autofocus: true,
           onKeyEvent: (node, event) {
+            if (!(ModalRoute.of(context)?.isCurrent ?? false)) {
+              return KeyEventResult.ignored;
+            }
+            final focusScope = FocusManager.instance.primaryFocus;
+            if (focusScope?.context?.widget is EditableText) {
+              return KeyEventResult.ignored;
+            }
             if (event is KeyDownEvent) {
               if (event.logicalKey == LogicalKeyboardKey.arrowDown ||
                   event.logicalKey == LogicalKeyboardKey.pageDown ||
@@ -517,8 +532,10 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
               ),
             ),
             const SizedBox(height: 24),
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              runSpacing: 10,
               children: [
                 FilledButton.icon(
                   style: AppButtons.primary(borderRadius: AppTheme.radiusMd),
@@ -533,7 +550,6 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                   icon: const Icon(Icons.add_rounded, size: 17),
                   label: const Text('Create Room'),
                 ),
-                const SizedBox(width: 10),
                 OutlinedButton.icon(
                   style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
                   onPressed: () => _refreshDiscovery(currentUserId),

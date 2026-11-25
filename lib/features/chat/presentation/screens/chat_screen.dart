@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import '../../../../core/config/supabase_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -41,10 +40,11 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
+  late final FocusNode _composerFocusNode;
   ReplyToModel? _replyTo;
   bool _isSending = false;
   bool _isUploadingImage = false;
-  bool _hasMarkedRead = false; // B-09: prevent redundant markAsRead on every stream emission
+  String? _lastMarkedLatestUnreadId;
   bool _lastTypingState = false; // Track previous typing state to avoid redundant writes
   bool _hasText = false;
   Timer? _typingTimer; // Auto-clear typing indicator after inactivity
@@ -53,6 +53,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    _composerFocusNode = FocusNode(
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.enter) {
+          if (HardwareKeyboard.instance.isShiftPressed) {
+            return KeyEventResult.ignored;
+          }
+          if (_hasText) {
+            _sendMessage();
+          }
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+    );
     // Mark incoming messages as read when chat opens
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _markAsRead();
@@ -120,6 +135,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       );
     }
     _messageController.removeListener(_onTextChanged);
+    _composerFocusNode.dispose();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -332,9 +348,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: kIsWeb ? null : 1600,
-        maxHeight: kIsWeb ? null : 1600,
-        imageQuality: kIsWeb ? null : 80,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 80,
       );
       if (!mounted || picked == null) return;
 
@@ -526,17 +542,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 Expanded(
                   child: messagesAsync.when(
                     data: (messages) {
-                      // B-09: Only mark as read once per screen open, not on every stream rebuild.
-                      // The initial call in initState handles the common case; this guards
-                      // against messages that arrive while the screen is already open.
-                      final hasUnread = messages.any(
-                        (m) => m.senderId != currentUserId && !m.isRead,
-                      );
-                      if (hasUnread && !_hasMarkedRead) {
-                        _hasMarkedRead = true;
-                        _markAsRead();
-                      } else if (hasUnread) {
-                        _markAsRead();
+                      String? latestUnreadId;
+                      for (final m in messages) {
+                        if (m.senderId != currentUserId && !m.isRead) {
+                          latestUnreadId = m.id;
+                          break;
+                        }
+                      }
+                      if (latestUnreadId != null &&
+                          latestUnreadId != _lastMarkedLatestUnreadId) {
+                        _lastMarkedLatestUnreadId = latestUnreadId;
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) _markAsRead();
+                        });
                       }
 
                       if (messages.isEmpty) {
@@ -991,48 +1009,33 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
-                      child: Focus(
-                        onKeyEvent: (node, event) {
-                          if (event is KeyDownEvent &&
-                              event.logicalKey == LogicalKeyboardKey.enter) {
-                            if (HardwareKeyboard.instance.isShiftPressed) {
-                              return KeyEventResult.ignored;
-                            } else {
-                              if (_hasText) {
-                                _sendMessage();
-                              }
-                              return KeyEventResult.handled;
-                            }
-                          }
-                          return KeyEventResult.ignored;
-                        },
-                        child: TextField(
-                          controller: _messageController,
-                          textCapitalization: TextCapitalization.sentences,
-                          maxLines: 5,
-                          minLines: 1,
-                          style: GoogleFonts.inter(
-                            color: Colors.white,
+                      child: TextField(
+                        focusNode: _composerFocusNode,
+                        controller: _messageController,
+                        textCapitalization: TextCapitalization.sentences,
+                        maxLines: 5,
+                        minLines: 1,
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 14,
+                          height: 1.4,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Type a message...',
+                          hintStyle: GoogleFonts.inter(
+                            color: AppTheme.textTertiary,
                             fontSize: 14,
-                            height: 1.4,
                           ),
-                          decoration: InputDecoration(
-                            hintText: 'Type a message...',
-                            hintStyle: GoogleFonts.inter(
-                              color: AppTheme.textTertiary,
-                              fontSize: 14,
-                            ),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            errorBorder: InputBorder.none,
-                            disabledBorder: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 11,
-                            ),
-                            filled: false,
-                            isDense: true,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 11,
                           ),
+                          filled: false,
+                          isDense: true,
                         ),
                       ),
                     ),

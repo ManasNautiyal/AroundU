@@ -26,16 +26,15 @@ class StorageUploadException implements Exception {
 class StorageService {
   static const String _r2AccountId = String.fromEnvironment(
     'R2_ACCOUNT_ID',
-    defaultValue: '759627de875e00f6adbc95e0b2eb0b31',
+    defaultValue: '',
   );
   static const String _r2AccessKeyId = String.fromEnvironment(
     'R2_ACCESS_KEY_ID',
-    defaultValue: '2559fef0129203a0011a89f26711b3c9',
+    defaultValue: '',
   );
   static const String _r2SecretAccessKey = String.fromEnvironment(
     'R2_SECRET_ACCESS_KEY',
-    defaultValue:
-        'a42fc37caeccd3c72fee5eca1f851885a19f55ab0f657b189afee086f008c00d',
+    defaultValue: '',
   );
   static const String _r2Bucket = String.fromEnvironment(
     'R2_BUCKET_NAME',
@@ -149,14 +148,36 @@ class StorageService {
     try {
       if (SupabaseConfig.isConfigured) {
         final bucket = SupabaseConfig.client.storage.from('avatars');
-        await bucket.uploadBinary(
-          key,
-          bytes,
-          fileOptions: FileOptions(
-            contentType: detectedContentType,
-            upsert: true,
-          ),
-        );
+        try {
+          await bucket.uploadBinary(
+            key,
+            bytes,
+            fileOptions: FileOptions(
+              contentType: detectedContentType,
+              upsert: true,
+            ),
+          );
+        } on StorageException catch (se) {
+          if (se.message.toLowerCase().contains('not found') ||
+              se.statusCode == '404') {
+            try {
+              await SupabaseConfig.client.storage.createBucket(
+                'avatars',
+                const BucketOptions(public: true),
+              );
+              await bucket.uploadBinary(
+                key,
+                bytes,
+                fileOptions: FileOptions(
+                  contentType: detectedContentType,
+                  upsert: true,
+                ),
+              );
+            } catch (_) {}
+          } else {
+            rethrow;
+          }
+        }
         final downloadUrl = bucket.getPublicUrl(key);
         debugPrint('[StorageService] Successfully uploaded to Supabase Storage: $downloadUrl');
         return downloadUrl;
@@ -165,19 +186,18 @@ class StorageService {
       debugPrint('[StorageService] Supabase Storage upload error ($e).');
     }
 
-    // ── 3. Web Data URL Fallback (guarantees web desktop users are never blocked) ──
-    if (kIsWeb) {
+    // ── 3. Bounded Data URL Fallback (only for small images when cloud upload fails) ──
+    const int maxInlineBytes = 512 * 1024; // 512 KB cap to avoid bloating Postgres rows
+    if (bytes.length <= maxInlineBytes) {
       try {
         final base64Data = base64Encode(bytes);
-        if (base64Data.length < 500000) {
-          debugPrint('[StorageService] Falling back to Web Data URL for image.');
-          return 'data:$detectedContentType;base64,$base64Data';
-        }
+        debugPrint('[StorageService] Falling back to Data URL for image (bytes: ${bytes.length}).');
+        return 'data:$detectedContentType;base64,$base64Data';
       } catch (_) {}
     }
 
     throw const StorageUploadException(
-      'Failed to upload image to object storage. Please check your network connection and try again.',
+      'Failed to upload image to storage. Please choose a smaller image or check your connection.',
     );
   }
 
@@ -187,6 +207,11 @@ class StorageService {
     required String key,
     required String contentType,
   }) async {
+    if (_r2AccountId.isEmpty ||
+        _r2AccessKeyId.isEmpty ||
+        _r2SecretAccessKey.isEmpty) {
+      return null;
+    }
     try {
       final now = DateTime.now().toUtc();
       final formatted =

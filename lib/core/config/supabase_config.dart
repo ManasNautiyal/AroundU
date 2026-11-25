@@ -5,12 +5,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class SupabaseConfig {
   static const String supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://tblwgvsbklijxgomvrzy.supabase.co',
+    defaultValue: 'https://lmbilqgougwqazkdsxaq.supabase.co',
   );
 
   static const String supabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
-    defaultValue: 'sb_publishable_m6QpQg3sIgOStNRzJ_Wggg_Oker0rMX',
+    defaultValue: 'sb_publishable_cGGOQpoHRFPIiLVB46tM_Q_aeVVdlO6',
   );
 
   static const String googleClientId = String.fromEnvironment(

@@ -13,6 +13,7 @@ import '../../../chat/presentation/screens/chat_screen.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
 import '../../../discovery/presentation/controllers/discovery_providers.dart';
 import '../../../discovery/presentation/screens/radar_screen.dart';
+import '../../../safety/data/repositories/block_service.dart';
 import '../../../settings/presentation/screens/settings_screen.dart';
 import '../../data/models/interaction_model.dart';
 import '../../data/repositories/interaction_repository.dart';
@@ -29,6 +30,7 @@ class MainLayout extends ConsumerStatefulWidget {
 
 class _MainLayoutState extends ConsumerState<MainLayout> {
   int _currentIndex = 0;
+  String? _lastMatchUserId;
   Set<String> _knownMatchIds = {};
   bool _isFirstMatchesLoad = true;
 
@@ -42,37 +44,62 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   @override
   Widget build(BuildContext context) {
     final currentUser = ref.watch(authRepositoryProvider).currentUser;
-    final isAdmin = ref.watch(isAdminProvider).value ?? false;
+    if (currentUser?.uid != _lastMatchUserId) {
+      _lastMatchUserId = currentUser?.uid;
+      _knownMatchIds = {};
+      _isFirstMatchesLoad = true;
+    }
+
+    final isAdmin = ref.watch(isAdminProvider).valueOrNull ?? false;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isDesktop = screenWidth >= 768;
 
-    // Unread message count across active matched conversations
-    final matches = currentUser != null
+    final blockedUsers = currentUser != null
+        ? (ref.watch(blockedUsersStreamProvider(currentUserId: currentUser.uid)).valueOrNull ?? [])
+        : <String>[];
+
+    // Unread message count across active matched conversations (excluding blocked users)
+    final rawMatches = currentUser != null
         ? (ref.watch(matchesStreamProvider(currentUserId: currentUser.uid)).valueOrNull ?? [])
         : <MatchModel>[];
+    final matches = rawMatches.where((m) {
+      if (blockedUsers.isEmpty || currentUser == null) return true;
+      final otherId = m.otherUserId(currentUser.uid);
+      return !blockedUsers.contains(otherId);
+    }).toList();
     final unreadChatsCount = matches.where((m) =>
         m.lastMessage != null &&
         !m.lastMessage!.isRead &&
         m.lastMessage!.senderId != currentUser?.uid).length;
 
-    // Pending connection requests count for badge
+    // Pending incoming connection requests count for Chats tab badge
     final pendingCount = currentUser != null
         ? (ref.watch(connectionRequestsStreamProvider(currentUserId: currentUser.uid)).valueOrNull ?? [])
-            .where((r) => r.receiverId == currentUser.uid)
+            .where((r) =>
+                r.receiverId == currentUser.uid &&
+                !blockedUsers.contains(r.senderId))
             .length
         : 0;
+    final totalChatBadgeCount = unreadChatsCount + pendingCount;
 
     // Listen for incoming mutual matches
     if (currentUser != null) {
       ref.listen<AsyncValue<List<MatchModel>>>(
         matchesStreamProvider(currentUserId: currentUser.uid),
         (previous, next) {
-          final matches = next.valueOrNull ?? [];
+          final currentBlocked = ref
+                  .read(blockedUsersStreamProvider(currentUserId: currentUser.uid))
+                  .valueOrNull ??
+              const <String>[];
+          final incomingMatches = (next.valueOrNull ?? []).where((m) {
+            final otherId = m.otherUserId(currentUser.uid);
+            return !currentBlocked.contains(otherId);
+          }).toList();
           if (_isFirstMatchesLoad) {
-            _knownMatchIds = matches.map((e) => e.id).toSet();
+            _knownMatchIds = incomingMatches.map((e) => e.id).toSet();
             _isFirstMatchesLoad = false;
           } else {
-            final newMatches = matches
+            final newMatches = incomingMatches
                 .where((m) => !_knownMatchIds.contains(m.id))
                 .toList();
             for (final m in newMatches) {
@@ -104,6 +131,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
         body: Focus(
           autofocus: true,
           onKeyEvent: (node, event) {
+            if (!(ModalRoute.of(context)?.isCurrent ?? false)) {
+              return KeyEventResult.ignored;
+            }
             if (event is KeyDownEvent) {
               final focusScope = FocusManager.instance.primaryFocus;
               final isEditingText = focusScope?.context?.widget is EditableText;
@@ -170,7 +200,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                             index: 1,
                             isSelected: activeIndex == 1,
                             isCompact: isCompact,
-                            badgeCount: unreadChatsCount,
+                            badgeCount: totalChatBadgeCount,
                             onTap: () => setState(() => _currentIndex = 1),
                           ),
                           _SidebarNavTile(
@@ -180,7 +210,6 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                             index: 2,
                             isSelected: activeIndex == 2,
                             isCompact: isCompact,
-                            badgeCount: pendingCount,
                             onTap: () => setState(() => _currentIndex = 2),
                           ),
                           _SidebarNavTile(
@@ -284,16 +313,16 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
               ),
               NavigationDestination(
                 icon: Badge.count(
-                  count: unreadChatsCount,
-                  isLabelVisible: unreadChatsCount > 0,
+                  count: totalChatBadgeCount,
+                  isLabelVisible: totalChatBadgeCount > 0,
                   backgroundColor: AppTheme.activeGreen,
                   textColor: Colors.black,
                   textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 10),
                   child: const Icon(Icons.chat_bubble_outline_rounded),
                 ),
                 selectedIcon: Badge.count(
-                  count: unreadChatsCount,
-                  isLabelVisible: unreadChatsCount > 0,
+                  count: totalChatBadgeCount,
+                  isLabelVisible: totalChatBadgeCount > 0,
                   backgroundColor: AppTheme.activeGreen,
                   textColor: Colors.black,
                   textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 10),
@@ -301,23 +330,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 ),
                 label: 'Chats',
               ),
-              NavigationDestination(
-                icon: Badge.count(
-                  count: pendingCount,
-                  isLabelVisible: pendingCount > 0,
-                  backgroundColor: AppTheme.heartRed,
-                  textColor: Colors.white,
-                  textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 10),
-                  child: const Icon(Icons.favorite_outline_rounded),
-                ),
-                selectedIcon: Badge.count(
-                  count: pendingCount,
-                  isLabelVisible: pendingCount > 0,
-                  backgroundColor: AppTheme.heartRed,
-                  textColor: Colors.white,
-                  textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 10),
-                  child: const Icon(Icons.favorite_rounded),
-                ),
+              const NavigationDestination(
+                icon: Icon(Icons.favorite_outline_rounded),
+                selectedIcon: Icon(Icons.favorite_rounded),
                 label: 'Connections',
               ),
               const NavigationDestination(

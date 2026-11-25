@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/services/storage_service.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
 import '../controllers/onboarding_providers.dart';
 import '../../../../core/widgets/image_helper.dart';
@@ -17,9 +19,26 @@ class ProfileSetupScreen extends ConsumerStatefulWidget {
 
 class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   late PageController _pageController;
+  final _step1FormKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _bioController = TextEditingController();
+  final _ageController = TextEditingController();
+  final _interestController = TextEditingController();
   bool _isPickingImage = false;
+
+  static const _genderOptions = [
+    'Male',
+    'Female',
+    'Non-binary',
+    'Other',
+    'Prefer not to say',
+  ];
+
+  static const _interestSuggestions = [
+    'Music', 'Sports', 'Travel', 'Photography', 'Gaming',
+    'Cooking', 'Reading', 'Fitness', 'Art', 'Movies',
+    'Hiking', 'Dancing', 'Tech', 'Fashion', 'Food',
+  ];
 
   @override
   void initState() {
@@ -38,6 +57,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     _pageController.dispose();
     _nameController.dispose();
     _bioController.dispose();
+    _ageController.dispose();
+    _interestController.dispose();
     super.dispose();
   }
 
@@ -48,11 +69,12 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   void _nextPage() {
     final state = ref.read(onboardingControllerProvider);
     if (state.currentPage == 0) {
-      if (!state.isBasicInfoValid) {
-        AppFeedback.showInfo(
-          context,
-          'Please fill in your name and a short bio.',
-        );
+      final isFormValid = _step1FormKey.currentState?.validate() ?? true;
+      if (!isFormValid || !state.isBasicInfoValid) {
+        final msg = state.name.trim().isEmpty
+            ? 'Please fill in your name to continue.'
+            : 'Please enter a valid age between 18 and 100 (or leave it blank).';
+        AppFeedback.showInfo(context, msg);
         return;
       }
     } else if (state.currentPage == 1) {
@@ -79,9 +101,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: kIsWeb ? null : 1080,
-        maxHeight: kIsWeb ? null : 1080,
-        imageQuality: kIsWeb ? null : 80,
+        maxWidth: 1080,
+        maxHeight: 1080,
+        imageQuality: 80,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -118,9 +140,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: kIsWeb ? null : 1080,
-        maxHeight: kIsWeb ? null : 1080,
-        imageQuality: kIsWeb ? null : 80,
+        maxWidth: 1080,
+        maxHeight: 1080,
+        imageQuality: 80,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -149,22 +171,29 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       if (mounted) {
         _showSuccessDialog();
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('[ProfileSetup] Save error: $e\n$stackTrace');
       if (mounted) {
         String errorMsg;
         if (e is UserProfileValidationException) {
           errorMsg = e.message;
+        } else if (e is StorageUploadException) {
+          errorMsg = e.message;
+        } else if (e is PostgrestException) {
+          errorMsg = e.message;
+        } else if (e is AuthApiException) {
+          errorMsg = e.message;
         } else {
-          errorMsg = e.toString();
-          if (errorMsg.contains(']')) {
-            errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
-          } else if (errorMsg.startsWith('Exception:')) {
-            errorMsg = errorMsg.replaceFirst('Exception:', '').trim();
+          final raw = e.toString();
+          final match = RegExp(r'^\[.*?\]\s*(.+)').firstMatch(raw);
+          if (match != null && match.group(1)?.isNotEmpty == true) {
+            errorMsg = match.group(1)!.trim();
+          } else if (raw.startsWith('Exception:')) {
+            errorMsg = raw.replaceFirst('Exception:', '').trim();
+          } else {
+            errorMsg = raw;
           }
-          if (errorMsg.isEmpty ||
-              errorMsg.contains('PlatformException') ||
-              errorMsg.contains('FirebaseException') ||
-              errorMsg.contains('SocketException')) {
+          if (errorMsg.isEmpty || errorMsg.contains('SocketException')) {
             errorMsg =
                 'Could not save your profile right now. Please check your connection and try again.';
           }
@@ -209,9 +238,16 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         actions: [
           FilledButton(
             style: AppButtons.primary(borderRadius: 14),
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(dialogContext);
+              await ref
+                  .read(onboardingControllerProvider.notifier)
+                  .completeOnboarding();
+              if (!mounted) return;
               ref.read(onboardingStepProvider.notifier).setStep(2);
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              }
             },
             child: const Text('Let\'s Go'),
           ),
@@ -224,6 +260,12 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final state = ref.watch(onboardingControllerProvider);
+
+    ref.listen<OnboardingState>(onboardingControllerProvider, (prev, next) {
+      if (next.name.isNotEmpty && _nameController.text.isEmpty) {
+        _nameController.text = next.name;
+      }
+    });
 
     return PopScope(
       canPop: state.currentPage == 0,
@@ -385,11 +427,18 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   }
 
   Widget _buildStep1BasicInfo(ThemeData theme, OnboardingState state) {
+    final validGenders = _genderOptions.map((g) => g.toLowerCase()).toSet();
+    final selectedGender =
+        validGenders.contains(state.gender) ? state.gender : null;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: Form(
+        key: _step1FormKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           Text(
             'Tell us about yourself',
             style: GoogleFonts.inter(
@@ -409,6 +458,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             ),
           ),
           const SizedBox(height: 32),
+          // Name (required)
           TextFormField(
             controller: _nameController,
             style: GoogleFonts.inter(
@@ -416,28 +466,209 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               fontWeight: FontWeight.w600,
             ),
             decoration: buildInputDecoration(
-              'Name',
+              'Name *',
               'What should we call you?',
               Icons.person_outline_rounded,
             ),
+            validator: (val) =>
+                (val == null || val.trim().isEmpty) ? 'Name is required' : null,
             onChanged: (val) =>
                 ref.read(onboardingControllerProvider.notifier).updateName(val),
           ),
           const SizedBox(height: 16),
+          // Bio (optional)
           TextFormField(
             controller: _bioController,
-            maxLines: 4,
+            maxLines: 3,
             maxLength: 150,
             style: GoogleFonts.inter(color: Colors.white, height: 1.4),
             decoration: buildInputDecoration(
               'Bio',
-              'Share a little about yourself',
+              'Share a little about yourself (optional)',
               Icons.edit_note_rounded,
             ).copyWith(alignLabelWithHint: true),
             onChanged: (val) =>
                 ref.read(onboardingControllerProvider.notifier).updateBio(val),
           ),
+          const SizedBox(height: 16),
+          // Age & Gender row
+          Row(
+            children: [
+              // Age
+              Expanded(
+                child: TextFormField(
+                  controller: _ageController,
+                  keyboardType: TextInputType.number,
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  decoration: buildInputDecoration(
+                    'Age',
+                    '18-100',
+                    Icons.cake_outlined,
+                  ),
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) return null;
+                    final age = int.tryParse(val.trim());
+                    if (age == null) return 'Invalid age';
+                    if (age < 18) return 'Must be 18+';
+                    if (age > 100) return 'Invalid age';
+                    return null;
+                  },
+                  onChanged: (val) {
+                    final age = int.tryParse(val.trim());
+                    ref.read(onboardingControllerProvider.notifier).updateAge(age);
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Gender
+              Expanded(
+                flex: 2,
+                child: DropdownButtonFormField<String>(
+                  initialValue: selectedGender,
+                  isExpanded: true,
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 14,
+                  ),
+                  decoration: buildInputDecoration(
+                    'Gender',
+                    '',
+                    Icons.person_search_outlined,
+                  ),
+                  items: [
+                    const DropdownMenuItem<String>(
+                      value: null,
+                      child: Text('Prefer not to say', style: TextStyle(color: Colors.white70)),
+                    ),
+                    ..._genderOptions.map(
+                      (g) => DropdownMenuItem(value: g.toLowerCase(), child: Text(g)),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    ref.read(onboardingControllerProvider.notifier).updateGender(val);
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          // Interests
+          Text(
+            'Interests',
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'What are you into? Pick a few or add your own (optional)',
+            style: GoogleFonts.inter(
+              color: AppTheme.textSecondary,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Interest chips (selected)
+          if (state.interests.isNotEmpty) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: state.interests
+                  .map(
+                    (interest) => InputChip(
+                      label: Text(
+                        interest,
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      backgroundColor: Colors.white.withValues(alpha: 0.1),
+                      side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+                      deleteIconColor: Colors.white70,
+                      onDeleted: () {
+                        ref.read(onboardingControllerProvider.notifier).removeInterest(interest);
+                      },
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 12),
+          ],
+          // Interest suggestions
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _interestSuggestions
+                .where((s) => !state.interests.contains(s))
+                .take(10)
+                .map(
+                  (suggestion) => ActionChip(
+                    label: Text(
+                      suggestion,
+                      style: GoogleFonts.inter(
+                        color: AppTheme.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                    backgroundColor: AppTheme.darkGray,
+                    side: const BorderSide(color: AppTheme.borderGray),
+                    onPressed: state.interests.length < 10
+                        ? () {
+                            ref.read(onboardingControllerProvider.notifier).addInterest(suggestion);
+                          }
+                        : null,
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 10),
+          // Custom interest input
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _interestController,
+                  style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+                  decoration: buildInputDecoration(
+                    'Add custom interest',
+                    'e.g. Skateboarding',
+                    Icons.add_circle_outline,
+                  ),
+                  onFieldSubmitted: (val) {
+                    if (val.trim().isNotEmpty) {
+                      ref.read(onboardingControllerProvider.notifier).addInterest(val);
+                      _interestController.clear();
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: () {
+                  final val = _interestController.text;
+                  if (val.trim().isNotEmpty) {
+                    ref.read(onboardingControllerProvider.notifier).addInterest(val);
+                    _interestController.clear();
+                  }
+                },
+                icon: const Icon(Icons.add_rounded, color: Colors.white),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.1),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
         ],
+      ),
       ),
     );
   }

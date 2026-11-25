@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/image_helper.dart';
 import '../../data/repositories/admin_repository.dart';
 import '../controllers/admin_controller.dart';
 
@@ -465,10 +466,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   final uid = doc.id;
                   final name = (data['name'] ?? data['displayName'] ?? 'Unnamed User').toString();
                   final email = (data['email'] ?? 'No email').toString();
-                  final isBanned = data['isBanned'] == true;
-                  final isVerified = data['isVerified'] == true;
-                  final pfp = data['profilePicture']?.toString() ?? '';
-                  final photos = data['profilePictures'] as List? ?? [];
+                  final isBanned = data['is_banned'] == true ||
+                      data['is_deleted'] == true ||
+                      data['isBanned'] == true;
+                  final isVerified = data['is_email_verified'] == true || data['isVerified'] == true;
+                  final pfp = (data['profile_picture'] ?? data['profilePicture'])?.toString() ?? '';
+                  final photos = (data['photos'] ?? data['profilePictures']) as List? ?? [];
                   final photoUrl = pfp.isNotEmpty
                       ? pfp
                       : (photos.isNotEmpty && photos[0].toString().isNotEmpty
@@ -491,7 +494,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       leading: CircleAvatar(
                         radius: 22,
                         backgroundColor: AppTheme.mediumGray,
-                        backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
+                        backgroundImage: photoUrl != null
+                            ? getUserImageProvider(photoUrl)
+                            : null,
                         child: photoUrl == null
                             ? const Icon(Icons.person, color: AppTheme.textSecondary, size: 20)
                             : null,
@@ -551,20 +556,31 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         ),
                         onSelected: (action) async {
                           final repo = ref.read(adminRepositoryProvider);
-                          if (action == 'toggle_ban') {
-                            await repo.setBanStatus(uid, !isBanned);
-                            if (context.mounted) {
-                              AppFeedback.showSuccess(
-                                context,
-                                isBanned ? 'User unbanned' : 'User banned',
-                              );
+                          try {
+                            if (action == 'toggle_ban') {
+                              await repo.setBanStatus(uid, !isBanned);
+                              if (context.mounted) {
+                                AppFeedback.showSuccess(
+                                  context,
+                                  isBanned ? 'User unbanned' : 'User banned',
+                                );
+                              }
+                            } else if (action == 'toggle_verify') {
+                              await repo.setVerificationStatus(uid, !isVerified);
+                              if (context.mounted) {
+                                AppFeedback.showSuccess(
+                                  context,
+                                  isVerified
+                                      ? 'Verification removed'
+                                      : 'User verified',
+                                );
+                              }
                             }
-                          } else if (action == 'toggle_verify') {
-                            await repo.setVerificationStatus(uid, !isVerified);
+                          } catch (e) {
                             if (context.mounted) {
-                              AppFeedback.showSuccess(
+                              AppFeedback.showError(
                                 context,
-                                isVerified ? 'Verification removed' : 'User verified',
+                                'Action failed: $e',
                               );
                             }
                           }
@@ -644,9 +660,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             final data = doc.data();
             final reportId = doc.id;
             final reason = data['reason'] ?? data['details'] ?? 'No reason provided';
-            final reportedId = data['reportedUserId'] ?? data['targetUserId'] ?? 'Unknown';
-            final reporterId = data['reporterId'] ?? 'Anonymous';
-            final status = data['status'] ?? 'pending';
+            final reportedId = (data['reported_user_id'] ?? data['reportedUserId'] ?? data['targetUserId'] ?? 'Unknown').toString();
+            final reporterId = (data['reporter_id'] ?? data['reporterId'] ?? 'Anonymous').toString();
+            final status = (data['status'] ?? 'pending').toString();
 
             DateTime? time;
             final rawTs = data['timestamp'] ?? data['created_at'];
@@ -729,9 +745,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                           style: AppButtons.secondary(borderRadius: 10),
                           onPressed: () async {
                             final repo = ref.read(adminRepositoryProvider);
-                            await repo.updateReportStatus(reportId, 'dismissed');
-                            if (context.mounted) {
-                              AppFeedback.showSuccess(context, 'Report dismissed');
+                            try {
+                              await repo.updateReportStatus(reportId, 'dismissed');
+                              if (context.mounted) {
+                                AppFeedback.showSuccess(context, 'Report dismissed');
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                AppFeedback.showError(
+                                  context,
+                                  'Failed to dismiss report: $e',
+                                );
+                              }
                             }
                           },
                           child: const Text('Dismiss'),
@@ -741,10 +766,19 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         style: AppButtons.destructive(borderRadius: 10),
                         onPressed: () async {
                           final repo = ref.read(adminRepositoryProvider);
-                          await repo.setBanStatus(reportedId, true);
-                          await repo.updateReportStatus(reportId, 'resolved_banned');
-                          if (context.mounted) {
-                            AppFeedback.showSuccess(context, 'Reported user banned');
+                          try {
+                            await repo.setBanStatus(reportedId, true);
+                            await repo.updateReportStatus(reportId, 'resolved_banned');
+                            if (context.mounted) {
+                              AppFeedback.showSuccess(context, 'Reported user banned');
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              AppFeedback.showError(
+                                context,
+                                'Failed to ban user: $e',
+                              );
+                            }
                           }
                         },
                         child: const Text('Ban User'),
@@ -792,7 +826,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             final data = doc.data();
             final roomId = doc.id;
             final name = data['name'] ?? data['title'] ?? 'Unnamed Room';
-            final creatorId = data['creatorId'] ?? 'Unknown';
+            final creatorId = (data['creator_id'] ?? data['creatorId'] ?? 'Unknown').toString();
 
             return Container(
               padding: const EdgeInsets.all(14),

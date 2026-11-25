@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/email_validator.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../../settings/presentation/screens/legal_screens.dart';
+import 'email_verification_screen.dart';
 
 enum AuthMode { signIn, signUp }
 
@@ -70,17 +72,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     double strength = 0.0;
 
     // Length check
-    if (pass.length >= 6) strength += 0.3;
-    if (pass.length >= 10) strength += 0.2;
+    if (pass.length >= 6) strength += 0.25;
+    if (pass.length >= 10) strength += 0.15;
 
-    // Contain numbers
-    if (RegExp(r'[0-9]').hasMatch(pass)) strength += 0.25;
+    // Lowercase
+    if (RegExp(r'[a-z]').hasMatch(pass)) strength += 0.2;
 
-    // Contain special characters / uppercase
-    if (RegExp(r'[A-Z]').hasMatch(pass)) strength += 0.15;
-    if (RegExp(r'[!@#\$&*~]').hasMatch(pass)) strength += 0.1;
+    // Uppercase
+    if (RegExp(r'[A-Z]').hasMatch(pass)) strength += 0.2;
+
+    // Numbers
+    if (RegExp(r'[0-9]').hasMatch(pass)) strength += 0.2;
 
     return strength.clamp(0.0, 1.0);
+  }
+
+  Widget _buildRequirementItem(String text, bool isMet) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          isMet ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+          size: 13,
+          color: isMet ? const Color(0xFF6BCB77) : AppTheme.textTertiary,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: GoogleFonts.inter(
+            fontSize: 11.5,
+            color: isMet ? const Color(0xFF6BCB77) : AppTheme.textTertiary,
+            fontWeight: isMet ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+      ],
+    );
   }
 
   Color _getStrengthColor(double strength) {
@@ -117,6 +143,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (statefulContext, setModalState) {
+            Future<void> submitReset() async {
+              if (!sheetFormKey.currentState!.validate() || isResetLoading) {
+                return;
+              }
+              setModalState(() => isResetLoading = true);
+              try {
+                final cleanEmail = emailResetController.text.trim();
+                await ref
+                    .read(authRepositoryProvider)
+                    .sendPasswordResetEmail(cleanEmail);
+                if (statefulContext.mounted) {
+                  Navigator.pop(statefulContext);
+                }
+                _showSnack(
+                  'Password reset link sent to $cleanEmail!',
+                );
+              } catch (e) {
+                if (statefulContext.mounted) {
+                  final msg = e is AuthException
+                      ? e.message
+                      : 'Could not send reset link. Please check your email and try again.';
+                  _showSnack(msg, isError: true);
+                }
+              } finally {
+                if (statefulContext.mounted) {
+                  setModalState(() => isResetLoading = false);
+                }
+              }
+            }
+
             return Container(
               decoration: AppDecorations.bottomSheet(),
               padding: EdgeInsets.only(
@@ -152,88 +208,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                       controller: emailResetController,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) async {
-                        if (!sheetFormKey.currentState!.validate() || isResetLoading) {
-                          return;
-                        }
-                        setModalState(() => isResetLoading = true);
-                        try {
-                          await ref
-                              .read(authRepositoryProvider)
-                              .sendPasswordResetEmail(
-                                emailResetController.text.trim(),
-                              );
-                          if (statefulContext.mounted) {
-                            Navigator.pop(statefulContext);
-                          }
-                          _showSnack(
-                            'Password reset link sent to ${emailResetController.text.trim()}!',
-                          );
-                        } catch (e) {
-                          if (statefulContext.mounted) {
-                            final msg = e is AuthException
-                                ? e.message
-                                : 'Could not send reset link. Please check your email and try again.';
-                            _showSnack(
-                              msg,
-                              isError: true,
-                            );
-                          }
-                        } finally {
-                          setModalState(() => isResetLoading = false);
-                        }
-                      },
+                      onFieldSubmitted: (_) => submitReset(),
                       decoration: const InputDecoration(
                         labelText: 'Email Address',
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter your email';
-                        }
-                        if (!RegExp(
-                          r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,253}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,253}[a-zA-Z0-9])?)+$",
-                        ).hasMatch(value)) {
-                          return 'Please enter a valid email';
-                        }
-                        return null;
-                      },
+                      validator: (value) => EmailValidator.validateFormat(value),
                     ),
                     const SizedBox(height: 24),
                     FilledButton(
-                      onPressed: isResetLoading
-                          ? null
-                          : () async {
-                              if (!sheetFormKey.currentState!.validate()) {
-                                return;
-                              }
-                              setModalState(() => isResetLoading = true);
-                              try {
-                                await ref
-                                    .read(authRepositoryProvider)
-                                    .sendPasswordResetEmail(
-                                      emailResetController.text.trim(),
-                                    );
-                                if (statefulContext.mounted) {
-                                  Navigator.pop(statefulContext);
-                                }
-                                _showSnack(
-                                  'Password reset link sent to ${emailResetController.text.trim()}!',
-                                );
-                              } catch (e) {
-                                if (statefulContext.mounted) {
-                                  final msg = e is AuthException
-                                      ? e.message
-                                      : 'Could not send reset link. Please check your email and try again.';
-                                  _showSnack(
-                                    msg,
-                                    isError: true,
-                                  );
-                                }
-                              } finally {
-                                setModalState(() => isResetLoading = false);
-                              }
-                            },
+                      onPressed: isResetLoading ? null : submitReset,
                       child: isResetLoading
                           ? const SizedBox(
                               height: 20,
@@ -271,16 +255,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     try {
       final authRepo = ref.read(authRepositoryProvider);
       if (_authMode == AuthMode.signUp) {
-        await authRepo.signUp(
+        final res = await authRepo.signUp(
           _emailController.text.trim(),
           _passwordController.text.trim(),
           name: _nameController.text.trim(),
         );
 
-        final user = authRepo.currentUser;
-        if (user != null && !user.emailVerified) {
-          await user.sendEmailVerification();
-          // OnboardingRouter in main.dart automatically renders EmailVerificationScreen
+        final user = res.user;
+        // If email confirmation is required by Supabase, immediately navigate to verification screen
+        if (user != null && user.emailConfirmedAt == null) {
+          if (mounted) {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => EmailVerificationScreen(
+                  email: _emailController.text.trim(),
+                ),
+              ),
+            );
+          }
           return;
         }
       } else {
@@ -290,9 +282,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         );
 
         final user = authRepo.currentUser;
-        if (user != null && !user.emailVerified) {
-          await user.sendEmailVerification();
-          // OnboardingRouter in main.dart automatically renders EmailVerificationScreen
+        if (user != null && !user.emailVerified && !user.isOAuthUser) {
+          // Do not auto-resend on login; let the user enter OTP or tap Resend intentionally.
+          if (mounted) {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => EmailVerificationScreen(
+                  email: user.email ?? _emailController.text.trim(),
+                ),
+              ),
+            );
+          }
           return;
         }
       }
@@ -302,6 +302,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             ? 'Account created successfully! Welcome to AroundU.'
             : 'Logged in successfully! Welcome back.',
       );
+    } on EmailNotConfirmedException catch (e) {
+      _showSnack(e.message, isError: true);
+      if (mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => EmailVerificationScreen(
+              email: _emailController.text.trim(),
+            ),
+          ),
+        );
+      }
     } catch (e) {
       _shakeForm();
       String errorMsg = e is AuthException
@@ -311,7 +322,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
       }
       if (_authMode == AuthMode.signUp &&
-          errorMsg.toLowerCase().contains('already exists')) {
+          errorMsg.toLowerCase().contains('already exists') &&
+          !errorMsg.toLowerCase().contains('google') &&
+          !errorMsg.toLowerCase().contains('apple')) {
         setState(() => _authMode = AuthMode.signIn);
       }
       _showSnack(errorMsg, isError: true);
@@ -326,9 +339,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     setState(() => _isLoading = true);
     try {
       final authRepo = ref.read(authRepositoryProvider);
-      await authRepo.signInWithGoogle();
+      final didSignIn = await authRepo.signInWithGoogle();
 
-      _showSnack('Signed in successfully with Google! Welcome.');
+      // Only show success if direct sign-in completed in-place (e.g. via popup or native token).
+      // For OAuth redirects, onAuthStateChange in main.dart handles navigation once the browser returns.
+      if (didSignIn && mounted && authRepo.currentUser != null) {
+        _showSnack('Signed in successfully with Google! Welcome.');
+      }
     } catch (e) {
       _shakeForm();
       String errorMsg = e is AuthException
@@ -349,8 +366,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     setState(() => _isLoading = true);
     try {
       final authRepo = ref.read(authRepositoryProvider);
-      await authRepo.signInWithApple();
-      _showSnack('Apple Login successful!');
+      final didSignIn = await authRepo.signInWithApple();
+      if (didSignIn && mounted && authRepo.currentUser != null) {
+        _showSnack('Apple Login successful!');
+      }
     } catch (e) {
       _shakeForm();
       String errorMsg = e is AuthException
@@ -554,15 +573,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             labelText: 'Email Address',
             prefixIcon: Icon(Icons.email_outlined),
           ),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return 'Please enter your email';
-            }
-            if (!RegExp(r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,253}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,253}[a-zA-Z0-9])?)+$").hasMatch(value)) {
-              return 'Please enter a valid email';
-            }
-            return null;
-          },
+          validator: (value) => EmailValidator.validateFormat(
+            value,
+            checkTyposAndDisposable: false,
+          ),
         ),
         const SizedBox(height: 16),
 
@@ -718,15 +732,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             labelText: 'Email Address',
             prefixIcon: Icon(Icons.email_outlined),
           ),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return 'Please enter your email';
-            }
-            if (!RegExp(r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,253}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,253}[a-zA-Z0-9])?)+$").hasMatch(value)) {
-              return 'Please enter a valid email';
-            }
-            return null;
-          },
+          validator: (value) => EmailValidator.validateFormat(value),
         ),
         const SizedBox(height: 16),
 
@@ -752,15 +758,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             ),
           ),
           onChanged: (val) => setState(() {}),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return 'Please enter your password';
-            }
-            if (value.length < 6) {
-              return 'Password must be at least 6 characters';
-            }
-            return null;
-          },
+          validator: AuthRepository.validatePassword,
+        ),
+
+        // Real-time Password Requirements Checklist
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 14,
+          runSpacing: 6,
+          children: [
+            _buildRequirementItem(
+              '6+ chars',
+              _passwordController.text.length >= 6,
+            ),
+            _buildRequirementItem(
+              'Lowercase (a-z)',
+              RegExp(r'[a-z]').hasMatch(_passwordController.text),
+            ),
+            _buildRequirementItem(
+              'Uppercase (A-Z)',
+              RegExp(r'[A-Z]').hasMatch(_passwordController.text),
+            ),
+            _buildRequirementItem(
+              'Number (0-9)',
+              RegExp(r'[0-9]').hasMatch(_passwordController.text),
+            ),
+          ],
         ),
 
         // Password Strength bar (Sign Up only)

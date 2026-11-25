@@ -18,11 +18,14 @@ class BlockService {
     required String blockedId,
   }) async {
     try {
-      await _client.from('blocks').upsert({
-        'blocker_id': blockerId,
-        'blocked_id': blockedId,
-        'created_at': DateTime.now().toIso8601String(),
-      });
+      await _client.from('blocks').upsert(
+        {
+          'blocker_id': blockerId,
+          'blocked_id': blockedId,
+          'created_at': DateTime.now().toIso8601String(),
+        },
+        onConflict: 'blocker_id,blocked_id',
+      );
 
       // Delete existing matches between the two users (cascades to messages in Postgres)
       await _client
@@ -62,42 +65,81 @@ class BlockService {
     }
   }
 
-  /// Streams the list of user IDs that the current user has blocked or has been blocked by.
-  Stream<List<String>> getBlockedUsersStream(String blockerId) {
-    if (blockerId.trim().isEmpty) return Stream.value(const []);
+  List<String> _extractMutualBlockedIds(
+    List<dynamic> rows,
+    String blockerId,
+  ) {
+    final Set<String> blockedIds = {};
+    for (final row in rows) {
+      if (row is! Map) continue;
+      final bId = row['blocker_id']?.toString() ?? '';
+      final blId = row['blocked_id']?.toString() ?? '';
+      if (bId == blockerId && blId.isNotEmpty) {
+        blockedIds.add(blId);
+      } else if (blId == blockerId && bId.isNotEmpty) {
+        blockedIds.add(bId);
+      }
+    }
+    return blockedIds.toList();
+  }
 
-    return _client
-        .from('blocks')
-        .stream(primaryKey: ['id'])
-        .map((rows) {
-          final Set<String> blockedIds = {};
-          for (final row in rows) {
-            final bId = row['blocker_id']?.toString() ?? '';
-            final blId = row['blocked_id']?.toString() ?? '';
-            if (bId == blockerId && blId.isNotEmpty) {
-              blockedIds.add(blId);
-            } else if (blId == blockerId && bId.isNotEmpty) {
-              blockedIds.add(bId);
-            }
-          }
-          return blockedIds.toList();
-        })
-        .handleError((_) => <String>[]);
+  /// Streams the list of user IDs that the current user has blocked or has been blocked by.
+  Stream<List<String>> getBlockedUsersStream(String blockerId) async* {
+    if (blockerId.trim().isEmpty) {
+      yield const [];
+      return;
+    }
+
+    // Emit initial REST snapshot immediately so discovery doesn't block on WebSocket handshake
+    try {
+      final rows = await _client
+          .from('blocks')
+          .select('blocker_id, blocked_id')
+          .or('blocker_id.eq.$blockerId,blocked_id.eq.$blockerId');
+      yield _extractMutualBlockedIds(rows, blockerId);
+    } catch (_) {
+      yield const [];
+    }
+
+    try {
+      await for (final rows
+          in _client.from('blocks').stream(primaryKey: ['id'])) {
+        yield _extractMutualBlockedIds(rows, blockerId);
+      }
+    } catch (_) {}
   }
 
   /// Streams the list of user IDs explicitly blocked by this blocker.
-  Stream<List<String>> getExplicitlyBlockedByMeStream(String blockerId) {
-    if (blockerId.trim().isEmpty) return Stream.value(const []);
+  Stream<List<String>> getExplicitlyBlockedByMeStream(String blockerId) async* {
+    if (blockerId.trim().isEmpty) {
+      yield const [];
+      return;
+    }
 
-    return _client
-        .from('blocks')
-        .stream(primaryKey: ['id'])
-        .eq('blocker_id', blockerId)
-        .map((rows) => rows
+    try {
+      final rows = await _client
+          .from('blocks')
+          .select('blocked_id')
+          .eq('blocker_id', blockerId);
+      yield rows
+          .map((r) => r['blocked_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toList();
+    } catch (_) {
+      yield const [];
+    }
+
+    try {
+      await for (final rows in _client
+          .from('blocks')
+          .stream(primaryKey: ['id'])
+          .eq('blocker_id', blockerId)) {
+        yield rows
             .map((r) => r['blocked_id']?.toString() ?? '')
             .where((id) => id.isNotEmpty)
-            .toList())
-        .handleError((_) => <String>[]);
+            .toList();
+      }
+    } catch (_) {}
   }
 }
 

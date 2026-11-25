@@ -4,7 +4,7 @@ import '../../data/repositories/admin_repository.dart';
 
 /// Provider to verify if the currently signed in user has admin permissions.
 final isAdminProvider = FutureProvider<bool>((ref) async {
-  final user = ref.watch(authStateChangesProvider).value;
+  final user = ref.watch(authStateChangesProvider).valueOrNull;
   if (user == null) return false;
 
   final adminRepo = ref.watch(adminRepositoryProvider);

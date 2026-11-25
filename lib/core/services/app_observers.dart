@@ -5,6 +5,7 @@ import '../../features/auth/data/repositories/auth_repository.dart';
 import '../../features/connections/data/repositories/interaction_repository.dart';
 import '../../features/discovery/data/repositories/discovery_repository.dart';
 import '../../features/discovery/presentation/controllers/discovery_providers.dart';
+import '../../features/safety/data/repositories/block_service.dart';
 import 'location_service.dart';
 import 'notification_service.dart';
 import '../../features/connections/data/models/interaction_model.dart';
@@ -13,28 +14,42 @@ import '../../features/connections/data/models/message_request_model.dart';
 import '../../features/discovery/data/repositories/user_repository.dart';
 import '../../features/discovery/data/models/nearby_user.dart';
 
-/// Global provider for tracking user location in Firestore dynamically.
-/// Ensures location is always present in Firestore, healing missing locations
-/// and updating dynamically as the user moves.
+/// Global provider for tracking user location dynamically.
+/// Ensures location is present and updated dynamically while respecting Ghost Mode.
 final locationTrackerProvider = Provider<void>((ref) {
   Position? lastWrittenPosition;
   DateTime? lastWriteTime;
 
   Future<void> writeLocation(Position position, {bool force = false}) async {
     final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid;
-    final isGhostMode = ref.read(ghostModeControllerProvider);
-    final userModel = ref.read(currentUserModelProvider).valueOrNull;
+    final userModelAsync = ref.read(currentUserModelProvider);
 
     if (currentUserId == null) {
       debugPrint('LOCATION_TRACKER: No authenticated user, skipping write');
       return;
     }
+
+    // Wait for profile load before writing so Ghost Mode / ban status is known
+    if (userModelAsync.isLoading && !userModelAsync.hasValue) {
+      debugPrint('LOCATION_TRACKER: Profile still loading, deferring location write');
+      return;
+    }
+
+    final userModel = userModelAsync.valueOrNull;
+    final isGhostMode =
+        (userModel?.isGhostMode ?? false) || ref.read(ghostModeControllerProvider);
     if (isGhostMode) {
       debugPrint('LOCATION_TRACKER: Ghost mode is ON, skipping write');
       return;
     }
+    if (userModel != null && userModel.isAccountRestricted) {
+      debugPrint('LOCATION_TRACKER: Account restricted/deleted, skipping write');
+      return;
+    }
 
-    final isLocationMissing = userModel?.location == null;
+    final isLocationMissing =
+        (userModel == null || userModel.location == null) &&
+            lastWrittenPosition == null;
 
     if (!force && !isLocationMissing && lastWrittenPosition != null) {
       final distance = Geolocator.distanceBetween(
@@ -48,8 +63,8 @@ final locationTrackerProvider = Provider<void>((ref) {
           lastWriteTime == null ? 999 : now.difference(lastWriteTime!).inSeconds;
 
       // Cost & Battery Optimization:
-      // High-efficiency location throttling to prevent unnecessary Firestore writes (Cost Reduction Tier).
-      // Since coordinates are fuzzed to a ~150m grid anyway (SEC-01), micro-movements (< 100m)
+      // High-efficiency location throttling to prevent unnecessary Supabase writes.
+      // Since coordinates are fuzzed to a ~150m grid anyway, micro-movements (< 100m)
       // do not change the discovery geohash cell.
       // - Skip write if user moved < 100m, unless 10 minutes (600s) have passed for heartbeat.
       // - Debounce moving updates to at most once every 3 minutes (180s) unless moved > 300m.
@@ -68,11 +83,11 @@ final locationTrackerProvider = Provider<void>((ref) {
         }
       }
       debugPrint(
-        'LOCATION_TRACKER: Moved ${distance.toStringAsFixed(1)}m (${secondsSinceLastWrite}s), writing throttled location to Firestore',
+        'LOCATION_TRACKER: Moved ${distance.toStringAsFixed(1)}m (${secondsSinceLastWrite}s), writing throttled location to Supabase',
       );
     } else {
       debugPrint(
-        'LOCATION_TRACKER: Writing position to Firestore (force=$force, missing=$isLocationMissing)',
+        'LOCATION_TRACKER: Writing position to Supabase (force=$force, missing=$isLocationMissing)',
       );
     }
 
@@ -86,10 +101,7 @@ final locationTrackerProvider = Provider<void>((ref) {
           );
       lastWrittenPosition = position;
       lastWriteTime = DateTime.now();
-      if (isLocationMissing) {
-        ref.invalidate(currentUserModelProvider);
-      }
-      debugPrint('LOCATION_TRACKER: Successfully wrote location to Firestore');
+      debugPrint('LOCATION_TRACKER: Successfully wrote location to Supabase');
     } catch (e) {
       debugPrint('LOCATION_TRACKER: FAILED to write location: $e');
     }
@@ -120,21 +132,24 @@ final locationTrackerProvider = Provider<void>((ref) {
     }
   });
 
-  // 3. Listen to currentUserModelProvider: if profile has no location, heal it!
+  // 3. Listen to currentUserModelProvider: heal missing location (or write initial once loaded)
   ref.listen<AsyncValue<UserModel?>>(currentUserModelProvider, (
     previous,
     next,
   ) async {
     final user = next.valueOrNull;
-    if (user != null && user.location == null && !user.isGhostMode) {
+    if (user != null &&
+        !user.isGhostMode &&
+        !user.isAccountRestricted &&
+        (user.location == null || lastWrittenPosition == null)) {
       final pos = ref.read(userPositionProvider).valueOrNull;
       if (pos != null) {
-        writeLocation(pos, force: true);
+        writeLocation(pos, force: user.location == null);
       } else {
         try {
           final freshPos =
               await ref.read(locationServiceProvider).getCurrentPosition();
-          writeLocation(freshPos, force: true);
+          writeLocation(freshPos, force: user.location == null);
         } catch (_) {}
       }
     }
@@ -168,7 +183,11 @@ final interactionObserverProvider = Provider.family<void, String>((ref, uid) {
     receivedLikesStreamProvider(currentUserId: uid),
     (previous, next) {
       final likes = next.valueOrNull ?? [];
+      final blocked =
+          ref.read(blockedUsersStreamProvider(currentUserId: uid)).valueOrNull ??
+              const [];
       for (final like in likes) {
+        if (blocked.contains(like.senderId)) continue;
         if (like.timestamp.isAfter(startTime) && notifiedLikeIds.add(like.id)) {
           NotificationService.showNotification(
             id: like.id.hashCode,
@@ -185,7 +204,13 @@ final interactionObserverProvider = Provider.family<void, String>((ref, uid) {
     AsyncValue<List<MessageRequestModel>>
   >(connectionRequestsStreamProvider(currentUserId: uid), (previous, next) {
     final requests = next.valueOrNull ?? [];
+    final blocked =
+        ref.read(blockedUsersStreamProvider(currentUserId: uid)).valueOrNull ??
+            const [];
     for (final request in requests) {
+      if (request.receiverId != uid || blocked.contains(request.senderId)) {
+        continue;
+      }
       if (request.timestamp.isAfter(startTime) && notifiedRequestIds.add(request.id)) {
         // B-11: Truncate intro message to avoid notification overflow
         final preview = request.introMessage.length > 80

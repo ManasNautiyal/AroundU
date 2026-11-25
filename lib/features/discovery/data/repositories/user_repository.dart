@@ -31,6 +31,9 @@ class UserRepository {
     String? email,
     String? authProvider,
     Map<String, dynamic>? location,
+    int? age,
+    String? gender,
+    List<String>? interests,
   }) async {
     final sanitizedName = name.trim();
     final sanitizedBio = bio.trim();
@@ -38,11 +41,6 @@ class UserRepository {
     if (sanitizedName.isEmpty) {
       throw UserProfileValidationException(
         'Name cannot be empty. Please enter your first name.',
-      );
-    }
-    if (sanitizedBio.isEmpty) {
-      throw UserProfileValidationException(
-        'Bio cannot be empty. Please share a little about yourself.',
       );
     }
     if (sanitizedBio.length > 150) {
@@ -66,14 +64,48 @@ class UserRepository {
       'bio': sanitizedBio,
       'profile_picture': cleanPfp,
       'photos': effectivePictures,
+      'is_profile_completed': true,
       'is_ghost_mode': false,
-      'is_deleted': false,
       'email': cleanEmail,
       'last_active': DateTime.now().toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
+      if (age != null) 'age': age, // ignore: use_null_aware_elements
+      if (gender != null) 'gender': gender, // ignore: use_null_aware_elements
+      'interests': interests ?? <String>[],
     };
 
-    await _client.from('users').upsert(publicData);
+    if (location != null) {
+      final lat = location['latitude'] ??
+          (location['geopoint'] is Map
+              ? location['geopoint']['latitude']
+              : null);
+      final lng = location['longitude'] ??
+          (location['geopoint'] is Map
+              ? location['geopoint']['longitude']
+              : null);
+      if (lat != null && lng != null) {
+        publicData['location'] = 'SRID=4326;POINT($lng $lat)';
+      }
+    }
+
+    try {
+      await _client.from('users').upsert(publicData);
+    } catch (e) {
+      debugPrint('[UserRepository] createUserProfile upsert error: $e');
+      if (publicData.containsKey('location')) {
+        publicData.remove('location');
+        try {
+          await _client.from('users').upsert(publicData);
+          return;
+        } catch (_) {}
+      }
+      try {
+        await _client.from('users').update(publicData).eq('id', uid);
+      } catch (updateErr) {
+        debugPrint('[UserRepository] createUserProfile update fallback error: $updateErr');
+        rethrow;
+      }
+    }
   }
 
   Future<void> updateUserProfile({
@@ -83,6 +115,11 @@ class UserRepository {
     String? profilePicture,
     List<String>? posts,
     List<String>? profilePictures,
+    int? age,
+    bool clearAge = false,
+    String? gender,
+    bool clearGender = false,
+    List<String>? interests,
   }) async {
     final sanitizedName = name.trim();
     final sanitizedBio = bio.trim();
@@ -92,11 +129,6 @@ class UserRepository {
         'Name cannot be empty. Please enter your name.',
       );
     }
-    if (sanitizedBio.isEmpty) {
-      throw UserProfileValidationException(
-        'Bio cannot be empty. Please share a little about yourself.',
-      );
-    }
     if (sanitizedBio.length > 150) {
       throw UserProfileValidationException('Bio cannot exceed 150 characters.');
     }
@@ -104,8 +136,12 @@ class UserRepository {
     final updateData = <String, dynamic>{
       'name': sanitizedName,
       'bio': sanitizedBio,
+      'is_profile_completed': true,
       'last_active': DateTime.now().toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
+      if (age != null || clearAge) 'age': age, // ignore: use_null_aware_elements
+      if (gender != null || clearGender) 'gender': gender, // ignore: use_null_aware_elements
+      if (interests != null) 'interests': interests, // ignore: use_null_aware_elements
     };
 
     if (profilePicture != null) {
@@ -130,6 +166,7 @@ class UserRepository {
     String uid, {
     bool forceServer = false,
     String? currentUserId,
+    bool throwOnError = false,
   }) async {
     try {
       final res =
@@ -142,6 +179,7 @@ class UserRepository {
       }
     } catch (e) {
       debugPrint('[UserRepository] getUserProfile error: $e');
+      if (throwOnError) rethrow;
     }
     return null;
   }
@@ -181,10 +219,30 @@ class UserRepository {
 
   Future<void> deleteUserStorageData(String uid) async {
     try {
-      final files = await _client.storage.from('avatars').list(path: uid);
-      final paths = files.map((f) => '$uid/${f.name}').toList();
-      if (paths.isNotEmpty) {
-        await _client.storage.from('avatars').remove(paths);
+      final rootFiles = await _client.storage.from('avatars').list(path: uid);
+      final rootPaths = rootFiles.map((f) => '$uid/${f.name}').toList();
+      if (rootPaths.isNotEmpty) {
+        await _client.storage.from('avatars').remove(rootPaths);
+      }
+    } catch (_) {}
+
+    try {
+      final profileFiles =
+          await _client.storage.from('avatars').list(path: 'profiles/$uid');
+      final profilePaths =
+          profileFiles.map((f) => 'profiles/$uid/${f.name}').toList();
+      if (profilePaths.isNotEmpty) {
+        await _client.storage.from('avatars').remove(profilePaths);
+      }
+    } catch (_) {}
+
+    try {
+      final chatFiles =
+          await _client.storage.from('avatars').list(path: 'chats/$uid');
+      final chatPaths =
+          chatFiles.map((f) => 'chats/$uid/${f.name}').toList();
+      if (chatPaths.isNotEmpty) {
+        await _client.storage.from('avatars').remove(chatPaths);
       }
     } catch (_) {}
   }
@@ -213,55 +271,16 @@ UserRepository userRepository(UserRepositoryRef ref) {
 Future<UserModel?> currentUserModel(CurrentUserModelRef ref) async {
   ref.keepAlive();
   final authState = ref.watch(authStateChangesProvider);
-  final user = authState.valueOrNull;
+  final user = authState.valueOrNull ?? ref.watch(authRepositoryProvider).currentUser;
   if (user == null) return null;
 
   final userRepo = ref.watch(userRepositoryProvider);
-  var model = await userRepo.getUserProfile(user.id, currentUserId: user.id);
-
-  if (model == null || model.name.trim().isEmpty) {
-    final displayName = user.displayName?.trim();
-    final emailName = user.email != null && user.email!.contains('@')
-        ? user.email!.split('@').first.trim()
-        : '';
-    final effectiveName = (displayName != null && displayName.isNotEmpty)
-        ? displayName
-        : (emailName.isNotEmpty ? emailName : 'AroundU User');
-
-    final photoList = (user.photoURL != null && user.photoURL!.isNotEmpty)
-        ? [user.photoURL!]
-        : <String>[];
-
-    try {
-      await userRepo.createUserProfile(
-        uid: user.id,
-        name: effectiveName,
-        bio: '',
-        profilePicture: user.photoURL ?? '',
-        posts: const [],
-        profilePictures: photoList,
-        email: user.email,
-        authProvider: 'password',
-      ).timeout(const Duration(seconds: 4));
-
-      model = await userRepo.getUserProfile(user.id, currentUserId: user.id);
-    } catch (e) {
-      debugPrint('[currentUserModel] Profile auto-heal warning: $e');
-    }
-
-    model ??= UserModel(
-      uid: user.id,
-      name: effectiveName,
-      bio: '',
-      profilePictures: photoList,
-      profilePicture: user.photoURL ?? '',
-      posts: const [],
-      isGhostMode: false,
-      lastActive: DateTime.now(),
-      email: user.email,
-      authProvider: 'password',
-    );
+  try {
+    return await userRepo
+        .getUserProfile(user.id, currentUserId: user.id)
+        .timeout(const Duration(seconds: 5));
+  } catch (e) {
+    debugPrint('[currentUserModel] timeout or error: $e');
+    return null;
   }
-
-  return model;
 }

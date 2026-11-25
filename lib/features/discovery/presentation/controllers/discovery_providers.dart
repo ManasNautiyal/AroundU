@@ -17,24 +17,30 @@ class GhostModeController extends _$GhostModeController {
 
   Future<void> setGhostMode(bool enabled) async {
     if (state == enabled) return;
+    final previous = state;
     state = enabled;
     final uid = ref.read(authRepositoryProvider).currentUser?.uid;
     if (uid != null) {
-      await ref.read(userRepositoryProvider).updateGhostMode(uid, enabled);
-      if (!enabled) {
-        // When disabling ghost mode, restore user location immediately
-        try {
-          final pos = await ref
-              .read(locationServiceProvider)
-              .getCurrentPosition()
-              .timeout(const Duration(seconds: 4));
-          await ref.read(discoveryRepositoryProvider).updateUserLocation(
-            uid: uid,
-            latitude: pos.latitude,
-            longitude: pos.longitude,
-          );
-          ref.invalidate(currentUserModelProvider);
-        } catch (_) {}
+      try {
+        await ref.read(userRepositoryProvider).updateGhostMode(uid, enabled);
+        if (!enabled) {
+          // When disabling ghost mode, restore user location immediately
+          try {
+            final pos = await ref
+                .read(locationServiceProvider)
+                .getCurrentPosition()
+                .timeout(const Duration(seconds: 4));
+            await ref.read(discoveryRepositoryProvider).updateUserLocation(
+              uid: uid,
+              latitude: pos.latitude,
+              longitude: pos.longitude,
+            );
+            ref.invalidate(currentUserModelProvider);
+          } catch (_) {}
+        }
+      } catch (e) {
+        state = previous;
+        rethrow;
       }
     }
   }

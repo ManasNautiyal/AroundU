@@ -95,9 +95,26 @@ class ChatRepository {
           .neq('sender_id', currentUserId)
           .eq('is_read', false);
 
-      await _client.from('matches').update({
-        'last_message->is_read': true,
-      }).eq('id', matchId);
+      // Update last_message.is_read on the match only when the peer sent the last message
+      try {
+        final matchRow = await _client
+            .from('matches')
+            .select('last_message')
+            .eq('id', matchId)
+            .maybeSingle();
+        if (matchRow != null && matchRow['last_message'] is Map) {
+          final lm = Map<String, dynamic>.from(matchRow['last_message'] as Map);
+          final lastSenderId = lm['sender_id']?.toString() ?? '';
+          if (lastSenderId.isNotEmpty &&
+              lastSenderId != currentUserId &&
+              lm['is_read'] != true) {
+            lm['is_read'] = true;
+            await _client.from('matches').update({
+              'last_message': lm,
+            }).eq('id', matchId);
+          }
+        }
+      } catch (_) {}
     } catch (_) {}
   }
 
@@ -136,7 +153,7 @@ class ChatRepository {
     }
   }
 
-  /// Delete a message (mark as deleted).
+  /// Delete a message (mark as deleted) and keep matches.last_message preview synced.
   Future<void> deleteMessage({
     required String matchId,
     required String messageId,
@@ -148,6 +165,33 @@ class ChatRepository {
       'is_deleted': true,
       'media_url': null,
     }).eq('id', messageId);
+
+    if (!isProximityRoom && matchId.isNotEmpty) {
+      try {
+        final latest = await _client
+            .from('messages')
+            .select()
+            .eq('match_id', matchId)
+            .order('created_at', ascending: false)
+            .limit(1)
+            .maybeSingle();
+        if (latest != null) {
+          final isDeleted = latest['is_deleted'] == true;
+          await _client.from('matches').update({
+            'last_message': {
+              'text': isDeleted
+                  ? 'This message was deleted'
+                  : (latest['text']?.toString() ?? ''),
+              'sender_id': latest['sender_id']?.toString() ?? '',
+              'created_at': latest['created_at']?.toString() ??
+                  DateTime.now().toIso8601String(),
+              'is_read': latest['is_read'] == true,
+              'type': latest['type']?.toString() ?? 'text',
+            },
+          }).eq('id', matchId);
+        }
+      } catch (_) {}
+    }
   }
 
   /// Set typing status using Realtime broadcast.
@@ -171,19 +215,32 @@ class ChatRepository {
 
     final controller = StreamController<Map<String, bool>>.broadcast();
     final Map<String, bool> typingMap = {};
+    final Map<String, Timer> expiryTimers = {};
 
     final channel = _client.channel('typing:$matchId');
     channel.onBroadcast(event: 'typing', callback: (payload) {
       final uid = payload['userId']?.toString();
       final isTyping = payload['isTyping'] as bool? ?? false;
       if (uid != null) {
+        expiryTimers.remove(uid)?.cancel();
         typingMap[uid] = isTyping;
+        if (isTyping) {
+          expiryTimers[uid] = Timer(const Duration(seconds: 6), () {
+            typingMap[uid] = false;
+            if (!controller.isClosed) controller.add(Map.from(typingMap));
+          });
+        }
         if (!controller.isClosed) controller.add(Map.from(typingMap));
       }
     }).subscribe();
 
     controller.onCancel = () async {
+      for (final timer in expiryTimers.values) {
+        timer.cancel();
+      }
+      expiryTimers.clear();
       await channel.unsubscribe();
+      await _client.removeChannel(channel);
       if (!controller.isClosed) controller.close();
     };
 
@@ -245,6 +302,10 @@ class ChatRepository {
       'room_id': roomId,
       'sender_id': senderId,
       'text': sanitizedText,
+      'type': type.name,
+      'media_url': mediaUrl,
+      'duration_seconds': durationSeconds,
+      'reply_to': replyTo?.toMap(),
       'created_at': DateTime.now().toIso8601String(),
       'reactions': {},
     });
@@ -269,6 +330,7 @@ class ChatRepository {
       'title': sanitizedName,
       'creator_id': creatorId,
       'location': pointWkt,
+      'radius_in_meters': radiusInMeters,
       'created_at': DateTime.now().toIso8601String(),
     });
   }
@@ -280,26 +342,38 @@ class ChatRepository {
     } catch (_) {}
   }
 
-  /// Streams dynamic proximity rooms.
+  /// Streams dynamic proximity rooms within geographic range using PostGIS.
   Stream<List<ProximityRoomModel>> getNearbyProximityRooms({
     required double latitude,
     required double longitude,
     String? currentUserId,
+    double radiusInMeters = 10000.0,
   }) {
     return _client
         .from('proximity_rooms')
         .stream(primaryKey: ['id'])
-        .limit(50)
-        .map((rows) {
-          final List<ProximityRoomModel> rooms = [];
-          for (final row in rows) {
-            final map = Map<String, dynamic>.from(row);
-            rooms.add(ProximityRoomModel.fromMap(
-              map,
-              map['id']?.toString() ?? '',
-            ));
+        .asyncMap((_) async {
+          try {
+            final res = await _client.rpc(
+              'get_nearby_proximity_rooms',
+              params: {
+                'lat': latitude,
+                'lng': longitude,
+                'radius_meters': radiusInMeters,
+              },
+            );
+            if (res is List) {
+              return res
+                  .map((r) => ProximityRoomModel.fromMap(
+                        Map<String, dynamic>.from(r),
+                        r['id']?.toString() ?? '',
+                      ))
+                  .toList();
+            }
+          } catch (e) {
+            debugPrint('[ChatRepository] get_nearby_proximity_rooms RPC error: $e');
           }
-          return rooms;
+          return <ProximityRoomModel>[];
         })
         .handleError((_) => <ProximityRoomModel>[]);
   }

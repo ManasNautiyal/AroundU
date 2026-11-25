@@ -8,6 +8,7 @@ import '../../data/models/nearby_user.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
+import '../../../connections/data/models/interaction_model.dart';
 import '../../../connections/data/models/message_request_model.dart';
 import '../../../safety/data/repositories/block_service.dart';
 
@@ -369,8 +370,6 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
   }
 
   void _showIncomingRequestSheet(MessageRequestModel request) {
-    final currentUserId =
-        ref.read(authRepositoryProvider).currentUser?.uid ?? '';
     final user = widget.userModel;
     bool isProcessing = false;
 
@@ -495,17 +494,13 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                                 : () async {
                                     setSheetState(() => isProcessing = true);
                                     try {
-                                      await ref
+                                      final matchId = await ref
                                           .read(interactionRepositoryProvider)
                                           .acceptConnectionRequest(request);
-                                      final matchId =
-                                          currentUserId.compareTo(user.uid) < 0
-                                              ? '${currentUserId}_${user.uid}'
-                                              : '${user.uid}_$currentUserId';
                                       if (sheetContext.mounted) {
                                         Navigator.pop(sheetContext);
                                       }
-                                      if (mounted) {
+                                      if (mounted && matchId.isNotEmpty) {
                                         Navigator.pop(context);
                                         Navigator.push(
                                           context,
@@ -557,6 +552,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
 
     final currentUserId =
         ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
+    final isOwnProfile = currentUserId.isNotEmpty && user.uid == currentUserId;
     final sentLikesAsync = ref.watch(
       sentLikesStreamProvider(currentUserId: currentUserId),
     );
@@ -570,12 +566,15 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
       matchesStreamProvider(currentUserId: currentUserId),
     );
     final matches = matchesAsync.valueOrNull ?? [];
-    final isMatched = matches.any(
+    final matchedRecord = matches.cast<MatchModel?>().firstWhere(
       (m) =>
-          m.userIds.contains(user.uid) ||
-          m.user1Id == user.uid ||
-          m.user2Id == user.uid,
+          m != null &&
+          (m.userIds.contains(user.uid) ||
+              m.user1Id == user.uid ||
+              m.user2Id == user.uid),
+      orElse: () => null,
     );
+    final isMatched = matchedRecord != null;
 
     final requestsAsync = ref.watch(
       connectionRequestsStreamProvider(currentUserId: currentUserId),
@@ -656,49 +655,50 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                               ),
                             ),
                             // Top 3-dots popup menu for Block and Report
-                            Positioned(
-                              top: 12,
-                              right: 12,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.5),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: PopupMenuButton<String>(
-                                  icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
-                                  color: AppTheme.darkGray,
-                                  onSelected: (val) {
-                                    if (val == 'block') {
-                                      _blockUser();
-                                    } else if (val == 'report') {
-                                      _reportUser();
-                                    }
-                                  },
-                                  itemBuilder: (ctx) => [
-                                    PopupMenuItem(
-                                      value: 'report',
-                                      child: Row(
-                                        children: [
-                                          const Icon(Icons.flag_outlined, color: Colors.white70, size: 20),
-                                          const SizedBox(width: 10),
-                                          Text('Report User', style: GoogleFonts.inter(color: Colors.white, fontSize: 13.5)),
-                                        ],
+                            if (!isOwnProfile)
+                              Positioned(
+                                top: 12,
+                                right: 12,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.5),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: PopupMenuButton<String>(
+                                    icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+                                    color: AppTheme.darkGray,
+                                    onSelected: (val) {
+                                      if (val == 'block') {
+                                        _blockUser();
+                                      } else if (val == 'report') {
+                                        _reportUser();
+                                      }
+                                    },
+                                    itemBuilder: (ctx) => [
+                                      PopupMenuItem(
+                                        value: 'report',
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.flag_outlined, color: Colors.white70, size: 20),
+                                            const SizedBox(width: 10),
+                                            Text('Report User', style: GoogleFonts.inter(color: Colors.white, fontSize: 13.5)),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'block',
-                                      child: Row(
-                                        children: [
-                                          const Icon(Icons.block_outlined, color: Color(0xFFFF6B6B), size: 20),
-                                          const SizedBox(width: 10),
-                                          Text('Block User', style: GoogleFonts.inter(color: const Color(0xFFFF6B6B), fontSize: 13.5)),
-                                        ],
+                                      PopupMenuItem(
+                                        value: 'block',
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.block_outlined, color: Color(0xFFFF6B6B), size: 20),
+                                            const SizedBox(width: 10),
+                                            Text('Block User', style: GoogleFonts.inter(color: const Color(0xFFFF6B6B), fontSize: 13.5)),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
                             // Gradient Overlay for Text
                             Positioned(
                               bottom: 0,
@@ -727,17 +727,58 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    user.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.inter(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 24,
-                                      color: Colors.white,
-                                      letterSpacing: -0.4,
-                                    ),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text.rich(
+                                          TextSpan(
+                                            children: [
+                                              TextSpan(
+                                                text: user.name,
+                                                style: GoogleFonts.inter(
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 24,
+                                                  color: Colors.white,
+                                                  letterSpacing: -0.4,
+                                                ),
+                                              ),
+                                              if (user.age != null)
+                                                TextSpan(
+                                                  text: ', ${user.age}',
+                                                  style: GoogleFonts.inter(
+                                                    fontWeight: FontWeight.w400,
+                                                    fontSize: 22,
+                                                    color: Colors.white.withValues(alpha: 0.85),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
                                   ),
+                                  if (user.gender != null && user.gender!.isNotEmpty && user.gender != 'other' && user.gender != 'prefer not to say') ...[
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.person_outline_rounded,
+                                          size: 14,
+                                          color: Colors.white.withValues(alpha: 0.7),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          user.gender![0].toUpperCase() + user.gender!.substring(1),
+                                          style: GoogleFonts.inter(
+                                            fontSize: 13,
+                                            color: Colors.white.withValues(alpha: 0.75),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                   if (user.bio.isNotEmpty) ...[
                                     const SizedBox(height: 6),
                                     Text(
@@ -761,6 +802,53 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                   ),
 
                   const SizedBox(height: 20),
+
+                  // Interests Section
+                  if (user.interests.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18.0),
+                      child: Text(
+                        'Interests',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          letterSpacing: -0.2,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: user.interests
+                            .map(
+                              (interest) => Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.15),
+                                  ),
+                                ),
+                                child: Text(
+                                  interest,
+                                  style: GoogleFonts.inter(
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
 
                   // Stats Section
                   Padding(
@@ -838,11 +926,12 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
               ),
 
               // ── Sticky action buttons ──
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: Container(
+              if (!isOwnProfile)
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: Container(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -945,17 +1034,13 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                         child: FilledButton.icon(
                           style: AppButtons.primary(borderRadius: 16),
                           onPressed: () {
-                            if (isMatched) {
-                              final matchId =
-                                  currentUserId.compareTo(user.uid) < 0
-                                  ? '${currentUserId}_${user.uid}'
-                                  : '${user.uid}_$currentUserId';
+                            if (matchedRecord != null) {
                               Navigator.pop(context);
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
                                   builder: (_) => ChatScreen(
-                                    matchId: matchId,
+                                    matchId: matchedRecord.id,
                                     targetUser: user,
                                   ),
                                 ),

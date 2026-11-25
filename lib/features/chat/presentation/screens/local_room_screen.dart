@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +17,7 @@ import '../../../discovery/presentation/controllers/user_providers.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../discovery/data/models/nearby_user.dart';
+import '../../../safety/data/repositories/block_service.dart';
 import '../widgets/message_reaction_bar.dart';
 import '../widgets/quoted_message_preview.dart';
 import '../widgets/voice_note_widget.dart';
@@ -41,6 +41,7 @@ class LocalRoomScreen extends ConsumerStatefulWidget {
 class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
+  late final FocusNode _composerFocusNode;
   ReplyToModel? _replyTo;
   bool _isSending = false;
   bool _isUploadingImage = false;
@@ -50,6 +51,21 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   @override
   void initState() {
     super.initState();
+    _composerFocusNode = FocusNode(
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.enter) {
+          if (HardwareKeyboard.instance.isShiftPressed) {
+            return KeyEventResult.ignored;
+          }
+          if (_hasText) {
+            _sendMessage();
+          }
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+    );
     _messageController.addListener(_onTextChanged);
   }
 
@@ -70,18 +86,19 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     }
 
     if (!mounted) return;
-    final navigator = Navigator.of(context);
+    if (widget.isEmbedded) {
+      if (widget.onClose != null) {
+        widget.onClose!();
+      }
+      AppFeedback.showInfo(context, 'You moved out of this proximity room\'s range.');
+      return;
+    }
 
-    if (isCreator) {
-      await ref
-          .read(chatRepositoryProvider)
-          .deleteProximityRoom(widget.room.id);
-      ref.invalidate(proximityRoomsProvider);
-      if (!mounted) return;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
       navigator.pop();
-      AppFeedback.showInfo(context, 'Room closed because you moved out of range.');
-    } else {
-      navigator.pop();
+    }
+    if (mounted) {
       AppFeedback.showInfo(context, 'You moved out of this proximity room\'s range.');
     }
   }
@@ -147,9 +164,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: kIsWeb ? null : 1600,
-        maxHeight: kIsWeb ? null : 1600,
-        imageQuality: kIsWeb ? null : 80,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 80,
       );
       if (!mounted || picked == null) return;
 
@@ -187,6 +204,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   @override
   void dispose() {
     _messageController.removeListener(_onTextChanged);
+    _composerFocusNode.dispose();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -238,7 +256,8 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
             lat,
             lng,
           );
-          if (distance > widget.room.radiusInMeters) {
+          // 150m buffer prevents GPS jitter and indoor drift from kicking users out
+          if (distance > (widget.room.radiusInMeters + 150.0)) {
             _handleOutOfRange(isCreator);
           }
         }
@@ -261,7 +280,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
           lat,
           lng,
         );
-        isInRange = distance <= widget.room.radiusInMeters;
+        isInRange = distance <= (widget.room.radiusInMeters + 150.0);
         if (!isInRange) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             _handleOutOfRange(isCreator);
@@ -360,7 +379,20 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
               child: !isInRoom
                   ? _buildLeftZoneState(theme)
                   : messagesAsync.when(
-                      data: (roomMessages) {
+                      data: (rawRoomMessages) {
+                        final blockedUsers = ref
+                                .watch(
+                                  blockedUsersStreamProvider(
+                                    currentUserId: currentUserId,
+                                  ),
+                                )
+                                .valueOrNull ??
+                            const <String>[];
+                        final roomMessages = blockedUsers.isEmpty
+                            ? rawRoomMessages
+                            : rawRoomMessages
+                                .where((m) => !blockedUsers.contains(m.senderId))
+                                .toList();
                         if (roomMessages.isEmpty) {
                           return Center(
                             child: Padding(
@@ -534,7 +566,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'This room is only active within 100 meters. Toggle Proximity back on in the upper-right corner to re-enter.',
+              'This room is only active within ${widget.room.radiusInMeters.round()} meters. Move back within range to continue chatting.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -925,48 +957,33 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
-                      child: Focus(
-                        onKeyEvent: (node, event) {
-                          if (event is KeyDownEvent &&
-                              event.logicalKey == LogicalKeyboardKey.enter) {
-                            if (HardwareKeyboard.instance.isShiftPressed) {
-                              return KeyEventResult.ignored;
-                            } else {
-                              if (_hasText) {
-                                _sendMessage();
-                              }
-                              return KeyEventResult.handled;
-                            }
-                          }
-                          return KeyEventResult.ignored;
-                        },
-                        child: TextField(
-                          controller: _messageController,
-                          textCapitalization: TextCapitalization.sentences,
-                          maxLines: 5,
-                          minLines: 1,
-                          style: GoogleFonts.inter(
-                            color: Colors.white,
+                      child: TextField(
+                        focusNode: _composerFocusNode,
+                        controller: _messageController,
+                        textCapitalization: TextCapitalization.sentences,
+                        maxLines: 5,
+                        minLines: 1,
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 14,
+                          height: 1.4,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Share something with the room...',
+                          hintStyle: GoogleFonts.inter(
+                            color: AppTheme.textTertiary,
                             fontSize: 14,
-                            height: 1.4,
                           ),
-                          decoration: InputDecoration(
-                            hintText: 'Share something with the room...',
-                            hintStyle: GoogleFonts.inter(
-                              color: AppTheme.textTertiary,
-                              fontSize: 14,
-                            ),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            errorBorder: InputBorder.none,
-                            disabledBorder: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 11,
-                            ),
-                            filled: false,
-                            isDense: true,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 11,
                           ),
+                          filled: false,
+                          isDense: true,
                         ),
                       ),
                     ),
