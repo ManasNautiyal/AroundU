@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/utils/scoped_realtime_stream.dart';
 import '../../../discovery/presentation/controllers/user_providers.dart';
 import '../models/message_model.dart';
 import '../models/proximity_room_model.dart';
@@ -15,12 +16,19 @@ part 'chat_repository.g.dart';
 class ChatRepository {
   final SupabaseClient _client;
   final StorageService _storageService;
+  final _roomsChangedController = StreamController<void>.broadcast();
 
   ChatRepository({
     SupabaseClient? client,
     StorageService? storageService,
   })  : _client = client ?? SupabaseConfig.client,
         _storageService = storageService ?? StorageService();
+
+  void _notifyRoomsChanged() {
+    if (!_roomsChangedController.isClosed) {
+      _roomsChangedController.add(null);
+    }
+  }
 
   /// Uploads a chat image to Cloudflare R2 / Supabase Object Storage.
   Future<String> uploadChatImage({
@@ -153,11 +161,13 @@ class ChatRepository {
     }
   }
 
-  /// Delete a message (mark as deleted) and keep matches.last_message preview synced.
+  /// Delete a message (mark as deleted), clean up orphaned storage media,
+  /// and keep matches.last_message preview synced.
   Future<void> deleteMessage({
     required String matchId,
     required String messageId,
     bool isProximityRoom = false,
+    String? mediaUrl,
   }) async {
     final table = isProximityRoom ? 'proximity_room_messages' : 'messages';
     await _client.from(table).update({
@@ -165,6 +175,10 @@ class ChatRepository {
       'is_deleted': true,
       'media_url': null,
     }).eq('id', messageId);
+
+    if (mediaUrl != null && mediaUrl.trim().isNotEmpty) {
+      unawaited(_storageService.deleteImageByUrl(mediaUrl));
+    }
 
     if (!isProximityRoom && matchId.isNotEmpty) {
       try {
@@ -285,6 +299,47 @@ class ChatRepository {
         .handleError((_) => <MessageModel>[]);
   }
 
+  /// Fetches a page of older messages strictly before [before] using keyset pagination.
+  Future<List<MessageModel>> fetchOlderMessages({
+    required String targetId,
+    required DateTime before,
+    int limit = 50,
+    bool isProximityRoom = false,
+  }) async {
+    if (targetId.trim().isEmpty) return const [];
+    final table = isProximityRoom ? 'proximity_room_messages' : 'messages';
+    final fkColumn = isProximityRoom ? 'room_id' : 'match_id';
+    final rows = await _client
+        .from(table)
+        .select()
+        .eq(fkColumn, targetId)
+        .lt('created_at', before.toUtc().toIso8601String())
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return rows
+        .map((r) => MessageModel.fromMap(
+              Map<String, dynamic>.from(r),
+              r['id']?.toString() ?? '',
+            ))
+        .toList();
+  }
+
+  /// Merges the latest live message slice with older paginated history without duplicates.
+  static List<MessageModel> mergePaginatedMessages(
+    List<MessageModel> liveMessages,
+    List<MessageModel> olderMessages,
+  ) {
+    if (olderMessages.isEmpty) return liveMessages;
+    final seenIds = <String>{for (final m in liveMessages) m.id};
+    final merged = List<MessageModel>.from(liveMessages);
+    for (final older in olderMessages) {
+      if (seenIds.add(older.id)) {
+        merged.add(older);
+      }
+    }
+    return merged;
+  }
+
   /// Sends a message to a proximity room.
   Future<void> sendProximityRoomMessage({
     required String roomId,
@@ -333,49 +388,84 @@ class ChatRepository {
       'radius_in_meters': radiusInMeters,
       'created_at': DateTime.now().toIso8601String(),
     });
+    _notifyRoomsChanged();
   }
 
   /// Deletes a proximity room.
   Future<void> deleteProximityRoom(String roomId) async {
     try {
       await _client.from('proximity_rooms').delete().eq('id', roomId);
+      _notifyRoomsChanged();
     } catch (_) {}
   }
 
-  /// Streams dynamic proximity rooms within geographic range using PostGIS.
+  /// Streams dynamic proximity rooms within geographic range using PostGIS RPC
+  /// and lifecycle-aware foreground polling instead of a global `proximity_rooms` stream.
   Stream<List<ProximityRoomModel>> getNearbyProximityRooms({
     required double latitude,
     required double longitude,
     String? currentUserId,
     double radiusInMeters = 10000.0,
   }) {
-    return _client
-        .from('proximity_rooms')
-        .stream(primaryKey: ['id'])
-        .asyncMap((_) async {
-          try {
-            final res = await _client.rpc(
-              'get_nearby_proximity_rooms',
-              params: {
-                'lat': latitude,
-                'lng': longitude,
-                'radius_meters': radiusInMeters,
-              },
-            );
-            if (res is List) {
-              return res
-                  .map((r) => ProximityRoomModel.fromMap(
-                        Map<String, dynamic>.from(r),
-                        r['id']?.toString() ?? '',
-                      ))
-                  .toList();
-            }
-          } catch (e) {
-            debugPrint('[ChatRepository] get_nearby_proximity_rooms RPC error: $e');
-          }
-          return <ProximityRoomModel>[];
-        })
-        .handleError((_) => <ProximityRoomModel>[]);
+    return lifecyclePollingStream<List<ProximityRoomModel>>(
+      interval: const Duration(seconds: 45),
+      refreshTrigger: _roomsChangedController.stream,
+      onErrorValue: () => const <ProximityRoomModel>[],
+      fetch: () async {
+        final res = await _client.rpc(
+          'get_nearby_proximity_rooms',
+          params: {
+            'lat': latitude,
+            'lng': longitude,
+            'radius_meters': radiusInMeters,
+          },
+        );
+        if (res is List) {
+          return res
+              .map((r) => ProximityRoomModel.fromMap(
+                    Map<String, dynamic>.from(r),
+                    r['id']?.toString() ?? '',
+                  ))
+              .toList();
+        }
+        return const <ProximityRoomModel>[];
+      },
+    );
+  }
+
+  /// Watches whether a specific proximity room still exists using a single-row
+  /// Realtime Postgres Changes listener scoped to [roomId].
+  Stream<bool> watchProximityRoomExists(String roomId) {
+    if (roomId.trim().isEmpty) return Stream.value(false);
+
+    return scopedRealtimeListStream<bool>(
+      client: _client,
+      channelName: 'public:proximity_room_exists:$roomId',
+      changeListeners: [
+        RealtimeFilterSpec(
+          table: 'proximity_rooms',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: roomId,
+          ),
+        ),
+      ],
+      fetchSnapshot: () async {
+        try {
+          final row = await _client
+              .from('proximity_rooms')
+              .select('id')
+              .eq('id', roomId)
+              .maybeSingle();
+          return <bool>[row != null];
+        } catch (_) {
+          // Keep open on transient network failures or test environments.
+          return const <bool>[true];
+        }
+      },
+      localChangeTrigger: _roomsChangedController.stream,
+    ).map((items) => items.isEmpty || items.first);
   }
 }
 
@@ -403,6 +493,11 @@ Stream<Map<String, bool>> typingStatusStream(
   final repo = ref.watch(chatRepositoryProvider);
   return repo.getTypingStatusStream(matchId);
 }
+
+final proximityRoomExistsProvider =
+    StreamProvider.autoDispose.family<bool, String>((ref, roomId) {
+  return ref.watch(chatRepositoryProvider).watchProximityRoomExists(roomId);
+});
 
 @riverpod
 class ProximityStatus extends _$ProximityStatus {

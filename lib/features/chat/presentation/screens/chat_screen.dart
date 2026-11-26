@@ -12,6 +12,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../discovery/data/models/nearby_user.dart';
 import '../../data/models/message_model.dart';
 import '../../data/repositories/chat_repository.dart';
+import '../controllers/chat_history_pager.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../safety/data/repositories/block_service.dart';
 import '../widgets/message_reaction_bar.dart';
@@ -40,6 +41,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
+  final _historyPager = ChatHistoryPager();
   late final FocusNode _composerFocusNode;
   ReplyToModel? _replyTo;
   bool _isSending = false;
@@ -74,6 +76,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
 
     _messageController.addListener(_onTextChanged);
+    _historyPager.attachScrollTrigger(_scrollController, () {
+      final live = ref
+              .read(messagesStreamProvider(matchId: widget.matchId))
+              .valueOrNull ??
+          const <MessageModel>[];
+      _historyPager.loadMore(
+        repository: ref.read(chatRepositoryProvider),
+        targetId: widget.matchId,
+        liveMessages: live,
+      );
+    });
   }
 
   void _onTextChanged() {
@@ -138,6 +151,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _composerFocusNode.dispose();
     _messageController.dispose();
     _scrollController.dispose();
+    _historyPager.dispose();
     super.dispose();
   }
 
@@ -348,9 +362,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 80,
+        maxWidth: StorageService.chatImageMaxDim,
+        maxHeight: StorageService.chatImageMaxDim,
+        imageQuality: StorageService.uploadImageQuality,
       );
       if (!mounted || picked == null) return;
 
@@ -560,35 +574,52 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       if (messages.isEmpty) {
                         return _buildHumanEmptyChat(theme);
                       }
-                      return ListView.builder(
-                        controller: _scrollController,
-                        reverse: true,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 16,
-                        ),
-                        itemCount: messages.length,
-                        itemBuilder: (context, index) {
-                          final message = messages[index];
-                          final isMe = message.senderId == currentUserId;
-                          final messageWidget = _buildMessageItem(message, isMe, theme);
+                      return ListenableBuilder(
+                        listenable: _historyPager,
+                        builder: (context, _) {
+                          final combined = _historyPager.mergeWithLive(messages);
+                          final showLoadMore = _historyPager.canLoadMore(messages);
+                          return ListView.builder(
+                            controller: _scrollController,
+                            reverse: true,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 16,
+                            ),
+                            itemCount: combined.length + (showLoadMore ? 1 : 0),
+                            itemBuilder: (context, index) {
+                              if (showLoadMore && index == combined.length) {
+                                return _historyPager.buildLoadMoreIndicator(
+                                  onPressed: () => _historyPager.loadMore(
+                                    repository: ref.read(chatRepositoryProvider),
+                                    targetId: widget.matchId,
+                                    liveMessages: messages,
+                                  ),
+                                );
+                              }
+                              final message = combined[index];
+                              final isMe = message.senderId == currentUserId;
+                              final messageWidget =
+                                  _buildMessageItem(message, isMe, theme);
 
-                          final isFirstOfDay = index == messages.length - 1 ||
-                              _isDifferentDay(
-                                message.timestamp,
-                                messages[index + 1].timestamp,
-                              );
+                              final isFirstOfDay = index == combined.length - 1 ||
+                                  _isDifferentDay(
+                                    message.timestamp,
+                                    combined[index + 1].timestamp,
+                                  );
 
-                          if (isFirstOfDay) {
-                            return Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _buildDateDivider(message.timestamp),
-                                messageWidget,
-                              ],
-                            );
-                          }
-                          return messageWidget;
+                              if (isFirstOfDay) {
+                                return Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _buildDateDivider(message.timestamp),
+                                    messageWidget,
+                                  ],
+                                );
+                              }
+                              return messageWidget;
+                            },
+                          );
                         },
                       );
                     },
@@ -723,6 +754,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   .deleteMessage(
                     matchId: widget.matchId,
                     messageId: message.id,
+                    mediaUrl: message.mediaUrl,
                   );
             },
           );

@@ -121,11 +121,11 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
   void _precacheNextProfile(int currentIndex, List<dynamic> users) {
     if (currentIndex + 1 < users.length) {
-      final nextUser = users[currentIndex + 1].user;
-      precacheUserImages(context, [
-        nextUser.profilePicture,
-        ...nextUser.posts,
-      ]);
+      // Only precache the primary photo for the immediate next card; secondary posts load on horizontal swipe.
+      final nextPhoto = users[currentIndex + 1].user.profilePicture as String;
+      if (nextPhoto.trim().isNotEmpty) {
+        precacheUserImages(context, [nextPhoto]);
+      }
     }
   }
 

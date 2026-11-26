@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/location_service.dart';
+import '../../../../core/utils/scoped_realtime_stream.dart';
 import '../../../safety/data/repositories/block_service.dart';
 import '../models/nearby_user.dart';
 import '../../presentation/controllers/discovery_providers.dart';
@@ -79,90 +80,21 @@ class DiscoveryRepository {
     }
   }
 
-  /// Streams nearby users reactively. Leverages PostGIS server-side RPC
-  /// `get_nearby_users` with automatic fallback to distance-filtered table queries.
+  /// Streams nearby users using PostGIS RPC `get_nearby_users` with
+  /// lifecycle-aware foreground polling (pauses in background) instead of a
+  /// global unfiltered `users` table Realtime stream.
   Stream<List<NearbyUser>> getRawNearbyUsersStream({
     required String currentUserId,
     required Position currentPosition,
   }) {
-    final controller = StreamController<List<NearbyUser>>();
-    StreamSubscription<List<Map<String, dynamic>>>? tableSub;
-    Timer? debounceTimer;
-    Timer? periodicTimer;
-    bool isDisposed = false;
-    bool isFetching = false;
-    bool needsRefetch = false;
-
-    Future<void> fetchAndEmit() async {
-      if (isDisposed) return;
-      if (isFetching) {
-        needsRefetch = true;
-        return;
-      }
-      isFetching = true;
-      try {
-        final users = await _fetchNearbyUsersOnce(
-          currentUserId: currentUserId,
-          currentPosition: currentPosition,
-        );
-        if (!isDisposed && !controller.isClosed) {
-          controller.add(users);
-        }
-      } catch (e) {
-        debugPrint('[DiscoveryRepository] Nearby search error: $e');
-        if (!isDisposed && !controller.isClosed) {
-          controller.add([]);
-        }
-      } finally {
-        isFetching = false;
-        if (needsRefetch && !isDisposed) {
-          needsRefetch = false;
-          unawaited(fetchAndEmit());
-        }
-      }
-    }
-
-    void scheduleRefresh() {
-      if (isDisposed) return;
-      debounceTimer?.cancel();
-      debounceTimer = Timer(const Duration(milliseconds: 400), fetchAndEmit);
-    }
-
-    controller.onListen = () {
-      fetchAndEmit();
-
-      try {
-        tableSub = _client
-            .from('users')
-            .stream(primaryKey: ['id'])
-            .eq('is_profile_completed', true)
-            .listen(
-              (_) => scheduleRefresh(),
-              onError: (e) {
-                debugPrint('[DiscoveryRepository] Users realtime error: $e');
-              },
-            );
-      } catch (e) {
-        debugPrint('[DiscoveryRepository] Users stream subscribe skipped: $e');
-      }
-
-      periodicTimer = Timer.periodic(
-        const Duration(seconds: 30),
-        (_) => fetchAndEmit(),
-      );
-    };
-
-    controller.onCancel = () {
-      isDisposed = true;
-      debounceTimer?.cancel();
-      periodicTimer?.cancel();
-      tableSub?.cancel();
-      if (!controller.isClosed) {
-        controller.close();
-      }
-    };
-
-    return controller.stream;
+    return lifecyclePollingStream<List<NearbyUser>>(
+      interval: const Duration(seconds: 45),
+      fetch: () => _fetchNearbyUsersOnce(
+        currentUserId: currentUserId,
+        currentPosition: currentPosition,
+      ),
+      onErrorValue: () => const <NearbyUser>[],
+    );
   }
 
   Future<List<NearbyUser>> _fetchNearbyUsersOnce({
@@ -225,17 +157,21 @@ class DiscoveryRepository {
       debugPrint('[DiscoveryRepository] RPC parse error, using fallback query: $e');
     }
 
-    // 2. Direct Table Query Fallback with true client-side distance calculation
+    // 2. Direct Table Query Fallback with explicit public columns + limit
     final rows = await _client
         .from('users')
-        .select()
+        .select(
+          'id, name, age, bio, gender, interests, photos, profile_picture, '
+          'likes_count, location, last_active, is_ghost_mode, is_deleted, '
+          'is_banned, is_profile_completed',
+        )
         .neq('id', currentUserId)
         .eq('is_ghost_mode', false)
         .eq('is_deleted', false)
         .eq('is_banned', false)
         .eq('is_profile_completed', true)
         .order('last_active', ascending: false)
-        .limit(200);
+        .limit(100);
 
     final List<NearbyUser> list = [];
     for (final row in rows) {

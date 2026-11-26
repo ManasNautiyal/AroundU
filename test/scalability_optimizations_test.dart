@@ -1,0 +1,364 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
+
+import 'package:aroundu/core/services/storage_service.dart';
+import 'package:aroundu/core/utils/scoped_realtime_stream.dart';
+import 'package:aroundu/features/auth/data/repositories/auth_repository.dart';
+import 'package:aroundu/features/chat/data/models/message_model.dart';
+import 'package:aroundu/features/chat/data/repositories/chat_repository.dart';
+
+class _MockHttpClient extends http.BaseClient {
+  final Future<http.Response> Function(http.BaseRequest request, String body)
+      _handler;
+
+  _MockHttpClient(this._handler);
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final bodyBytes = await request.finalize().toBytes();
+    final resp = await _handler(request, utf8.decode(bodyBytes));
+    return http.StreamedResponse(
+      Stream.value(resp.bodyBytes),
+      resp.statusCode,
+      headers: resp.headers,
+      request: request,
+    );
+  }
+}
+
+String _dummyJwt(String uid, String email) {
+  String b64(Map<String, dynamic> m) =>
+      base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
+  final exp =
+      DateTime.now().add(const Duration(hours: 2)).millisecondsSinceEpoch ~/ 1000;
+  return '${b64({'alg': 'HS256', 'typ': 'JWT'})}.${b64({
+    'sub': uid,
+    'email': email,
+    'aud': 'authenticated',
+    'role': 'authenticated',
+    'exp': exp,
+  })}.sig';
+}
+
+void main() {
+  group('StorageService URL parsing and cleanup', () {
+    test('extractSupabaseObjectPath parses public and signed avatar URLs', () {
+      expect(
+        StorageService.extractSupabaseObjectPath(
+          'https://abc.supabase.co/storage/v1/object/public/avatars/profiles/u1/pfp.jpg',
+        ),
+        equals('profiles/u1/pfp.jpg'),
+      );
+      expect(
+        StorageService.extractSupabaseObjectPath(
+          'https://abc.supabase.co/storage/v1/object/sign/avatars/chats/u1/pic%201.png?token=xyz',
+        ),
+        equals('chats/u1/pic 1.png'),
+      );
+      expect(
+        StorageService.extractSupabaseObjectPath('https://cdn.example.com/a.jpg'),
+        isNull,
+      );
+    });
+
+    test('extractR2ObjectKey extracts path only for configured CDN host', () {
+      expect(
+        StorageService.extractR2ObjectKey(
+          'https://media.aroundu.app/profiles/u1/a.jpg',
+          publicDomain: 'media.aroundu.app',
+        ),
+        equals('profiles/u1/a.jpg'),
+      );
+      expect(
+        StorageService.extractR2ObjectKey(
+          'https://other.example.com/profiles/u1/a.jpg',
+          publicDomain: 'media.aroundu.app',
+        ),
+        isNull,
+      );
+    });
+
+    test('deleteImageByUrl deletes owned Supabase Storage object key via REST', () async {
+      final deletedPaths = <String>[];
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, body) async {
+          if (req.method == 'DELETE' &&
+              req.url.path.contains('/storage/v1/object/avatars')) {
+            final parsed = jsonDecode(body) as Map<String, dynamic>;
+            final prefixes =
+                (parsed['prefixes'] as List?)?.cast<String>() ?? const [];
+            deletedPaths.addAll(prefixes);
+            return http.Response(
+              '[]',
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response(
+            '[]',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      final storage = StorageService(client: client);
+      await storage.deleteImageByUrl(
+        'https://example.supabase.co/storage/v1/object/public/avatars/chats/u-1/old.jpg',
+      );
+      expect(deletedPaths, equals(['chats/u-1/old.jpg']));
+      storage.dispose();
+    });
+  });
+
+  group('Scoped stream helpers', () {
+    test('lifecyclePollingStream emits initial fetch, responds to trigger, and disposes cleanly', () async {
+      int calls = 0;
+      final trigger = StreamController<void>.broadcast();
+      final stream = lifecyclePollingStream<int>(
+        interval: const Duration(minutes: 5),
+        debounce: const Duration(milliseconds: 10),
+        refreshTrigger: trigger.stream,
+        fetch: () async => ++calls,
+        onErrorValue: () => -1,
+      );
+
+      final emitted = <int>[];
+      final sub = stream.listen(emitted.add);
+      await Future.delayed(const Duration(milliseconds: 30));
+      expect(emitted, equals([1]));
+
+      trigger.add(null);
+      await Future.delayed(const Duration(milliseconds: 80));
+      expect(emitted, equals([1, 2]));
+
+      await sub.cancel();
+      await trigger.close();
+    });
+
+    test('scopedRealtimeListStream emits initial REST snapshot and reacts to local triggers', () async {
+      int round = 0;
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+      );
+      final trigger = StreamController<void>.broadcast();
+      final stream = scopedRealtimeListStream<String>(
+        client: client,
+        channelName: 'test-scoped-channel',
+        changeListeners: [
+          RealtimeFilterSpec(
+            table: 'matches',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'user1_id',
+              value: 'u-1',
+            ),
+          ),
+        ],
+        localChangeTrigger: trigger.stream,
+        fetchSnapshot: () async => ['item-${++round}'],
+      );
+
+      final emitted = <List<String>>[];
+      final sub = stream.listen(emitted.add);
+      await Future.delayed(const Duration(milliseconds: 30));
+      expect(emitted, equals([['item-1']]));
+
+      trigger.add(null);
+      await Future.delayed(const Duration(milliseconds: 80));
+      expect(emitted.last, equals(['item-2']));
+
+      await sub.cancel();
+      await trigger.close();
+    });
+  });
+
+  group('ChatRepository cursor pagination', () {
+    test('mergePaginatedMessages appends older messages without duplicating live messages', () {
+      final live = [
+        MessageModel(
+          id: 'm-3',
+          senderId: 'u-1',
+          text: 'newest',
+          timestamp: DateTime.utc(2026, 1, 1, 12, 3),
+        ),
+        MessageModel(
+          id: 'm-2',
+          senderId: 'u-2',
+          text: 'middle',
+          timestamp: DateTime.utc(2026, 1, 1, 12, 2),
+        ),
+      ];
+      final older = [
+        MessageModel(
+          id: 'm-2',
+          senderId: 'u-2',
+          text: 'middle duplicate',
+          timestamp: DateTime.utc(2026, 1, 1, 12, 2),
+        ),
+        MessageModel(
+          id: 'm-1',
+          senderId: 'u-1',
+          text: 'oldest',
+          timestamp: DateTime.utc(2026, 1, 1, 12, 1),
+        ),
+      ];
+
+      final merged = ChatRepository.mergePaginatedMessages(live, older);
+      expect(merged.map((m) => m.id).toList(), equals(['m-3', 'm-2', 'm-1']));
+    });
+
+    test('fetchOlderMessages queries strict lt cursor and limit cleanly', () async {
+      Uri? capturedUri;
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, _) async {
+          capturedUri = req.url;
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'm-old',
+                'match_id': 'match-1',
+                'sender_id': 'u-2',
+                'text': 'Earlier note',
+                'type': 'text',
+                'created_at': '2026-01-01T10:00:00Z',
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      final repo = ChatRepository(
+        client: client,
+        storageService: StorageService(client: client),
+      );
+
+      final before = DateTime.utc(2026, 1, 1, 11, 0);
+      final page = await repo.fetchOlderMessages(
+        targetId: 'match-1',
+        before: before,
+        limit: 25,
+      );
+
+      expect(page.length, equals(1));
+      expect(page.first.id, equals('m-old'));
+      expect(capturedUri?.queryParameters['match_id'], equals('eq.match-1'));
+      expect(capturedUri?.queryParameters['limit'], equals('25'));
+      expect(
+        capturedUri?.queryParameters['created_at'],
+        startsWith('lt.'),
+      );
+    });
+  });
+
+  group('AuthRepository signIn RPC optimization', () {
+    test('happy-path password login avoids preflight get_auth_provider_for_email RPC', () async {
+      int providerRpcCount = 0;
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, _) async {
+          if (req.url.path.endsWith('/rest/v1/rpc/get_auth_provider_for_email')) {
+            providerRpcCount++;
+            return http.Response(
+              'null',
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          if (req.url.path.endsWith('/auth/v1/token')) {
+            return http.Response(
+              jsonEncode({
+                'access_token': _dummyJwt('u-1', 'alice@gmail.com'),
+                'token_type': 'bearer',
+                'expires_in': 7200,
+                'refresh_token': 'ref-1',
+                'user': {
+                  'id': 'u-1',
+                  'aud': 'authenticated',
+                  'role': 'authenticated',
+                  'email': 'alice@gmail.com',
+                  'email_confirmed_at': '2026-01-01T00:00:00Z',
+                  'app_metadata': {'provider': 'email'},
+                  'user_metadata': {},
+                  'created_at': '2026-01-01T00:00:00Z',
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response(
+            '[]',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+
+      final repo = AuthRepository(client: client);
+      final res = await repo.signIn('alice@gmail.com', 'ValidPass123');
+      expect(res.user?.id, equals('u-1'));
+      expect(providerRpcCount, equals(0));
+    });
+
+    test('failed password login checks get_auth_provider_for_email and surfaces Google conflict hint', () async {
+      int providerRpcCount = 0;
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, _) async {
+          if (req.url.path.endsWith('/auth/v1/token')) {
+            return http.Response(
+              jsonEncode({
+                'error': 'invalid_grant',
+                'error_description': 'Invalid login credentials',
+              }),
+              400,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          if (req.url.path.endsWith('/rest/v1/rpc/get_auth_provider_for_email')) {
+            providerRpcCount++;
+            return http.Response(
+              '"google"',
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response(
+            '[]',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+
+      final repo = AuthRepository(client: client);
+      await expectLater(
+        repo.signIn('oauth@gmail.com', 'ValidPass123'),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.message,
+            'message',
+            contains('created with Google'),
+          ),
+        ),
+      );
+      expect(providerRpcCount, equals(1));
+    });
+  });
+}

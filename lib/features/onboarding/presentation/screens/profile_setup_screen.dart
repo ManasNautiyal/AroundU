@@ -101,9 +101,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1080,
-        maxHeight: 1080,
-        imageQuality: 80,
+        maxWidth: StorageService.profileImageMaxDim,
+        maxHeight: StorageService.profileImageMaxDim,
+        imageQuality: StorageService.uploadImageQuality,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -140,9 +140,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1080,
-        maxHeight: 1080,
-        imageQuality: 80,
+        maxWidth: StorageService.profileImageMaxDim,
+        maxHeight: StorageService.profileImageMaxDim,
+        imageQuality: StorageService.uploadImageQuality,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();

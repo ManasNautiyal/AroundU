@@ -89,15 +89,18 @@ class SettingsScreen extends ConsumerWidget {
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              Text(
-                                'Settings & Preferences',
-                                style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                  fontSize: 16,
+                              Expanded(
+                                child: Text(
+                                  'Settings & Preferences',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                  ),
                                 ),
                               ),
-                              const Spacer(),
                               IconButton(
                                 icon: const Icon(
                                   Icons.close_rounded,
@@ -930,6 +933,7 @@ class _SettingsBody extends ConsumerWidget {
         FilledButton.icon(
           style: AppButtons.primary(borderRadius: 14),
           onPressed: () async {
+            final authRepo = ref.read(authRepositoryProvider);
             final confirm = await AppDialogs.showConfirmDialog(
               context: modalContext,
               title: 'Log Out',
@@ -943,13 +947,8 @@ class _SettingsBody extends ConsumerWidget {
                 Navigator.pop(modalContext);
               }
               try {
-                await ref.read(authRepositoryProvider).signOut();
-                rootNavigatorKey.currentState?.pushAndRemoveUntil(
-                  MaterialPageRoute(
-                    builder: (context) => const OnboardingRouter(),
-                  ),
-                  (route) => false,
-                );
+                await authRepo.signOut();
+                rootNavigatorKey.currentState?.popUntil((route) => route.isFirst);
               } catch (e) {
                 debugPrint('[SettingsScreen] Logout error: $e');
                 final navCtx = rootNavigatorKey.currentContext ?? parentContext;
@@ -980,6 +979,10 @@ class _SettingsBody extends ConsumerWidget {
             final authRepo = ref.read(authRepositoryProvider);
             final userRepo = ref.read(userRepositoryProvider);
             final interactionRepo = ref.read(interactionRepositoryProvider);
+            final container = ProviderScope.containerOf(
+              rootNavigatorKey.currentContext ?? parentContext,
+              listen: false,
+            );
             final currentUid = authRepo.currentUser?.uid;
 
             if (currentUid == null) {
@@ -997,48 +1000,65 @@ class _SettingsBody extends ConsumerWidget {
 
             if (confirmed != true) return;
 
+            final hostContext = rootNavigatorKey.currentContext ??
+                (parentContext.mounted ? parentContext : null);
+
             // Close the settings bottom sheet/dialog
             if (modalContext.mounted) {
               Navigator.pop(modalContext);
             }
 
+            BuildContext? loadingDialogContext;
+            var isLoadingDialogClosed = false;
+            void dismissLoadingDialog() {
+              if (isLoadingDialogClosed) return;
+              isLoadingDialogClosed = true;
+              final ctx = loadingDialogContext;
+              if (ctx != null && ctx.mounted) {
+                Navigator.of(ctx).pop();
+              }
+            }
+
             // Show full-screen loading dialog
-            final hostContext =
-                rootNavigatorKey.currentContext ?? parentContext;
-            if (hostContext.mounted) {
-              showDialog(
+            if (hostContext != null && hostContext.mounted) {
+              showDialog<void>(
                 context: hostContext,
                 barrierDismissible: false,
-                builder: (context) => Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 28,
-                      vertical: 22,
-                    ),
-                    decoration: AppDecorations.card(borderRadius: 20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(
-                          strokeWidth: 3,
-                          valueColor: AlwaysStoppedAnimation(Colors.white),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Deleting your account...',
-                          style: GoogleFonts.inter(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
+                useRootNavigator: true,
+                builder: (dialogCtx) {
+                  loadingDialogContext = dialogCtx;
+                  return Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 28,
+                        vertical: 22,
+                      ),
+                      decoration: AppDecorations.card(borderRadius: 20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(
+                            strokeWidth: 3,
+                            valueColor: AlwaysStoppedAnimation(Colors.white),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 16),
+                          Text(
+                            'Deleting your account...',
+                            style: GoogleFonts.inter(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               );
             }
 
+            var accountDeleted = false;
             try {
               // 1. Clean up user's profile pictures from storage (best effort)
               await userRepo
@@ -1052,42 +1072,13 @@ class _SettingsBody extends ConsumerWidget {
 
               // 3. Atomically delete user account & profile
               await authRepo.deleteCurrentUser();
-
-              // Close loading spinner
-              final activeCtx =
-                  rootNavigatorKey.currentContext ?? hostContext;
-              if (activeCtx.mounted) {
-                Navigator.of(activeCtx, rootNavigator: true).maybePop();
-              }
-
-              // Invalidate providers
-              ref.invalidate(currentUserModelProvider);
-              ref.invalidate(onboardingStepProvider);
-              ref.invalidate(onboardingControllerProvider);
-              ref.invalidate(isAdminProvider);
-
-              // Navigate to Login / Onboarding
-              rootNavigatorKey.currentState?.pushAndRemoveUntil(
-                MaterialPageRoute(
-                  builder: (context) => const OnboardingRouter(),
-                ),
-                (route) => false,
-              );
-
-              final finalCtx =
-                  rootNavigatorKey.currentContext ?? parentContext;
-              if (finalCtx.mounted) {
-                AppFeedback.showSuccess(
-                  finalCtx,
-                  'Your account has been deleted.',
-                );
-              }
+              accountDeleted = true;
             } catch (e) {
               debugPrint('[SettingsScreen] Account deletion error: $e');
-              final activeCtx =
-                  rootNavigatorKey.currentContext ?? hostContext;
-              if (activeCtx.mounted) {
-                Navigator.of(activeCtx, rootNavigator: true).maybePop();
+              dismissLoadingDialog();
+              final activeCtx = rootNavigatorKey.currentContext ??
+                  (parentContext.mounted ? parentContext : null);
+              if (activeCtx != null && activeCtx.mounted) {
                 final errorMsg = e is RequiresRecentLoginException
                     ? 'For security reasons, please log out and sign in again before deleting your account.'
                     : (e is AuthException
@@ -1095,6 +1086,30 @@ class _SettingsBody extends ConsumerWidget {
                         : 'Something went wrong while deleting your account. Please try again.');
                 AppFeedback.showError(activeCtx, errorMsg);
               }
+            }
+
+            if (!accountDeleted) return;
+
+            dismissLoadingDialog();
+
+            // Use root ProviderContainer rather than SettingsScreen's ref, which
+            // may already be disposed once signOut switches OnboardingRouter.
+            try {
+              container.invalidate(currentUserModelProvider);
+              container.invalidate(onboardingStepProvider);
+              container.invalidate(onboardingControllerProvider);
+              container.invalidate(isAdminProvider);
+            } catch (_) {}
+
+            rootNavigatorKey.currentState?.popUntil((route) => route.isFirst);
+
+            final finalCtx =
+                rootNavigatorKey.currentContext ?? parentContext;
+            if (finalCtx.mounted) {
+              AppFeedback.showSuccess(
+                finalCtx,
+                'Your account has been permanently deleted.',
+              );
             }
           },
           icon: const Icon(Icons.delete_forever_outlined, size: 18),
@@ -1112,7 +1127,7 @@ class _SettingsBody extends ConsumerWidget {
 }
 
 // ─────────────────────────────────────────────
-// Delete Account Confirmation & Re-auth Dialog
+// Multi-step Delete Account Confirmation & Re-auth Dialog
 // ─────────────────────────────────────────────
 class _DeleteAccountDialog extends StatefulWidget {
   final AuthRepository authRepo;
@@ -1124,7 +1139,19 @@ class _DeleteAccountDialog extends StatefulWidget {
 }
 
 class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  static const List<String> _reasons = [
+    'Taking a break',
+    'Privacy concerns',
+    'Found someone',
+    'App issues',
+    'Other',
+  ];
+
   final _passwordController = TextEditingController();
+  final _confirmDeleteTextController = TextEditingController();
+  int _step = 0; // 0 = Warning, 1 = Reason & Acknowledgment, 2 = Final Verification
+  String? _selectedReason;
+  bool _acknowledgedPermanent = false;
   bool _obscurePassword = true;
   bool _isLoading = false;
   String? _errorMessage;
@@ -1132,6 +1159,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   @override
   void dispose() {
     _passwordController.dispose();
+    _confirmDeleteTextController.dispose();
     super.dispose();
   }
 
@@ -1156,6 +1184,14 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
           return;
         }
         await widget.authRepo.reauthenticateWithPassword(password);
+      } else {
+        if (_confirmDeleteTextController.text.trim().toUpperCase() != 'DELETE') {
+          setState(() {
+            _errorMessage = 'Please type DELETE to confirm permanent deletion.';
+            _isLoading = false;
+          });
+          return;
+        }
       }
 
       if (mounted) {
@@ -1175,11 +1211,60 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     }
   }
 
+  Widget _buildStepProgress() {
+    return Row(
+      children: List.generate(3, (index) {
+        final isActive = index <= _step;
+        return Expanded(
+          child: Container(
+            height: 4,
+            margin: EdgeInsets.only(right: index < 2 ? 6 : 0),
+            decoration: BoxDecoration(
+              color: isActive
+                  ? AppTheme.errorRed
+                  : Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildConsequenceRow(IconData icon, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 17, color: AppTheme.errorRed),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: GoogleFonts.inter(
+                color: AppTheme.textSecondary,
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isGoogleUser = widget.authRepo.isGoogleUser;
     final isAppleUser = widget.authRepo.isAppleUser;
     final isPasswordUser = !isGoogleUser && !isAppleUser;
+
+    final stepTitles = [
+      'Delete Account?',
+      'Before You Go',
+      'Final Verification',
+    ];
 
     return AlertDialog(
       backgroundColor: AppTheme.offBlack,
@@ -1189,30 +1274,52 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
         side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
       ),
       actionsPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-      title: Row(
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppTheme.errorRed.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.warning_amber_rounded,
-              color: AppTheme.errorRed,
-              size: 22,
-            ),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppTheme.errorRed.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.warning_amber_rounded,
+                  color: AppTheme.errorRed,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      stepTitles[_step],
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.errorRed,
+                        fontSize: 17,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    Text(
+                      'Step ${_step + 1} of 3',
+                      style: GoogleFonts.inter(
+                        color: AppTheme.textSecondary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Text(
-            'Delete Account?',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w700,
-              color: AppTheme.errorRed,
-              fontSize: 18,
-              letterSpacing: -0.2,
-            ),
-          ),
+          const SizedBox(height: 14),
+          _buildStepProgress(),
         ],
       ),
       content: SingleChildScrollView(
@@ -1220,137 +1327,301 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'This will permanently delete your profile, photos, matches, chat history, and all data. This action cannot be undone.',
-              style: GoogleFonts.inter(
-                color: AppTheme.textSecondary,
-                fontSize: 13.5,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (isPasswordUser) ...[
+            if (_step == 0) ...[
               Text(
-                'Please enter your password to confirm permanent deletion:',
+                'Are you sure you want to delete your account? The following will be permanently erased:',
                 style: GoogleFonts.inter(
                   color: Colors.white,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w500,
-                  fontSize: 13,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _buildConsequenceRow(
+                Icons.person_off_outlined,
+                'Your profile, bio, interests, and uploaded photos',
+              ),
+              _buildConsequenceRow(
+                Icons.heart_broken_outlined,
+                'All matches, likes, and pending connection requests',
+              ),
+              _buildConsequenceRow(
+                Icons.chat_bubble_outline_rounded,
+                'All direct messages and proximity chat history',
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.visibility_off_outlined,
+                      color: Colors.white70,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Just need a break? You can turn on Ghost Mode in Settings to hide from nearby discovery without losing your chats.',
+                        style: GoogleFonts.inter(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (_step == 1) ...[
+              Text(
+                'Tell us why you\'re leaving (optional):',
+                style: GoogleFonts.inter(
+                  color: Colors.white,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
               const SizedBox(height: 10),
-              TextField(
-                controller: _passwordController,
-                obscureText: _obscurePassword,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) =>
-                    _isLoading ? null : _handleConfirm(),
-                style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-                decoration: InputDecoration(
-                  hintText: 'Enter password',
-                  hintStyle: GoogleFonts.inter(
-                    color: AppTheme.textSecondary,
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _reasons.map((reason) {
+                  final selected = _selectedReason == reason;
+                  return ChoiceChip(
+                    label: Text(
+                      reason,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        color: selected ? Colors.black : Colors.white,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                    ),
+                    selected: selected,
+                    selectedColor: Colors.white,
+                    backgroundColor: AppTheme.darkGray,
+                    side: const BorderSide(
+                      color: AppTheme.borderGray,
+                      width: 0.8,
+                    ),
+                    onSelected: (_) => setState(() {
+                      _selectedReason = selected ? null : reason;
+                    }),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => setState(() {
+                  _acknowledgedPermanent = !_acknowledgedPermanent;
+                }),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.darkGray,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _acknowledgedPermanent
+                          ? AppTheme.errorRed.withValues(alpha: 0.6)
+                          : AppTheme.borderGray,
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Checkbox(
+                        value: _acknowledgedPermanent,
+                        activeColor: AppTheme.errorRed,
+                        checkColor: Colors.white,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                        onChanged: (v) => setState(() {
+                          _acknowledgedPermanent = v ?? false;
+                        }),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'I understand this action is permanent and my account cannot be recovered.',
+                          style: GoogleFonts.inter(
+                            color: Colors.white,
+                            fontSize: 12.5,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ] else ...[
+              Text(
+                'Confirm your identity to permanently delete your AroundU account:',
+                style: GoogleFonts.inter(
+                  color: AppTheme.textSecondary,
+                  fontSize: 13,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (isPasswordUser) ...[
+                Text(
+                  'Enter your account password:',
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
                     fontSize: 13,
                   ),
-                  filled: true,
-                  fillColor: AppTheme.darkGray,
-                  prefixIcon: const Icon(
-                    Icons.lock_outline_rounded,
-                    size: 20,
-                    color: AppTheme.textSecondary,
-                  ),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const ValueKey('delete_account_password'),
+                  controller: _passwordController,
+                  obscureText: _obscurePassword,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _isLoading ? null : _handleConfirm(),
+                  style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+                  decoration: InputDecoration(
+                    hintText: 'Enter password',
+                    hintStyle: GoogleFonts.inter(
+                      color: AppTheme.textSecondary,
+                      fontSize: 13,
+                    ),
+                    filled: true,
+                    fillColor: AppTheme.darkGray,
+                    prefixIcon: const Icon(
+                      Icons.lock_outline_rounded,
                       size: 20,
                       color: AppTheme.textSecondary,
                     ),
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                    borderSide: const BorderSide(
-                      color: AppTheme.borderGray,
-                      width: 0.8,
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        size: 20,
+                        color: AppTheme.textSecondary,
+                      ),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                    borderSide: const BorderSide(
-                      color: AppTheme.borderGray,
-                      width: 0.8,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                    borderSide:
-                        const BorderSide(color: Colors.white, width: 1.0),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                ),
-              ),
-            ] else if (isGoogleUser) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.account_circle_outlined,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Signed in with Google (${widget.authRepo.currentUser?.email ?? "account"}). No password is required to delete this account.',
-                        style: GoogleFonts.inter(
-                          color: AppTheme.textSecondary,
-                          fontSize: 12.5,
-                        ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      borderSide: const BorderSide(
+                        color: AppTheme.borderGray,
+                        width: 0.8,
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ] else if (isAppleUser) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.apple,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Signed in with Apple. No password is required to delete this account.',
-                        style: GoogleFonts.inter(
-                          color: AppTheme.textSecondary,
-                          fontSize: 12.5,
-                        ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      borderSide: const BorderSide(
+                        color: AppTheme.borderGray,
+                        width: 0.8,
                       ),
                     ),
-                  ],
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      borderSide:
+                          const BorderSide(color: Colors.white, width: 1.0),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
                 ),
-              ),
+              ] else ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppTheme.borderGray, width: 0.8),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        isAppleUser ? Icons.apple : Icons.account_circle_outlined,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          isAppleUser
+                              ? 'Signed in with Apple (${widget.authRepo.currentUser?.email ?? "account"}).'
+                              : 'Signed in with Google (${widget.authRepo.currentUser?.email ?? "account"}).',
+                          style: GoogleFonts.inter(
+                            color: AppTheme.textSecondary,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Type DELETE below to confirm:',
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  key: const ValueKey('delete_account_confirm_phrase'),
+                  controller: _confirmDeleteTextController,
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _isLoading ? null : _handleConfirm(),
+                  style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+                  decoration: InputDecoration(
+                    hintText: 'Type DELETE',
+                    hintStyle: GoogleFonts.inter(
+                      color: AppTheme.textSecondary,
+                      fontSize: 13,
+                    ),
+                    filled: true,
+                    fillColor: AppTheme.darkGray,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      borderSide: const BorderSide(
+                        color: AppTheme.borderGray,
+                        width: 0.8,
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      borderSide: const BorderSide(
+                        color: AppTheme.borderGray,
+                        width: 0.8,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      borderSide:
+                          const BorderSide(color: AppTheme.errorRed, width: 1.0),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+              ],
             ],
             if (_errorMessage != null) ...[
               const SizedBox(height: 12),
@@ -1367,37 +1638,104 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _isLoading ? null : () => Navigator.pop(context, false),
-          child: Text(
-            'Cancel',
-            style: GoogleFonts.inter(
-              color: AppTheme.textSecondary,
-              fontWeight: FontWeight.w500,
-              fontSize: 13.5,
+        if (_step == 0) ...[
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(
+              'Keep Account',
+              style: GoogleFonts.inter(
+                color: AppTheme.textSecondary,
+                fontWeight: FontWeight.w500,
+                fontSize: 13.5,
+              ),
             ),
           ),
-        ),
-        FilledButton(
-          style: AppButtons.destructive(borderRadius: AppTheme.radiusMd),
-          onPressed: _isLoading ? null : () => _handleConfirm(),
-          child: _isLoading
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation(Colors.white),
+          FilledButton(
+            style: AppButtons.secondary(borderRadius: AppTheme.radiusMd)
+                .copyWith(
+              foregroundColor: const WidgetStatePropertyAll(Colors.white),
+            ),
+            onPressed: () => setState(() {
+              _errorMessage = null;
+              _step = 1;
+            }),
+            child: Text(
+              'Continue',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                fontSize: 13.5,
+              ),
+            ),
+          ),
+        ] else if (_step == 1) ...[
+          TextButton(
+            onPressed: () => setState(() {
+              _errorMessage = null;
+              _step = 0;
+            }),
+            child: Text(
+              'Back',
+              style: GoogleFonts.inter(
+                color: AppTheme.textSecondary,
+                fontWeight: FontWeight.w500,
+                fontSize: 13.5,
+              ),
+            ),
+          ),
+          FilledButton(
+            style: AppButtons.destructive(borderRadius: AppTheme.radiusMd),
+            onPressed: _acknowledgedPermanent
+                ? () => setState(() {
+                      _errorMessage = null;
+                      _step = 2;
+                    })
+                : null,
+            child: Text(
+              'Continue',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                fontSize: 13.5,
+              ),
+            ),
+          ),
+        ] else ...[
+          TextButton(
+            onPressed: _isLoading
+                ? null
+                : () => setState(() {
+                      _errorMessage = null;
+                      _step = 1;
+                    }),
+            child: Text(
+              'Back',
+              style: GoogleFonts.inter(
+                color: AppTheme.textSecondary,
+                fontWeight: FontWeight.w500,
+                fontSize: 13.5,
+              ),
+            ),
+          ),
+          FilledButton(
+            style: AppButtons.destructive(borderRadius: AppTheme.radiusMd),
+            onPressed: _isLoading ? null : _handleConfirm,
+            child: _isLoading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation(Colors.white),
+                    ),
+                  )
+                : Text(
+                    'Delete Forever',
+                    style: GoogleFonts.inter(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.5,
+                    ),
                   ),
-                )
-              : Text(
-                  'Delete Permanently',
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13.5,
-                  ),
-                ),
-        ),
+          ),
+        ],
       ],
     );
   }

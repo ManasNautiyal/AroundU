@@ -3,10 +3,10 @@ import 'dart:ui' show PlatformDispatcher, PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/supabase_config.dart';
+import 'core/utils/web_url_strategy.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/app_observers.dart';
 import 'core/services/location_service.dart';
@@ -31,7 +31,7 @@ void main() async {
     return true;
   };
   if (kIsWeb) {
-    usePathUrlStrategy();
+    useSafePathUrlStrategy();
   }
 
   // 1. Initialize local notifications

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
+import '../../../../core/utils/scoped_realtime_stream.dart';
 import '../models/interaction_model.dart';
 import '../models/message_request_model.dart';
 
@@ -10,9 +11,24 @@ part 'interaction_repository.g.dart';
 
 class InteractionRepository {
   final SupabaseClient _client;
+  final _matchesChangedController = StreamController<void>.broadcast();
+  final _requestsChangedController = StreamController<void>.broadcast();
+  final _likesChangedController = StreamController<void>.broadcast();
 
   InteractionRepository({SupabaseClient? client})
       : _client = client ?? SupabaseConfig.client;
+
+  void _notifyMatchesChanged() {
+    if (!_matchesChangedController.isClosed) _matchesChangedController.add(null);
+  }
+
+  void _notifyRequestsChanged() {
+    if (!_requestsChangedController.isClosed) _requestsChangedController.add(null);
+  }
+
+  void _notifyLikesChanged() {
+    if (!_likesChangedController.isClosed) _likesChangedController.add(null);
+  }
 
   /// Sends a Like. Returns true if a mutual match occurred.
   Future<bool> sendLike({
@@ -46,6 +62,7 @@ class InteractionRepository {
         },
         onConflict: 'sender_id,receiver_id',
       );
+      _notifyLikesChanged();
 
       // 3. Check for mutual like
       final mutual = await _client
@@ -78,6 +95,7 @@ class InteractionRepository {
             },
             onConflict: 'user1_id,user2_id',
           );
+          _notifyMatchesChanged();
         }
         return true;
       }
@@ -88,42 +106,60 @@ class InteractionRepository {
     return false;
   }
 
-  StreamTransformer<List<T>, List<T>> _fallbackEmptyOnError<T>() {
-    return StreamTransformer<List<T>, List<T>>.fromHandlers(
-      handleData: (data, sink) => sink.add(data),
-      handleError: (error, stackTrace, sink) => sink.add(const []),
-    );
-  }
-
-  /// Streams mutual matches for the user
+  /// Streams mutual matches for the user with server-side Realtime filters.
   Stream<List<MatchModel>> getMatchesStream(String currentUserId) {
     if (currentUserId.trim().isEmpty) {
       return Stream.value(const []);
     }
 
-    return _client
-        .from('matches')
-        .stream(primaryKey: ['id'])
-        .map((rows) {
-          final list = rows
-              .where((r) {
-                final u1 = r['user1_id']?.toString() ?? '';
-                final u2 = r['user2_id']?.toString() ?? '';
-                return u1 == currentUserId || u2 == currentUserId;
-              })
-              .map((r) => MatchModel.fromMap(
-                    Map<String, dynamic>.from(r),
-                    r['id']?.toString() ?? '',
-                  ))
-              .toList();
-          list.sort((a, b) {
-            final aTime = a.lastMessage?.timestamp ?? a.timestamp;
-            final bTime = b.lastMessage?.timestamp ?? b.timestamp;
-            return bTime.compareTo(aTime);
-          });
-          return list;
-        })
-        .transform(_fallbackEmptyOnError<MatchModel>());
+    return scopedRealtimeListStream<MatchModel>(
+      client: _client,
+      channelName: 'scoped-matches-$currentUserId',
+      changeListeners: [
+        RealtimeFilterSpec(
+          table: 'matches',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user1_id',
+            value: currentUserId,
+          ),
+        ),
+        RealtimeFilterSpec(
+          table: 'matches',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user2_id',
+            value: currentUserId,
+          ),
+        ),
+      ],
+      localChangeTrigger: _matchesChangedController.stream,
+      fetchSnapshot: () async {
+        final rows = await _client
+            .from('matches')
+            .select('id, user1_id, user2_id, last_message, created_at')
+            .or('user1_id.eq.$currentUserId,user2_id.eq.$currentUserId')
+            .order('created_at', ascending: false)
+            .limit(100);
+        final list = rows
+            .where((r) {
+              final u1 = r['user1_id']?.toString() ?? '';
+              final u2 = r['user2_id']?.toString() ?? '';
+              return u1 == currentUserId || u2 == currentUserId;
+            })
+            .map((r) => MatchModel.fromMap(
+                  Map<String, dynamic>.from(r),
+                  r['id']?.toString() ?? '',
+                ))
+            .toList();
+        list.sort((a, b) {
+          final aTime = a.lastMessage?.timestamp ?? a.timestamp;
+          final bTime = b.lastMessage?.timestamp ?? b.timestamp;
+          return bTime.compareTo(aTime);
+        });
+        return list;
+      },
+    );
   }
 
   /// Sends a connection request with an intro message note.
@@ -195,9 +231,10 @@ class InteractionRepository {
       },
       onConflict: 'sender_id,receiver_id',
     );
+    _notifyRequestsChanged();
   }
 
-  /// Streams incoming and outgoing connection requests.
+  /// Streams incoming and outgoing connection requests with server-side Realtime filters.
   Stream<List<MessageRequestModel>> getConnectionRequestsStream(
     String currentUserId,
   ) {
@@ -205,27 +242,53 @@ class InteractionRepository {
       return Stream.value(const []);
     }
 
-    return _client
-        .from('connection_requests')
-        .stream(primaryKey: ['id'])
-        .map((rows) {
-          final list = rows
-              .where((r) {
-                final sId = r['sender_id']?.toString() ?? '';
-                final rId = r['receiver_id']?.toString() ?? '';
-                final status = r['status']?.toString() ?? 'pending';
-                return status == 'pending' &&
-                    (sId == currentUserId || rId == currentUserId);
-              })
-              .map((r) => MessageRequestModel.fromMap(
-                    Map<String, dynamic>.from(r),
-                    r['id']?.toString() ?? '',
-                  ))
-              .toList();
-          list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-          return list;
-        })
-        .transform(_fallbackEmptyOnError<MessageRequestModel>());
+    return scopedRealtimeListStream<MessageRequestModel>(
+      client: _client,
+      channelName: 'scoped-requests-$currentUserId',
+      changeListeners: [
+        RealtimeFilterSpec(
+          table: 'connection_requests',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'receiver_id',
+            value: currentUserId,
+          ),
+        ),
+        RealtimeFilterSpec(
+          table: 'connection_requests',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'sender_id',
+            value: currentUserId,
+          ),
+        ),
+      ],
+      localChangeTrigger: _requestsChangedController.stream,
+      fetchSnapshot: () async {
+        final rows = await _client
+            .from('connection_requests')
+            .select('id, sender_id, receiver_id, intro_message, status, created_at')
+            .eq('status', 'pending')
+            .or('sender_id.eq.$currentUserId,receiver_id.eq.$currentUserId')
+            .order('created_at', ascending: false)
+            .limit(100);
+        final list = rows
+            .where((r) {
+              final sId = r['sender_id']?.toString() ?? '';
+              final rId = r['receiver_id']?.toString() ?? '';
+              final status = r['status']?.toString() ?? 'pending';
+              return status == 'pending' &&
+                  (sId == currentUserId || rId == currentUserId);
+            })
+            .map((r) => MessageRequestModel.fromMap(
+                  Map<String, dynamic>.from(r),
+                  r['id']?.toString() ?? '',
+                ))
+            .toList();
+        list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+        return list;
+      },
+    );
   }
 
   /// Accepts a connection request. Returns the match ID (UUID).
@@ -250,6 +313,8 @@ class InteractionRepository {
             params: {'p_request_id': request.id},
           );
           if (rpcRes != null && rpcRes.toString().isNotEmpty) {
+            _notifyMatchesChanged();
+            _notifyRequestsChanged();
             return rpcRes.toString();
           }
         } catch (rpcErr) {
@@ -343,6 +408,8 @@ class InteractionRepository {
         );
       }
 
+      _notifyMatchesChanged();
+      _notifyRequestsChanged();
       return matchId;
     } catch (e) {
       debugPrint('[InteractionRepository] acceptConnectionRequest error: $e');
@@ -353,6 +420,7 @@ class InteractionRepository {
   /// Declines a connection request.
   Future<void> declineConnectionRequest(String requestId) async {
     await _client.from('connection_requests').delete().eq('id', requestId);
+    _notifyRequestsChanged();
   }
 
   /// Unlikes a user.
@@ -371,6 +439,8 @@ class InteractionRepository {
           .from('matches')
           .delete()
           .or('and(user1_id.eq.$currentUserId,user2_id.eq.$targetUserId),and(user1_id.eq.$targetUserId,user2_id.eq.$currentUserId)');
+      _notifyLikesChanged();
+      _notifyMatchesChanged();
     } catch (e) {
       debugPrint('[InteractionRepository] unlikeUser error: $e');
     }
@@ -380,34 +450,70 @@ class InteractionRepository {
   Stream<List<InteractionModel>> getReceivedLikesStream(String userId) {
     if (userId.trim().isEmpty) return Stream.value(const []);
 
-    return _client
-        .from('likes')
-        .stream(primaryKey: ['id'])
-        .eq('receiver_id', userId)
-        .map((rows) => rows
+    return scopedRealtimeListStream<InteractionModel>(
+      client: _client,
+      channelName: 'scoped-received-likes-$userId',
+      changeListeners: [
+        RealtimeFilterSpec(
+          table: 'likes',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'receiver_id',
+            value: userId,
+          ),
+        ),
+      ],
+      localChangeTrigger: _likesChangedController.stream,
+      fetchSnapshot: () async {
+        final rows = await _client
+            .from('likes')
+            .select('id, sender_id, receiver_id, created_at')
+            .eq('receiver_id', userId)
+            .order('created_at', ascending: false)
+            .limit(500);
+        return rows
             .map((r) => InteractionModel.fromMap(
                   Map<String, dynamic>.from(r),
                   r['id']?.toString() ?? '',
                 ))
-            .toList())
-        .transform(_fallbackEmptyOnError<InteractionModel>());
+            .toList();
+      },
+    );
   }
 
   /// Streams sent likes by a user.
   Stream<List<InteractionModel>> getSentLikesStream(String userId) {
     if (userId.trim().isEmpty) return Stream.value(const []);
 
-    return _client
-        .from('likes')
-        .stream(primaryKey: ['id'])
-        .eq('sender_id', userId)
-        .map((rows) => rows
+    return scopedRealtimeListStream<InteractionModel>(
+      client: _client,
+      channelName: 'scoped-sent-likes-$userId',
+      changeListeners: [
+        RealtimeFilterSpec(
+          table: 'likes',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'sender_id',
+            value: userId,
+          ),
+        ),
+      ],
+      localChangeTrigger: _likesChangedController.stream,
+      fetchSnapshot: () async {
+        final rows = await _client
+            .from('likes')
+            .select('id, sender_id, receiver_id, created_at')
+            .eq('sender_id', userId)
+            .order('created_at', ascending: false)
+            .limit(500);
+        return rows
             .map((r) => InteractionModel.fromMap(
                   Map<String, dynamic>.from(r),
                   r['id']?.toString() ?? '',
                 ))
-            .toList())
-        .transform(_fallbackEmptyOnError<InteractionModel>());
+            .toList();
+      },
+    );
   }
 
   /// Streams the total number of matches for any user.
@@ -422,6 +528,9 @@ class InteractionRepository {
       await _client.from('likes').delete().or('sender_id.eq.$userId,receiver_id.eq.$userId');
       await _client.from('connection_requests').delete().or('sender_id.eq.$userId,receiver_id.eq.$userId');
       await _client.from('matches').delete().or('user1_id.eq.$userId,user2_id.eq.$userId');
+      _notifyLikesChanged();
+      _notifyRequestsChanged();
+      _notifyMatchesChanged();
     } catch (_) {}
   }
 }

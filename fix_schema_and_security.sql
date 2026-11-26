@@ -212,6 +212,43 @@ CREATE TRIGGER trg_sync_likes_count
 
 REVOKE ALL ON FUNCTION public.sync_likes_count() FROM PUBLIC, anon, authenticated;
 
+-- Auto-Delete Proximity Rooms When Creator Moves Out of Range
+CREATE OR REPLACE FUNCTION public.delete_out_of_range_creator_rooms()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  IF NEW.location IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  -- Matches the 150m coordinate-fuzzing / GPS-jitter buffer used by
+  -- get_nearby_proximity_rooms and LocalRoomScreen.
+  DELETE FROM public.proximity_rooms
+  WHERE creator_id = NEW.id
+    AND COALESCE(is_global, FALSE) = FALSE
+    AND location IS NOT NULL
+    AND NOT ST_DWithin(
+      location,
+      NEW.location,
+      COALESCE(radius_in_meters, 500.0) + 150.0
+    );
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_delete_out_of_range_creator_rooms ON public.users;
+CREATE TRIGGER trg_delete_out_of_range_creator_rooms
+  AFTER UPDATE OF location ON public.users
+  FOR EACH ROW
+  WHEN (NEW.location IS NOT NULL AND NEW.location IS DISTINCT FROM OLD.location)
+  EXECUTE FUNCTION public.delete_out_of_range_creator_rooms();
+
+REVOKE ALL ON FUNCTION public.delete_out_of_range_creator_rooms() FROM PUBLIC, anon, authenticated;
+
 -- Message Integrity Triggers
 CREATE OR REPLACE FUNCTION public.protect_message_immutable_fields()
 RETURNS trigger

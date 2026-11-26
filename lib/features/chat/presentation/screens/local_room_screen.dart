@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../data/models/message_model.dart';
 import '../../data/models/proximity_room_model.dart';
 import '../../data/repositories/chat_repository.dart';
+import '../controllers/chat_history_pager.dart';
 import '../controllers/proximity_room_chat_controller.dart';
 import '../controllers/proximity_rooms_controller.dart';
 import '../../../discovery/presentation/controllers/user_providers.dart';
@@ -41,6 +42,7 @@ class LocalRoomScreen extends ConsumerStatefulWidget {
 class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
+  final _historyPager = ChatHistoryPager();
   late final FocusNode _composerFocusNode;
   ReplyToModel? _replyTo;
   bool _isSending = false;
@@ -67,6 +69,18 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       },
     );
     _messageController.addListener(_onTextChanged);
+    _historyPager.attachScrollTrigger(_scrollController, () {
+      final live = ref
+              .read(proximityRoomMessagesProvider(roomId: widget.room.id))
+              .valueOrNull ??
+          const <MessageModel>[];
+      _historyPager.loadMore(
+        repository: ref.read(chatRepositoryProvider),
+        targetId: widget.room.id,
+        liveMessages: live,
+        isProximityRoom: true,
+      );
+    });
   }
 
   void _onTextChanged() {
@@ -76,31 +90,82 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     }
   }
 
+  ({double lat, double lng})? _roomCoordinates() {
+    final loc = widget.room.location;
+    final geopoint = loc['geopoint'];
+    final lat = (loc['latitude'] as num?)?.toDouble() ??
+        (geopoint is Map ? (geopoint['latitude'] as num?)?.toDouble() : null);
+    final lng = (loc['longitude'] as num?)?.toDouble() ??
+        (geopoint is Map ? (geopoint['longitude'] as num?)?.toDouble() : null);
+    if (lat == null || lng == null) return null;
+    return (lat: lat, lng: lng);
+  }
+
+  bool _isPositionInRange(Position? position) {
+    if (position == null) return true;
+    final coords = _roomCoordinates();
+    if (coords == null) return true;
+    final distance = Geolocator.distanceBetween(
+      position.latitude,
+      position.longitude,
+      coords.lat,
+      coords.lng,
+    );
+    // 150m buffer prevents GPS jitter and indoor drift from kicking users out
+    return distance <= (widget.room.radiusInMeters + 150.0);
+  }
+
+  void _exitRoom(String feedbackMessage, {bool isSuccess = false}) {
+    if (!mounted) return;
+    if (isSuccess) {
+      AppFeedback.showSuccess(context, feedbackMessage);
+    } else {
+      AppFeedback.showInfo(context, feedbackMessage);
+    }
+    if (widget.isEmbedded) {
+      widget.onClose?.call();
+    } else {
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.pop();
+      }
+    }
+  }
+
   Future<void> _handleOutOfRange(bool isCreator) async {
     if (_isLeaving) return;
     _isLeaving = true;
+
+    final chatRepo = ref.read(chatRepositoryProvider);
 
     // If message send is in-flight, wait briefly for it to complete
     if (_isSending) {
       await Future.delayed(const Duration(milliseconds: 500));
     }
 
-    if (!mounted) return;
-    if (widget.isEmbedded) {
-      if (widget.onClose != null) {
-        widget.onClose!();
-      }
-      AppFeedback.showInfo(context, 'You moved out of this proximity room\'s range.');
-      return;
+    if (isCreator) {
+      await chatRepo.deleteProximityRoom(widget.room.id);
+      if (!mounted) return;
+      ref.invalidate(proximityRoomsProvider);
     }
 
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
-    }
-    if (mounted) {
-      AppFeedback.showInfo(context, 'You moved out of this proximity room\'s range.');
-    }
+    _exitRoom(
+      isCreator
+          ? 'You moved out of range. "${widget.room.name}" was deleted.'
+          : 'You moved out of this proximity room\'s range.',
+    );
+  }
+
+  void _handleRoomDeletedRemotely() {
+    if (_isLeaving) return;
+    _isLeaving = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.invalidate(proximityRoomsProvider);
+      _exitRoom(
+        '"${widget.room.name}" was closed because the owner moved out of range.',
+      );
+    });
   }
 
   Future<void> _sendMessage({
@@ -164,9 +229,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 80,
+        maxWidth: StorageService.chatImageMaxDim,
+        maxHeight: StorageService.chatImageMaxDim,
+        imageQuality: StorageService.uploadImageQuality,
       );
       if (!mounted || picked == null) return;
 
@@ -207,6 +272,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     _composerFocusNode.dispose();
     _messageController.dispose();
     _scrollController.dispose();
+    _historyPager.dispose();
     super.dispose();
   }
 
@@ -222,14 +288,12 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     );
 
     if (confirm == true && mounted) {
-      await ref
-          .read(chatRepositoryProvider)
-          .deleteProximityRoom(widget.room.id);
+      _isLeaving = true;
+      final chatRepo = ref.read(chatRepositoryProvider);
+      await chatRepo.deleteProximityRoom(widget.room.id);
+      if (!mounted) return;
       ref.invalidate(proximityRoomsProvider);
-      if (mounted) {
-        Navigator.pop(context);
-        AppFeedback.showSuccess(context, 'Proximity room deleted.');
-      }
+      _exitRoom('Proximity room deleted.', isSuccess: true);
     }
   }
 
@@ -243,50 +307,26 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
 
     ref.listen<AsyncValue<Position>>(userPositionProvider, (previous, next) {
       final position = next.valueOrNull;
-      if (position != null) {
-        final loc = widget.room.location;
-        final lat = (loc['latitude'] as num?)?.toDouble() ??
-            (loc['geopoint'] is Map ? (loc['geopoint']['latitude'] as num?)?.toDouble() : null);
-        final lng = (loc['longitude'] as num?)?.toDouble() ??
-            (loc['geopoint'] is Map ? (loc['geopoint']['longitude'] as num?)?.toDouble() : null);
-        if (lat != null && lng != null) {
-          final distance = Geolocator.distanceBetween(
-            position.latitude,
-            position.longitude,
-            lat,
-            lng,
-          );
-          // 150m buffer prevents GPS jitter and indoor drift from kicking users out
-          if (distance > (widget.room.radiusInMeters + 150.0)) {
-            _handleOutOfRange(isCreator);
-          }
-        }
+      if (position != null && !_isPositionInRange(position)) {
+        _handleOutOfRange(isCreator);
       }
     });
 
-    final positionAsync = ref.watch(userPositionProvider);
-    final position = positionAsync.valueOrNull;
-    bool isInRange = true;
-    if (position != null) {
-      final loc = widget.room.location;
-      final lat = (loc['latitude'] as num?)?.toDouble() ??
-          (loc['geopoint'] is Map ? (loc['geopoint']['latitude'] as num?)?.toDouble() : null);
-      final lng = (loc['longitude'] as num?)?.toDouble() ??
-          (loc['geopoint'] is Map ? (loc['geopoint']['longitude'] as num?)?.toDouble() : null);
-      if (lat != null && lng != null) {
-        final distance = Geolocator.distanceBetween(
-          position.latitude,
-          position.longitude,
-          lat,
-          lng,
-        );
-        isInRange = distance <= (widget.room.radiusInMeters + 150.0);
-        if (!isInRange) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            _handleOutOfRange(isCreator);
-          });
+    ref.listen<AsyncValue<bool>>(
+      proximityRoomExistsProvider(widget.room.id),
+      (previous, next) {
+        if (next.valueOrNull == false && !_isLeaving) {
+          _handleRoomDeletedRemotely();
         }
-      }
+      },
+    );
+
+    final positionAsync = ref.watch(userPositionProvider);
+    final isInRange = _isPositionInRange(positionAsync.valueOrNull);
+    if (!isInRange && !_isLeaving) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _handleOutOfRange(isCreator);
+      });
     }
 
     final isInRoom = isInRange;
@@ -454,56 +494,80 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                             ),
                           );
                         }
-                        return ListView.builder(
-                          controller: _scrollController,
-                          reverse: true,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 16,
-                          ),
-                          itemCount: roomMessages.length,
-                          itemBuilder: (context, index) {
-                            final message = roomMessages[index];
-                            final currentUserId =
-                                ref
-                                    .watch(authRepositoryProvider)
-                                    .currentUser
-                                    ?.uid ??
-                                '';
-                            final isMe = message.senderId == currentUserId;
+                        return ListenableBuilder(
+                          listenable: _historyPager,
+                          builder: (context, _) {
+                            final combined = _historyPager.mergeWithLive(roomMessages);
+                            final showLoadMore =
+                                _historyPager.canLoadMore(rawRoomMessages);
+                            return ListView.builder(
+                              controller: _scrollController,
+                              reverse: true,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 16,
+                              ),
+                              itemCount:
+                                  combined.length + (showLoadMore ? 1 : 0),
+                              itemBuilder: (context, index) {
+                                if (showLoadMore && index == combined.length) {
+                                  return _historyPager.buildLoadMoreIndicator(
+                                    onPressed: () => _historyPager.loadMore(
+                                      repository:
+                                          ref.read(chatRepositoryProvider),
+                                      targetId: widget.room.id,
+                                      liveMessages: rawRoomMessages,
+                                      isProximityRoom: true,
+                                    ),
+                                  );
+                                }
+                                final message = combined[index];
+                                final currentUserId =
+                                    ref
+                                        .watch(authRepositoryProvider)
+                                        .currentUser
+                                        ?.uid ??
+                                    '';
+                                final isMe = message.senderId == currentUserId;
 
-                            // Group message continuity: detect consecutive bursts from same sender within 2 min
-                            final isConsecutive = index + 1 < roomMessages.length &&
-                                roomMessages[index + 1].senderId == message.senderId &&
-                                message.timestamp
-                                        .difference(roomMessages[index + 1].timestamp)
-                                        .inMinutes
-                                        .abs() < 2;
+                                final isConsecutive = index + 1 < combined.length &&
+                                    combined[index + 1].senderId ==
+                                        message.senderId &&
+                                    message.timestamp
+                                            .difference(
+                                              combined[index + 1].timestamp,
+                                            )
+                                            .inMinutes
+                                            .abs() <
+                                        2;
 
-                            final isFirstOfDay = index == roomMessages.length - 1 ||
-                                _isDifferentDay(
-                                  message.timestamp,
-                                  roomMessages[index + 1].timestamp,
+                                final isFirstOfDay =
+                                    index == combined.length - 1 ||
+                                        _isDifferentDay(
+                                          message.timestamp,
+                                          combined[index + 1].timestamp,
+                                        );
+
+                                final messageWidget = _buildGroupMessageItem(
+                                  message,
+                                  isMe,
+                                  message.senderId,
+                                  theme,
+                                  isConsecutive: isConsecutive,
                                 );
 
-                            final messageWidget = _buildGroupMessageItem(
-                              message,
-                              isMe,
-                              message.senderId,
-                              theme,
-                              isConsecutive: isConsecutive,
+                                if (isFirstOfDay) {
+                                  return Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _buildDateDivider(message.timestamp),
+                                      messageWidget,
+                                    ],
+                                  );
+                                }
+                                return messageWidget;
+                              },
                             );
-
-                            if (isFirstOfDay) {
-                              return Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _buildDateDivider(message.timestamp),
-                                  messageWidget,
-                                ],
-                              );
-                            }
-                            return messageWidget;
                           },
                         );
                       },
@@ -696,6 +760,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                         matchId: widget.room.id,
                         messageId: message.id,
                         isProximityRoom: true,
+                        mediaUrl: message.mediaUrl,
                       );
                 },
               );

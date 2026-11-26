@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../features/auth/data/repositories/auth_repository.dart';
+import '../../features/chat/presentation/controllers/proximity_rooms_controller.dart';
 import '../../features/connections/data/repositories/interaction_repository.dart';
 import '../../features/discovery/data/repositories/discovery_repository.dart';
 import '../../features/discovery/presentation/controllers/discovery_providers.dart';
@@ -19,6 +20,8 @@ import '../../features/discovery/data/models/nearby_user.dart';
 final locationTrackerProvider = Provider<void>((ref) {
   Position? lastWrittenPosition;
   DateTime? lastWriteTime;
+  var isDisposed = false;
+  ref.onDispose(() => isDisposed = true);
 
   Future<void> writeLocation(Position position, {bool force = false}) async {
     final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid;
@@ -102,6 +105,9 @@ final locationTrackerProvider = Provider<void>((ref) {
       lastWrittenPosition = position;
       lastWriteTime = DateTime.now();
       debugPrint('LOCATION_TRACKER: Successfully wrote location to Supabase');
+      if (!isDisposed) {
+        ref.invalidate(proximityRoomsProvider);
+      }
     } catch (e) {
       debugPrint('LOCATION_TRACKER: FAILED to write location: $e');
     }

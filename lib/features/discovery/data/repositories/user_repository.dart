@@ -197,6 +197,7 @@ class UserRepository {
             fileBytes,
             fileOptions: const FileOptions(
               contentType: 'image/jpeg',
+              cacheControl: '31536000',
               upsert: true,
             ),
           );

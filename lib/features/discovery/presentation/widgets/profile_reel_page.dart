@@ -72,76 +72,87 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
     _horizontalPageController = PageController();
     _heartAnimController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2400),
+      duration: const Duration(milliseconds: 3200),
     );
     _heartScaleAnimation = TweenSequence<double>([
-      // 0 - 288ms (12%): Snappy entrance with bounce overshoot
+      // 0 - 288ms (9%): Snappy entrance with bounce overshoot
       TweenSequenceItem(
         tween: Tween<double>(begin: 0.0, end: 1.35)
             .chain(CurveTween(curve: Curves.easeOutBack)),
-        weight: 12,
+        weight: 9,
       ),
-      // 288 - 480ms (8%): Settle to rest size
+      // 288 - 480ms (6%): Settle to rest size
       TweenSequenceItem(
         tween: Tween<double>(begin: 1.35, end: 1.0)
             .chain(CurveTween(curve: Curves.easeInQuad)),
+        weight: 6,
+      ),
+      // 480 - 992ms (16%): First heartbeat pulse
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 1.16)
+            .chain(CurveTween(curve: Curves.easeInOut)),
         weight: 8,
       ),
-      // 480 - 960ms (20%): Heartbeat pulse
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 1.15)
+        tween: Tween<double>(begin: 1.16, end: 1.0)
             .chain(CurveTween(curve: Curves.easeInOut)),
-        weight: 10,
+        weight: 8,
+      ),
+      // 992 - 1504ms (16%): Second gentle heartbeat pulse
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 1.12)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 8,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.15, end: 1.0)
+        tween: Tween<double>(begin: 1.12, end: 1.0)
             .chain(CurveTween(curve: Curves.easeInOut)),
-        weight: 10,
+        weight: 8,
       ),
-      // 960 - 1560ms (25%): Sustained center hold before float-out
+      // 1504 - 2496ms (31%): Sustained center hold before float-out
       TweenSequenceItem(
         tween: ConstantTween<double>(1.0),
-        weight: 25,
+        weight: 31,
       ),
-      // 1560 - 2400ms (35%): Gentle float scale
+      // 2496 - 3200ms (22%): Gentle float scale
       TweenSequenceItem(
         tween: Tween<double>(begin: 1.0, end: 1.10)
             .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 35,
+        weight: 22,
       ),
     ]).animate(_heartAnimController);
 
     _heartOpacityAnimation = TweenSequence<double>([
-      // 0 - 192ms (8%): Quick fade in
+      // 0 - 192ms (6%): Quick fade in
       TweenSequenceItem(
         tween: Tween<double>(begin: 0.0, end: 1.0)
             .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 8,
+        weight: 6,
       ),
-      // 192 - 1824ms (68%): Sustained full visibility hold (~1.63s)
+      // 192 - 2496ms (72%): Sustained full visibility hold (~2.3s)
       TweenSequenceItem(
         tween: ConstantTween<double>(1.0),
-        weight: 68,
+        weight: 72,
       ),
-      // 1824 - 2400ms (24%): Smooth fade out
+      // 2496 - 3200ms (22%): Smooth fade out
       TweenSequenceItem(
         tween: Tween<double>(begin: 1.0, end: 0.0)
             .chain(CurveTween(curve: Curves.easeInQuad)),
-        weight: 24,
+        weight: 22,
       ),
     ]).animate(_heartAnimController);
 
     _heartFloatAnimation = TweenSequence<double>([
-      // 0 - 1824ms (76%): Centered
+      // 0 - 2496ms (78%): Centered
       TweenSequenceItem(
         tween: ConstantTween<double>(0.0),
-        weight: 76,
+        weight: 78,
       ),
-      // 1824 - 2400ms (24%): Floats upward smoothly as it fades out
+      // 2496 - 3200ms (22%): Floats upward smoothly as it fades out
       TweenSequenceItem(
         tween: Tween<double>(begin: 0.0, end: -48.0)
             .chain(CurveTween(curve: Curves.easeOutCubic)),
-        weight: 24,
+        weight: 22,
       ),
     ]).animate(_heartAnimController);
 

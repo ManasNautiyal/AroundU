@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -108,9 +109,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1080,
-        maxHeight: 1080,
-        imageQuality: 80,
+        maxWidth: StorageService.profileImageMaxDim,
+        maxHeight: StorageService.profileImageMaxDim,
+        imageQuality: StorageService.uploadImageQuality,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -152,9 +153,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1080,
-        maxHeight: 1080,
-        imageQuality: 80,
+        maxWidth: StorageService.profileImageMaxDim,
+        maxHeight: StorageService.profileImageMaxDim,
+        imageQuality: StorageService.uploadImageQuality,
       );
       if (mounted && image != null) {
         final bytes = await image.readAsBytes();
@@ -248,6 +249,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         finalPictures.addAll(uploadedPosts);
       }
 
+      final previousMediaUrls = <String>{
+        if (user.profilePicture.trim().isNotEmpty) user.profilePicture.trim(),
+        ...user.posts.map((p) => p.trim()).where((p) => p.isNotEmpty),
+      };
+
       await userRepo
           .updateUserProfile(
             uid: user.uid,
@@ -268,6 +274,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               'Saving is taking too long. Please check your internet connection and try again.',
             ),
           );
+
+      final retainedMediaUrls = finalPictures.map((p) => p.trim()).toSet();
+      for (final oldUrl in previousMediaUrls) {
+        if (!retainedMediaUrls.contains(oldUrl)) {
+          unawaited(storageSvc.deleteImageByUrl(oldUrl));
+        }
+      }
 
       ref.invalidate(currentUserModelProvider);
 

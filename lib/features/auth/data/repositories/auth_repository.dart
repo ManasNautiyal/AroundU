@@ -167,22 +167,6 @@ class AuthRepository {
       throw AuthException(formatError);
     }
 
-    // Verify provider to prevent cross-provider conflict
-    final existingProvider = await getAuthProviderForEmail(cleanEmail);
-    if (existingProvider == 'google') {
-      throw AuthException(
-        'This account was created with Google. Please sign in using Google.',
-      );
-    } else if (existingProvider == 'apple') {
-      throw AuthException(
-        'This account was created with Apple. Please sign in using Apple.',
-      );
-    } else if (existingProvider != null && existingProvider != 'email') {
-      throw AuthException(
-        'This account was created with $existingProvider. Please sign in using $existingProvider.',
-      );
-    }
-
     try {
       final response = await _client.auth.signInWithPassword(
         email: cleanEmail,
@@ -205,6 +189,23 @@ class AuthRepository {
           lower.contains('not confirmed')) {
         throw EmailNotConfirmedException();
       }
+
+      // Only pay the provider-lookup RPC cost when password login actually fails.
+      final existingProvider = await getAuthProviderForEmail(cleanEmail);
+      if (existingProvider == 'google') {
+        throw AuthException(
+          'This account was created with Google. Please sign in using Google.',
+        );
+      } else if (existingProvider == 'apple') {
+        throw AuthException(
+          'This account was created with Apple. Please sign in using Apple.',
+        );
+      } else if (existingProvider != null && existingProvider != 'email') {
+        throw AuthException(
+          'This account was created with $existingProvider. Please sign in using $existingProvider.',
+        );
+      }
+
       throw AuthException(_getFriendlyErrorMessage(e.message));
     } catch (e) {
       if (e is AuthException) rethrow;

@@ -3,14 +3,22 @@ import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
+import '../../../../core/utils/scoped_realtime_stream.dart';
 
 part 'block_service.g.dart';
 
 class BlockService {
   final SupabaseClient _client;
+  final _blocksChangedController = StreamController<void>.broadcast();
 
   BlockService({SupabaseClient? client})
       : _client = client ?? SupabaseConfig.client;
+
+  void _notifyBlocksChanged() {
+    if (!_blocksChangedController.isClosed) {
+      _blocksChangedController.add(null);
+    }
+  }
 
   /// Blocks a user.
   Future<void> blockUser({
@@ -44,6 +52,7 @@ class BlockService {
           .from('likes')
           .delete()
           .or('and(sender_id.eq.$blockerId,receiver_id.eq.$blockedId),and(sender_id.eq.$blockedId,receiver_id.eq.$blockerId)');
+      _notifyBlocksChanged();
     } catch (e) {
       debugPrint('[BlockService] blockUser error: $e');
     }
@@ -60,6 +69,7 @@ class BlockService {
           .delete()
           .eq('blocker_id', blockerId)
           .eq('blocked_id', blockedId);
+      _notifyBlocksChanged();
     } catch (e) {
       debugPrint('[BlockService] unblockUser error: $e');
     }
@@ -84,62 +94,76 @@ class BlockService {
   }
 
   /// Streams the list of user IDs that the current user has blocked or has been blocked by.
-  Stream<List<String>> getBlockedUsersStream(String blockerId) async* {
+  Stream<List<String>> getBlockedUsersStream(String blockerId) {
     if (blockerId.trim().isEmpty) {
-      yield const [];
-      return;
+      return Stream.value(const []);
     }
 
-    // Emit initial REST snapshot immediately so discovery doesn't block on WebSocket handshake
-    try {
-      final rows = await _client
-          .from('blocks')
-          .select('blocker_id, blocked_id')
-          .or('blocker_id.eq.$blockerId,blocked_id.eq.$blockerId');
-      yield _extractMutualBlockedIds(rows, blockerId);
-    } catch (_) {
-      yield const [];
-    }
-
-    try {
-      await for (final rows
-          in _client.from('blocks').stream(primaryKey: ['id'])) {
-        yield _extractMutualBlockedIds(rows, blockerId);
-      }
-    } catch (_) {}
+    return scopedRealtimeListStream<String>(
+      client: _client,
+      channelName: 'scoped-blocks-$blockerId',
+      changeListeners: [
+        RealtimeFilterSpec(
+          table: 'blocks',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'blocker_id',
+            value: blockerId,
+          ),
+        ),
+        RealtimeFilterSpec(
+          table: 'blocks',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'blocked_id',
+            value: blockerId,
+          ),
+        ),
+      ],
+      localChangeTrigger: _blocksChangedController.stream,
+      fetchSnapshot: () async {
+        final rows = await _client
+            .from('blocks')
+            .select('blocker_id, blocked_id')
+            .or('blocker_id.eq.$blockerId,blocked_id.eq.$blockerId')
+            .limit(500);
+        return _extractMutualBlockedIds(rows, blockerId);
+      },
+    );
   }
 
   /// Streams the list of user IDs explicitly blocked by this blocker.
-  Stream<List<String>> getExplicitlyBlockedByMeStream(String blockerId) async* {
+  Stream<List<String>> getExplicitlyBlockedByMeStream(String blockerId) {
     if (blockerId.trim().isEmpty) {
-      yield const [];
-      return;
+      return Stream.value(const []);
     }
 
-    try {
-      final rows = await _client
-          .from('blocks')
-          .select('blocked_id')
-          .eq('blocker_id', blockerId);
-      yield rows
-          .map((r) => r['blocked_id']?.toString() ?? '')
-          .where((id) => id.isNotEmpty)
-          .toList();
-    } catch (_) {
-      yield const [];
-    }
-
-    try {
-      await for (final rows in _client
-          .from('blocks')
-          .stream(primaryKey: ['id'])
-          .eq('blocker_id', blockerId)) {
-        yield rows
+    return scopedRealtimeListStream<String>(
+      client: _client,
+      channelName: 'scoped-blocked-by-$blockerId',
+      changeListeners: [
+        RealtimeFilterSpec(
+          table: 'blocks',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'blocker_id',
+            value: blockerId,
+          ),
+        ),
+      ],
+      localChangeTrigger: _blocksChangedController.stream,
+      fetchSnapshot: () async {
+        final rows = await _client
+            .from('blocks')
+            .select('blocked_id')
+            .eq('blocker_id', blockerId)
+            .limit(500);
+        return rows
             .map((r) => r['blocked_id']?.toString() ?? '')
             .where((id) => id.isNotEmpty)
             .toList();
-      }
-    } catch (_) {}
+      },
+    );
   }
 }
 

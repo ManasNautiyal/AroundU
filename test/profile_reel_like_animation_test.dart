@@ -97,16 +97,16 @@ void main() {
 
       expect(heartBurstFinder(), findsOneWidget);
 
-      // At 1650ms total elapsed, the heart burst must still be on screen at full opacity.
-      await tester.pump(const Duration(milliseconds: 1400));
+      // At 2250ms total elapsed, the heart burst must still be on screen at full opacity.
+      await tester.pump(const Duration(milliseconds: 2000));
       expect(heartBurstFinder(), findsOneWidget);
       final opacityWidget = tester.widget<Opacity>(
         find.ancestor(of: heartBurstFinder(), matching: find.byType(Opacity)).first,
       );
       expect(opacityWidget.opacity, closeTo(1.0, 0.01));
 
-      // After completing the 2400ms animation and feedback banner, overlay disappears cleanly.
-      await tester.pump(const Duration(milliseconds: 900));
+      // After completing the 3200ms animation and feedback banner, overlay disappears cleanly.
+      await tester.pump(const Duration(milliseconds: 1100));
       expect(heartBurstFinder(), findsNothing);
       await tester.pump(const Duration(seconds: 2));
       expect(tester.takeException(), isNull);
