@@ -88,10 +88,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       });
     }
     ref.invalidate(locationPermissionAndServiceStatusProvider);
-    ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
     ref.invalidate(nearbyUsersProvider(currentUserId: currentUserId));
 
-    // Fetch latest GPS once, update DB location + GeoQueryCenter, then refresh
+    // Fetch latest GPS once; only write DB location if moved >= 50m (or unset).
     try {
       final locService = ref.read(locationServiceProvider);
       final perm = await locService.checkPermission();
@@ -101,21 +100,34 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           const Duration(seconds: 6),
         );
         if (!mounted) return;
+        final prevCenter = ref.read(geoQueryCenterProvider);
+        final movedMeters = prevCenter == null
+            ? double.infinity
+            : Geolocator.distanceBetween(
+                prevCenter.latitude,
+                prevCenter.longitude,
+                pos.latitude,
+                pos.longitude,
+              );
         ref.read(geoQueryCenterProvider.notifier).setCenter(pos);
-        await ref.read(discoveryRepositoryProvider).updateUserLocation(
-          uid: currentUserId,
-          latitude: pos.latitude,
-          longitude: pos.longitude,
-        );
-        if (!mounted) return;
-        ref.invalidate(currentUserModelProvider);
+        if (movedMeters >= 50.0) {
+          await ref.read(discoveryRepositoryProvider).updateUserLocation(
+            uid: currentUserId,
+            latitude: pos.latitude,
+            longitude: pos.longitude,
+          );
+          if (!mounted) return;
+          ref.invalidate(currentUserModelProvider);
+        }
         ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
       } else {
         ref.invalidate(userPositionProvider);
         ref.invalidate(geoQueryCenterProvider);
+        ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
       }
     } catch (_) {
       ref.invalidate(userPositionProvider);
+      ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
     }
   }
 

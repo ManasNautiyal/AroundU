@@ -86,6 +86,7 @@ async function createPresignedR2Url({
   bucket,
   key = '',
   extraQueryParams = {},
+  signedHeaders = {},
   expiresSeconds = 300,
 }: {
   method: 'GET' | 'PUT' | 'DELETE';
@@ -95,6 +96,7 @@ async function createPresignedR2Url({
   bucket: string;
   key?: string;
   extraQueryParams?: Record<string, string>;
+  signedHeaders?: Record<string, string>;
   expiresSeconds?: number;
 }): Promise<string> {
   const now = new Date();
@@ -107,13 +109,26 @@ async function createPresignedR2Url({
     : '';
   const canonicalUri = encodedKey ? `/${bucket}/${encodedKey}` : `/${bucket}`;
 
+  const allSignedHeaders: Record<string, string> = { host };
+  for (const [hdrKey, hdrVal] of Object.entries(signedHeaders)) {
+    const cleanKey = hdrKey.trim().toLowerCase();
+    if (cleanKey) {
+      allSignedHeaders[cleanKey] = String(hdrVal).trim();
+    }
+  }
+  const sortedHeaderNames = Object.keys(allSignedHeaders).sort();
+  const signedHeadersParam = sortedHeaderNames.join(';');
+  const canonicalHeaders = sortedHeaderNames
+    .map((h) => `${h}:${allSignedHeaders[h]}\n`)
+    .join('');
+
   const queryParams: Record<string, string> = {
     ...extraQueryParams,
     'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
     'X-Amz-Credential': `${accessKeyId}/${credentialScope}`,
     'X-Amz-Date': amzDate,
     'X-Amz-Expires': String(expiresSeconds),
-    'X-Amz-SignedHeaders': 'host',
+    'X-Amz-SignedHeaders': signedHeadersParam,
   };
 
   const canonicalQuery = Object.entries(queryParams)
@@ -121,13 +136,12 @@ async function createPresignedR2Url({
     .map(([k, v]) => `${encodeRfc3986(k)}=${encodeRfc3986(v)}`)
     .join('&');
 
-  const canonicalHeaders = `host:${host}\n`;
   const canonicalRequest = [
     method,
     canonicalUri,
     canonicalQuery,
     canonicalHeaders,
-    'host',
+    signedHeadersParam,
     'UNSIGNED-PAYLOAD',
   ].join('\n');
 
@@ -141,6 +155,61 @@ async function createPresignedR2Url({
   const signingKey = await getSigningKey(secretAccessKey, dateStamp);
   const signature = toHex(await hmacSha256(signingKey, stringToSign));
   return `https://${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+}
+
+function extractOwnedMediaKeyFromUrl(rawUrl: string, publicDomain: string): string | null {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    const host = parsed.hostname.toLowerCase();
+    if (host !== publicDomain.toLowerCase() && !host.endsWith('.r2.dev')) {
+      return null;
+    }
+    const decodedPath = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
+    const parts = decodedPath.split('/');
+    const folder = parts[0] ?? '';
+    if (parts.length < 3 || !ALLOWED_FOLDERS.has(folder) || decodedPath.includes('..')) {
+      return null;
+    }
+    return decodedPath;
+  } catch {
+    return null;
+  }
+}
+
+async function deleteR2Keys({
+  accountId,
+  accessKeyId,
+  secretAccessKey,
+  bucket,
+  keys,
+}: {
+  accountId: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucket: string;
+  keys: string[];
+}): Promise<number> {
+  let deletedCount = 0;
+  for (let i = 0; i < keys.length; i += 10) {
+    const batch = keys.slice(i, i + 10);
+    const results = await Promise.all(
+      batch.map(async (k) => {
+        const deleteUrl = await createPresignedR2Url({
+          method: 'DELETE',
+          accountId,
+          accessKeyId,
+          secretAccessKey,
+          bucket,
+          key: k,
+          expiresSeconds: 60,
+        });
+        const res = await fetch(deleteUrl, { method: 'DELETE' });
+        return res.ok;
+      }),
+    );
+    deletedCount += results.filter(Boolean).length;
+  }
+  return deletedCount;
 }
 
 async function deleteR2Prefix({
@@ -194,25 +263,13 @@ async function deleteR2Prefix({
       }
     }
 
-    for (let i = 0; i < keys.length; i += 10) {
-      const batch = keys.slice(i, i + 10);
-      const results = await Promise.all(
-        batch.map(async (k) => {
-          const deleteUrl = await createPresignedR2Url({
-            method: 'DELETE',
-            accountId,
-            accessKeyId,
-            secretAccessKey,
-            bucket,
-            key: k,
-            expiresSeconds: 60,
-          });
-          const res = await fetch(deleteUrl, { method: 'DELETE' });
-          return res.ok;
-        }),
-      );
-      deletedCount += results.filter(Boolean).length;
-    }
+    deletedCount += await deleteR2Keys({
+      accountId,
+      accessKeyId,
+      secretAccessKey,
+      bucket,
+      keys,
+    });
 
     const isTruncated = /<IsTruncated>true<\/IsTruncated>/i.test(xml);
     const nextTokenMatch = /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/i.exec(xml);
@@ -282,6 +339,59 @@ Deno.serve(async (req) => {
       return jsonResponse({ deleted: true, deletedCount }, 200);
     }
 
+    if (action === 'delete_room_media') {
+      const roomId = String(body.roomId ?? '').trim();
+      if (!roomId) {
+        return jsonResponse({ error: 'Missing roomId' }, 400);
+      }
+
+      const { data: roomRow, error: roomErr } = await supabase
+        .from('proximity_rooms')
+        .select('id, creator_id')
+        .eq('id', roomId)
+        .maybeSingle();
+
+      if (roomErr || !roomRow) {
+        return jsonResponse({ deleted: true, deletedCount: 0 }, 200);
+      }
+
+      if (roomRow.creator_id !== authData.user.id) {
+        const { data: isAdmin } = await supabase.rpc('is_admin_user');
+        if (isAdmin !== true) {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+      }
+
+      const { data: msgRows } = await supabase
+        .from('proximity_room_messages')
+        .select('media_url')
+        .eq('room_id', roomId)
+        .not('media_url', 'is', null)
+        .limit(500);
+
+      const keysToDelete = Array.from(
+        new Set(
+          (msgRows ?? [])
+            .map((r: { media_url?: string | null }) =>
+              r?.media_url ? extractOwnedMediaKeyFromUrl(String(r.media_url), publicDomain) : null,
+            )
+            .filter((k: string | null): k is string => Boolean(k)),
+        ),
+      );
+
+      const deletedCount = keysToDelete.length > 0
+        ? await deleteR2Keys({
+            accountId,
+            accessKeyId,
+            secretAccessKey,
+            bucket,
+            keys: keysToDelete,
+          })
+        : 0;
+
+      return jsonResponse({ deleted: true, deletedCount }, 200);
+    }
+
     const key = String(body.key ?? '').trim();
     const parts = key.split('/');
     const folder = parts[0] ?? '';
@@ -310,12 +420,12 @@ Deno.serve(async (req) => {
       return jsonResponse({ deleted: delRes.ok }, delRes.ok ? 200 : 502);
     }
 
-    const contentType = String(body.contentType ?? 'image/jpeg');
+    const contentType = String(body.contentType ?? 'image/jpeg').trim();
     const sizeBytes = Number(body.sizeBytes ?? 0);
     if (!ALLOWED_MIME_TYPES.has(contentType)) {
       return jsonResponse({ error: 'Unsupported MIME type' }, 400);
     }
-    if (sizeBytes <= 0 || sizeBytes > MAX_UPLOAD_BYTES) {
+    if (!Number.isFinite(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_UPLOAD_BYTES) {
       return jsonResponse({ error: 'File size exceeds 10 MB limit' }, 400);
     }
 
@@ -326,6 +436,10 @@ Deno.serve(async (req) => {
       secretAccessKey,
       bucket,
       key,
+      signedHeaders: {
+        'content-length': String(Math.floor(sizeBytes)),
+        'content-type': contentType,
+      },
       expiresSeconds: 300,
     });
 

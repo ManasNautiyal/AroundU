@@ -41,4 +41,18 @@ class SupabaseConfig {
 
   /// Convenience getter for the global SupabaseClient.
   static SupabaseClient get client => Supabase.instance.client;
+
+  /// Returns true when a Supabase RPC call failed because the function has not
+  /// yet been deployed in the target database (allowing graceful fallback).
+  static bool isMissingRpcError(Object error) {
+    if (error is PostgrestException) {
+      final msg = error.message.toLowerCase();
+      return error.code == 'PGRST202' ||
+          error.code == '42883' ||
+          error.code == '404' ||
+          msg.contains('could not find the function') ||
+          msg.contains('does not exist');
+    }
+    return false;
+  }
 }

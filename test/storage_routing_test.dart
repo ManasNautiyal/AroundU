@@ -34,8 +34,8 @@ void main() {
     0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
   ]);
 
-  group('Storage routing split (PFP -> Supabase Storage, others -> Cloudflare R2)', () {
-    test('uploadImage with StorageTarget.supabase uploads PFP only to Supabase avatars bucket', () async {
+  group('Storage routing (All user media -> Cloudflare R2, legacy avatars cleanup)', () {
+    test('uploadImage with StorageTarget.supabase remains supported for explicit callers', () async {
       final supabasePaths = <String>[];
       int presignCalls = 0;
 
@@ -192,13 +192,13 @@ void main() {
       storage.dispose();
     });
 
-    test('uploadProfileMedia stores PFP in Supabase Storage and posts in Cloudflare R2', () async {
+    test('uploadProfileMedia stores both PFP and posts in Cloudflare R2 (\$0 egress) with matching extensions', () async {
       XFileCache.set('local_pfp.jpg', sampleJpeg);
       XFileCache.set('local_post1.jpg', sampleJpeg);
       XFileCache.set('local_post2.png', samplePng);
       addTearDown(XFileCache.clear);
 
-      final supabaseKeys = <String>[];
+      final supabaseUploads = <String>[];
       final r2Keys = <String>[];
       final deletedR2Keys = <String>[];
 
@@ -225,7 +225,7 @@ void main() {
           );
         }
         if (req.url.path.contains('/storage/v1/object/avatars/')) {
-          supabaseKeys.add(req.url.path);
+          supabaseUploads.add(req.url.path);
           return http.Response(
             jsonEncode({'Key': req.url.path}),
             200,
@@ -254,19 +254,58 @@ void main() {
         posts: ['local_post1.jpg', 'local_post2.png'],
       );
 
-      expect(supabaseKeys, hasLength(1));
-      expect(supabaseKeys.first, contains('profiles/guest/user-123_pfp_'));
-      expect(r2Keys, hasLength(2));
-      expect(r2Keys[0], startsWith('posts/guest/user-123_post_0_'));
-      expect(r2Keys[1], startsWith('posts/guest/user-123_post_1_'));
-      expect(result.profilePictureUrl, startsWith('https://example.supabase.co/storage/v1/object/public/avatars/'));
+      expect(supabaseUploads, isEmpty);
+      expect(r2Keys, hasLength(3));
+      expect(r2Keys[0], startsWith('profiles/guest/user-123_pfp_'));
+      expect(r2Keys[0], endsWith('.jpg'));
+      expect(r2Keys[1], startsWith('posts/guest/user-123_post_0_'));
+      expect(r2Keys[1], endsWith('.jpg'));
+      expect(r2Keys[2], startsWith('posts/guest/user-123_post_1_'));
+      expect(r2Keys[2], endsWith('.png'));
+      expect(result.profilePictureUrl, startsWith('https://media.aroundu.app/profiles/'));
       expect(result.postUrls, hasLength(2));
       expect(result.postUrls.every((u) => u.startsWith('https://media.aroundu.app/posts/')), isTrue);
       expect(result.allPictures, equals([result.profilePictureUrl!, ...result.postUrls]));
 
       // Custom domain learned at runtime is also recognized by deleteImageByUrl.
+      await storage.deleteImageByUrl(result.profilePictureUrl);
       await storage.deleteImageByUrl(result.postUrls.first);
-      expect(deletedR2Keys, equals([r2Keys.first]));
+      expect(deletedR2Keys, equals([r2Keys[0], r2Keys[1]]));
+      storage.dispose();
+    });
+
+    test('ChatRepository.deleteProximityRoom invokes delete_room_media before deleting room', () async {
+      final callOrder = <String>[];
+
+      final supabaseHttp = _MockHttpClient((req, body) async {
+        if (req.url.path.contains('/functions/v1/r2-presign')) {
+          final decoded = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+          callOrder.add('r2:${decoded['action']}:${decoded['roomId']}');
+          return http.Response(
+            jsonEncode({'deleted': true, 'deletedCount': 1}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (req.method == 'DELETE' && req.url.path.contains('/rest/v1/proximity_rooms')) {
+          callOrder.add('db:delete_room');
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }
+        return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+      });
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: supabaseHttp,
+      );
+      final storage = StorageService(client: client);
+      final chatRepo = ChatRepository(client: client, storageService: storage);
+
+      await chatRepo.deleteProximityRoom('room-42');
+
+      expect(callOrder, equals(['r2:delete_room_media:room-42', 'db:delete_room']));
       storage.dispose();
     });
 

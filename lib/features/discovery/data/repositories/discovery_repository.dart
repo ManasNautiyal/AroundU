@@ -27,6 +27,7 @@ class GeoPointCompat {
 
 class DiscoveryRepository {
   final SupabaseClient _client;
+  final Map<String, DateTime> _lastActiveWrittenAt = {};
 
   DiscoveryRepository({SupabaseClient? client})
       : _client = client ?? SupabaseConfig.client;
@@ -59,22 +60,33 @@ class DiscoveryRepository {
       final fuzzed = fuzzCoordinates(latitude, longitude);
       // PostGIS WKT point format: SRID=4326;POINT(lng lat)
       final pointWkt = 'SRID=4326;POINT(${fuzzed.longitude} ${fuzzed.latitude})';
+      final now = DateTime.now();
 
       await _client.from('users').update({
         'location': pointWkt,
-        'last_active': DateTime.now().toIso8601String(),
+        'last_active': now.toIso8601String(),
       }).eq('id', uid);
+      _lastActiveWrittenAt[uid] = now;
     } catch (e) {
       debugPrint('[DiscoveryRepository] Could not update location: $e');
     }
   }
 
-  /// Updates the user's lastActive timestamp.
+  static const Duration _lastActiveMinInterval = Duration(seconds: 60);
+
+  /// Updates the user's lastActive timestamp (throttled to avoid redundant
+  /// writes during sign-in + observer startup + app resume bursts).
   Future<void> updateLastActive(String uid) async {
+    final now = DateTime.now();
+    final lastWrite = _lastActiveWrittenAt[uid];
+    if (lastWrite != null && now.difference(lastWrite) < _lastActiveMinInterval) {
+      return;
+    }
     try {
       await _client.from('users').update({
-        'last_active': DateTime.now().toIso8601String(),
+        'last_active': now.toIso8601String(),
       }).eq('id', uid);
+      _lastActiveWrittenAt[uid] = now;
     } catch (e) {
       debugPrint('[DiscoveryRepository] Could not update last_active: $e');
     }
@@ -157,7 +169,11 @@ class DiscoveryRepository {
       debugPrint('[DiscoveryRepository] RPC parse error, using fallback query: $e');
     }
 
-    // 2. Direct Table Query Fallback with explicit public columns + limit
+    // 2. Direct Table Query Fallback with explicit public columns + 30d window + limit
+    final thirtyDaysAgoIso = DateTime.now()
+        .toUtc()
+        .subtract(const Duration(days: 30))
+        .toIso8601String();
     final rows = await _client
         .from('users')
         .select(
@@ -170,6 +186,8 @@ class DiscoveryRepository {
         .eq('is_deleted', false)
         .eq('is_banned', false)
         .eq('is_profile_completed', true)
+        .not('location', 'is', null)
+        .gte('last_active', thirtyDaysAgoIso)
         .order('last_active', ascending: false)
         .limit(100);
 

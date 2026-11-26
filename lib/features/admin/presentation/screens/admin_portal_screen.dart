@@ -470,12 +470,14 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       data['is_deleted'] == true ||
                       data['isBanned'] == true;
                   final isVerified = data['is_email_verified'] == true || data['isVerified'] == true;
-                  final pfp = (data['profile_picture'] ?? data['profilePicture'])?.toString() ?? '';
+                  final hasExplicitPfp = data.containsKey('profile_picture') ||
+                      data.containsKey('profilePicture');
+                  final pfp = (data['profile_picture'] ?? data['profilePicture'])?.toString().trim() ?? '';
                   final photos = (data['photos'] ?? data['profilePictures']) as List? ?? [];
-                  final photoUrl = pfp.isNotEmpty
-                      ? pfp
-                      : (photos.isNotEmpty && photos[0].toString().isNotEmpty
-                          ? photos[0].toString()
+                  final photoUrl = hasExplicitPfp
+                      ? (pfp.isNotEmpty ? pfp : null)
+                      : (photos.isNotEmpty && photos[0].toString().trim().isNotEmpty
+                          ? photos[0].toString().trim()
                           : null);
 
                   return Container(

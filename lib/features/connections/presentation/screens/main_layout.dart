@@ -668,8 +668,8 @@ class _SidebarUserProfileCardState
     final displayName = userModel != null && userModel.name.isNotEmpty
         ? userModel.name
         : (widget.currentUser?.displayName ?? 'AroundU User');
-    final photoUrl = (userModel != null && userModel.profilePicture.isNotEmpty)
-        ? userModel.profilePicture
+    final photoUrl = userModel != null
+        ? (userModel.profilePicture.isNotEmpty ? userModel.profilePicture : null)
         : widget.currentUser?.photoURL;
 
     final avatar = Stack(

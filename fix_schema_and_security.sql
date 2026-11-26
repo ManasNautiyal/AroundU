@@ -67,6 +67,46 @@ CREATE INDEX IF NOT EXISTS idx_reports_reported_user_id
 CREATE INDEX IF NOT EXISTS idx_reports_reporter_id 
   ON public.reports(reporter_id);
 
+CREATE INDEX IF NOT EXISTS idx_reports_status_created_at
+  ON public.reports(status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_messages_match_unread
+  ON public.messages(match_id)
+  WHERE is_read = FALSE;
+
+CREATE INDEX IF NOT EXISTS users_discoverable_location_gist
+  ON public.users USING GIST (location)
+  WHERE is_profile_completed = TRUE
+    AND is_ghost_mode = FALSE
+    AND is_deleted = FALSE
+    AND COALESCE(is_banned, FALSE) = FALSE
+    AND location IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS users_discoverable_last_active_idx
+  ON public.users (last_active DESC)
+  WHERE is_profile_completed = TRUE
+    AND is_ghost_mode = FALSE
+    AND is_deleted = FALSE
+    AND COALESCE(is_banned, FALSE) = FALSE;
+
+CREATE INDEX IF NOT EXISTS idx_likes_sender_id
+  ON public.likes(sender_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_connection_requests_sender_status
+  ON public.connection_requests(sender_id, status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_connection_requests_receiver_status
+  ON public.connection_requests(receiver_id, status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_matches_user1_created
+  ON public.matches(user1_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_matches_user2_created
+  ON public.matches(user2_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_proximity_rooms_created_at
+  ON public.proximity_rooms(created_at DESC);
+
 -- Ensure Unique Matches Index
 CREATE UNIQUE INDEX IF NOT EXISTS unique_user_pairs_matches 
   ON public.matches (LEAST(user1_id, user2_id), GREATEST(user1_id, user2_id));
@@ -591,6 +631,7 @@ AS $$
     AND u.is_deleted = FALSE
     AND COALESCE(u.is_banned, FALSE) = FALSE
     AND u.location IS NOT NULL
+    AND u.last_active > (NOW() - INTERVAL '30 days')
     AND ST_DWithin(u.location, ST_SetSRID(ST_MakePoint(lng, lat), 4326)::geography, radius_in_km * 1000)
     AND NOT EXISTS (
       SELECT 1 FROM public.blocks b
@@ -917,9 +958,10 @@ CREATE POLICY "Admins can delete reports" ON public.reports
   USING (public.is_admin_user() = true);
 
 -- ==============================================================================
--- 6. Storage Bucket Policy Hardening
--- Note: Only user profile pictures (PFPs) are stored in Supabase `avatars`.
--- Profile gallery posts and chat images are stored in Cloudflare R2 (`aroundu-media`).
+-- 6. Storage Bucket Policy Hardening (Legacy `avatars` cleanup)
+-- Note: All user media (PFPs, gallery posts, and chat images) are stored in
+-- Cloudflare R2 (`aroundu-media`) for $0 egress; `avatars` delete/select
+-- policies are kept so legacy PFPs can be cleaned up on edit/deletion.
 -- ==============================================================================
 DROP POLICY IF EXISTS "Public avatar access" ON storage.objects;
 DROP POLICY IF EXISTS "Users can list own avatars" ON storage.objects;
@@ -973,23 +1015,22 @@ CREATE POLICY "Users can delete own avatar" ON storage.objects
   );
 
 -- ==============================================================================
--- 7. Supabase Realtime Channels Publication
+-- 7. Supabase Realtime Channels Publication (WAL-Optimized)
 -- ==============================================================================
-ALTER TABLE public.users REPLICA IDENTITY FULL;
+ALTER TABLE public.users REPLICA IDENTITY DEFAULT;
 ALTER TABLE public.blocks REPLICA IDENTITY FULL;
 ALTER TABLE public.likes REPLICA IDENTITY FULL;
 ALTER TABLE public.connection_requests REPLICA IDENTITY FULL;
 ALTER TABLE public.matches REPLICA IDENTITY FULL;
 ALTER TABLE public.messages REPLICA IDENTITY FULL;
-ALTER TABLE public.proximity_rooms REPLICA IDENTITY FULL;
+ALTER TABLE public.proximity_rooms REPLICA IDENTITY DEFAULT;
 ALTER TABLE public.proximity_room_messages REPLICA IDENTITY FULL;
-ALTER TABLE public.reports REPLICA IDENTITY FULL;
+ALTER TABLE public.reports REPLICA IDENTITY DEFAULT;
 
 DO $$
 DECLARE
   t TEXT;
   tables TEXT[] := ARRAY[
-    'users',
     'blocks',
     'likes',
     'connection_requests',
@@ -1000,6 +1041,13 @@ DECLARE
     'reports'
   ];
 BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'users'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime DROP TABLE public.users;
+  END IF;
+
   FOREACH t IN ARRAY tables LOOP
     IF NOT EXISTS (
       SELECT 1 FROM pg_publication_tables 

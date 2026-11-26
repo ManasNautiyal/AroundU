@@ -9,6 +9,10 @@ import 'package:aroundu/core/utils/scoped_realtime_stream.dart';
 import 'package:aroundu/features/auth/data/repositories/auth_repository.dart';
 import 'package:aroundu/features/chat/data/models/message_model.dart';
 import 'package:aroundu/features/chat/data/repositories/chat_repository.dart';
+import 'package:aroundu/features/connections/data/repositories/interaction_repository.dart';
+import 'package:aroundu/features/discovery/data/repositories/discovery_repository.dart';
+import 'package:aroundu/features/discovery/data/repositories/user_repository.dart';
+import 'package:aroundu/features/discovery/presentation/controllers/user_providers.dart';
 
 class _MockHttpClient extends http.BaseClient {
   final Future<http.Response> Function(http.BaseRequest request, String body)
@@ -359,6 +363,178 @@ void main() {
         ),
       );
       expect(providerRpcCount, equals(1));
+    });
+  });
+
+  group('Batched profiles, atomic RPCs, and last_active deduplication', () {
+    test('UserProfileBatcher coalesces concurrent profile requests into one batched RPC', () async {
+      int batchCalls = 0;
+      int singleUserCalls = 0;
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, body) async {
+          if (req.url.path.endsWith('/rest/v1/rpc/get_profiles_summary')) {
+            batchCalls++;
+            final parsed = jsonDecode(body) as Map<String, dynamic>;
+            final ids = (parsed['p_user_ids'] as List).cast<String>();
+            final rows = ids
+                .map((id) => {
+                      'id': id,
+                      'name': 'User $id',
+                      'bio': 'Hi',
+                      'profile_picture': '',
+                      'photos': <String>[],
+                      'is_ghost_mode': false,
+                      'is_deleted': false,
+                      'is_banned': false,
+                      'is_profile_completed': true,
+                      'last_active': '2026-01-01T00:00:00Z',
+                    })
+                .toList();
+            return http.Response(
+              jsonEncode(rows),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          if (req.url.path.endsWith('/rest/v1/users')) {
+            singleUserCalls++;
+          }
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }),
+      );
+
+      final repo = UserRepository(client: client);
+      final batcher = UserProfileBatcher(repo);
+
+      final results = await Future.wait([
+        batcher.fetch('u-1'),
+        batcher.fetch('u-2'),
+        batcher.fetch('u-3'),
+        batcher.fetch('u-2'),
+      ]);
+
+      expect(batchCalls, equals(1));
+      expect(singleUserCalls, equals(0));
+      expect(results[0]?.name, equals('User u-1'));
+      expect(results[1]?.name, equals('User u-2'));
+      expect(results[2]?.name, equals('User u-3'));
+      expect(results[3]?.name, equals('User u-2'));
+    });
+
+    test('sendMessage, markMessagesAsRead, and toggleReaction use atomic RPCs and fall back when missing', () async {
+      final rpcHits = <String>[];
+      final restHits = <String>[];
+      bool simulateMissingRpc = false;
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, body) async {
+          if (req.url.path.contains('/rest/v1/rpc/')) {
+            final name = req.url.path.split('/rest/v1/rpc/').last;
+            rpcHits.add(name);
+            if (simulateMissingRpc) {
+              return http.Response(
+                jsonEncode({
+                  'code': 'PGRST202',
+                  'message': 'Could not find the function public.$name in the schema cache',
+                }),
+                404,
+                headers: {'content-type': 'application/json'},
+              );
+            }
+            return http.Response(
+              name == 'send_direct_message' ? '"msg-1"' : 'null',
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          restHits.add('${req.method}:${req.url.path}');
+          if (req.method == 'GET' && req.url.path.endsWith('/rest/v1/messages')) {
+            return http.Response(
+              jsonEncode({'reactions': <String, dynamic>{}}),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          if (req.method == 'GET' && req.url.path.endsWith('/rest/v1/matches')) {
+            return http.Response(
+              jsonEncode({'last_message': {'sender_id': 'u-2', 'is_read': false}}),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }),
+      );
+
+      final chatRepo = ChatRepository(
+        client: client,
+        storageService: StorageService(client: client),
+      );
+
+      // 1. Deployed RPC fast-path: 1 round-trip each, zero REST table queries.
+      await chatRepo.sendMessage(matchId: 'm-1', senderId: 'u-1', text: 'Hello');
+      await chatRepo.markMessagesAsRead(matchId: 'm-1', currentUserId: 'u-1');
+      await chatRepo.toggleReaction(
+        matchId: 'm-1',
+        messageId: 'msg-1',
+        userId: 'u-1',
+        emoji: '❤️',
+      );
+      expect(
+        rpcHits,
+        equals(['send_direct_message', 'mark_match_messages_read', 'toggle_message_reaction']),
+      );
+      expect(restHits, isEmpty);
+
+      // 2. Fallback path when RPCs return PGRST202.
+      simulateMissingRpc = true;
+      await chatRepo.sendMessage(matchId: 'm-1', senderId: 'u-1', text: 'Fallback');
+      expect(restHits, contains('POST:/rest/v1/messages'));
+    });
+
+    test('sendLike uses send_like_and_check_match RPC and DiscoveryRepository deduplicates last_active writes', () async {
+      int likeRpcCalls = 0;
+      int userLastActiveUpdates = 0;
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, body) async {
+          if (req.url.path.endsWith('/rest/v1/rpc/send_like_and_check_match')) {
+            likeRpcCalls++;
+            return http.Response('true', 200, headers: {'content-type': 'application/json'});
+          }
+          if (req.method == 'PATCH' && req.url.path.endsWith('/rest/v1/users')) {
+            userLastActiveUpdates++;
+            return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+          }
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }),
+      );
+
+      final interactionRepo = InteractionRepository(client: client);
+      final isMutual = await interactionRepo.sendLike(
+        currentUserId: 'u-1',
+        targetUserId: 'u-2',
+      );
+      expect(isMutual, isTrue);
+      expect(likeRpcCalls, equals(1));
+
+      final discoveryRepo = DiscoveryRepository(client: client);
+      await discoveryRepo.updateLastActive('u-1');
+      await discoveryRepo.updateLastActive('u-1');
+      await discoveryRepo.updateUserLocation(uid: 'u-1', latitude: 12.97, longitude: 77.59);
+      await discoveryRepo.updateLastActive('u-1');
+      // 1st updateLastActive writes once; 2nd is throttled; updateUserLocation writes location+last_active; 3rd is throttled.
+      expect(userLastActiveUpdates, equals(2));
     });
   });
 }

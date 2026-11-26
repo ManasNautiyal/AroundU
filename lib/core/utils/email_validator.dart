@@ -209,8 +209,12 @@ class EmailValidator {
         }
 
         // RFC 5321 allows fallback to A/AAAA if no MX record exists
-        final aResponse = await _queryDns(client, domain, 'A', timeout);
-        final aaaaResponse = await _queryDns(client, domain, 'AAAA', timeout);
+        final fallbackResponses = await Future.wait([
+          _queryDns(client, domain, 'A', timeout),
+          _queryDns(client, domain, 'AAAA', timeout),
+        ]);
+        final aResponse = fallbackResponses[0];
+        final aaaaResponse = fallbackResponses[1];
 
         if (aResponse != null && aaaaResponse != null) {
           final hasA = _hasRecordType(aResponse, 1);

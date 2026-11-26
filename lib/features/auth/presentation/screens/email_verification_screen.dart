@@ -25,7 +25,8 @@ class _EmailVerificationScreenState
     with WidgetsBindingObserver {
   Timer? _pollTimer;
   int _pollCount = 0;
-  static const int _maxPolls = 100; // ~5 minutes cap to prevent infinite battery drain / rate limits
+  static const int _maxPolls = 25; // ~5 minutes cap at 12s interval (+ instant resume check)
+  static const Duration _pollInterval = Duration(seconds: 12);
   static const int _maxResendsPerSession = 3;
   bool _isVerified = false;
   bool _isCheckingVerification = false;
@@ -74,7 +75,7 @@ class _EmailVerificationScreenState
 
   void _startPolling() {
     _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(const Duration(seconds: 3), (timer) async {
+    _pollTimer = Timer.periodic(_pollInterval, (timer) async {
       _pollCount++;
       if (_pollCount > _maxPolls) {
         timer.cancel();
@@ -103,10 +104,15 @@ class _EmailVerificationScreenState
     try {
       final session = SupabaseConfig.client.auth.currentSession;
       if (session != null) {
-        try {
-          await SupabaseConfig.client.auth.refreshSession();
-        } catch (_) {}
-        await SupabaseConfig.client.auth.getUser();
+        final userRes = await SupabaseConfig.client.auth.getUser();
+        final fetchedUser = userRes.user ?? SupabaseConfig.client.auth.currentUser;
+        if (fetchedUser != null && fetchedUser.emailVerified) {
+          try {
+            await SupabaseConfig.client.auth.refreshSession();
+          } catch (_) {}
+          await _handleVerifiedSuccess();
+          return;
+        }
       }
       final refreshedUser = SupabaseConfig.client.auth.currentUser;
       if (refreshedUser != null && refreshedUser.emailVerified) {

@@ -130,6 +130,8 @@ Widget getUserImageWidget(
   Widget? errorWidget,
   double? width,
   double? height,
+  int? memCacheWidth,
+  int? memCacheHeight,
 }) {
   final cleanUrl = url.trim();
   if (cleanUrl.isEmpty) {
@@ -141,6 +143,15 @@ Widget getUserImageWidget(
     );
   }
 
+  final effectiveMemWidth = memCacheWidth ??
+      ((width != null && width.isFinite && width < 600)
+          ? (width * 2).toInt()
+          : null);
+  final effectiveMemHeight = memCacheHeight ??
+      ((height != null && height.isFinite && height < 600)
+          ? (height * 2).toInt()
+          : null);
+
   // In-memory XFile cache check (works reliably on Web and Mobile)
   final cachedXFileBytes = XFileCache.get(cleanUrl);
   if (cachedXFileBytes != null) {
@@ -149,6 +160,8 @@ Widget getUserImageWidget(
       fit: fit,
       width: width,
       height: height,
+      cacheWidth: effectiveMemWidth,
+      cacheHeight: effectiveMemHeight,
     );
   }
 
@@ -160,6 +173,8 @@ Widget getUserImageWidget(
         fit: fit,
         width: width,
         height: height,
+        cacheWidth: effectiveMemWidth,
+        cacheHeight: effectiveMemHeight,
       );
     } catch (_) {}
   } else if (cleanUrl.startsWith('base64:')) {
@@ -170,6 +185,8 @@ Widget getUserImageWidget(
         fit: fit,
         width: width,
         height: height,
+        cacheWidth: effectiveMemWidth,
+        cacheHeight: effectiveMemHeight,
       );
     } catch (_) {}
   } else if (kIsWeb && cleanUrl.startsWith('blob:')) {
@@ -178,6 +195,8 @@ Widget getUserImageWidget(
       fit: fit,
       width: width,
       height: height,
+      cacheWidth: effectiveMemWidth,
+      cacheHeight: effectiveMemHeight,
       errorBuilder: (context, error, stackTrace) =>
           errorWidget ??
           Image.asset(
@@ -187,45 +206,17 @@ Widget getUserImageWidget(
             height: height,
           ),
     );
-  } else if (cleanUrl.startsWith('https://')) {
-    return CachedNetworkImage(
-      imageUrl: cleanUrl,
-      fit: fit,
-      width: width,
-      height: height,
-      memCacheWidth: (width != null && width.isFinite && width < 600)
-          ? (width * 2).toInt()
-          : null,
-      memCacheHeight: (height != null && height.isFinite && height < 600)
-          ? (height * 2).toInt()
-          : null,
-      placeholder: placeholder != null
-          ? (context, url) => placeholder
-          : (context, url) => Container(color: Colors.grey.shade900),
-      errorWidget: errorWidget != null
-          ? (context, url, error) => errorWidget
-          : (context, url, error) => Image.asset(
-                'assets/images/default_avatar.png',
-                fit: fit,
-                width: width,
-                height: height,
-              ),
-      fadeInDuration: const Duration(milliseconds: 200),
-    );
-  } else if (cleanUrl.startsWith('http://')) {
-    // Force upgrade to HTTPS for security
-    final httpsUrl = cleanUrl.replaceFirst('http://', 'https://');
+  } else if (cleanUrl.startsWith('https://') || cleanUrl.startsWith('http://')) {
+    final httpsUrl = cleanUrl.startsWith('http://')
+        ? cleanUrl.replaceFirst('http://', 'https://')
+        : cleanUrl;
     return CachedNetworkImage(
       imageUrl: httpsUrl,
       fit: fit,
       width: width,
       height: height,
-      memCacheWidth: (width != null && width.isFinite && width < 600)
-          ? (width * 2).toInt()
-          : null,
-      memCacheHeight: (height != null && height.isFinite && height < 600)
-          ? (height * 2).toInt()
-          : null,
+      memCacheWidth: effectiveMemWidth,
+      memCacheHeight: effectiveMemHeight,
       placeholder: placeholder != null
           ? (context, url) => placeholder
           : (context, url) => Container(color: Colors.grey.shade900),
@@ -248,7 +239,14 @@ Widget getUserImageWidget(
           : cleanUrl;
       final file = File(filePath);
       if (file.existsSync()) {
-        return Image.file(file, fit: fit, width: width, height: height);
+        return Image.file(
+          file,
+          fit: fit,
+          width: width,
+          height: height,
+          cacheWidth: effectiveMemWidth,
+          cacheHeight: effectiveMemHeight,
+        );
       }
     } catch (_) {}
   }
@@ -259,6 +257,8 @@ Widget getUserImageWidget(
       fit: fit,
       width: width,
       height: height,
+      cacheWidth: effectiveMemWidth,
+      cacheHeight: effectiveMemHeight,
     );
   } catch (_) {}
 
@@ -267,6 +267,8 @@ Widget getUserImageWidget(
     fit: fit,
     width: width,
     height: height,
+    memCacheWidth: effectiveMemWidth,
+    memCacheHeight: effectiveMemHeight,
     errorWidget: errorWidget != null
         ? (context, url, error) => errorWidget
         : (context, url, error) => Image.asset(

@@ -65,42 +65,55 @@ class UserModel {
       bioStr = '';
     }
 
-    // Check for explicit 'profile_picture'/'profilePicture' and 'photos'/'posts' fields
+    // Check for explicit 'profile_picture'/'profilePicture' and 'photos'/'posts' fields.
+    // Preserve slot 0 empty sentinel ('') so removing a PFP does not promote posts[0] to PFP.
     final hasExplicitPfp = map.containsKey('profile_picture') || map.containsKey('profilePicture');
-    final explicitPfp =
-        hasExplicitPfp ? (map['profile_picture'] ?? map['profilePicture'])?.toString() : null;
+    final explicitPfp = hasExplicitPfp
+        ? (map['profile_picture'] ?? map['profilePicture'])?.toString().trim()
+        : null;
 
     final rawPhotosList = map['photos'] ?? map['profilePictures'];
-    List<String> rawAllPhotos = [];
+    List<String> rawSlots = [];
     if (rawPhotosList is List) {
-      rawAllPhotos = rawPhotosList
-          .map((e) => e?.toString() ?? '')
-          .where((s) => s.trim().isNotEmpty)
-          .toList();
-    } else if (map['photoURL'] != null && map['photoURL'].toString().isNotEmpty) {
-      rawAllPhotos = [map['photoURL'].toString()];
+      rawSlots = rawPhotosList.map((e) => (e?.toString() ?? '').trim()).toList();
+    } else if (map['photoURL'] != null && map['photoURL'].toString().trim().isNotEmpty) {
+      rawSlots = [map['photoURL'].toString().trim()];
     }
 
-    final pfp = (explicitPfp != null && explicitPfp.isNotEmpty)
-        ? explicitPfp
-        : (rawAllPhotos.isNotEmpty ? rawAllPhotos.first : '');
+    final String pfp;
+    if (hasExplicitPfp) {
+      pfp = explicitPfp ?? '';
+    } else {
+      pfp = rawSlots.isNotEmpty ? rawSlots.first : '';
+    }
 
-    // Secondary photos (posts) must NEVER duplicate the primary profile picture
+    // Secondary photos (posts) must NEVER duplicate or replace the primary profile picture slot.
     List<String> secondaryPosts = [];
     if (map['posts'] is List) {
       secondaryPosts = (map['posts'] as List)
-          .map((e) => e?.toString() ?? '')
-          .where((s) => s.trim().isNotEmpty && s != pfp)
+          .map((e) => (e?.toString() ?? '').trim())
+          .where((s) => s.isNotEmpty && (pfp.isEmpty || s != pfp))
           .toList();
-    } else if (rawAllPhotos.isNotEmpty) {
-      if (rawAllPhotos.first == pfp) {
-        secondaryPosts = rawAllPhotos.sublist(1);
+    } else if (rawSlots.isNotEmpty) {
+      final Iterable<String> postCandidates;
+      if (hasExplicitPfp) {
+        if (pfp.isEmpty) {
+          // If slot 0 is the explicit '' sentinel, skip it; otherwise treat all entries as posts.
+          postCandidates = rawSlots.first.isEmpty ? rawSlots.skip(1) : rawSlots;
+        } else {
+          postCandidates = rawSlots.first == pfp ? rawSlots.skip(1) : rawSlots;
+        }
       } else {
-        secondaryPosts = rawAllPhotos.where((s) => s != pfp).toList();
+        postCandidates = rawSlots.skip(1);
       }
+      secondaryPosts = postCandidates
+          .where((s) => s.isNotEmpty && (pfp.isEmpty || s != pfp))
+          .toList();
     }
 
-    final pics = pfp.isNotEmpty ? [pfp, ...secondaryPosts] : secondaryPosts;
+    final pics = pfp.isNotEmpty
+        ? [pfp, ...secondaryPosts]
+        : (secondaryPosts.isNotEmpty ? ['', ...secondaryPosts] : <String>[]);
 
     // Parse age
     final rawAge = map['age'];

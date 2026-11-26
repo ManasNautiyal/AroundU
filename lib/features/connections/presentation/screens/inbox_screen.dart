@@ -1331,6 +1331,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 }
 
 class MatchTile extends ConsumerWidget {
+  static final Set<String> _backfilledMatchIds = <String>{};
+
   final MatchModel connection;
   final String currentUserId;
   final ThemeData theme;
@@ -1412,22 +1414,26 @@ class MatchTile extends ConsumerWidget {
           .where((m) => m.senderId != currentUserId && !m.isRead)
           .isNotEmpty;
 
-      // Backfill denormalized preview onto match document
-      Future.microtask(() async {
-        try {
-          await SupabaseConfig.client
-              .from('matches')
-              .update({
-            'last_message': {
-              'text': lastMsgText,
-              'sender_id': lastMsgSenderId,
-              'created_at': lastMsgTimestamp?.toIso8601String() ?? DateTime.now().toIso8601String(),
-              'is_read': lastMsgIsRead,
-              'type': lastMsgType,
-            }
-          }).eq('id', connection.id);
-        } catch (_) {}
-      });
+      // Backfill denormalized preview onto match document at most once per match
+      if (_backfilledMatchIds.add(connection.id)) {
+        Future.microtask(() async {
+          try {
+            await SupabaseConfig.client
+                .from('matches')
+                .update({
+              'last_message': {
+                'text': lastMsgText,
+                'sender_id': lastMsgSenderId,
+                'created_at': lastMsgTimestamp?.toIso8601String() ?? DateTime.now().toIso8601String(),
+                'is_read': lastMsgIsRead,
+                'type': lastMsgType,
+              }
+            }).eq('id', connection.id);
+          } catch (_) {
+            _backfilledMatchIds.remove(connection.id);
+          }
+        });
+      }
     } else {
       lastMsgText = null;
       lastMsgSenderId = null;

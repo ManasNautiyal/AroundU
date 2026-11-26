@@ -112,4 +112,67 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'ProfileReelPage renders default avatar on slide 0 when PFP is removed and user has posts',
+    (tester) async {
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+      );
+
+      final currentUser = User(
+        id: 'u-self',
+        appMetadata: const {'provider': 'email'},
+        userMetadata: const {},
+        aud: 'authenticated',
+        createdAt: '2026-01-01T00:00:00Z',
+      );
+      final target = NearbyUser(
+        user: UserModel.fromMap({
+          'name': 'Maya',
+          'age': 23,
+          'bio': 'Coffee nearby',
+          'profile_picture': '',
+          'photos': ['', 'https://cdn.example.com/post1.jpg'],
+          'is_profile_completed': true,
+        }, 'u-target'),
+        distanceInMeters: 42,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(
+              _FakeAuthRepository(currentUser, client: client),
+            ),
+            interactionRepositoryProvider.overrideWithValue(
+              _FakeInteractionRepository(client: client),
+            ),
+            sentLikesStreamProvider(currentUserId: 'u-self')
+                .overrideWith((ref) => Stream.value(const [])),
+            matchesStreamProvider(currentUserId: 'u-self')
+                .overrideWith((ref) => Stream.value(const [])),
+            connectionRequestsStreamProvider(currentUserId: 'u-self')
+                .overrideWith((ref) => Stream.value(const [])),
+          ],
+          child: MaterialApp(
+            home: ProfileReelPage(nearbyUser: target),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final defaultAvatarImages = find.byWidgetPredicate(
+        (w) =>
+            w is Image &&
+            w.image is AssetImage &&
+            (w.image as AssetImage).assetName == 'assets/images/default_avatar.png',
+      );
+      // Both slide 0 (full-screen reel) and the 36x36 profile avatar use default_avatar.png.
+      expect(defaultAvatarImages, findsNWidgets(2));
+      expect(target.user.posts, equals(['https://cdn.example.com/post1.jpg']));
+    },
+  );
 }

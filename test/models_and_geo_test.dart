@@ -260,4 +260,53 @@ void main() {
       expect(OnboardingState(name: 'Alex', age: 101).isBasicInfoValid, isFalse);
     });
   });
+
+  group('Removed profile picture keeps posts separate', () {
+    test('UserModel.fromMap keeps profilePicture empty and preserves posts when PFP is removed', () {
+      final user = UserModel.fromMap({
+        'name': 'Maya',
+        'profile_picture': '',
+        'photos': ['', 'https://cdn.example.com/post1.jpg', 'https://cdn.example.com/post2.jpg'],
+        'is_profile_completed': true,
+      }, 'u-1');
+
+      expect(user.profilePicture, isEmpty);
+      expect(
+        user.posts,
+        equals([
+          'https://cdn.example.com/post1.jpg',
+          'https://cdn.example.com/post2.jpg',
+        ]),
+      );
+      expect(
+        user.profilePictures,
+        equals([
+          '',
+          'https://cdn.example.com/post1.jpg',
+          'https://cdn.example.com/post2.jpg',
+        ]),
+      );
+    });
+
+    test('UserModel.fromMap handles explicit empty profile_picture even if photos omits leading empty sentinel', () {
+      final user = UserModel.fromMap({
+        'name': 'Maya',
+        'profile_picture': '',
+        'photos': ['https://cdn.example.com/post1.jpg'],
+      }, 'u-2');
+
+      expect(user.profilePicture, isEmpty);
+      expect(user.posts, equals(['https://cdn.example.com/post1.jpg']));
+    });
+
+    test('UserModel.fromMap preserves empty slot-0 sentinel on legacy rows without profile_picture field', () {
+      final user = UserModel.fromMap({
+        'name': 'Maya',
+        'photos': ['', 'https://cdn.example.com/post1.jpg'],
+      }, 'u-3');
+
+      expect(user.profilePicture, isEmpty);
+      expect(user.posts, equals(['https://cdn.example.com/post1.jpg']));
+    });
+  });
 }

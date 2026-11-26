@@ -17,6 +17,7 @@ class ChatRepository {
   final SupabaseClient _client;
   final StorageService _storageService;
   final _roomsChangedController = StreamController<void>.broadcast();
+  final Map<String, RealtimeChannel> _typingChannels = {};
 
   ChatRepository({
     SupabaseClient? client,
@@ -59,9 +60,23 @@ class ChatRepository {
     final sanitizedText =
         text.length > 2000 ? text.substring(0, 2000) : text;
 
+    try {
+      await _client.rpc('send_direct_message', params: {
+        'p_match_id': matchId,
+        'p_text': sanitizedText,
+        'p_type': type.name,
+        'p_media_url': mediaUrl,
+        'p_duration_seconds': durationSeconds,
+        'p_reply_to': replyTo?.toMap(),
+      });
+      return;
+    } catch (rpcErr) {
+      if (!SupabaseConfig.isMissingRpcError(rpcErr)) rethrow;
+    }
+
     final nowIso = DateTime.now().toIso8601String();
 
-    // 1. Insert message into messages table
+    // Fallback: Insert message + denormalize lastMessage preview onto match
     await _client.from('messages').insert({
       'match_id': matchId,
       'sender_id': senderId,
@@ -77,7 +92,6 @@ class ChatRepository {
       'created_at': nowIso,
     });
 
-    // 2. Denormalize lastMessage preview onto match document
     try {
       await _client.from('matches').update({
         'last_message': {
@@ -97,6 +111,16 @@ class ChatRepository {
     required String currentUserId,
   }) async {
     try {
+      try {
+        await _client.rpc(
+          'mark_match_messages_read',
+          params: {'p_match_id': matchId},
+        );
+        return;
+      } catch (rpcErr) {
+        if (!SupabaseConfig.isMissingRpcError(rpcErr)) return;
+      }
+
       await _client
           .from('messages')
           .update({'is_read': true})
@@ -136,6 +160,17 @@ class ChatRepository {
     bool isProximityRoom = false,
   }) async {
     try {
+      try {
+        await _client.rpc('toggle_message_reaction', params: {
+          'p_message_id': messageId,
+          'p_emoji': emoji,
+          'p_is_room': isProximityRoom,
+        });
+        return;
+      } catch (rpcErr) {
+        if (!SupabaseConfig.isMissingRpcError(rpcErr)) rethrow;
+      }
+
       final table = isProximityRoom ? 'proximity_room_messages' : 'messages';
       final msg = await _client
           .from(table)
@@ -209,14 +244,15 @@ class ChatRepository {
     }
   }
 
-  /// Set typing status using Realtime broadcast.
+  /// Set typing status using the active Realtime broadcast channel.
   Future<void> setTypingStatus({
     required String matchId,
     required String userId,
     required bool isTyping,
   }) async {
     try {
-      final channel = _client.channel('typing:$matchId');
+      final channel = _typingChannels[matchId];
+      if (channel == null) return;
       await channel.sendBroadcastMessage(
         event: 'typing',
         payload: {'userId': userId, 'isTyping': isTyping},
@@ -233,6 +269,7 @@ class ChatRepository {
     final Map<String, Timer> expiryTimers = {};
 
     final channel = _client.channel('typing:$matchId');
+    _typingChannels[matchId] = channel;
     channel.onBroadcast(event: 'typing', callback: (payload) {
       final uid = payload['userId']?.toString();
       final isTyping = payload['isTyping'] as bool? ?? false;
@@ -254,6 +291,9 @@ class ChatRepository {
         timer.cancel();
       }
       expiryTimers.clear();
+      if (_typingChannels[matchId] == channel) {
+        _typingChannels.remove(matchId);
+      }
       await channel.unsubscribe();
       await _client.removeChannel(channel);
       if (!controller.isClosed) controller.close();
@@ -392,9 +432,10 @@ class ChatRepository {
     _notifyRoomsChanged();
   }
 
-  /// Deletes a proximity room.
+  /// Deletes a proximity room after cleaning up any uploaded room media in R2.
   Future<void> deleteProximityRoom(String roomId) async {
     try {
+      await _storageService.deleteRoomR2Media(roomId);
       await _client.from('proximity_rooms').delete().eq('id', roomId);
       _notifyRoomsChanged();
     } catch (_) {}

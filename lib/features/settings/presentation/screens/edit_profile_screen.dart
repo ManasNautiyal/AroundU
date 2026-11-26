@@ -402,10 +402,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     interests: List<String>.from(_interests),
                     profilePicture: previewPfp,
                     posts: List<String>.from(_posts),
-                    profilePictures: [
-                      if (previewPfp.isNotEmpty) previewPfp,
-                      ..._posts,
-                    ],
+                    profilePictures: previewPfp.isNotEmpty
+                        ? [previewPfp, ..._posts]
+                        : (_posts.isNotEmpty ? ['', ..._posts] : const <String>[]),
                   );
                   showModalBottomSheet(
                     context: context,

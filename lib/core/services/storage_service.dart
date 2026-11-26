@@ -42,12 +42,13 @@ class UploadedProfileMedia {
 
 /// Unified Object Storage Service for AroundU.
 ///
-/// Storage Split:
-/// - Profile Picture (PFP) -> Supabase Object Storage (`avatars` bucket).
-/// - All other images (profile posts, direct chat & room chat photos) ->
-///   Cloudflare R2 via server-issued presigned PUT URL (`R2_PRESIGN_ENDPOINT`
-///   or Supabase Edge Function `r2-presign` when `USE_R2_PRESIGN=true`),
-///   avoiding embedded R2 secrets in client binaries and giving $0 egress.
+/// Storage Strategy:
+/// - All user media (profile pictures, gallery posts, direct chat & room chat
+///   photos) -> Cloudflare R2 via server-issued presigned PUT URL
+///   (`R2_PRESIGN_ENDPOINT` or Supabase Edge Function `r2-presign` when
+///   `USE_R2_PRESIGN=true`), eliminating Supabase Storage egress ($0 R2 egress).
+/// - Legacy Supabase Storage (`avatars` bucket) URLs remain readable and are
+///   cleaned up automatically when replaced or on account deletion.
 class StorageService {
   static const String _r2PresignEndpoint = String.fromEnvironment(
     'R2_PRESIGN_ENDPOINT',
@@ -301,8 +302,44 @@ class StorageService {
     );
   }
 
-  /// Uploads profile picture (to Supabase Storage) and gallery posts (to
-  /// Cloudflare R2) cleanly for both onboarding and profile editing.
+  static String _resolveExtension({
+    required String path,
+    Uint8List? bytes,
+  }) {
+    if (bytes != null && bytes.length >= 4) {
+      if (bytes[0] == 0x89 &&
+          bytes[1] == 0x50 &&
+          bytes[2] == 0x4E &&
+          bytes[3] == 0x47) {
+        return '.png';
+      }
+      if (bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46) {
+        return '.gif';
+      }
+      if (bytes.length >= 12 &&
+          bytes[0] == 0x52 &&
+          bytes[1] == 0x49 &&
+          bytes[2] == 0x46 &&
+          bytes[3] == 0x46 &&
+          bytes[8] == 0x57 &&
+          bytes[9] == 0x45 &&
+          bytes[10] == 0x42 &&
+          bytes[11] == 0x50) {
+        return '.webp';
+      }
+      if (bytes[0] == 0xFF && bytes[1] == 0xD8) {
+        return '.jpg';
+      }
+    }
+    final lower = path.trim().toLowerCase();
+    if (lower.endsWith('.png')) return '.png';
+    if (lower.endsWith('.webp')) return '.webp';
+    if (lower.endsWith('.gif')) return '.gif';
+    return '.jpg';
+  }
+
+  /// Uploads profile picture and gallery posts to Cloudflare R2 ($0 egress)
+  /// cleanly for both onboarding and profile editing.
   Future<UploadedProfileMedia> uploadProfileMedia({
     required String uid,
     String? profilePicture,
@@ -317,11 +354,12 @@ class StorageService {
       required String folder,
     }) async {
       final cached = XFileCache.get(path) ?? XFileCache.get(path.trim());
+      final ext = _resolveExtension(path: path, bytes: cached);
       return await uploadImage(
         filePath: path,
         fileBytes: cached,
         folder: folder,
-        fileName: '${uid}_${slot}_$ts.jpg',
+        fileName: '${uid}_${slot}_$ts$ext',
         target: target,
       );
     }
@@ -331,7 +369,7 @@ class StorageService {
       uploadedProfilePic = await uploadSlot(
         profilePicture,
         'pfp',
-        target: StorageTarget.supabase,
+        target: StorageTarget.cloudflareR2,
         folder: 'profiles',
       );
     }
@@ -618,6 +656,19 @@ class StorageService {
       });
     } catch (e) {
       debugPrint('[StorageService] User R2 cleanup skipped: $e');
+    }
+  }
+
+  /// Best-effort deletion of all Cloudflare R2 media uploaded in [roomId].
+  Future<void> deleteRoomR2Media(String roomId) async {
+    if (!_isR2PresignConfigured || roomId.trim().isEmpty) return;
+    try {
+      await _callPresignService({
+        'action': 'delete_room_media',
+        'roomId': roomId.trim(),
+      });
+    } catch (e) {
+      debugPrint('[StorageService] Room R2 cleanup skipped: $e');
     }
   }
 

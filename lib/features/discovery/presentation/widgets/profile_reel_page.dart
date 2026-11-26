@@ -51,17 +51,15 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
   UserModel get _user => widget.nearbyUser.user;
 
   List<String> get _slides {
-    final list = <String>[];
-    if (_user.profilePicture.trim().isNotEmpty) {
-      list.add(_user.profilePicture);
-    }
+    // Slide 0 is always the profile picture slot ('' renders default_avatar.png),
+    // so removing a PFP never promotes a post into the profile picture position.
+    final pfp = _user.profilePicture.trim();
+    final list = <String>[pfp];
     for (final post in _user.posts) {
-      if (post.trim().isNotEmpty && !list.contains(post)) {
-        list.add(post);
+      final clean = post.trim();
+      if (clean.isNotEmpty && clean != pfp && !list.contains(clean)) {
+        list.add(clean);
       }
-    }
-    if (list.isEmpty) {
-      list.add(''); // Fallback to default avatar
     }
     return list;
   }
@@ -345,20 +343,25 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                     fit: StackFit.expand,
                     children: [
                       // Ambient blurred background to fill letterboxing seamlessly
+                      // Decodes a tiny thumbnail and isolates blur in a RepaintBoundary.
                       if (slide.trim().isNotEmpty)
                         Positioned.fill(
-                          child: ClipRect(
-                            child: ImageFiltered(
-                              imageFilter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                              child: Transform.scale(
-                                scale: 1.15,
-                                child: Opacity(
-                                  opacity: 0.38,
-                                  child: getUserImageWidget(
-                                    slide,
-                                    fit: BoxFit.cover,
-                                    width: double.infinity,
-                                    height: double.infinity,
+                          child: RepaintBoundary(
+                            child: ClipRect(
+                              child: ImageFiltered(
+                                imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                                child: Transform.scale(
+                                  scale: 1.15,
+                                  child: Opacity(
+                                    opacity: 0.38,
+                                    child: getUserImageWidget(
+                                      slide,
+                                      fit: BoxFit.cover,
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                      memCacheWidth: 96,
+                                      memCacheHeight: 96,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -373,6 +376,10 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                           fit: BoxFit.contain,
                           width: double.infinity,
                           height: double.infinity,
+                          memCacheWidth: (MediaQuery.sizeOf(context).width *
+                                  MediaQuery.devicePixelRatioOf(context))
+                              .round()
+                              .clamp(400, 1080),
                           errorWidget: Container(
                             color: Colors.black,
                             child: const Center(

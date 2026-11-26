@@ -46,6 +46,24 @@ class InteractionRepository {
     }
 
     try {
+      final rpcResult = await _client.rpc(
+        'send_like_and_check_match',
+        params: {'p_target_user_id': targetUserId},
+      );
+      if (rpcResult is bool) {
+        _notifyLikesChanged();
+        if (rpcResult) {
+          _notifyMatchesChanged();
+        }
+        return rpcResult;
+      }
+    } catch (rpcErr) {
+      if (!SupabaseConfig.isMissingRpcError(rpcErr)) {
+        debugPrint('[InteractionRepository] sendLike RPC warning: $rpcErr');
+      }
+    }
+
+    try {
       // 1. Check if either user blocked the other
       final blocked = await _client
           .from('blocks')
@@ -184,6 +202,32 @@ class InteractionRepository {
         : trimmedIntro;
     if (sanitizedIntro.isEmpty) {
       throw ArgumentError('Intro message cannot be empty.');
+    }
+
+    try {
+      final rpcRes = await _client.rpc(
+        'send_connection_request_safe',
+        params: {
+          'p_target_user_id': targetUserId,
+          'p_intro_message': sanitizedIntro,
+        },
+      );
+      if (rpcRes is List && rpcRes.isNotEmpty && rpcRes.first is Map) {
+        final first = Map<String, dynamic>.from(rpcRes.first as Map);
+        final action = first['action']?.toString() ?? 'requested';
+        _notifyRequestsChanged();
+        if (action == 'matched') {
+          _notifyMatchesChanged();
+        }
+        return;
+      }
+    } catch (rpcErr) {
+      if (!SupabaseConfig.isMissingRpcError(rpcErr)) {
+        if (rpcErr is PostgrestException) {
+          throw Exception(rpcErr.message);
+        }
+        rethrow;
+      }
     }
 
     try {

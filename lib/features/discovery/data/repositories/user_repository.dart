@@ -20,6 +20,12 @@ class UserRepository {
   static const int minAge = 9;
   static const int maxAge = 100;
 
+  static const String publicProfileColumns =
+      'id, name, age, bio, gender, interests, photos, profile_picture, '
+      'likes_count, is_ghost_mode, is_deleted, is_banned, '
+      'is_profile_completed, last_active';
+  static const String selfProfileColumns = '$publicProfileColumns, location, email';
+
   static bool isValidAge(int age) => age >= minAge && age <= maxAge;
 
   static String? validateAge(int? age) {
@@ -198,8 +204,12 @@ class UserRepository {
     bool throwOnError = false,
   }) async {
     try {
-      final res =
-          await _client.from('users').select().eq('id', uid).maybeSingle();
+      final isSelf = currentUserId != null && currentUserId == uid;
+      final res = await _client
+          .from('users')
+          .select(isSelf ? selfProfileColumns : publicProfileColumns)
+          .eq('id', uid)
+          .maybeSingle();
       if (res != null) {
         final model = UserModel.fromMap(Map<String, dynamic>.from(res), uid);
         if (model.name.trim().isNotEmpty) {
@@ -213,8 +223,60 @@ class UserRepository {
     return null;
   }
 
-  /// Uploads a primary profile picture (PFP) directly to Supabase Storage (`avatars`).
-  /// For gallery posts and chat images (Cloudflare R2), use [StorageService.uploadImage].
+  /// Fetches multiple public user profiles in a single batched RPC/query,
+  /// eliminating N+1 fetches in Inbox, Likes, Requests, and Room chat lists.
+  Future<Map<String, UserModel>> getUsersByIds(List<String> uids) async {
+    final uniqueIds = uids
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty && id != 'me')
+        .toSet()
+        .toList();
+    if (uniqueIds.isEmpty) return const {};
+
+    final result = <String, UserModel>{};
+    try {
+      final rpcRows = await _client.rpc(
+        'get_profiles_summary',
+        params: {'p_user_ids': uniqueIds},
+      );
+      if (rpcRows is List) {
+        for (final row in rpcRows) {
+          if (row is Map) {
+            final map = Map<String, dynamic>.from(row);
+            final id = map['id']?.toString() ?? '';
+            if (id.isEmpty) continue;
+            final model = UserModel.fromMap(map, id);
+            if (model.name.trim().isNotEmpty) {
+              result[id] = model;
+            }
+          }
+        }
+        return result;
+      }
+    } catch (rpcErr) {
+      if (!SupabaseConfig.isMissingRpcError(rpcErr)) {
+        debugPrint('[UserRepository] get_profiles_summary RPC warning: $rpcErr');
+      }
+      // Fall back to direct IN query when get_profiles_summary RPC is not deployed.
+    }
+
+    final rows = await _client
+        .from('users')
+        .select(publicProfileColumns)
+        .inFilter('id', uniqueIds);
+    for (final row in rows) {
+      final map = Map<String, dynamic>.from(row);
+      final id = map['id']?.toString() ?? '';
+      if (id.isEmpty) continue;
+      final model = UserModel.fromMap(map, id);
+      if (model.name.trim().isNotEmpty) {
+        result[id] = model;
+      }
+    }
+    return result;
+  }
+
+  /// Uploads a primary profile picture (PFP) to Cloudflare R2 ($0 egress).
   Future<String> uploadProfilePicture({
     required String uid,
     required String localPath,
@@ -222,17 +284,13 @@ class UserRepository {
     Uint8List? fileBytes,
   }) async {
     if (fileBytes != null) {
-      final key = 'profiles/$uid/$slot.jpg';
-      await _client.storage.from('avatars').uploadBinary(
-            key,
-            fileBytes,
-            fileOptions: const FileOptions(
-              contentType: 'image/jpeg',
-              cacheControl: '31536000',
-              upsert: true,
-            ),
-          );
-      return _client.storage.from('avatars').getPublicUrl(key);
+      return await _storageService.uploadImage(
+        filePath: localPath,
+        fileBytes: fileBytes,
+        folder: 'profiles',
+        fileName: '$slot.jpg',
+        target: StorageTarget.cloudflareR2,
+      );
     }
     if (localPath.startsWith('http://') || localPath.startsWith('https://')) {
       return localPath;
