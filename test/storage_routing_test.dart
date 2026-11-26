@@ -192,7 +192,7 @@ void main() {
       storage.dispose();
     });
 
-    test('uploadProfileMedia stores both PFP and posts in Cloudflare R2 ($0 egress) with matching extensions', () async {
+    test(r'uploadProfileMedia stores both PFP and posts in Cloudflare R2 ($0 egress) with matching extensions', () async {
       XFileCache.set('local_pfp.jpg', sampleJpeg);
       XFileCache.set('local_post1.jpg', sampleJpeg);
       XFileCache.set('local_post2.png', samplePng);

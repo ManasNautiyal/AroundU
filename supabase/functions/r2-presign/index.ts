@@ -2,14 +2,10 @@
 // Deploy with: supabase functions deploy r2-presign
 // Configure secrets:
 //   supabase secrets set R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET_NAME=aroundu-media R2_PUBLIC_DOMAIN=pub-xxx.r2.dev
+// Optional CORS restriction (comma-separated origins, e.g. "https://aroundu.app,http://localhost"):
+//   supabase secrets set ALLOWED_ORIGINS=https://aroundu.app
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
 
 const ALLOWED_FOLDERS = new Set(['profiles', 'posts', 'chats']);
 const ALLOWED_MIME_TYPES = new Set([
@@ -18,12 +14,55 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/webp',
   'image/gif',
 ]);
+const MIME_TO_EXTENSIONS: Record<string, string[]> = {
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/png': ['.png'],
+  'image/webp': ['.webp'],
+  'image/gif': ['.gif'],
+};
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB hard cap per image
+const SAFE_FILENAME_REGEX = /^[a-zA-Z0-9._-]+$/;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function jsonResponse(payload: unknown, status = 200): Response {
+function resolveCorsHeaders(req: Request): Record<string, string> {
+  const origin = (req.headers.get('Origin') ?? '').trim();
+  const configuredRaw = (Deno.env.get('ALLOWED_ORIGINS') ?? '').trim();
+  const allowedList = configuredRaw
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
+  let allowOrigin = '';
+  if (origin) {
+    const originLower = origin.toLowerCase();
+    const isLocalOrigin =
+      originLower.startsWith('http://localhost:') ||
+      originLower === 'http://localhost' ||
+      originLower.startsWith('http://127.0.0.1:') ||
+      originLower === 'http://127.0.0.1';
+
+    if (allowedList.length > 0) {
+      if (allowedList.includes(originLower) || isLocalOrigin) {
+        allowOrigin = origin;
+      }
+    } else if (isLocalOrigin || originLower === 'https://aroundu.app') {
+      allowOrigin = origin;
+    }
+  }
+
+  return {
+    ...(allowOrigin ? { 'Access-Control-Allow-Origin': allowOrigin } : {}),
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+    'X-Content-Type-Options': 'nosniff',
+  };
+}
+
+function jsonResponse(req: Request, payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { ...corsHeaders, 'content-type': 'application/json' },
+    headers: { ...resolveCorsHeaders(req), 'content-type': 'application/json' },
   });
 }
 
@@ -157,17 +196,42 @@ async function createPresignedR2Url({
   return `https://${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }
 
-function extractOwnedMediaKeyFromUrl(rawUrl: string, publicDomain: string): string | null {
+function isSafeStorageKey(key: string): boolean {
+  if (!key || key.length > 256 || key.includes('\\') || key.includes('..') || key.includes('\0')) {
+    return false;
+  }
+  const lower = key.toLowerCase();
+  if (lower.includes('%2e') || lower.includes('%2f') || lower.includes('%5c')) {
+    return false;
+  }
+  const parts = key.split('/');
+  if (parts.length !== 3) return false;
+  const [folder, ownerUid, fileName] = parts;
+  return (
+    ALLOWED_FOLDERS.has(folder) &&
+    ownerUid.length >= 3 &&
+    SAFE_FILENAME_REGEX.test(ownerUid) &&
+    fileName.length >= 1 &&
+    SAFE_FILENAME_REGEX.test(fileName)
+  );
+}
+
+function extractOwnedRoomChatKeyFromUrl(
+  rawUrl: string,
+  publicDomain: string,
+  expectedSenderId: string,
+): string | null {
   try {
     const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:') return null;
     const host = parsed.hostname.toLowerCase();
     if (host !== publicDomain.toLowerCase() && !host.endsWith('.r2.dev')) {
       return null;
     }
     const decodedPath = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
+    if (!isSafeStorageKey(decodedPath)) return null;
     const parts = decodedPath.split('/');
-    const folder = parts[0] ?? '';
-    if (parts.length < 3 || !ALLOWED_FOLDERS.has(folder) || decodedPath.includes('..')) {
+    if (parts[0] !== 'chats' || parts[1] !== expectedSenderId) {
       return null;
     }
     return decodedPath;
@@ -283,14 +347,17 @@ async function deleteR2Prefix({
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: resolveCorsHeaders(req) });
+  }
+  if (req.method !== 'POST') {
+    return jsonResponse(req, { error: 'Method not allowed' }, 405);
   }
 
   try {
     const authHeader = req.headers.get('Authorization') ?? '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
     if (!token) {
-      return jsonResponse({ error: 'Missing Authorization header' }, 401);
+      return jsonResponse(req, { error: 'Missing Authorization header' }, 401);
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
@@ -302,11 +369,38 @@ Deno.serve(async (req) => {
 
     const { data: authData, error: authError } = await supabase.auth.getUser(token);
     if (authError || !authData.user) {
-      return jsonResponse({ error: 'Unauthorized' }, 401);
+      return jsonResponse(req, { error: 'Unauthorized' }, 401);
     }
 
     const body = await req.json();
-    const action = String(body.action ?? 'upload');
+    const action = String(body.action ?? 'upload').trim();
+    if (!['upload', 'delete', 'delete_user_media', 'delete_room_media'].includes(action)) {
+      return jsonResponse(req, { error: 'Unsupported action' }, 400);
+    }
+
+    // Block restricted / banned users from obtaining presigned URLs or modifying storage
+    const { data: callerProfile } = await supabase
+      .from('users')
+      .select('is_banned, is_deleted')
+      .eq('id', authData.user.id)
+      .maybeSingle();
+
+    if (callerProfile?.is_banned === true) {
+      return jsonResponse(req, { error: 'Account is restricted' }, 403);
+    }
+    if (callerProfile?.is_deleted === true && action !== 'delete_user_media') {
+      return jsonResponse(req, { error: 'Account is deleted' }, 403);
+    }
+
+    // Per-user rate limit via DB helper (fails cleanly if migration not yet applied)
+    const { data: withinLimit, error: rateErr } = await supabase.rpc('consume_rate_limit', {
+      p_action: action === 'upload' ? 'r2_upload' : 'r2_delete',
+      p_max_hits: action === 'upload' ? 30 : 60,
+      p_window_seconds: 600,
+    });
+    if (!rateErr && withinLimit === false) {
+      return jsonResponse(req, { error: 'Rate limit exceeded. Please try again shortly.' }, 429);
+    }
 
     const accountId = (Deno.env.get('R2_ACCOUNT_ID') ?? '').trim();
     const accessKeyId = (Deno.env.get('R2_ACCESS_KEY_ID') ?? '').trim();
@@ -319,7 +413,7 @@ Deno.serve(async (req) => {
       .replace(/\/+$/, '');
 
     if (!accountId || !accessKeyId || !secretAccessKey || !publicDomain) {
-      return jsonResponse({ error: 'R2 environment not configured' }, 500);
+      return jsonResponse(req, { error: 'R2 environment not configured' }, 500);
     }
 
     if (action === 'delete_user_media') {
@@ -336,13 +430,13 @@ Deno.serve(async (req) => {
         ),
       );
       const deletedCount = counts.reduce((sum, n) => sum + n, 0);
-      return jsonResponse({ deleted: true, deletedCount }, 200);
+      return jsonResponse(req, { deleted: true, deletedCount }, 200);
     }
 
     if (action === 'delete_room_media') {
       const roomId = String(body.roomId ?? '').trim();
-      if (!roomId) {
-        return jsonResponse({ error: 'Missing roomId' }, 400);
+      if (!roomId || !UUID_REGEX.test(roomId)) {
+        return jsonResponse(req, { error: 'Invalid roomId' }, 400);
       }
 
       const { data: roomRow, error: roomErr } = await supabase
@@ -352,28 +446,35 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (roomErr || !roomRow) {
-        return jsonResponse({ deleted: true, deletedCount: 0 }, 200);
+        return jsonResponse(req, { deleted: true, deletedCount: 0 }, 200);
       }
 
       if (roomRow.creator_id !== authData.user.id) {
         const { data: isAdmin } = await supabase.rpc('is_admin_user');
         if (isAdmin !== true) {
-          return jsonResponse({ error: 'Forbidden' }, 403);
+          return jsonResponse(req, { error: 'Forbidden' }, 403);
         }
       }
 
       const { data: msgRows } = await supabase
         .from('proximity_room_messages')
-        .select('media_url')
+        .select('sender_id, media_url')
         .eq('room_id', roomId)
         .not('media_url', 'is', null)
         .limit(500);
 
+      // Only delete R2 objects inside chats/<sender_id>/ owned by that message sender
       const keysToDelete = Array.from(
         new Set(
           (msgRows ?? [])
-            .map((r: { media_url?: string | null }) =>
-              r?.media_url ? extractOwnedMediaKeyFromUrl(String(r.media_url), publicDomain) : null,
+            .map((r: { sender_id?: string | null; media_url?: string | null }) =>
+              r?.media_url && r?.sender_id
+                ? extractOwnedRoomChatKeyFromUrl(
+                    String(r.media_url),
+                    publicDomain,
+                    String(r.sender_id).trim(),
+                  )
+                : null,
             )
             .filter((k: string | null): k is string => Boolean(k)),
         ),
@@ -389,7 +490,7 @@ Deno.serve(async (req) => {
           })
         : 0;
 
-      return jsonResponse({ deleted: true, deletedCount }, 200);
+      return jsonResponse(req, { deleted: true, deletedCount }, 200);
     }
 
     const key = String(body.key ?? '').trim();
@@ -398,12 +499,11 @@ Deno.serve(async (req) => {
     const ownerUid = parts[1] ?? '';
 
     if (
-      parts.length < 3 ||
+      !isSafeStorageKey(key) ||
       !ALLOWED_FOLDERS.has(folder) ||
-      ownerUid !== authData.user.id ||
-      key.includes('..')
+      ownerUid !== authData.user.id
     ) {
-      return jsonResponse({ error: 'Forbidden storage key' }, 403);
+      return jsonResponse(req, { error: 'Forbidden storage key' }, 403);
     }
 
     if (action === 'delete') {
@@ -417,16 +517,23 @@ Deno.serve(async (req) => {
         expiresSeconds: 60,
       });
       const delRes = await fetch(deleteUrl, { method: 'DELETE' });
-      return jsonResponse({ deleted: delRes.ok }, delRes.ok ? 200 : 502);
+      return jsonResponse(req, { deleted: delRes.ok }, delRes.ok ? 200 : 502);
     }
 
-    const contentType = String(body.contentType ?? 'image/jpeg').trim();
+    const contentType = String(body.contentType ?? 'image/jpeg').trim().toLowerCase();
     const sizeBytes = Number(body.sizeBytes ?? 0);
     if (!ALLOWED_MIME_TYPES.has(contentType)) {
-      return jsonResponse({ error: 'Unsupported MIME type' }, 400);
+      return jsonResponse(req, { error: 'Unsupported MIME type' }, 400);
     }
+
+    const fileNameLower = (parts[2] ?? '').toLowerCase();
+    const allowedExts = MIME_TO_EXTENSIONS[contentType] ?? [];
+    if (!allowedExts.some((ext) => fileNameLower.endsWith(ext))) {
+      return jsonResponse(req, { error: 'Filename extension does not match MIME type' }, 400);
+    }
+
     if (!Number.isFinite(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_UPLOAD_BYTES) {
-      return jsonResponse({ error: 'File size exceeds 10 MB limit' }, 400);
+      return jsonResponse(req, { error: 'File size exceeds 10 MB limit' }, 400);
     }
 
     const uploadUrl = await createPresignedR2Url({
@@ -445,6 +552,7 @@ Deno.serve(async (req) => {
 
     const encodedKey = key.split('/').map(encodeRfc3986).join('/');
     return jsonResponse(
+      req,
       {
         uploadUrl,
         publicUrl: `https://${publicDomain}/${encodedKey}`,
@@ -452,6 +560,7 @@ Deno.serve(async (req) => {
       200,
     );
   } catch (err) {
-    return jsonResponse({ error: String(err) }, 500);
+    console.error('[r2-presign] unexpected error:', err);
+    return jsonResponse(req, { error: 'Internal server error' }, 500);
   }
 });

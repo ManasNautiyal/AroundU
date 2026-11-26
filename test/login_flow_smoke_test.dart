@@ -645,7 +645,7 @@ void main() {
   );
 
   testWidgets(
-    'ProfileSetupScreen and EditProfileScreen validate age range 9 to 100',
+    'ProfileSetupScreen and EditProfileScreen validate age range 13 to 100',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -671,10 +671,10 @@ void main() {
       );
       final setupAgeField = find.widgetWithText(TextFormField, 'Age');
       await tester.ensureVisible(setupAgeField);
-      await tester.enterText(setupAgeField, '8');
+      await tester.enterText(setupAgeField, '12');
       await tester.tap(find.text('Next Step'));
       await tester.pumpAndSettle();
-      expect(find.text('Must be 9+'), findsOneWidget);
+      expect(find.text('Must be 13+'), findsOneWidget);
 
       ScaffoldMessenger.of(
         tester.element(find.byType(ProfileSetupScreen)),
@@ -691,10 +691,10 @@ void main() {
       ).clearSnackBars();
       await tester.pumpAndSettle();
 
-      await tester.enterText(setupAgeField, '9');
+      await tester.enterText(setupAgeField, '13');
       await tester.tap(find.text('Next Step'));
       await tester.pumpAndSettle();
-      expect(find.text('Must be 9+'), findsNothing);
+      expect(find.text('Must be 13+'), findsNothing);
       expect(find.text('Step 2 of 2'), findsOneWidget);
 
       final fakeAuthCompleted = _FakeAuthRepository(verifiedCompletedUser);
@@ -711,18 +711,18 @@ void main() {
 
       final editAgeField = find.widgetWithText(TextFormField, 'Age');
       await tester.ensureVisible(editAgeField);
-      await tester.enterText(editAgeField, '8');
+      await tester.enterText(editAgeField, '12');
       await tester.ensureVisible(find.text('Save Profile'));
       await tester.tap(find.text('Save Profile'));
       await tester.pumpAndSettle();
-      expect(find.text('9-100'), findsOneWidget);
+      expect(find.text('13-100'), findsOneWidget);
 
       await tester.ensureVisible(editAgeField);
       await tester.enterText(editAgeField, '100');
       final editForm = tester.widget<Form>(find.byType(Form));
       expect((editForm.key as GlobalKey<FormState>).currentState!.validate(), isTrue);
       await tester.pump();
-      expect(find.text('9-100'), findsNothing);
+      expect(find.text('13-100'), findsNothing);
     },
   );
 

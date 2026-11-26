@@ -234,28 +234,28 @@ void main() {
     });
   });
 
-  group('Age validation (9 to 100)', () {
-    test('UserRepository.isValidAge and validateAge enforce 9..100 range', () {
-      expect(UserRepository.minAge, equals(9));
+  group('Age validation (13 to 100)', () {
+    test('UserRepository.isValidAge and validateAge enforce 13..100 range', () {
+      expect(UserRepository.minAge, equals(13));
       expect(UserRepository.maxAge, equals(100));
 
-      expect(UserRepository.isValidAge(8), isFalse);
-      expect(UserRepository.isValidAge(9), isTrue);
+      expect(UserRepository.isValidAge(12), isFalse);
+      expect(UserRepository.isValidAge(13), isTrue);
       expect(UserRepository.isValidAge(18), isTrue);
       expect(UserRepository.isValidAge(100), isTrue);
       expect(UserRepository.isValidAge(101), isFalse);
 
       expect(UserRepository.validateAge(null), isNull);
-      expect(UserRepository.validateAge(8), contains('at least 9'));
-      expect(UserRepository.validateAge(9), isNull);
+      expect(UserRepository.validateAge(12), contains('at least 13'));
+      expect(UserRepository.validateAge(13), isNull);
       expect(UserRepository.validateAge(100), isNull);
-      expect(UserRepository.validateAge(101), contains('9 and 100'));
+      expect(UserRepository.validateAge(101), contains('13 and 100'));
     });
 
-    test('OnboardingState.isBasicInfoValid allows optional age or 9..100', () {
+    test('OnboardingState.isBasicInfoValid allows optional age or 13..100', () {
       expect(OnboardingState(name: 'Alex', age: null).isBasicInfoValid, isTrue);
-      expect(OnboardingState(name: 'Alex', age: 8).isBasicInfoValid, isFalse);
-      expect(OnboardingState(name: 'Alex', age: 9).isBasicInfoValid, isTrue);
+      expect(OnboardingState(name: 'Alex', age: 12).isBasicInfoValid, isFalse);
+      expect(OnboardingState(name: 'Alex', age: 13).isBasicInfoValid, isTrue);
       expect(OnboardingState(name: 'Alex', age: 100).isBasicInfoValid, isTrue);
       expect(OnboardingState(name: 'Alex', age: 101).isBasicInfoValid, isFalse);
     });

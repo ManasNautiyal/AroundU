@@ -1,9 +1,11 @@
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../models/nearby_user.dart';
+import 'discovery_repository.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 
 part 'user_repository.g.dart';
@@ -17,7 +19,7 @@ class UserProfileValidationException implements Exception {
 }
 
 class UserRepository {
-  static const int minAge = 9;
+  static const int minAge = 13;
   static const int maxAge = 100;
 
   static const String publicProfileColumns =
@@ -79,12 +81,16 @@ class UserRepository {
     }
 
     final cleanEmail = email?.trim().toLowerCase();
-    final cleanPfp = profilePicture?.trim() ?? '';
-    final cleanPosts =
-        posts?.where((p) => p.trim().isNotEmpty).toList() ?? <String>[];
+    final cleanPfp = _validateStoredImageRef(profilePicture?.trim() ?? '');
+    final cleanPosts = posts
+            ?.where((p) => p.trim().isNotEmpty)
+            .map((p) => _validateStoredImageRef(p.trim()))
+            .where((p) => p.isNotEmpty)
+            .toList() ??
+        <String>[];
 
     final effectivePictures = profilePictures.isNotEmpty
-        ? profilePictures
+        ? profilePictures.map((p) => _validateStoredImageRef(p)).toList()
         : (cleanPfp.isNotEmpty
             ? [cleanPfp, ...cleanPosts]
             : (cleanPosts.isNotEmpty ? ['', ...cleanPosts] : <String>[]));
@@ -106,23 +112,28 @@ class UserRepository {
     };
 
     if (location != null) {
-      final lat = location['latitude'] ??
+      final lat = (location['latitude'] ??
           (location['geopoint'] is Map
               ? location['geopoint']['latitude']
-              : null);
-      final lng = location['longitude'] ??
+              : null)) as num?;
+      final lng = (location['longitude'] ??
           (location['geopoint'] is Map
               ? location['geopoint']['longitude']
-              : null);
+              : null)) as num?;
       if (lat != null && lng != null) {
-        publicData['location'] = 'SRID=4326;POINT($lng $lat)';
+        final fuzzed = DiscoveryRepository.fuzzCoordinates(
+          lat.toDouble(),
+          lng.toDouble(),
+        );
+        publicData['location'] =
+            'SRID=4326;POINT(${fuzzed.longitude} ${fuzzed.latitude})';
       }
     }
 
     try {
       await _client.from('users').upsert(publicData);
     } catch (e) {
-      debugPrint('[UserRepository] createUserProfile upsert error: $e');
+      appLog('[UserRepository] createUserProfile upsert error: $e');
       if (publicData.containsKey('location')) {
         publicData.remove('location');
         try {
@@ -133,10 +144,23 @@ class UserRepository {
       try {
         await _client.from('users').update(publicData).eq('id', uid);
       } catch (updateErr) {
-        debugPrint('[UserRepository] createUserProfile update fallback error: $updateErr');
+        appLog('[UserRepository] createUserProfile update fallback error: $updateErr');
         rethrow;
       }
     }
+  }
+
+  static String _validateStoredImageRef(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return '';
+    if (isSafeRasterDataUrl(trimmed)) return trimmed;
+    if (trimmed.startsWith('base64:') && trimmed.length > 7) return trimmed;
+    if (isSafeNetworkMediaUrl(trimmed, allowOAuthAvatar: true)) {
+      return trimmed;
+    }
+    throw UserProfileValidationException(
+      'Profile images must be uploaded securely through AroundU storage.',
+    );
   }
 
   Future<void> updateUserProfile({
@@ -180,15 +204,23 @@ class UserRepository {
     };
 
     if (profilePicture != null) {
-      updateData['profile_picture'] = profilePicture.trim();
+      updateData['profile_picture'] =
+          _validateStoredImageRef(profilePicture.trim());
     }
 
     if (profilePictures != null) {
-      updateData['photos'] = profilePictures;
+      updateData['photos'] =
+          profilePictures.map((p) => _validateStoredImageRef(p)).toList();
     } else if (profilePicture != null || posts != null) {
-      final pfp = (profilePicture != null) ? profilePicture.trim() : '';
-      final postList =
-          posts?.where((p) => p.trim().isNotEmpty).toList() ?? <String>[];
+      final pfp = (profilePicture != null)
+          ? _validateStoredImageRef(profilePicture.trim())
+          : '';
+      final postList = posts
+              ?.where((p) => p.trim().isNotEmpty)
+              .map((p) => _validateStoredImageRef(p.trim()))
+              .where((p) => p.isNotEmpty)
+              .toList() ??
+          <String>[];
       updateData['photos'] = pfp.isNotEmpty
           ? [pfp, ...postList]
           : (postList.isNotEmpty ? ['', ...postList] : <String>[]);
@@ -205,6 +237,37 @@ class UserRepository {
   }) async {
     try {
       final isSelf = currentUserId != null && currentUserId == uid;
+      if (!isSelf) {
+        try {
+          final rpcRows = await _client.rpc(
+            'get_profiles_summary',
+            params: {
+              'p_user_ids': [uid],
+            },
+          );
+          if (rpcRows is List) {
+            if (rpcRows.isEmpty) return null;
+            final first = rpcRows.first;
+            if (first is Map) {
+              final model = UserModel.fromMap(
+                Map<String, dynamic>.from(first),
+                uid,
+              );
+              if (model.name.trim().isNotEmpty) {
+                return model;
+              }
+            }
+            return null;
+          }
+        } catch (rpcErr) {
+          if (!SupabaseConfig.isMissingRpcError(rpcErr)) {
+            appLog('[UserRepository] get_profiles_summary error: $rpcErr');
+            if (throwOnError) rethrow;
+            return null;
+          }
+        }
+      }
+
       final res = await _client
           .from('users')
           .select(isSelf ? selfProfileColumns : publicProfileColumns)
@@ -217,7 +280,7 @@ class UserRepository {
         }
       }
     } catch (e) {
-      debugPrint('[UserRepository] getUserProfile error: $e');
+      appLog('[UserRepository] getUserProfile error: $e');
       if (throwOnError) rethrow;
     }
     return null;
@@ -234,6 +297,7 @@ class UserRepository {
     if (uniqueIds.isEmpty) return const {};
 
     final result = <String, UserModel>{};
+    bool allowDirectFallback = false;
     try {
       final rpcRows = await _client.rpc(
         'get_profiles_summary',
@@ -254,11 +318,12 @@ class UserRepository {
         return result;
       }
     } catch (rpcErr) {
-      if (!SupabaseConfig.isMissingRpcError(rpcErr)) {
-        debugPrint('[UserRepository] get_profiles_summary RPC warning: $rpcErr');
-      }
-      // Fall back to direct IN query when get_profiles_summary RPC is not deployed.
+      allowDirectFallback = SupabaseConfig.isMissingRpcError(rpcErr);
+      appLog('[UserRepository] get_profiles_summary RPC warning: $rpcErr');
+      if (!allowDirectFallback) rethrow;
     }
+
+    if (!allowDirectFallback) return result;
 
     final rows = await _client
         .from('users')
@@ -356,7 +421,7 @@ Future<UserModel?> currentUserModel(CurrentUserModelRef ref) async {
         .getUserProfile(user.id, currentUserId: user.id)
         .timeout(const Duration(seconds: 5));
   } catch (e) {
-    debugPrint('[currentUserModel] timeout or error: $e');
+    appLog('[currentUserModel] timeout or error: $e');
     return null;
   }
 }

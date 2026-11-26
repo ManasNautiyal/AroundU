@@ -1,0 +1,322 @@
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
+
+import 'package:aroundu/core/utils/geo_parser.dart';
+import 'package:aroundu/core/utils/input_sanitizer.dart';
+import 'package:aroundu/features/admin/data/repositories/admin_repository.dart';
+import 'package:aroundu/features/auth/data/repositories/auth_repository.dart';
+import 'package:aroundu/features/chat/data/models/message_model.dart';
+import 'package:aroundu/features/chat/data/repositories/chat_repository.dart';
+import 'package:aroundu/features/discovery/data/repositories/discovery_repository.dart';
+import 'package:aroundu/features/discovery/data/repositories/user_repository.dart';
+import 'package:aroundu/features/safety/data/repositories/block_service.dart';
+
+class _MockHttpClient extends http.BaseClient {
+  final Future<http.Response> Function(http.BaseRequest request, String body)
+      _handler;
+
+  _MockHttpClient(this._handler);
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final bodyBytes = await request.finalize().toBytes();
+    final resp = await _handler(request, utf8.decode(bodyBytes));
+    return http.StreamedResponse(
+      Stream.value(resp.bodyBytes),
+      resp.statusCode,
+      headers: resp.headers,
+      request: request,
+    );
+  }
+}
+
+void main() {
+  group('Input sanitization & media URL allowlisting', () {
+    test('sanitizePostgrestId rejects filter injection characters and accepts UUIDs', () {
+      expect(
+        sanitizePostgrestId('550e8400-e29b-41d4-a716-446655440000'),
+        equals('550e8400-e29b-41d4-a716-446655440000'),
+      );
+      expect(sanitizePostgrestId('u_123-abc'), equals('u_123-abc'));
+      expect(isValidUuid('550e8400-e29b-41d4-a716-446655440000'), isTrue);
+      expect(isValidUuid('not-a-uuid'), isFalse);
+
+      for (final bad in [
+        'u1,is_admin.eq.true',
+        'u1.eq.1',
+        'u1)or(id.neq.0',
+        'u1 space',
+        'u1*',
+        '',
+      ]) {
+        expect(() => sanitizePostgrestId(bad), throwsArgumentError);
+      }
+    });
+
+    test('isSafeNetworkMediaUrl allows trusted HTTPS storage/OAuth origins and blocks trackers/HTTP', () {
+      expect(
+        isSafeNetworkMediaUrl(
+          'https://pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev/profiles/u1/pfp.jpg',
+        ),
+        isTrue,
+      );
+      expect(
+        isSafeNetworkMediaUrl(
+          'https://abc.supabase.co/storage/v1/object/public/avatars/profiles/u1/pfp.jpg',
+        ),
+        isTrue,
+      );
+      expect(
+        isSafeNetworkMediaUrl(
+          'https://lh3.googleusercontent.com/a/photo',
+          allowOAuthAvatar: true,
+        ),
+        isTrue,
+      );
+      expect(
+        isSafeNetworkMediaUrl(
+          'https://lh3.googleusercontent.com/a/photo',
+          allowOAuthAvatar: false,
+        ),
+        isFalse,
+      );
+
+      expect(
+        isSafeNetworkMediaUrl('http://pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev/a.jpg'),
+        isFalse,
+      );
+      expect(
+        isSafeNetworkMediaUrl('https://attacker.example/track.png'),
+        isFalse,
+      );
+      expect(
+        isSafeNetworkMediaUrl('https://pub-abc.r2.dev/../secrets/a.jpg'),
+        isFalse,
+      );
+    });
+
+    test('isSafeRasterDataUrl allows raster images and rejects SVG XSS payloads', () {
+      expect(isSafeRasterDataUrl('data:image/jpeg;base64,/9j/4AAQ'), isTrue);
+      expect(isSafeRasterDataUrl('data:image/png;base64,iVBOR'), isTrue);
+      expect(isSafeRasterDataUrl('data:image/svg+xml;base64,PHN2Zz4='), isFalse);
+      expect(isSafeRasterDataUrl('data:text/html;base64,PHNjcmlwdD4='), isFalse);
+    });
+  });
+
+  group('Admin & moderation hardening', () {
+    test('AdminRepository.checkIsAdmin does not trust hardcoded client email and verifies via RPC', () async {
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, _) async {
+          if (req.url.path.endsWith('/rest/v1/rpc/is_admin_user')) {
+            return http.Response(
+              'false',
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }),
+      );
+
+      final repo = AdminRepository(client: client);
+      final isAdmin = await repo.checkIsAdmin(
+        'u-1',
+        email: 'manasnautiyal2@gmail.com',
+      );
+      expect(isAdmin, isFalse);
+    });
+
+    test('AdminRepository.setBanStatus calls admin-moderation Edge Function first', () async {
+      final hits = <String>[];
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, body) async {
+          hits.add(req.url.path);
+          if (req.url.path.endsWith('/functions/v1/admin-moderation')) {
+            final parsed = jsonDecode(body) as Map<String, dynamic>;
+            expect(parsed['action'], equals('set_ban_status'));
+            expect(parsed['targetUserId'], equals('u-target'));
+            expect(parsed['isBanned'], isTrue);
+            return http.Response(
+              jsonEncode({'success': true}),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }),
+      );
+
+      final repo = AdminRepository(client: client);
+      await repo.setBanStatus('u-target', true);
+      expect(hits, equals(['/functions/v1/admin-moderation']));
+    });
+  });
+
+  group('Privacy, URL & RPC protections in repositories', () {
+    test('UserRepository.createUserProfile fuzzes raw coordinates and rejects external URLs', () async {
+      Map<String, dynamic>? savedPayload;
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, body) async {
+          if (req.url.path.endsWith('/rest/v1/users')) {
+            savedPayload = jsonDecode(body) as Map<String, dynamic>;
+            return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+          }
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }),
+      );
+
+      final repo = UserRepository(client: client);
+      const rawLat = 12.971612;
+      const rawLng = 77.594589;
+      final expected = DiscoveryRepository.fuzzCoordinates(rawLat, rawLng);
+
+      await repo.createUserProfile(
+        uid: 'u-1',
+        name: 'Alice',
+        bio: 'Hi there',
+        profilePicture: 'https://pub-abc.r2.dev/profiles/u-1/pfp.jpg',
+        location: {'latitude': rawLat, 'longitude': rawLng},
+        age: 24,
+      );
+
+      final parsedSaved = parseGeoLocation({'location': savedPayload?['location']});
+      expect(parsedSaved?['latitude'], equals(expected.latitude));
+      expect(parsedSaved?['longitude'], equals(expected.longitude));
+
+      await expectLater(
+        repo.createUserProfile(
+          uid: 'u-1',
+          name: 'Alice',
+          bio: 'Hi there',
+          profilePicture: 'https://evil-tracker.com/pixel.png',
+          age: 24,
+        ),
+        throwsA(isA<UserProfileValidationException>()),
+      );
+    });
+
+    test('UserRepository.getUserProfile uses get_profiles_summary RPC for non-self lookups', () async {
+      final hits = <String>[];
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, _) async {
+          hits.add(req.url.path);
+          if (req.url.path.endsWith('/rest/v1/rpc/get_profiles_summary')) {
+            return http.Response(
+              jsonEncode([
+                {
+                  'id': 'u-2',
+                  'name': 'Bob',
+                  'bio': 'Hey',
+                  'profile_picture': '',
+                  'photos': <String>[],
+                  'is_profile_completed': true,
+                },
+              ]),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }),
+      );
+
+      final repo = UserRepository(client: client);
+      final user = await repo.getUserProfile('u-2', currentUserId: 'u-1');
+      expect(user?.name, equals('Bob'));
+      expect(hits, equals(['/rest/v1/rpc/get_profiles_summary']));
+    });
+
+    test('ChatRepository fuzzes proximity room coordinates and rejects untrusted media URLs', () async {
+      Map<String, dynamic>? roomPayload;
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, body) async {
+          if (req.url.path.endsWith('/rest/v1/proximity_rooms')) {
+            roomPayload = jsonDecode(body) as Map<String, dynamic>;
+            return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+          }
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }),
+      );
+
+      final chatRepo = ChatRepository(client: client);
+      final expected = DiscoveryRepository.fuzzCoordinates(19.076012, 72.877654);
+
+      await chatRepo.createProximityRoom(
+        name: 'Coffee Spot',
+        creatorId: 'u-1',
+        latitude: 19.076012,
+        longitude: 72.877654,
+      );
+
+      final parsedLoc = parseGeoLocation({'location': roomPayload?['location']});
+      expect(parsedLoc?['latitude'], equals(expected.latitude));
+      expect(parsedLoc?['longitude'], equals(expected.longitude));
+
+      await expectLater(
+        chatRepo.sendProximityRoomMessage(
+          roomId: 'r-1',
+          senderId: 'u-1',
+          text: 'pic',
+          type: MessageType.image,
+          mediaUrl: 'https://evil-tracker.com/steal-ip.jpg',
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('BlockService invokes atomic block_user_safe RPC and AuthRepository hides non-existent accounts on reset', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+      final rpcCalls = <String>[];
+      final resetCalls = <String>[];
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(
+          autoRefreshToken: false,
+          authFlowType: AuthFlowType.implicit,
+        ),
+        httpClient: _MockHttpClient((req, _) async {
+          if (req.url.path.contains('/rest/v1/rpc/')) {
+            rpcCalls.add(req.url.path.split('/rest/v1/rpc/').last);
+            return http.Response('null', 200, headers: {'content-type': 'application/json'});
+          }
+          if (req.url.path.endsWith('/auth/v1/recover')) {
+            resetCalls.add(req.url.path);
+            return http.Response('{}', 200, headers: {'content-type': 'application/json'});
+          }
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }),
+      );
+
+      final blockService = BlockService(client: client);
+      await blockService.blockUser(blockerId: 'u-1', blockedId: 'u-2');
+      expect(rpcCalls, contains('block_user_safe'));
+
+      final authRepo = AuthRepository(
+        client: client,
+        emailDeliverabilityChecker: (_) async => null,
+      );
+      await authRepo.sendPasswordResetEmail('unknown@gmail.com');
+      expect(resetCalls, equals(['/auth/v1/recover']));
+    });
+  });
+}

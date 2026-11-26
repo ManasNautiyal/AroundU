@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/location_service.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
 import '../../../safety/data/repositories/block_service.dart';
 import '../models/nearby_user.dart';
@@ -68,7 +68,7 @@ class DiscoveryRepository {
       }).eq('id', uid);
       _lastActiveWrittenAt[uid] = now;
     } catch (e) {
-      debugPrint('[DiscoveryRepository] Could not update location: $e');
+      appLog('[DiscoveryRepository] Could not update location: $e');
     }
   }
 
@@ -88,7 +88,7 @@ class DiscoveryRepository {
       }).eq('id', uid);
       _lastActiveWrittenAt[uid] = now;
     } catch (e) {
-      debugPrint('[DiscoveryRepository] Could not update last_active: $e');
+      appLog('[DiscoveryRepository] Could not update last_active: $e');
     }
   }
 
@@ -113,6 +113,7 @@ class DiscoveryRepository {
     required String currentUserId,
     required Position currentPosition,
   }) async {
+    bool allowLegacyFallback = false;
     try {
       // 1. High-Performance PostGIS RPC call
       final rpcResult = await _client.rpc('get_nearby_users', params: {
@@ -120,12 +121,9 @@ class DiscoveryRepository {
         'lng': currentPosition.longitude,
         'radius_in_km': 1.0,
         'requesting_user_id': currentUserId,
-      }).catchError((e) {
-        debugPrint('[DiscoveryRepository] get_nearby_users RPC fallback: $e');
-        return null;
       });
 
-      if (rpcResult != null && rpcResult is List) {
+      if (rpcResult is List) {
         final List<NearbyUser> rpcList = [];
         for (final row in rpcResult) {
           if (row is Map) {
@@ -166,7 +164,12 @@ class DiscoveryRepository {
         return rpcList;
       }
     } catch (e) {
-      debugPrint('[DiscoveryRepository] RPC parse error, using fallback query: $e');
+      allowLegacyFallback = SupabaseConfig.isMissingRpcError(e);
+      appLog('[DiscoveryRepository] get_nearby_users RPC error: $e');
+    }
+
+    if (!allowLegacyFallback) {
+      return const <NearbyUser>[];
     }
 
     // 2. Direct Table Query Fallback with explicit public columns + 30d window + limit

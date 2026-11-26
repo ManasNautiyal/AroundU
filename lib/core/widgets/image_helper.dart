@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../utils/input_sanitizer.dart';
 
 /// In-memory LRU cache for decoded Base64 image bytes to prevent repeated
 /// synchronous decoding on the UI thread during scrolling/rebuilding.
@@ -81,11 +82,14 @@ ImageProvider getUserImageProvider(String url) {
     return MemoryImage(cachedXFileBytes);
   }
 
-  if (cleanUrl.startsWith('data:image/') && cleanUrl.contains('base64,')) {
+  if (isSafeRasterDataUrl(cleanUrl)) {
     final base64String = cleanUrl.split('base64,').last;
     try {
       return MemoryImage(_Base64ImageCache.decodeAndCache(base64String));
     } catch (_) {}
+  } else if (cleanUrl.startsWith('data:')) {
+    // Reject non-raster data URLs (e.g. data:image/svg+xml)
+    return const AssetImage('assets/images/default_avatar.png');
   } else if (cleanUrl.startsWith('base64:')) {
     final base64String = cleanUrl.substring(7);
     try {
@@ -94,9 +98,8 @@ ImageProvider getUserImageProvider(String url) {
   } else if (cleanUrl.startsWith('https://')) {
     return CachedNetworkImageProvider(cleanUrl);
   } else if (cleanUrl.startsWith('http://')) {
-    // Force upgrade to HTTPS for security
-    final httpsUrl = cleanUrl.replaceFirst('http://', 'https://');
-    return CachedNetworkImageProvider(httpsUrl);
+    // Reject insecure cleartext HTTP URLs
+    return const AssetImage('assets/images/default_avatar.png');
   } else if (kIsWeb && cleanUrl.startsWith('blob:')) {
     return NetworkImage(cleanUrl);
   }
@@ -165,7 +168,7 @@ Widget getUserImageWidget(
     );
   }
 
-  if (cleanUrl.startsWith('data:image/') && cleanUrl.contains('base64,')) {
+  if (isSafeRasterDataUrl(cleanUrl)) {
     final base64String = cleanUrl.split('base64,').last;
     try {
       return Image.memory(
@@ -177,6 +180,14 @@ Widget getUserImageWidget(
         cacheHeight: effectiveMemHeight,
       );
     } catch (_) {}
+  } else if (cleanUrl.startsWith('data:')) {
+    return errorWidget ??
+        Image.asset(
+          'assets/images/default_avatar.png',
+          fit: fit,
+          width: width,
+          height: height,
+        );
   } else if (cleanUrl.startsWith('base64:')) {
     final base64String = cleanUrl.substring(7);
     try {
@@ -206,12 +217,9 @@ Widget getUserImageWidget(
             height: height,
           ),
     );
-  } else if (cleanUrl.startsWith('https://') || cleanUrl.startsWith('http://')) {
-    final httpsUrl = cleanUrl.startsWith('http://')
-        ? cleanUrl.replaceFirst('http://', 'https://')
-        : cleanUrl;
+  } else if (cleanUrl.startsWith('https://')) {
     return CachedNetworkImage(
-      imageUrl: httpsUrl,
+      imageUrl: cleanUrl,
       fit: fit,
       width: width,
       height: height,
@@ -230,6 +238,14 @@ Widget getUserImageWidget(
               ),
       fadeInDuration: const Duration(milliseconds: 200),
     );
+  } else if (cleanUrl.startsWith('http://')) {
+    return errorWidget ??
+        Image.asset(
+          'assets/images/default_avatar.png',
+          fit: fit,
+          width: width,
+          height: height,
+        );
   }
 
   if (!kIsWeb) {

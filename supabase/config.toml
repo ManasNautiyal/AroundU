@@ -1,2 +1,5 @@
 [functions.r2-presign]
 verify_jwt = false
+
+[functions.admin-moderation]
+verify_jwt = false

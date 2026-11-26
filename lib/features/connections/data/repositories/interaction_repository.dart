@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
 import '../models/interaction_model.dart';
 import '../models/message_request_model.dart';
@@ -45,10 +45,14 @@ class InteractionRepository {
       return false;
     }
 
+    final safeCurrentId = sanitizePostgrestId(currentUserId, label: 'currentUserId');
+    final safeTargetId = sanitizePostgrestId(targetUserId, label: 'targetUserId');
+
+    bool allowLegacyFallback = false;
     try {
       final rpcResult = await _client.rpc(
         'send_like_and_check_match',
-        params: {'p_target_user_id': targetUserId},
+        params: {'p_target_user_id': safeTargetId},
       );
       if (rpcResult is bool) {
         _notifyLikesChanged();
@@ -58,17 +62,19 @@ class InteractionRepository {
         return rpcResult;
       }
     } catch (rpcErr) {
-      if (!SupabaseConfig.isMissingRpcError(rpcErr)) {
-        debugPrint('[InteractionRepository] sendLike RPC warning: $rpcErr');
-      }
+      allowLegacyFallback = SupabaseConfig.isMissingRpcError(rpcErr);
+      appLog('[InteractionRepository] sendLike RPC warning: $rpcErr');
+      if (!allowLegacyFallback) rethrow;
     }
+
+    if (!allowLegacyFallback) return false;
 
     try {
       // 1. Check if either user blocked the other
       final blocked = await _client
           .from('blocks')
           .select('id')
-          .or('and(blocker_id.eq.$currentUserId,blocked_id.eq.$targetUserId),and(blocker_id.eq.$targetUserId,blocked_id.eq.$currentUserId)');
+          .or('and(blocker_id.eq.$safeCurrentId,blocked_id.eq.$safeTargetId),and(blocker_id.eq.$safeTargetId,blocked_id.eq.$safeCurrentId)');
       if (blocked.isNotEmpty) {
         return false;
       }
@@ -78,8 +84,8 @@ class InteractionRepository {
       // 2. Write Like
       await _client.from('likes').upsert(
         {
-          'sender_id': currentUserId,
-          'receiver_id': targetUserId,
+          'sender_id': safeCurrentId,
+          'receiver_id': safeTargetId,
           'created_at': DateTime.now().toIso8601String(),
         },
         onConflict: 'sender_id,receiver_id',
@@ -90,24 +96,24 @@ class InteractionRepository {
       final mutual = await _client
           .from('likes')
           .select('id')
-          .eq('sender_id', targetUserId)
-          .eq('receiver_id', currentUserId)
+          .eq('sender_id', safeTargetId)
+          .eq('receiver_id', safeCurrentId)
           .maybeSingle();
 
       if (mutual != null) {
         final existingMatch = await _client
             .from('matches')
             .select('id')
-            .or('and(user1_id.eq.$currentUserId,user2_id.eq.$targetUserId),and(user1_id.eq.$targetUserId,user2_id.eq.$currentUserId)')
+            .or('and(user1_id.eq.$safeCurrentId,user2_id.eq.$safeTargetId),and(user1_id.eq.$safeTargetId,user2_id.eq.$safeCurrentId)')
             .maybeSingle();
 
         if (existingMatch == null) {
-          final u1 = currentUserId.compareTo(targetUserId) < 0
-              ? currentUserId
-              : targetUserId;
-          final u2 = currentUserId.compareTo(targetUserId) < 0
-              ? targetUserId
-              : currentUserId;
+          final u1 = safeCurrentId.compareTo(safeTargetId) < 0
+              ? safeCurrentId
+              : safeTargetId;
+          final u2 = safeCurrentId.compareTo(safeTargetId) < 0
+              ? safeTargetId
+              : safeCurrentId;
 
           await _client.from('matches').upsert(
             {
@@ -122,7 +128,7 @@ class InteractionRepository {
         return true;
       }
     } catch (e) {
-      debugPrint('[InteractionRepository] sendLike error: $e');
+      appLog('[InteractionRepository] sendLike error: $e');
       rethrow;
     }
     return false;
@@ -133,17 +139,18 @@ class InteractionRepository {
     if (currentUserId.trim().isEmpty) {
       return Stream.value(const []);
     }
+    final safeCurrentId = sanitizePostgrestId(currentUserId, label: 'currentUserId');
 
     return scopedRealtimeListStream<MatchModel>(
       client: _client,
-      channelName: 'scoped-matches-$currentUserId',
+      channelName: 'scoped-matches-$safeCurrentId',
       changeListeners: [
         RealtimeFilterSpec(
           table: 'matches',
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
             column: 'user1_id',
-            value: currentUserId,
+            value: safeCurrentId,
           ),
         ),
         RealtimeFilterSpec(
@@ -151,7 +158,7 @@ class InteractionRepository {
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
             column: 'user2_id',
-            value: currentUserId,
+            value: safeCurrentId,
           ),
         ),
       ],
@@ -160,14 +167,14 @@ class InteractionRepository {
         final rows = await _client
             .from('matches')
             .select('id, user1_id, user2_id, last_message, created_at')
-            .or('user1_id.eq.$currentUserId,user2_id.eq.$currentUserId')
+            .or('user1_id.eq.$safeCurrentId,user2_id.eq.$safeCurrentId')
             .order('created_at', ascending: false)
             .limit(100);
         final list = rows
             .where((r) {
               final u1 = r['user1_id']?.toString() ?? '';
               final u2 = r['user2_id']?.toString() ?? '';
-              return u1 == currentUserId || u2 == currentUserId;
+              return u1 == safeCurrentId || u2 == safeCurrentId;
             })
             .map((r) => MatchModel.fromMap(
                   Map<String, dynamic>.from(r),
@@ -204,11 +211,14 @@ class InteractionRepository {
       throw ArgumentError('Intro message cannot be empty.');
     }
 
+    final safeCurrentId = sanitizePostgrestId(currentUserId, label: 'currentUserId');
+    final safeTargetId = sanitizePostgrestId(targetUserId, label: 'targetUserId');
+
     try {
       final rpcRes = await _client.rpc(
         'send_connection_request_safe',
         params: {
-          'p_target_user_id': targetUserId,
+          'p_target_user_id': safeTargetId,
           'p_intro_message': sanitizedIntro,
         },
       );
@@ -234,7 +244,7 @@ class InteractionRepository {
       final blocked = await _client
           .from('blocks')
           .select('id')
-          .or('and(blocker_id.eq.$currentUserId,blocked_id.eq.$targetUserId),and(blocker_id.eq.$targetUserId,blocked_id.eq.$currentUserId)');
+          .or('and(blocker_id.eq.$safeCurrentId,blocked_id.eq.$safeTargetId),and(blocker_id.eq.$safeTargetId,blocked_id.eq.$safeCurrentId)');
       if (blocked.isNotEmpty) {
         throw Exception('Cannot send connection request to this user.');
       }
@@ -246,7 +256,7 @@ class InteractionRepository {
     final existingMatch = await _client
         .from('matches')
         .select('id')
-        .or('and(user1_id.eq.$currentUserId,user2_id.eq.$targetUserId),and(user1_id.eq.$targetUserId,user2_id.eq.$currentUserId)')
+        .or('and(user1_id.eq.$safeCurrentId,user2_id.eq.$safeTargetId),and(user1_id.eq.$safeTargetId,user2_id.eq.$safeCurrentId)')
         .maybeSingle();
     if (existingMatch != null) {
       throw Exception('You are already connected with this user.');
@@ -256,8 +266,8 @@ class InteractionRepository {
     final reversePending = await _client
         .from('connection_requests')
         .select()
-        .eq('sender_id', targetUserId)
-        .eq('receiver_id', currentUserId)
+        .eq('sender_id', safeTargetId)
+        .eq('receiver_id', safeCurrentId)
         .eq('status', 'pending')
         .maybeSingle();
     if (reversePending != null) {
@@ -271,8 +281,8 @@ class InteractionRepository {
 
     await _client.from('connection_requests').upsert(
       {
-        'sender_id': currentUserId,
-        'receiver_id': targetUserId,
+        'sender_id': safeCurrentId,
+        'receiver_id': safeTargetId,
         'intro_message': sanitizedIntro,
         'status': 'pending',
         'created_at': DateTime.now().toIso8601String(),
@@ -289,17 +299,18 @@ class InteractionRepository {
     if (currentUserId.trim().isEmpty) {
       return Stream.value(const []);
     }
+    final safeCurrentId = sanitizePostgrestId(currentUserId, label: 'currentUserId');
 
     return scopedRealtimeListStream<MessageRequestModel>(
       client: _client,
-      channelName: 'scoped-requests-$currentUserId',
+      channelName: 'scoped-requests-$safeCurrentId',
       changeListeners: [
         RealtimeFilterSpec(
           table: 'connection_requests',
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
             column: 'receiver_id',
-            value: currentUserId,
+            value: safeCurrentId,
           ),
         ),
         RealtimeFilterSpec(
@@ -307,7 +318,7 @@ class InteractionRepository {
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
             column: 'sender_id',
-            value: currentUserId,
+            value: safeCurrentId,
           ),
         ),
       ],
@@ -317,7 +328,7 @@ class InteractionRepository {
             .from('connection_requests')
             .select('id, sender_id, receiver_id, intro_message, status, created_at')
             .eq('status', 'pending')
-            .or('sender_id.eq.$currentUserId,receiver_id.eq.$currentUserId')
+            .or('sender_id.eq.$safeCurrentId,receiver_id.eq.$safeCurrentId')
             .order('created_at', ascending: false)
             .limit(100);
         final list = rows
@@ -326,7 +337,7 @@ class InteractionRepository {
               final rId = r['receiver_id']?.toString() ?? '';
               final status = r['status']?.toString() ?? 'pending';
               return status == 'pending' &&
-                  (sId == currentUserId || rId == currentUserId);
+                  (sId == safeCurrentId || rId == safeCurrentId);
             })
             .map((r) => MessageRequestModel.fromMap(
                   Map<String, dynamic>.from(r),
@@ -341,12 +352,14 @@ class InteractionRepository {
 
   /// Accepts a connection request. Returns the match ID (UUID).
   Future<String> acceptConnectionRequest(MessageRequestModel request) async {
-    final u1 = request.senderId.compareTo(request.receiverId) < 0
-        ? request.senderId
-        : request.receiverId;
-    final u2 = request.senderId.compareTo(request.receiverId) < 0
-        ? request.receiverId
-        : request.senderId;
+    final safeSenderId = sanitizePostgrestId(request.senderId, label: 'senderId');
+    final safeReceiverId = sanitizePostgrestId(request.receiverId, label: 'receiverId');
+    final u1 = safeSenderId.compareTo(safeReceiverId) < 0
+        ? safeSenderId
+        : safeReceiverId;
+    final u2 = safeSenderId.compareTo(safeReceiverId) < 0
+        ? safeReceiverId
+        : safeSenderId;
 
     final introText = request.introMessage.trim().isNotEmpty
         ? request.introMessage.trim()
@@ -354,6 +367,7 @@ class InteractionRepository {
 
     try {
       // 1. First, attempt atomic RPC execution if installed on backend
+      bool allowLegacyFallback = request.id.isEmpty;
       if (request.id.isNotEmpty) {
         try {
           final rpcRes = await _client.rpc(
@@ -366,13 +380,17 @@ class InteractionRepository {
             return rpcRes.toString();
           }
         } catch (rpcErr) {
-          debugPrint(
-            '[InteractionRepository] RPC accept_connection_request warning: $rpcErr. Falling back to direct client operations.',
+          allowLegacyFallback = SupabaseConfig.isMissingRpcError(rpcErr);
+          appLog(
+            '[InteractionRepository] RPC accept_connection_request error: $rpcErr',
           );
+          if (!allowLegacyFallback) return '';
         }
       }
 
-      // 2. Fallback: Upsert Match record
+      if (!allowLegacyFallback) return '';
+
+      // 2. Fallback: Upsert Match record (only when RPC not deployed yet)
       String matchId = '';
       try {
         final matchRes = await _client.from('matches').upsert({
@@ -380,7 +398,7 @@ class InteractionRepository {
           'user2_id': u2,
           'last_message': {
             'text': introText,
-            'sender_id': request.senderId,
+            'sender_id': safeSenderId,
             'created_at': DateTime.now().toIso8601String(),
             'is_read': false,
             'type': 'text',
@@ -390,7 +408,7 @@ class InteractionRepository {
 
         matchId = matchRes?['id']?.toString() ?? '';
       } catch (upsertErr) {
-        debugPrint('[InteractionRepository] matches upsert error: $upsertErr');
+        appLog('[InteractionRepository] matches upsert error: $upsertErr');
       }
 
       // If upsert didn't return an id directly, query the existing match
@@ -404,7 +422,7 @@ class InteractionRepository {
               .maybeSingle();
           matchId = existing?['id']?.toString() ?? '';
         } catch (fetchErr) {
-          debugPrint('[InteractionRepository] matches select error: $fetchErr');
+          appLog('[InteractionRepository] matches select error: $fetchErr');
         }
       }
 
@@ -413,14 +431,14 @@ class InteractionRepository {
         try {
           await _client.from('messages').insert({
             'match_id': matchId,
-            'sender_id': request.senderId,
+            'sender_id': safeSenderId,
             'text': introText,
             'type': 'text',
             'is_read': false,
             'created_at': DateTime.now().toIso8601String(),
           });
         } catch (msgErr) {
-          debugPrint(
+          appLog(
             '[InteractionRepository] initial message insert warning: $msgErr',
           );
           try {
@@ -448,10 +466,10 @@ class InteractionRepository {
               .eq('id', request.id);
         }
         await _client.from('connection_requests').delete().or(
-          'and(sender_id.eq.${request.senderId},receiver_id.eq.${request.receiverId}),and(sender_id.eq.${request.receiverId},receiver_id.eq.${request.senderId})',
+          'and(sender_id.eq.$safeSenderId,receiver_id.eq.$safeReceiverId),and(sender_id.eq.$safeReceiverId,receiver_id.eq.$safeSenderId)',
         );
       } catch (delErr) {
-        debugPrint(
+        appLog(
           '[InteractionRepository] delete connection request warning: $delErr',
         );
       }
@@ -460,7 +478,7 @@ class InteractionRepository {
       _notifyRequestsChanged();
       return matchId;
     } catch (e) {
-      debugPrint('[InteractionRepository] acceptConnectionRequest error: $e');
+      appLog('[InteractionRepository] acceptConnectionRequest error: $e');
       return '';
     }
   }
@@ -477,20 +495,22 @@ class InteractionRepository {
     required String targetUserId,
   }) async {
     try {
+      final safeCurrentId = sanitizePostgrestId(currentUserId, label: 'currentUserId');
+      final safeTargetId = sanitizePostgrestId(targetUserId, label: 'targetUserId');
       await _client
           .from('likes')
           .delete()
-          .eq('sender_id', currentUserId)
-          .eq('receiver_id', targetUserId);
+          .eq('sender_id', safeCurrentId)
+          .eq('receiver_id', safeTargetId);
 
       await _client
           .from('matches')
           .delete()
-          .or('and(user1_id.eq.$currentUserId,user2_id.eq.$targetUserId),and(user1_id.eq.$targetUserId,user2_id.eq.$currentUserId)');
+          .or('and(user1_id.eq.$safeCurrentId,user2_id.eq.$safeTargetId),and(user1_id.eq.$safeTargetId,user2_id.eq.$safeCurrentId)');
       _notifyLikesChanged();
       _notifyMatchesChanged();
     } catch (e) {
-      debugPrint('[InteractionRepository] unlikeUser error: $e');
+      appLog('[InteractionRepository] unlikeUser error: $e');
     }
   }
 
@@ -573,9 +593,10 @@ class InteractionRepository {
   /// Deletes all user likes, requests, and matches.
   Future<void> removeAllUserLikesAndLiked(String userId) async {
     try {
-      await _client.from('likes').delete().or('sender_id.eq.$userId,receiver_id.eq.$userId');
-      await _client.from('connection_requests').delete().or('sender_id.eq.$userId,receiver_id.eq.$userId');
-      await _client.from('matches').delete().or('user1_id.eq.$userId,user2_id.eq.$userId');
+      final safeUid = sanitizePostgrestId(userId, label: 'userId');
+      await _client.from('likes').delete().or('sender_id.eq.$safeUid,receiver_id.eq.$safeUid');
+      await _client.from('connection_requests').delete().or('sender_id.eq.$safeUid,receiver_id.eq.$safeUid');
+      await _client.from('matches').delete().or('user1_id.eq.$safeUid,user2_id.eq.$safeUid');
       _notifyLikesChanged();
       _notifyRequestsChanged();
       _notifyMatchesChanged();

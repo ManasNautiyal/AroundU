@@ -1,40 +1,12 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
-  <script>
-    // Collapse redundant leading slashes (e.g. http://localhost:PORT// -> /)
-    // before Flutter initializes browser history so History.replaceState never
-    // treats "//" as a protocol-relative URL ("http:").
-    (function () {
-      try {
-        var path = window.location.pathname;
-        if (path && path.indexOf('//') === 0) {
-          var normalizedPath = path.replace(/^\/+/, '/');
-          var normalizedUrl =
-              normalizedPath + (window.location.search || '') + (window.location.hash || '');
-          window.history.replaceState(window.history.state, '', normalizedUrl);
-        }
-      } catch (_) {}
-    })();
-  </script>
+  <script src="path_normalize.js"></script>
 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://www.gstatic.com https://apis.google.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' blob: data: http://localhost:* http://127.0.0.1:* ws://localhost:* wss://localhost:* ws://127.0.0.1:* wss://127.0.0.1:* https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://*.gstatic.com https://*.cloudflarestorage.com https://*.r2.dev https://accounts.google.com https://dns.google; frame-src 'self' https://accounts.google.com; worker-src 'self' blob:; media-src 'self' https: blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://www.gstatic.com https://apis.google.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.r2.dev https://*.supabase.co https://*.googleusercontent.com https://*.cloudflarestorage.com; connect-src 'self' blob: data: http://localhost:* http://127.0.0.1:* ws://localhost:* wss://localhost:* ws://127.0.0.1:* wss://127.0.0.1:* https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://*.gstatic.com https://*.cloudflarestorage.com https://*.r2.dev https://accounts.google.com https://dns.google; frame-src 'self' https://accounts.google.com; worker-src 'self' blob:; media-src 'self' blob: https://*.r2.dev https://*.supabase.co">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="AroundU - Discover and connect with people around you.">
   <meta name="google-signin-client_id" content="243543134711-fmdoujf792lj63nld2af2k210v3ltmuo.apps.googleusercontent.com">
@@ -67,45 +39,14 @@
       overflow: hidden;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
+    @keyframes pulse { from { transform: scale(0.85); opacity: 0.7; } to { transform: scale(1); opacity: 1; } }
   </style>
 </head>
 <body style="background-color: #000000;">
   <div id="loading" style="position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000000; z-index: 9999;">
     <img src="icons/Icon-192.png" alt="AroundU" style="width: 80px; height: 80px; animation: pulse 1.5s ease-in-out infinite alternate; opacity: 0.9; border-radius: 18px;">
   </div>
-  <style>
-    @keyframes pulse { from { transform: scale(0.85); opacity: 0.7; } to { transform: scale(1); opacity: 1; } }
-  </style>
-  <script>
-    function removeLoader() {
-      var loader = document.getElementById('loading');
-      if (loader) {
-        loader.style.transition = 'opacity 0.3s ease-out';
-        loader.style.opacity = '0';
-        setTimeout(function() {
-          if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
-        }, 300);
-      }
-    }
-    window.addEventListener('flutter-first-frame', removeLoader);
-    var observer = new MutationObserver(function(mutations, obs) {
-      if (document.querySelector('flutter-view, flt-glass-pane, flt-scene-host, canvas')) {
-        removeLoader();
-        obs.disconnect();
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    // Safety fallback: ensure loader is removed within 3 seconds regardless
-    setTimeout(removeLoader, 3000);
-  </script>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <script src="loader.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
+import '../utils/input_sanitizer.dart';
 import '../widgets/image_helper.dart';
 
 part 'storage_service.g.dart';
@@ -433,13 +434,13 @@ class StorageService {
           }
         }
         final downloadUrl = bucket.getPublicUrl(key);
-        debugPrint(
+        appLog(
           '[StorageService] Uploaded PFP to Supabase Storage: $downloadUrl',
         );
         return downloadUrl;
       }
     } catch (e) {
-      debugPrint('[StorageService] Supabase Storage PFP upload error ($e).');
+      appLog('[StorageService] Supabase Storage PFP upload error ($e).');
     }
 
     final inlineFallback = _tryInlineDataUrlFallback(
@@ -487,13 +488,13 @@ class StorageService {
         if (host.isNotEmpty) {
           _knownR2Domains.add(host);
         }
-        debugPrint('[StorageService] Uploaded media to Cloudflare R2: $r2Url');
+        appLog('[StorageService] Uploaded media to Cloudflare R2: $r2Url');
         return r2Url;
       }
     } on StorageUploadException {
       rethrow;
     } catch (e) {
-      debugPrint(
+      appLog(
         '[StorageService] Cloudflare R2 upload error ($e). Ensure Supabase Edge Function "r2-presign" is deployed, R2 secrets are set, and R2 CORS allows PUT.',
       );
     }
@@ -520,7 +521,7 @@ class StorageService {
         bytes.length <= maxInlineBytes) {
       try {
         final base64Data = base64Encode(bytes);
-        debugPrint(
+        appLog(
           '[StorageService] Inline Data URL fallback (bytes: ${bytes.length}).',
         );
         return 'data:$contentType;base64,$base64Data';
@@ -549,7 +550,7 @@ class StorageService {
         final decoded = jsonDecode(res.body);
         if (decoded is Map) return Map<String, dynamic>.from(decoded);
       } else {
-        debugPrint(
+        appLog(
           '[StorageService] R2 presign endpoint failed (${res.statusCode}): ${res.body}',
         );
       }
@@ -568,11 +569,11 @@ class StorageService {
             if (decoded is Map) return Map<String, dynamic>.from(decoded);
           }
         }
-        debugPrint(
+        appLog(
           '[StorageService] r2-presign unexpected response (${res.status}): ${res.data}',
         );
       } on FunctionException catch (fe) {
-        debugPrint(
+        appLog(
           '[StorageService] r2-presign Edge Function error (${fe.status}): ${fe.details}',
         );
         rethrow;
@@ -613,7 +614,7 @@ class StorageService {
       return publicUrl;
     }
 
-    debugPrint(
+    appLog(
       '[StorageService] R2 presigned PUT failed (${putResponse.statusCode}): ${putResponse.body}',
     );
     return null;
@@ -643,7 +644,7 @@ class StorageService {
         }
       }
     } catch (e) {
-      debugPrint('[StorageService] Orphan media cleanup skipped: $e');
+      appLog('[StorageService] Orphan media cleanup skipped: $e');
     }
   }
 
@@ -655,7 +656,7 @@ class StorageService {
         'action': 'delete_user_media',
       });
     } catch (e) {
-      debugPrint('[StorageService] User R2 cleanup skipped: $e');
+      appLog('[StorageService] User R2 cleanup skipped: $e');
     }
   }
 
@@ -668,7 +669,7 @@ class StorageService {
         'roomId': roomId.trim(),
       });
     } catch (e) {
-      debugPrint('[StorageService] Room R2 cleanup skipped: $e');
+      appLog('[StorageService] Room R2 cleanup skipped: $e');
     }
   }
 

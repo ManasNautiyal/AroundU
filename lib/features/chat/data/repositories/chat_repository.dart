@@ -1,12 +1,14 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
+import '../../../discovery/data/repositories/discovery_repository.dart';
 import '../../../discovery/presentation/controllers/user_providers.dart';
 import '../models/message_model.dart';
 import '../models/proximity_room_model.dart';
@@ -47,6 +49,16 @@ class ChatRepository {
     );
   }
 
+  static String? _validateChatMediaUrl(String? rawUrl) {
+    if (rawUrl == null || rawUrl.trim().isEmpty) return null;
+    final clean = rawUrl.trim();
+    if (isSafeRasterDataUrl(clean)) return clean;
+    if (isSafeNetworkMediaUrl(clean, allowOAuthAvatar: false)) {
+      return clean;
+    }
+    throw ArgumentError.value(rawUrl, 'mediaUrl', 'Untrusted chat media URL.');
+  }
+
   /// Sends a chat message.
   Future<void> sendMessage({
     required String matchId,
@@ -59,13 +71,14 @@ class ChatRepository {
   }) async {
     final sanitizedText =
         text.length > 2000 ? text.substring(0, 2000) : text;
+    final safeMediaUrl = _validateChatMediaUrl(mediaUrl);
 
     try {
       await _client.rpc('send_direct_message', params: {
         'p_match_id': matchId,
         'p_text': sanitizedText,
         'p_type': type.name,
-        'p_media_url': mediaUrl,
+        'p_media_url': safeMediaUrl,
         'p_duration_seconds': durationSeconds,
         'p_reply_to': replyTo?.toMap(),
       });
@@ -82,7 +95,7 @@ class ChatRepository {
       'sender_id': senderId,
       'text': sanitizedText,
       'type': type.name,
-      'media_url': mediaUrl,
+      'media_url': safeMediaUrl,
       'duration_seconds': durationSeconds,
       'reply_to': replyTo?.toMap(),
       'reactions': {},
@@ -193,7 +206,7 @@ class ChatRepository {
           .update({'reactions': reactions})
           .eq('id', messageId);
     } catch (e) {
-      debugPrint('[ChatRepository] toggleReaction error: $e');
+      appLog('[ChatRepository] toggleReaction error: $e');
     }
   }
 
@@ -393,13 +406,14 @@ class ChatRepository {
   }) async {
     final sanitizedText =
         text.length > 2000 ? text.substring(0, 2000) : text;
+    final safeMediaUrl = _validateChatMediaUrl(mediaUrl);
 
     await _client.from('proximity_room_messages').insert({
       'room_id': roomId,
       'sender_id': senderId,
       'text': sanitizedText,
       'type': type.name,
-      'media_url': mediaUrl,
+      'media_url': safeMediaUrl,
       'duration_seconds': durationSeconds,
       'reply_to': replyTo?.toMap(),
       'created_at': DateTime.now().toIso8601String(),
@@ -407,7 +421,8 @@ class ChatRepository {
     });
   }
 
-  /// Creates a dynamic proximity chat room.
+  /// Creates a dynamic proximity chat room using fuzzed coordinates (~150m grid)
+  /// so the creator's exact real-world position is never exposed.
   Future<void> createProximityRoom({
     required String name,
     required String creatorId,
@@ -420,7 +435,8 @@ class ChatRepository {
         ? trimmed.substring(0, 50)
         : (trimmed.isEmpty ? 'Chat Zone' : trimmed);
 
-    final pointWkt = 'SRID=4326;POINT($longitude $latitude)';
+    final fuzzed = DiscoveryRepository.fuzzCoordinates(latitude, longitude);
+    final pointWkt = 'SRID=4326;POINT(${fuzzed.longitude} ${fuzzed.latitude})';
 
     await _client.from('proximity_rooms').insert({
       'title': sanitizedName,

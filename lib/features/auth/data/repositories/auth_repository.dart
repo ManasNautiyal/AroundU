@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/utils/email_validator.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 
 part 'auth_repository.g.dart';
 
@@ -152,7 +153,7 @@ class AuthRepository {
       }
       return (provider: null, lookupSucceeded: true);
     } catch (e) {
-      debugPrint('[AuthRepository] getAuthProviderForEmail error: $e');
+      appLog('[AuthRepository] getAuthProviderForEmail warning: $e');
       return (provider: null, lookupSucceeded: false);
     }
   }
@@ -235,22 +236,6 @@ class AuthRepository {
       throw AuthException(passwordError);
     }
 
-    // Prevent duplicate registration or cross-provider conflict
-    final existingProvider = await getAuthProviderForEmail(cleanEmail);
-    if (existingProvider == 'google') {
-      throw AuthException(
-        'An account already exists with Google for this email address. Please sign in with Google.',
-      );
-    } else if (existingProvider == 'apple') {
-      throw AuthException(
-        'An account already exists with Apple for this email address. Please sign in with Apple.',
-      );
-    } else if (existingProvider == 'email') {
-      throw AuthException(
-        'An account already exists with this email address. Please sign in.',
-      );
-    }
-
     try {
       final response = await _client.auth.signUp(
         email: cleanEmail,
@@ -285,7 +270,7 @@ class AuthRepository {
             'created_at': DateTime.now().toIso8601String(),
           });
         } catch (e) {
-          debugPrint('[AuthRepository] Profile table upsert warning: $e');
+          appLog('[AuthRepository] Profile table upsert warning: $e');
         }
       }
 
@@ -327,7 +312,7 @@ class AuthRepository {
     try {
       await _client.auth.signOut();
     } catch (e) {
-      debugPrint('[AuthRepository] SignOut error: $e');
+      appLog('[AuthRepository] SignOut error: $e');
     }
   }
 
@@ -415,62 +400,69 @@ class AuthRepository {
       } catch (_) {}
 
       // Delete user's auth record atomically via RPC (cascades to public.users & all related data)
+      final safeUid = sanitizePostgrestId(user.id, label: 'userId');
       try {
         await _client.rpc('delete_user_account');
       } catch (rpcErr) {
-        debugPrint(
-          '[AuthRepository] RPC delete_user_account warning: $rpcErr. Falling back to table delete.',
+        if (!SupabaseConfig.isMissingRpcError(rpcErr)) {
+          appLog('[AuthRepository] RPC delete_user_account failed: $rpcErr');
+          throw AuthException(
+            'Unable to delete your account cleanly right now. Please try again shortly.',
+          );
+        }
+        appLog(
+          '[AuthRepository] RPC delete_user_account missing ($rpcErr). Falling back to legacy cleanup.',
         );
         try {
           await _client
               .from('reports')
               .delete()
-              .or('reporter_id.eq.${user.id},reported_user_id.eq.${user.id}');
+              .or('reporter_id.eq.$safeUid,reported_user_id.eq.$safeUid');
         } catch (_) {}
         try {
           await _client
               .from('likes')
               .delete()
-              .or('sender_id.eq.${user.id},receiver_id.eq.${user.id}');
+              .or('sender_id.eq.$safeUid,receiver_id.eq.$safeUid');
         } catch (_) {}
         try {
           await _client
               .from('connection_requests')
               .delete()
-              .or('sender_id.eq.${user.id},receiver_id.eq.${user.id}');
+              .or('sender_id.eq.$safeUid,receiver_id.eq.$safeUid');
         } catch (_) {}
         try {
           await _client
               .from('messages')
               .delete()
-              .eq('sender_id', user.id);
+              .eq('sender_id', safeUid);
         } catch (_) {}
         try {
           await _client
               .from('matches')
               .delete()
-              .or('user1_id.eq.${user.id},user2_id.eq.${user.id}');
+              .or('user1_id.eq.$safeUid,user2_id.eq.$safeUid');
         } catch (_) {}
         try {
           await _client
               .from('blocks')
               .delete()
-              .or('blocker_id.eq.${user.id},blocked_id.eq.${user.id}');
+              .or('blocker_id.eq.$safeUid,blocked_id.eq.$safeUid');
         } catch (_) {}
         try {
           await _client
               .from('proximity_room_messages')
               .delete()
-              .eq('sender_id', user.id);
+              .eq('sender_id', safeUid);
         } catch (_) {}
         try {
           await _client
               .from('proximity_rooms')
               .delete()
-              .eq('creator_id', user.id);
+              .eq('creator_id', safeUid);
         } catch (_) {}
         try {
-          await _client.from('users').delete().eq('id', user.id);
+          await _client.from('users').delete().eq('id', safeUid);
         } catch (_) {
           // If hard delete on table fails, scrub and deactivate account safely
           try {
@@ -482,7 +474,7 @@ class AuthRepository {
               'is_ghost_mode': true,
               'is_deleted': true,
               'last_active': DateTime.now().toIso8601String(),
-            }).eq('id', user.id);
+            }).eq('id', safeUid);
           } catch (_) {}
         }
       }
@@ -496,7 +488,7 @@ class AuthRepository {
         } catch (_) {}
       }
     } catch (e) {
-      debugPrint('[AuthRepository] Delete account warning: $e');
+      appLog('[AuthRepository] Delete account warning: $e');
       if (e is AuthException) rethrow;
       throw AuthException(
         'Something went wrong while deleting your account. Please try again later.',
@@ -532,16 +524,12 @@ class AuthRepository {
       throw AuthException(
         'This account was created with Apple. Please sign in using Apple.',
       );
-    } else if (lookup.lookupSucceeded && lookup.provider == null) {
-      throw AuthException(
-        'No account found with this email address. Please check for typos or sign up.',
-      );
     }
 
     try {
       await _client.auth.resetPasswordForEmail(
         cleanEmail,
-        redirectTo: kIsWeb ? null : 'aroundu://login-callback',
+        redirectTo: kIsWeb ? null : SupabaseConfig.authRedirectUrl,
       );
       _lastResetSentAt[cleanEmail] = DateTime.now();
     } on AuthApiException catch (e) {
@@ -655,31 +643,30 @@ class AuthRepository {
           return false;
         }
 
-        // Cross-provider conflict prevention:
-        // If the account was registered with email/password or another provider, block Google sign-in.
-        final googleEmail = googleUser.email.trim().toLowerCase();
-        if (googleEmail.isNotEmpty) {
-          final existingProvider = await getAuthProviderForEmail(googleEmail);
-          if (existingProvider != null && existingProvider != 'google') {
-            await googleSignIn.signOut();
-            if (existingProvider == 'email') {
-              throw AuthException(
-                'An account already exists with this email address using email and password. Please sign in with your email and password.',
-              );
-            } else if (existingProvider == 'apple') {
-              throw AuthException(
-                'An account already exists with this email address using Apple. Please sign in with Apple.',
-              );
-            } else {
-              throw AuthException(
-                'An account already exists with this email address using $existingProvider. Please sign in with $existingProvider.',
-              );
-            }
-          }
-        }
-
         final googleAuth = await googleUser.authentication;
         if (googleAuth.idToken != null) {
+          // Verify provider ownership only after receiving Google's signed ID token
+          final googleEmail = googleUser.email.trim().toLowerCase();
+          if (googleEmail.isNotEmpty) {
+            final existingProvider = await getAuthProviderForEmail(googleEmail);
+            if (existingProvider != null && existingProvider != 'google') {
+              await googleSignIn.signOut();
+              if (existingProvider == 'email') {
+                throw AuthException(
+                  'An account already exists with this email address using email and password. Please sign in with your email and password.',
+                );
+              } else if (existingProvider == 'apple') {
+                throw AuthException(
+                  'An account already exists with this email address using Apple. Please sign in with Apple.',
+                );
+              } else {
+                throw AuthException(
+                  'An account already exists with this email address using $existingProvider. Please sign in using $existingProvider.',
+                );
+              }
+            }
+          }
+
           final res = await _client.auth.signInWithIdToken(
             provider: OAuthProvider.google,
             idToken: googleAuth.idToken!,
@@ -689,7 +676,7 @@ class AuthRepository {
         }
       } catch (idTokenErr) {
         if (idTokenErr is AuthException) rethrow;
-        debugPrint(
+        appLog(
           '[AuthRepository] Google sign-in with ID Token fallback: $idTokenErr',
         );
       }
@@ -697,7 +684,7 @@ class AuthRepository {
       // 2. Fallback to Supabase OAuth browser redirect flow
       return await _client.auth.signInWithOAuth(
         OAuthProvider.google,
-        redirectTo: 'aroundu://login-callback',
+        redirectTo: SupabaseConfig.authRedirectUrl,
       );
     } on AuthApiException catch (e) {
       throw AuthException(_getFriendlyErrorMessage(e.message));
@@ -755,14 +742,15 @@ class AuthRepository {
           }
         } catch (nativeErr) {
           if (nativeErr is AuthException) rethrow;
-          debugPrint(
+          appLog(
             '[AuthRepository] Native Apple sign-in fallback: $nativeErr',
           );
         }
       }
 
       // 2. Fallback to Supabase OAuth flow
-      final redirectUrl = kIsWeb ? '${Uri.base.origin}/' : 'aroundu://login-callback';
+      final redirectUrl =
+          kIsWeb ? '${Uri.base.origin}/' : SupabaseConfig.authRedirectUrl;
       return await _client.auth.signInWithOAuth(
         OAuthProvider.apple,
         redirectTo: redirectUrl,

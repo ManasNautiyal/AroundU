@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
 
 final adminRepositoryProvider = Provider<AdminRepository>((ref) {
@@ -48,35 +48,32 @@ class AdminRepository {
     }
   }
 
-  /// Verified super-admin developer/owner emails with permanent access.
-  static const List<String> superAdminEmails = [
-    'manasnautiyal2@gmail.com',
-  ];
-
-  /// Check whether the currently signed-in user has admin privileges.
+  /// Check whether the currently signed-in user has server-verified admin privileges.
   Future<bool> checkIsAdmin(String uid, {String? email}) async {
-    if (uid.isEmpty) return false;
+    if (uid.trim().isEmpty) return false;
 
-    // 1. Explicit platform owner / super-admin email check
-    if (email != null && email.trim().isNotEmpty) {
-      if (superAdminEmails.contains(email.trim().toLowerCase())) {
-        return true;
+    try {
+      final rpcRes = await _client.rpc('is_admin_user');
+      if (rpcRes is bool) {
+        return rpcRes;
+      }
+    } catch (rpcErr) {
+      if (!SupabaseConfig.isMissingRpcError(rpcErr)) {
+        return false;
       }
     }
 
     try {
-      // 2. Check user's is_admin flag in public.users
       final userDoc = await _client
           .from('users')
-          .select('is_admin')
+          .select('is_admin, is_banned, is_deleted')
           .eq('id', uid)
           .maybeSingle();
 
-      if (userDoc != null && userDoc['is_admin'] == true) {
-        return true;
-      }
-
-      return false;
+      return userDoc != null &&
+          userDoc['is_admin'] == true &&
+          userDoc['is_banned'] != true &&
+          userDoc['is_deleted'] != true;
     } catch (_) {
       return false;
     }
@@ -190,8 +187,28 @@ class AdminRepository {
     );
   }
 
-  /// Ban or unban a user (sets both is_banned and is_deleted flags).
+  /// Ban or unban a user across Auth sessions & DB via privileged Edge Function,
+  /// falling back to RLS-protected table update only if the function is not deployed yet.
   Future<void> setBanStatus(String uid, bool isBanned) async {
+    try {
+      final res = await _client.functions.invoke(
+        'admin-moderation',
+        body: {
+          'action': 'set_ban_status',
+          'targetUserId': uid,
+          'isBanned': isBanned,
+        },
+      );
+      if (res.status >= 200 && res.status < 300) {
+        _notifyAdminChanged();
+        return;
+      }
+    } catch (e) {
+      if (!SupabaseConfig.isMissingEdgeFunctionError(e)) {
+        appLog('[AdminRepository] admin-moderation setBanStatus warning: $e');
+      }
+    }
+
     await _client.from('users').update({
       'is_banned': isBanned,
       'is_deleted': isBanned,
@@ -204,13 +221,32 @@ class AdminRepository {
   /// Verify or revoke verification badge for a user.
   Future<void> setVerificationStatus(String uid, bool isVerified) async {
     try {
+      try {
+        final res = await _client.functions.invoke(
+          'admin-moderation',
+          body: {
+            'action': 'set_verification_status',
+            'targetUserId': uid,
+            'isVerified': isVerified,
+          },
+        );
+        if (res.status >= 200 && res.status < 300) {
+          _notifyAdminChanged();
+          return;
+        }
+      } catch (e) {
+        if (!SupabaseConfig.isMissingEdgeFunctionError(e)) {
+          appLog('[AdminRepository] admin-moderation setVerificationStatus warning: $e');
+        }
+      }
+
       await _client.from('users').update({
         'is_email_verified': isVerified,
         'updated_at': DateTime.now().toIso8601String(),
       }).eq('id', uid);
       _notifyAdminChanged();
     } catch (e) {
-      debugPrint('[AdminRepository] setVerificationStatus error: $e');
+      appLog('[AdminRepository] setVerificationStatus error: $e');
       rethrow;
     }
   }
@@ -218,12 +254,31 @@ class AdminRepository {
   /// Update the status of a user report.
   Future<void> updateReportStatus(String reportId, String status) async {
     try {
+      try {
+        final res = await _client.functions.invoke(
+          'admin-moderation',
+          body: {
+            'action': 'update_report_status',
+            'reportId': reportId,
+            'status': status,
+          },
+        );
+        if (res.status >= 200 && res.status < 300) {
+          _notifyAdminChanged();
+          return;
+        }
+      } catch (e) {
+        if (!SupabaseConfig.isMissingEdgeFunctionError(e)) {
+          appLog('[AdminRepository] admin-moderation updateReportStatus warning: $e');
+        }
+      }
+
       await _client.from('reports').update({
         'status': status,
       }).eq('id', reportId);
       _notifyAdminChanged();
     } catch (e) {
-      debugPrint('[AdminRepository] updateReportStatus error: $e');
+      appLog('[AdminRepository] updateReportStatus error: $e');
       rethrow;
     }
   }

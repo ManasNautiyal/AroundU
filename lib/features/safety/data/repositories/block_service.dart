@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
 
 part 'block_service.g.dart';
@@ -20,41 +20,56 @@ class BlockService {
     }
   }
 
-  /// Blocks a user.
+  /// Blocks a user and cleans up matches, connection requests, and bidirectional likes atomically.
   Future<void> blockUser({
     required String blockerId,
     required String blockedId,
   }) async {
     try {
+      final safeBlockerId = sanitizePostgrestId(blockerId, label: 'blockerId');
+      final safeBlockedId = sanitizePostgrestId(blockedId, label: 'blockedId');
+      if (safeBlockerId == safeBlockedId) return;
+
+      try {
+        await _client.rpc(
+          'block_user_safe',
+          params: {'p_blocked_id': safeBlockedId},
+        );
+        _notifyBlocksChanged();
+        return;
+      } catch (rpcErr) {
+        if (!SupabaseConfig.isMissingRpcError(rpcErr)) {
+          appLog('[BlockService] block_user_safe RPC warning: $rpcErr');
+          return;
+        }
+      }
+
       await _client.from('blocks').upsert(
         {
-          'blocker_id': blockerId,
-          'blocked_id': blockedId,
+          'blocker_id': safeBlockerId,
+          'blocked_id': safeBlockedId,
           'created_at': DateTime.now().toIso8601String(),
         },
         onConflict: 'blocker_id,blocked_id',
       );
 
-      // Delete existing matches between the two users (cascades to messages in Postgres)
       await _client
           .from('matches')
           .delete()
-          .or('and(user1_id.eq.$blockerId,user2_id.eq.$blockedId),and(user1_id.eq.$blockedId,user2_id.eq.$blockerId)');
+          .or('and(user1_id.eq.$safeBlockerId,user2_id.eq.$safeBlockedId),and(user1_id.eq.$safeBlockedId,user2_id.eq.$safeBlockerId)');
 
-      // Delete connection requests between the two users
       await _client
           .from('connection_requests')
           .delete()
-          .or('and(sender_id.eq.$blockerId,receiver_id.eq.$blockedId),and(sender_id.eq.$blockedId,receiver_id.eq.$blockerId)');
+          .or('and(sender_id.eq.$safeBlockerId,receiver_id.eq.$safeBlockedId),and(sender_id.eq.$safeBlockedId,receiver_id.eq.$safeBlockerId)');
 
-      // Delete likes between the two users
       await _client
           .from('likes')
           .delete()
-          .or('and(sender_id.eq.$blockerId,receiver_id.eq.$blockedId),and(sender_id.eq.$blockedId,receiver_id.eq.$blockerId)');
+          .or('and(sender_id.eq.$safeBlockerId,receiver_id.eq.$safeBlockedId),and(sender_id.eq.$safeBlockedId,receiver_id.eq.$safeBlockerId)');
       _notifyBlocksChanged();
     } catch (e) {
-      debugPrint('[BlockService] blockUser error: $e');
+      appLog('[BlockService] blockUser error: $e');
     }
   }
 
@@ -71,7 +86,7 @@ class BlockService {
           .eq('blocked_id', blockedId);
       _notifyBlocksChanged();
     } catch (e) {
-      debugPrint('[BlockService] unblockUser error: $e');
+      appLog('[BlockService] unblockUser error: $e');
     }
   }
 
@@ -98,17 +113,18 @@ class BlockService {
     if (blockerId.trim().isEmpty) {
       return Stream.value(const []);
     }
+    final safeBlockerId = sanitizePostgrestId(blockerId, label: 'blockerId');
 
     return scopedRealtimeListStream<String>(
       client: _client,
-      channelName: 'scoped-blocks-$blockerId',
+      channelName: 'scoped-blocks-$safeBlockerId',
       changeListeners: [
         RealtimeFilterSpec(
           table: 'blocks',
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
             column: 'blocker_id',
-            value: blockerId,
+            value: safeBlockerId,
           ),
         ),
         RealtimeFilterSpec(
@@ -116,7 +132,7 @@ class BlockService {
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
             column: 'blocked_id',
-            value: blockerId,
+            value: safeBlockerId,
           ),
         ),
       ],
@@ -125,9 +141,9 @@ class BlockService {
         final rows = await _client
             .from('blocks')
             .select('blocker_id, blocked_id')
-            .or('blocker_id.eq.$blockerId,blocked_id.eq.$blockerId')
+            .or('blocker_id.eq.$safeBlockerId,blocked_id.eq.$safeBlockerId')
             .limit(500);
-        return _extractMutualBlockedIds(rows, blockerId);
+        return _extractMutualBlockedIds(rows, safeBlockerId);
       },
     );
   }
