@@ -17,13 +17,37 @@ class StorageUploadException implements Exception {
   String toString() => message;
 }
 
+/// Target object storage backend for an uploaded media asset.
+///
+/// Only the primary profile picture (`pfp`) is stored in Supabase Object Storage
+/// (`avatars` bucket). All other pictures (profile gallery posts and chat images)
+/// are stored in Cloudflare R2.
+enum StorageTarget {
+  supabase,
+  cloudflareR2,
+}
+
+/// Result of uploading profile media across Supabase Storage (PFP) and R2 (posts).
+class UploadedProfileMedia {
+  final String? profilePictureUrl;
+  final List<String> postUrls;
+  final List<String> allPictures;
+
+  const UploadedProfileMedia({
+    required this.profilePictureUrl,
+    required this.postUrls,
+    required this.allPictures,
+  });
+}
+
 /// Unified Object Storage Service for AroundU.
 ///
-/// Priority Architecture:
-/// 1. Cloudflare R2 via server-issued presigned PUT URL (`R2_PRESIGN_ENDPOINT`
-///    or Supabase Edge Function `r2-presign` when `USE_R2_PRESIGN=true`),
-///    avoiding embedded R2 secrets in client binaries and giving $0 egress.
-/// 2. Supabase Storage (`avatars` bucket) with long-lived Cache-Control headers.
+/// Storage Split:
+/// - Profile Picture (PFP) -> Supabase Object Storage (`avatars` bucket).
+/// - All other images (profile posts, direct chat & room chat photos) ->
+///   Cloudflare R2 via server-issued presigned PUT URL (`R2_PRESIGN_ENDPOINT`
+///   or Supabase Edge Function `r2-presign` when `USE_R2_PRESIGN=true`),
+///   avoiding embedded R2 secrets in client binaries and giving $0 egress.
 class StorageService {
   static const String _r2PresignEndpoint = String.fromEnvironment(
     'R2_PRESIGN_ENDPOINT',
@@ -31,7 +55,7 @@ class StorageService {
   );
   static const bool _useR2EdgeFunction = bool.fromEnvironment(
     'USE_R2_PRESIGN',
-    defaultValue: false,
+    defaultValue: true,
   );
   static const String _r2PublicDomain = String.fromEnvironment(
     'R2_PUBLIC_DOMAIN',
@@ -42,6 +66,7 @@ class StorageService {
     defaultValue: false,
   );
   static const String _immutableCacheControl = '31536000';
+  static const int maxR2UploadBytes = 10 * 1024 * 1024; // 10 MB
 
   /// Recommended client compression bounds to keep storage and CDN egress lean.
   static const double profileImageMaxDim = 960;
@@ -51,6 +76,7 @@ class StorageService {
   final SupabaseClient? _overrideClient;
   final http.Client _httpClient;
   final bool _ownsHttpClient;
+  final Set<String> _knownR2Domains = <String>{};
 
   StorageService({
     SupabaseClient? client,
@@ -63,6 +89,31 @@ class StorageService {
 
   bool get _isR2PresignConfigured =>
       _r2PresignEndpoint.isNotEmpty || _useR2EdgeFunction;
+
+  static String _normalizeDomain(String rawDomain) {
+    return rawDomain
+        .split('#')
+        .first
+        .trim()
+        .replaceFirst(RegExp(r'^https?://', caseSensitive: false), '')
+        .replaceAll(RegExp(r'/+$'), '');
+  }
+
+  static String _sanitizeFileName(String rawName) {
+    final sanitized = rawName
+        .trim()
+        .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_')
+        .replaceAll(RegExp(r'\.{2,}'), '.');
+    if (sanitized.isEmpty || sanitized == '.') {
+      return '${DateTime.now().millisecondsSinceEpoch}_image.jpg';
+    }
+    return sanitized;
+  }
+
+  static String _sanitizeFolder(String rawFolder) {
+    final sanitized = rawFolder.trim().replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+    return sanitized.isEmpty ? 'posts' : sanitized;
+  }
 
   /// Extracts the storage object key inside [bucket] from a Supabase public/signed URL.
   @visibleForTesting
@@ -96,17 +147,42 @@ class StorageService {
   }) {
     final uri = Uri.tryParse(rawUrl.trim());
     if (uri == null || uri.host.isEmpty) return null;
-    if (uri.host.toLowerCase() != publicDomain.toLowerCase()) return null;
+    final normalizedDomain = _normalizeDomain(publicDomain);
+    if (normalizedDomain.isEmpty ||
+        uri.host.toLowerCase() != normalizedDomain.toLowerCase()) {
+      return null;
+    }
     final path = uri.path.startsWith('/') ? uri.path.substring(1) : uri.path;
-    return path.isNotEmpty ? path : null;
+    return path.isNotEmpty ? Uri.decodeComponent(path) : null;
   }
 
-  /// Uploads a local image file or bytes and returns the public CDN URL.
+  String? _extractKnownR2ObjectKey(String rawUrl) {
+    final configuredMatch = extractR2ObjectKey(rawUrl);
+    if (configuredMatch != null) return configuredMatch;
+
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null || uri.host.isEmpty) return null;
+    final hostLower = uri.host.toLowerCase();
+    if (_knownR2Domains.contains(hostLower) || hostLower.endsWith('.r2.dev')) {
+      final path = uri.path.startsWith('/') ? uri.path.substring(1) : uri.path;
+      return path.isNotEmpty ? Uri.decodeComponent(path) : null;
+    }
+    return null;
+  }
+
+  /// Uploads a local image file or bytes to the designated [target] storage
+  /// backend and returns its public URL.
+  ///
+  /// - [StorageTarget.supabase]: Strictly uploads to Supabase Storage (`avatars`).
+  ///   Reserved exclusively for user profile pictures (PFPs).
+  /// - [StorageTarget.cloudflareR2] (default): Strictly uploads to Cloudflare R2
+  ///   via presigned URL without falling back to Supabase Storage.
   Future<String> uploadImage({
     required String filePath,
-    String folder = 'profiles',
+    String folder = 'posts',
     String? fileName,
     Uint8List? fileBytes,
+    StorageTarget target = StorageTarget.cloudflareR2,
   }) async {
     final cleanPath = filePath.trim();
     if (cleanPath.startsWith('http://') ||
@@ -117,7 +193,7 @@ class StorageService {
     }
 
     final Uint8List bytes;
-    final String targetFileName;
+    final String rawFileName;
     String detectedContentType = 'image/jpeg';
 
     if (kIsWeb) {
@@ -139,28 +215,42 @@ class StorageService {
           'Direct file path access is unsupported on Web. Pass fileBytes.',
         );
       }
-      targetFileName =
+      rawFileName =
           fileName ?? '${DateTime.now().millisecondsSinceEpoch}_image.jpg';
     } else {
-      final file = File(
-        cleanPath.startsWith('file://') ? cleanPath.substring(7) : cleanPath,
-      );
-      if (!await file.exists()) {
-        throw StorageUploadException(
-          'Selected image file does not exist at $filePath',
+      if (fileBytes != null) {
+        bytes = fileBytes;
+        rawFileName = fileName ??
+            '${DateTime.now().millisecondsSinceEpoch}_${cleanPath.split(RegExp(r'[/\\]')).last}';
+        final lowerPath = cleanPath.toLowerCase();
+        if (lowerPath.endsWith('.png')) {
+          detectedContentType = 'image/png';
+        } else if (lowerPath.endsWith('.webp')) {
+          detectedContentType = 'image/webp';
+        } else if (lowerPath.endsWith('.gif')) {
+          detectedContentType = 'image/gif';
+        }
+      } else {
+        final file = File(
+          cleanPath.startsWith('file://') ? cleanPath.substring(7) : cleanPath,
         );
-      }
-      bytes = fileBytes ?? await file.readAsBytes();
-      targetFileName = fileName ??
-          '${DateTime.now().millisecondsSinceEpoch}_${file.path.split(Platform.pathSeparator).last}';
+        if (!await file.exists()) {
+          throw StorageUploadException(
+            'Selected image file does not exist at $filePath',
+          );
+        }
+        bytes = await file.readAsBytes();
+        rawFileName = fileName ??
+            '${DateTime.now().millisecondsSinceEpoch}_${file.path.split(Platform.pathSeparator).last}';
 
-      final lowerPath = file.path.toLowerCase();
-      if (lowerPath.endsWith('.png')) {
-        detectedContentType = 'image/png';
-      } else if (lowerPath.endsWith('.webp')) {
-        detectedContentType = 'image/webp';
-      } else if (lowerPath.endsWith('.gif')) {
-        detectedContentType = 'image/gif';
+        final lowerPath = file.path.toLowerCase();
+        if (lowerPath.endsWith('.png')) {
+          detectedContentType = 'image/png';
+        } else if (lowerPath.endsWith('.webp')) {
+          detectedContentType = 'image/webp';
+        } else if (lowerPath.endsWith('.gif')) {
+          detectedContentType = 'image/gif';
+        }
       }
     }
 
@@ -192,81 +282,213 @@ class StorageService {
     try {
       uid = _client.auth.currentUser?.id ?? 'guest';
     } catch (_) {}
-    final key = '$folder/$uid/$targetFileName';
+    final safeFolder = _sanitizeFolder(folder);
+    final safeFileName = _sanitizeFileName(rawFileName);
+    final key = '$safeFolder/$uid/$safeFileName';
 
-    // 1. Server-issued presigned upload to Cloudflare R2 ($0 egress, zero client secrets)
-    if (_isR2PresignConfigured) {
-      try {
-        final r2Url = await _uploadViaPresignedUrl(
-          bytes: bytes,
-          key: key,
-          contentType: detectedContentType,
-        );
-        if (r2Url != null) {
-          return r2Url;
-        }
-      } catch (e) {
-        debugPrint(
-          '[StorageService] R2 presigned upload error ($e). Falling back to Supabase Storage.',
-        );
-      }
+    if (target == StorageTarget.supabase) {
+      return _uploadProfilePictureToSupabase(
+        key: key,
+        bytes: bytes,
+        contentType: detectedContentType,
+      );
     }
 
-    // 2. Supabase Storage fallback with 1-year CDN Cache-Control
+    return _uploadOtherPictureToR2(
+      key: key,
+      bytes: bytes,
+      contentType: detectedContentType,
+    );
+  }
+
+  /// Uploads profile picture (to Supabase Storage) and gallery posts (to
+  /// Cloudflare R2) cleanly for both onboarding and profile editing.
+  Future<UploadedProfileMedia> uploadProfileMedia({
+    required String uid,
+    String? profilePicture,
+    List<String> posts = const [],
+  }) async {
+    final ts = DateTime.now().millisecondsSinceEpoch;
+
+    Future<String> uploadSlot(
+      String path,
+      String slot, {
+      required StorageTarget target,
+      required String folder,
+    }) async {
+      final cached = XFileCache.get(path) ?? XFileCache.get(path.trim());
+      return await uploadImage(
+        filePath: path,
+        fileBytes: cached,
+        folder: folder,
+        fileName: '${uid}_${slot}_$ts.jpg',
+        target: target,
+      );
+    }
+
+    String? uploadedProfilePic;
+    if (profilePicture != null && profilePicture.trim().isNotEmpty) {
+      uploadedProfilePic = await uploadSlot(
+        profilePicture,
+        'pfp',
+        target: StorageTarget.supabase,
+        folder: 'profiles',
+      );
+    }
+
+    final List<String> rawUploadedPosts = await Future.wait(
+      posts.asMap().entries.map(
+            (entry) => uploadSlot(
+              entry.value,
+              'post_${entry.key}',
+              target: StorageTarget.cloudflareR2,
+              folder: 'posts',
+            ),
+          ),
+    );
+
+    final List<String> uploadedPosts = rawUploadedPosts
+        .where((p) => p.isNotEmpty && p != uploadedProfilePic)
+        .toList();
+
+    final List<String> finalPictures = [];
+    if (uploadedProfilePic != null && uploadedProfilePic.isNotEmpty) {
+      finalPictures.add(uploadedProfilePic);
+      finalPictures.addAll(uploadedPosts);
+    } else if (uploadedPosts.isNotEmpty) {
+      finalPictures.add('');
+      finalPictures.addAll(uploadedPosts);
+    }
+
+    return UploadedProfileMedia(
+      profilePictureUrl: uploadedProfilePic,
+      postUrls: uploadedPosts,
+      allPictures: finalPictures,
+    );
+  }
+
+  Future<String> _uploadProfilePictureToSupabase({
+    required String key,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
     try {
       if (_overrideClient != null || SupabaseConfig.isConfigured) {
         final bucket = _client.storage.from('avatars');
-        const options = FileOptions(
+        final typedOptions = FileOptions(
+          contentType: contentType,
           cacheControl: _immutableCacheControl,
           upsert: true,
-        );
-        final typedOptions = FileOptions(
-          contentType: detectedContentType,
-          cacheControl: options.cacheControl,
-          upsert: options.upsert,
         );
         try {
           await bucket.uploadBinary(key, bytes, fileOptions: typedOptions);
         } on StorageException catch (se) {
           if (se.message.toLowerCase().contains('not found') ||
               se.statusCode == '404') {
-            try {
-              await _client.storage.createBucket(
-                'avatars',
-                const BucketOptions(public: true),
-              );
-              await bucket.uploadBinary(key, bytes, fileOptions: typedOptions);
-            } catch (_) {}
+            await _client.storage.createBucket(
+              'avatars',
+              const BucketOptions(public: true),
+            );
+            await bucket.uploadBinary(key, bytes, fileOptions: typedOptions);
           } else {
             rethrow;
           }
         }
         final downloadUrl = bucket.getPublicUrl(key);
         debugPrint(
-          '[StorageService] Uploaded to Supabase Storage: $downloadUrl',
+          '[StorageService] Uploaded PFP to Supabase Storage: $downloadUrl',
         );
         return downloadUrl;
       }
     } catch (e) {
-      debugPrint('[StorageService] Supabase Storage upload error ($e).');
+      debugPrint('[StorageService] Supabase Storage PFP upload error ($e).');
     }
 
-    // 3. Tightened Data URL fallback only when unconfigured/explicitly enabled
+    final inlineFallback = _tryInlineDataUrlFallback(
+      bytes: bytes,
+      contentType: contentType,
+    );
+    if (inlineFallback != null) return inlineFallback;
+
+    throw const StorageUploadException(
+      'Failed to upload profile picture to storage. Please choose a smaller image or check your connection.',
+    );
+  }
+
+  Future<String> _uploadOtherPictureToR2({
+    required String key,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    if (bytes.length > maxR2UploadBytes) {
+      throw const StorageUploadException(
+        'Image exceeds the 10 MB upload limit. Please choose a smaller image.',
+      );
+    }
+
+    if (!_isR2PresignConfigured) {
+      final inlineFallback = _tryInlineDataUrlFallback(
+        bytes: bytes,
+        contentType: contentType,
+      );
+      if (inlineFallback != null) return inlineFallback;
+
+      throw const StorageUploadException(
+        'Cloudflare R2 upload endpoint is not configured.',
+      );
+    }
+
+    try {
+      final r2Url = await _uploadViaPresignedUrl(
+        bytes: bytes,
+        key: key,
+        contentType: contentType,
+      );
+      if (r2Url != null) {
+        final host = Uri.tryParse(r2Url)?.host.toLowerCase() ?? '';
+        if (host.isNotEmpty) {
+          _knownR2Domains.add(host);
+        }
+        debugPrint('[StorageService] Uploaded media to Cloudflare R2: $r2Url');
+        return r2Url;
+      }
+    } on StorageUploadException {
+      rethrow;
+    } catch (e) {
+      debugPrint(
+        '[StorageService] Cloudflare R2 upload error ($e). Ensure Supabase Edge Function "r2-presign" is deployed, R2 secrets are set, and R2 CORS allows PUT.',
+      );
+    }
+
+    final inlineFallback = _tryInlineDataUrlFallback(
+      bytes: bytes,
+      contentType: contentType,
+    );
+    if (inlineFallback != null) return inlineFallback;
+
+    throw const StorageUploadException(
+      'Failed to upload image to Cloudflare R2 storage. Please check your connection and try again.',
+    );
+  }
+
+  String? _tryInlineDataUrlFallback({
+    required Uint8List bytes,
+    required String contentType,
+  }) {
     const int maxInlineBytes = 128 * 1024;
-    if ((_allowInlineBase64Fallback || !SupabaseConfig.isConfigured) &&
+    final allowUnconfigured =
+        _overrideClient == null && !SupabaseConfig.isConfigured;
+    if ((_allowInlineBase64Fallback || allowUnconfigured) &&
         bytes.length <= maxInlineBytes) {
       try {
         final base64Data = base64Encode(bytes);
         debugPrint(
           '[StorageService] Inline Data URL fallback (bytes: ${bytes.length}).',
         );
-        return 'data:$detectedContentType;base64,$base64Data';
+        return 'data:$contentType;base64,$base64Data';
       } catch (_) {}
     }
-
-    throw const StorageUploadException(
-      'Failed to upload image to storage. Please choose a smaller image or check your connection.',
-    );
+    return null;
   }
 
   Future<Map<String, dynamic>?> _callPresignService(
@@ -288,14 +510,34 @@ class StorageService {
       if (res.statusCode >= 200 && res.statusCode < 300) {
         final decoded = jsonDecode(res.body);
         if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      } else {
+        debugPrint(
+          '[StorageService] R2 presign endpoint failed (${res.statusCode}): ${res.body}',
+        );
       }
       return null;
     }
 
     if (_useR2EdgeFunction) {
-      final res = await _client.functions.invoke('r2-presign', body: body);
-      if (res.status >= 200 && res.status < 300 && res.data is Map) {
-        return Map<String, dynamic>.from(res.data as Map);
+      try {
+        final res = await _client.functions.invoke('r2-presign', body: body);
+        if (res.status >= 200 && res.status < 300) {
+          if (res.data is Map) {
+            return Map<String, dynamic>.from(res.data as Map);
+          }
+          if (res.data is String && (res.data as String).trim().isNotEmpty) {
+            final decoded = jsonDecode(res.data as String);
+            if (decoded is Map) return Map<String, dynamic>.from(decoded);
+          }
+        }
+        debugPrint(
+          '[StorageService] r2-presign unexpected response (${res.status}): ${res.data}',
+        );
+      } on FunctionException catch (fe) {
+        debugPrint(
+          '[StorageService] r2-presign Edge Function error (${fe.status}): ${fe.details}',
+        );
+        rethrow;
       }
     }
     return null;
@@ -315,7 +557,9 @@ class StorageService {
     if (presign == null) return null;
 
     final uploadUrl = presign['uploadUrl']?.toString() ?? '';
-    final publicUrl = presign['publicUrl']?.toString() ?? 'https://$_r2PublicDomain/$key';
+    final normalizedDomain = _normalizeDomain(_r2PublicDomain);
+    final publicUrl = presign['publicUrl']?.toString() ??
+        'https://$normalizedDomain/$key';
     if (uploadUrl.isEmpty) return null;
 
     final putResponse = await _httpClient.put(
@@ -352,7 +596,7 @@ class StorageService {
       }
 
       if (_isR2PresignConfigured) {
-        final r2Key = extractR2ObjectKey(cleanUrl);
+        final r2Key = _extractKnownR2ObjectKey(cleanUrl);
         if (r2Key != null) {
           await _callPresignService({
             'action': 'delete',
@@ -362,6 +606,18 @@ class StorageService {
       }
     } catch (e) {
       debugPrint('[StorageService] Orphan media cleanup skipped: $e');
+    }
+  }
+
+  /// Best-effort deletion of all Cloudflare R2 media owned by the signed-in user.
+  Future<void> deleteUserR2Media() async {
+    if (!_isR2PresignConfigured) return;
+    try {
+      await _callPresignService({
+        'action': 'delete_user_media',
+      });
+    } catch (e) {
+      debugPrint('[StorageService] User R2 cleanup skipped: $e');
     }
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
+import '../../../../core/services/storage_service.dart';
 import '../models/nearby_user.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 
@@ -16,10 +17,30 @@ class UserProfileValidationException implements Exception {
 }
 
 class UserRepository {
-  final SupabaseClient _client;
+  static const int minAge = 9;
+  static const int maxAge = 100;
 
-  UserRepository({SupabaseClient? client})
-      : _client = client ?? SupabaseConfig.client;
+  static bool isValidAge(int age) => age >= minAge && age <= maxAge;
+
+  static String? validateAge(int? age) {
+    if (age == null) return null;
+    if (age < minAge) {
+      return 'You must be at least $minAge years old to join AroundU.';
+    }
+    if (age > maxAge) {
+      return 'Please enter an age between $minAge and $maxAge.';
+    }
+    return null;
+  }
+
+  final SupabaseClient _client;
+  final StorageService _storageService;
+
+  UserRepository({
+    SupabaseClient? client,
+    StorageService? storageService,
+  })  : _client = client ?? SupabaseConfig.client,
+        _storageService = storageService ?? StorageService(client: client);
 
   Future<void> createUserProfile({
     required String uid,
@@ -45,6 +66,10 @@ class UserRepository {
     }
     if (sanitizedBio.length > 150) {
       throw UserProfileValidationException('Bio cannot exceed 150 characters.');
+    }
+    final ageError = validateAge(age);
+    if (ageError != null) {
+      throw UserProfileValidationException(ageError);
     }
 
     final cleanEmail = email?.trim().toLowerCase();
@@ -132,6 +157,10 @@ class UserRepository {
     if (sanitizedBio.length > 150) {
       throw UserProfileValidationException('Bio cannot exceed 150 characters.');
     }
+    final ageError = validateAge(age);
+    if (ageError != null) {
+      throw UserProfileValidationException(ageError);
+    }
 
     final updateData = <String, dynamic>{
       'name': sanitizedName,
@@ -184,6 +213,8 @@ class UserRepository {
     return null;
   }
 
+  /// Uploads a primary profile picture (PFP) directly to Supabase Storage (`avatars`).
+  /// For gallery posts and chat images (Cloudflare R2), use [StorageService.uploadImage].
   Future<String> uploadProfilePicture({
     required String uid,
     required String localPath,
@@ -219,33 +250,17 @@ class UserRepository {
   }
 
   Future<void> deleteUserStorageData(String uid) async {
-    try {
-      final rootFiles = await _client.storage.from('avatars').list(path: uid);
-      final rootPaths = rootFiles.map((f) => '$uid/${f.name}').toList();
-      if (rootPaths.isNotEmpty) {
-        await _client.storage.from('avatars').remove(rootPaths);
-      }
-    } catch (_) {}
+    for (final prefix in [uid, 'profiles/$uid', 'chats/$uid']) {
+      try {
+        final files = await _client.storage.from('avatars').list(path: prefix);
+        final paths = files.map((f) => '$prefix/${f.name}').toList();
+        if (paths.isNotEmpty) {
+          await _client.storage.from('avatars').remove(paths);
+        }
+      } catch (_) {}
+    }
 
-    try {
-      final profileFiles =
-          await _client.storage.from('avatars').list(path: 'profiles/$uid');
-      final profilePaths =
-          profileFiles.map((f) => 'profiles/$uid/${f.name}').toList();
-      if (profilePaths.isNotEmpty) {
-        await _client.storage.from('avatars').remove(profilePaths);
-      }
-    } catch (_) {}
-
-    try {
-      final chatFiles =
-          await _client.storage.from('avatars').list(path: 'chats/$uid');
-      final chatPaths =
-          chatFiles.map((f) => 'chats/$uid/${f.name}').toList();
-      if (chatPaths.isNotEmpty) {
-        await _client.storage.from('avatars').remove(chatPaths);
-      }
-    } catch (_) {}
+    await _storageService.deleteUserR2Media();
   }
 
   Future<void> scrubAndDeactivateAccount(String uid) async {
@@ -265,7 +280,9 @@ class UserRepository {
 
 @riverpod
 UserRepository userRepository(UserRepositoryRef ref) {
-  return UserRepository();
+  return UserRepository(
+    storageService: ref.watch(storageServiceProvider),
+  );
 }
 
 @riverpod

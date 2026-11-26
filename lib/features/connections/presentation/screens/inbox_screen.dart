@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,16 +21,29 @@ import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
 import '../../../chat/presentation/widgets/create_room_sheet.dart';
 import '../../../safety/data/repositories/block_service.dart';
 
-/// Checks if a match has at least one message in its conversation.
+/// Checks if a match with null `last_message` has at least one message in its
+/// conversation (e.g., legacy matches created prior to `last_message` denormalization).
 final chatHasStartedStreamProvider =
-    StreamProvider.family<bool, String>((ref, matchId) {
-  return SupabaseConfig.client
-      .from('messages')
-      .stream(primaryKey: ['id'])
-      .eq('match_id', matchId)
-      .limit(1)
-      .map((rows) => rows.isNotEmpty)
-      .handleError((_) => false);
+    StreamProvider.autoDispose.family<bool, String>((ref, matchId) {
+  if (matchId.trim().isEmpty) return Stream.value(false);
+  final SupabaseClient client;
+  try {
+    client = SupabaseConfig.client;
+  } catch (_) {
+    return Stream.value(false);
+  }
+  return Stream.fromFuture(() async {
+    try {
+      final rows = await client
+          .from('messages')
+          .select('id')
+          .eq('match_id', matchId)
+          .limit(1);
+      return rows.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }());
 });
 
 class InboxScreen extends ConsumerStatefulWidget {
@@ -55,6 +69,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// Determines if a conversation has started (at least one message sent).
+  /// Mutual likes without any messages stay out of the Chats inbox until a
+  /// message is sent (`lastMessage != null`, or existing row in `messages`).
+  bool _hasChatStarted(MatchModel c) {
+    if (c.lastMessage != null) return true;
+    return ref.watch(chatHasStartedStreamProvider(c.id)).valueOrNull ?? false;
   }
 
   void _handleRequestAccepted(String matchId, UserModel targetUser) {
@@ -190,7 +212,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       if (widget.selectedTabOverride == 0) {
         final requests = filterBlockedRequests(pendingRequestsAsync.valueOrNull ?? []);
         final connections = filterBlockedMatches(activeConnectionsAsync.valueOrNull ?? []);
-        final primaryChats = connections;
+        final primaryChats = connections.where(_hasChatStarted).toList();
         final proximityRoomsAsync = ref.watch(proximityRoomsProvider);
         final List<ProximityRoomModel> proximityRooms =
             filterBlockedRooms(proximityRoomsAsync.valueOrNull ?? []);
@@ -602,7 +624,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             tabs: [
               Tab(
                 text: activeConnectionsAsync.when(
-                  data: (list) => 'Messages (${filterBlockedMatches(list).length})',
+                  data: (list) =>
+                      'Messages (${filterBlockedMatches(list).where(_hasChatStarted).length})',
                   error: (err, stack) => 'Messages (0)',
                   loading: () => 'Messages (...)',
                 ),
@@ -735,9 +758,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     ThemeData theme, {
     bool isDesktop = false,
   }) {
+    // Only show conversations where at least one message has been sent.
+    final startedConnections = connections.where(_hasChatStarted).toList();
+
     final filteredConnections = _searchQuery.isEmpty
-        ? connections
-        : connections.where((c) {
+        ? startedConnections
+        : startedConnections.where((c) {
             final lastMsg = c.lastMessage?.text.toLowerCase() ?? '';
             final otherId = c.otherUserId(currentUserId);
             final otherName =
@@ -861,6 +887,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     String currentUserId,
     ThemeData theme,
   ) {
+    // Only show conversations where at least one message has been sent.
+    final startedConnections = connections.where(_hasChatStarted).toList();
     final borderBg = theme.colorScheme.outline;
     final subTextColor = theme.colorScheme.onSurface.withValues(alpha: 0.7);
     final blockedUsers = ref
@@ -873,7 +901,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             .where((r) => !blockedUsers.contains(r.creatorId))
             .toList();
 
-    if (connections.isEmpty && proximityRooms.isEmpty) {
+    if (startedConnections.isEmpty && proximityRooms.isEmpty) {
       return _buildEmptyState(
         theme: theme,
         icon: Icons.chat_bubble_outline_rounded,
@@ -883,7 +911,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       );
     }
 
-    final int totalCount = connections.length + proximityRooms.length;
+    final int totalCount = startedConnections.length + proximityRooms.length;
 
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -894,7 +922,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           return Column(
             children: [
               _buildProximityRoomTile(room, theme, borderBg, subTextColor),
-              if (index < proximityRooms.length - 1 || connections.isNotEmpty)
+              if (index < proximityRooms.length - 1 ||
+                  startedConnections.isNotEmpty)
                 Divider(color: borderBg, height: 1, thickness: 1.0),
             ],
           );
@@ -904,11 +933,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         return Column(
           children: [
             MatchTile(
-              connection: connections[connectionIndex],
+              connection: startedConnections[connectionIndex],
               currentUserId: currentUserId,
               theme: theme,
             ),
-            if (connectionIndex < connections.length - 1)
+            if (connectionIndex < startedConnections.length - 1)
               Divider(color: borderBg, height: 1, thickness: 1.0),
           ],
         );

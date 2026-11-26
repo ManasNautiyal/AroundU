@@ -30,7 +30,7 @@ class ChatRepository {
     }
   }
 
-  /// Uploads a chat image to Cloudflare R2 / Supabase Object Storage.
+  /// Uploads a chat image to Cloudflare R2 Object Storage.
   Future<String> uploadChatImage({
     required String matchId,
     required String filePath,
@@ -42,6 +42,7 @@ class ChatRepository {
       fileBytes: fileBytes,
       fileName: fileName,
       folder: 'chats',
+      target: StorageTarget.cloudflareR2,
     );
   }
 

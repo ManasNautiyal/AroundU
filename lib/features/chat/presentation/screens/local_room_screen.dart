@@ -246,6 +246,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
         fileBytes: bytes,
         fileName: picked.name,
         folder: 'chats',
+        target: StorageTarget.cloudflareR2,
       );
 
       await _sendMessage(
@@ -256,7 +257,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       if (mounted) {
         AppFeedback.showError(
           context,
-          'Failed to upload image. Please try again.',
+          e is StorageUploadException
+              ? e.message
+              : 'Failed to upload image. Please try again.',
         );
       }
     } finally {

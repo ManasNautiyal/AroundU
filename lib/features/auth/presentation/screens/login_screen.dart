@@ -130,118 +130,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     }
   }
 
-  void _showForgotPasswordSheet() {
-    final theme = Theme.of(context);
-    final emailResetController = TextEditingController();
-    final sheetFormKey = GlobalKey<FormState>();
-    bool isResetLoading = false;
-
-    showModalBottomSheet(
+  Future<void> _showForgotPasswordSheet() async {
+    final sentEmail = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (statefulContext, setModalState) {
-            Future<void> submitReset() async {
-              if (!sheetFormKey.currentState!.validate() || isResetLoading) {
-                return;
-              }
-              setModalState(() => isResetLoading = true);
-              try {
-                final cleanEmail = emailResetController.text.trim();
-                await ref
-                    .read(authRepositoryProvider)
-                    .sendPasswordResetEmail(cleanEmail);
-                if (statefulContext.mounted) {
-                  Navigator.pop(statefulContext);
-                }
-                _showSnack(
-                  'Password reset link sent to $cleanEmail!',
-                );
-              } catch (e) {
-                if (statefulContext.mounted) {
-                  final msg = e is AuthException
-                      ? e.message
-                      : 'Could not send reset link. Please check your email and try again.';
-                  _showSnack(msg, isError: true);
-                }
-              } finally {
-                if (statefulContext.mounted) {
-                  setModalState(() => isResetLoading = false);
-                }
-              }
-            }
-
-            return Container(
-              decoration: AppDecorations.bottomSheet(),
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(statefulContext).viewInsets.bottom + 24,
-                left: 24,
-                right: 24,
-                top: 8,
-              ),
-              child: Form(
-                key: sheetFormKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppDecorations.dragHandle(),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Reset Password',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Enter your email address and we\'ll send you a link to reset your password.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppTheme.textSecondary,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    TextFormField(
-                      controller: emailResetController,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => submitReset(),
-                      decoration: const InputDecoration(
-                        labelText: 'Email Address',
-                        prefixIcon: Icon(Icons.email_outlined),
-                      ),
-                      validator: (value) => EmailValidator.validateFormat(value),
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: isResetLoading ? null : submitReset,
-                      child: isResetLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                valueColor: AlwaysStoppedAnimation(
-                                  Colors.black,
-                                ),
-                              ),
-                            )
-                          : const Text('Send Reset Link'),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    ).whenComplete(() {
-      emailResetController.dispose();
-    });
+      builder: (_) => _ForgotPasswordSheet(
+        initialEmail: _emailController.text.trim(),
+      ),
+    );
+    if (sentEmail != null && mounted) {
+      _showSnack('Password reset link sent to $sentEmail!');
+    }
   }
 
   Future<void> _handleLogin() async {
@@ -265,13 +165,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         // If email confirmation is required by Supabase, immediately navigate to verification screen
         if (user != null && user.emailConfirmedAt == null) {
           if (mounted) {
-            Navigator.of(context).push(
+            final result = await Navigator.of(context).push<Object?>(
               MaterialPageRoute(
                 builder: (_) => EmailVerificationScreen(
                   email: _emailController.text.trim(),
                 ),
               ),
             );
+            if (result == 'sign_in' && mounted) {
+              setState(() {
+                _authMode = AuthMode.signIn;
+                _confirmPasswordController.clear();
+              });
+              AppFeedback.showInfo(
+                context,
+                'Once you have clicked the verification link in your email, sign in to continue.',
+              );
+            }
           }
           return;
         }
@@ -283,9 +193,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
         final user = authRepo.currentUser;
         if (user != null && !user.emailVerified && !user.isOAuthUser) {
-          // Do not auto-resend on login; let the user enter OTP or tap Resend intentionally.
+          // Do not auto-resend on login; let the user verify via the email link or tap Resend intentionally.
           if (mounted) {
-            Navigator.of(context).push(
+            Navigator.of(context).push<Object?>(
               MaterialPageRoute(
                 builder: (_) => EmailVerificationScreen(
                   email: user.email ?? _emailController.text.trim(),
@@ -969,6 +879,167 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ForgotPasswordSheet extends ConsumerStatefulWidget {
+  final String initialEmail;
+
+  const _ForgotPasswordSheet({this.initialEmail = ''});
+
+  @override
+  ConsumerState<_ForgotPasswordSheet> createState() =>
+      _ForgotPasswordSheetState();
+}
+
+class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _emailController;
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitReset() async {
+    if (!_formKey.currentState!.validate() || _isLoading) return;
+
+    final route = ModalRoute.of(context);
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final cleanEmail = _emailController.text.trim();
+      await ref
+          .read(authRepositoryProvider)
+          .sendPasswordResetEmail(cleanEmail);
+      if (!mounted) return;
+      if (route?.isActive == true) {
+        Navigator.of(context).pop(cleanEmail);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e is AuthException
+          ? e.message
+          : 'Could not send reset link. Please check your email and try again.';
+      setState(() {
+        _isLoading = false;
+        _errorMessage = msg;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: AppDecorations.bottomSheet(),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+        left: 24,
+        right: 24,
+        top: 8,
+      ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppDecorations.dragHandle(),
+              const SizedBox(height: 4),
+              Text(
+                'Reset Password',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Enter your email address and we\'ll send you a link to reset your password.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppTheme.textSecondary,
+                  height: 1.5,
+                ),
+              ),
+              if (_errorMessage != null) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.errorRed.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppTheme.errorRed.withValues(alpha: 0.4),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.error_outline_rounded,
+                        color: AppTheme.errorRed,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _errorMessage!,
+                          style: GoogleFonts.inter(
+                            color: Colors.white,
+                            fontSize: 12.5,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _submitReset(),
+                decoration: const InputDecoration(
+                  labelText: 'Email Address',
+                  prefixIcon: Icon(Icons.email_outlined),
+                ),
+                validator: (value) => EmailValidator.validateFormat(value),
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: _isLoading ? null : _submitReset,
+                child: _isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          valueColor: AlwaysStoppedAnimation(Colors.black),
+                        ),
+                      )
+                    : const Text('Send Reset Link'),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -21,9 +21,11 @@ class ResetPasswordScreen extends ConsumerStatefulWidget {
 
 class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _currentPasswordController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
+  bool _obscureCurrentPassword = true;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _isLoading = false;
@@ -31,6 +33,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
   @override
   void dispose() {
+    _currentPasswordController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -46,7 +49,13 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
     try {
       final newPass = _passwordController.text.trim();
-      await ref.read(authRepositoryProvider).updatePassword(newPass);
+      final currentPass = widget.isFromRecovery
+          ? null
+          : _currentPasswordController.text.trim();
+      await ref.read(authRepositoryProvider).updatePassword(
+            newPass,
+            currentPassword: currentPass,
+          );
 
       if (mounted) {
         AppFeedback.showSuccess(
@@ -69,6 +78,79 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  Widget _buildPasswordField({
+    required Key fieldKey,
+    required String label,
+    required String hint,
+    required TextEditingController controller,
+    required bool obscureText,
+    required VoidCallback onToggleObscure,
+    required String? Function(String?) validator,
+    TextInputAction textInputAction = TextInputAction.next,
+    void Function(String)? onChanged,
+    void Function(String)? onFieldSubmitted,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            color: Colors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          key: fieldKey,
+          controller: controller,
+          obscureText: obscureText,
+          textInputAction: textInputAction,
+          style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: GoogleFonts.inter(
+              color: AppTheme.textTertiary,
+              fontSize: 13,
+            ),
+            filled: true,
+            fillColor: AppTheme.darkGray,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: AppTheme.borderGray),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: AppTheme.borderGray),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Colors.white),
+            ),
+            suffixIcon: IconButton(
+              icon: Icon(
+                obscureText
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                color: AppTheme.textTertiary,
+                size: 20,
+              ),
+              onPressed: onToggleObscure,
+            ),
+          ),
+          onChanged: onChanged,
+          onFieldSubmitted: onFieldSubmitted,
+          validator: validator,
+        ),
+      ],
+    );
   }
 
   @override
@@ -134,7 +216,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
                     // Subtitle
                     Text(
-                      'Your new password must be at least 6 characters and include an uppercase letter, lowercase letter, and a number.',
+                      widget.isFromRecovery
+                          ? 'Your new password must be at least 6 characters and include an uppercase letter, lowercase letter, and a number.'
+                          : 'Enter your current password first, then choose a new password (6+ characters with uppercase, lowercase, and a number).',
                       style: GoogleFonts.inter(
                         color: AppTheme.textSecondary,
                         fontSize: 13.5,
@@ -179,113 +263,69 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                       const SizedBox(height: 20),
                     ],
 
-                    // New Password Field
-                    Text(
-                      'New Password',
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                    // Current Password Field (required when changing password from Settings)
+                    if (!widget.isFromRecovery) ...[
+                      _buildPasswordField(
+                        fieldKey: const ValueKey('change_password_current'),
+                        label: 'Current Password',
+                        hint: 'Enter current password',
+                        controller: _currentPasswordController,
+                        obscureText: _obscureCurrentPassword,
+                        onToggleObscure: () {
+                          setState(() => _obscureCurrentPassword =
+                              !_obscureCurrentPassword);
+                        },
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) {
+                            return 'Please enter your current password';
+                          }
+                          return null;
+                        },
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextFormField(
+                      const SizedBox(height: 20),
+                    ],
+
+                    // New Password Field
+                    _buildPasswordField(
+                      fieldKey: const ValueKey('change_password_new'),
+                      label: 'New Password',
+                      hint: 'Enter new password',
                       controller: _passwordController,
                       obscureText: _obscurePassword,
-                      style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-                      decoration: InputDecoration(
-                        hintText: 'Enter new password',
-                        hintStyle: GoogleFonts.inter(
-                          color: AppTheme.textTertiary,
-                          fontSize: 13,
-                        ),
-                        filled: true,
-                        fillColor: AppTheme.darkGray,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: AppTheme.borderGray),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: AppTheme.borderGray),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Colors.white),
-                        ),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            color: AppTheme.textTertiary,
-                            size: 20,
-                          ),
-                          onPressed: () {
-                            setState(() => _obscurePassword = !_obscurePassword);
-                          },
-                        ),
-                      ),
+                      onToggleObscure: () {
+                        setState(() => _obscurePassword = !_obscurePassword);
+                      },
                       onChanged: (_) => setState(() {}),
-                      validator: AuthRepository.validatePassword,
+                      validator: (val) {
+                        final complexityError =
+                            AuthRepository.validatePassword(val);
+                        if (complexityError != null) {
+                          return complexityError;
+                        }
+                        if (!widget.isFromRecovery &&
+                            val != null &&
+                            val.trim() ==
+                                _currentPasswordController.text.trim()) {
+                          return 'New password must be different from your current password.';
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 20),
 
                     // Confirm Password Field
-                    Text(
-                      'Confirm New Password',
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextFormField(
+                    _buildPasswordField(
+                      fieldKey: const ValueKey('change_password_confirm'),
+                      label: 'Confirm New Password',
+                      hint: 'Confirm new password',
                       controller: _confirmPasswordController,
                       obscureText: _obscureConfirm,
-                      style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-                      decoration: InputDecoration(
-                        hintText: 'Confirm new password',
-                        hintStyle: GoogleFonts.inter(
-                          color: AppTheme.textTertiary,
-                          fontSize: 13,
-                        ),
-                        filled: true,
-                        fillColor: AppTheme.darkGray,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: AppTheme.borderGray),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: AppTheme.borderGray),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Colors.white),
-                        ),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscureConfirm
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            color: AppTheme.textTertiary,
-                            size: 20,
-                          ),
-                          onPressed: () {
-                            setState(() => _obscureConfirm = !_obscureConfirm);
-                          },
-                        ),
-                      ),
+                      textInputAction: TextInputAction.done,
+                      onToggleObscure: () {
+                        setState(() => _obscureConfirm = !_obscureConfirm);
+                      },
+                      onFieldSubmitted: (_) =>
+                          _isLoading ? null : _handleUpdatePassword(),
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) {
                           return 'Please confirm your password';

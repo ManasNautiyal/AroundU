@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:aroundu/core/services/location_service.dart';
+import 'package:aroundu/core/services/storage_service.dart';
 import 'package:aroundu/features/admin/presentation/controllers/admin_controller.dart';
 import 'package:aroundu/features/auth/data/repositories/auth_repository.dart';
 import 'package:aroundu/features/auth/presentation/screens/email_verification_screen.dart';
+import 'package:aroundu/features/auth/presentation/screens/login_screen.dart';
+import 'package:aroundu/features/auth/presentation/screens/reset_password_screen.dart';
 import 'package:aroundu/features/chat/data/models/proximity_room_model.dart';
 import 'package:aroundu/features/chat/presentation/controllers/proximity_rooms_controller.dart';
 import 'package:aroundu/features/connections/data/models/interaction_model.dart';
@@ -18,6 +21,7 @@ import 'package:aroundu/features/discovery/presentation/screens/radar_screen.dar
 import 'package:aroundu/features/discovery/presentation/widgets/profile_reel_page.dart';
 import 'package:aroundu/features/onboarding/presentation/screens/location_permission_screen.dart';
 import 'package:aroundu/features/onboarding/presentation/screens/profile_setup_screen.dart';
+import 'package:aroundu/features/settings/presentation/screens/edit_profile_screen.dart';
 import 'package:aroundu/features/safety/data/repositories/block_service.dart';
 import 'package:aroundu/main.dart';
 import 'package:flutter/material.dart';
@@ -27,9 +31,13 @@ import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
 
 class _FakeAuthRepository implements AuthRepository {
+  static const _validPassword = 'OldPassword123';
   User? _currentUser;
+  final AuthResponse? signUpResponse;
+  String? lastUpdatedPassword;
+  String? lastCurrentPassword;
 
-  _FakeAuthRepository(this._currentUser);
+  _FakeAuthRepository(this._currentUser, {this.signUpResponse});
 
   void setUser(User? user) => _currentUser = user;
 
@@ -41,6 +49,39 @@ class _FakeAuthRepository implements AuthRepository {
 
   @override
   bool get isAppleUser => false;
+
+  @override
+  Future<AuthResponse> signUp(
+    String email,
+    String password, {
+    String? name,
+  }) async {
+    return signUpResponse ?? AuthResponse(user: _currentUser);
+  }
+
+  @override
+  Future<void> updatePassword(
+    String newPassword, {
+    String? currentPassword,
+  }) async {
+    if (currentPassword != null && currentPassword != _validPassword) {
+      throw AuthException('Current password is incorrect. Please try again.');
+    }
+    lastCurrentPassword = currentPassword;
+    lastUpdatedPassword = newPassword;
+  }
+
+  bool resetPasswordShouldFail = false;
+  String? lastResetEmail;
+
+  @override
+  Future<void> sendPasswordResetEmail(String email) async {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    if (resetPasswordShouldFail) {
+      throw AuthException('No account found with this email address.');
+    }
+    lastResetEmail = email;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -75,8 +116,13 @@ class _FakeDiscoveryRepository implements DiscoveryRepository {
 class _FakeUserRepository implements UserRepository {
   final UserModel? currentProfile;
   final Map<String, UserModel?> peers;
+  final Future<void> Function()? onCreateProfile;
 
-  _FakeUserRepository({this.currentProfile, this.peers = const {}});
+  _FakeUserRepository({
+    this.currentProfile,
+    this.peers = const {},
+    this.onCreateProfile,
+  });
 
   @override
   Future<UserModel?> getUserProfile(
@@ -88,6 +134,53 @@ class _FakeUserRepository implements UserRepository {
     if (uid == currentProfile?.uid) return currentProfile;
     return peers[uid];
   }
+
+  @override
+  Future<void> createUserProfile({
+    required String uid,
+    required String name,
+    required String bio,
+    String? profilePicture,
+    List<String>? posts,
+    List<String> profilePictures = const [],
+    String? email,
+    String? authProvider,
+    Map<String, dynamic>? location,
+    int? age,
+    String? gender,
+    List<String>? interests,
+  }) async {
+    if (onCreateProfile != null) {
+      await onCreateProfile!();
+    }
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeStorageService implements StorageService {
+  @override
+  Future<UploadedProfileMedia> uploadProfileMedia({
+    required String uid,
+    String? profilePicture,
+    List<String> posts = const [],
+  }) async {
+    return const UploadedProfileMedia(
+      profilePictureUrl: null,
+      postUrls: [],
+      allPictures: [],
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeLocationService implements LocationService {
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.denied;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -472,4 +565,431 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(MainLayout), findsOneWidget);
   });
+
+  testWidgets(
+    'EmailVerificationScreen uses link-only instructions without OTP input and returns to Sign In',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final fakeAuth = _FakeAuthRepository(
+        null,
+        signUpResponse: AuthResponse(user: unverifiedUser, session: null),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWith((ref) => fakeAuth),
+          ],
+          child: const MaterialApp(home: LoginScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Switch to Sign Up mode.
+      final toggleToSignUpFinder = find.textContaining(
+        "Don't have an account?",
+        findRichText: true,
+      );
+      await tester.ensureVisible(toggleToSignUpFinder);
+      await tester.tap(toggleToSignUpFinder);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('signup_name')),
+        'Alice',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('signup_email')),
+        'alice@gmail.com',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('signup_password')),
+        'Password123',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('signup_confirmpassword')),
+        'Password123',
+      );
+
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign Up'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign Up'));
+      await tester.pumpAndSettle();
+
+      // Verify EmailVerificationScreen is displayed with link-only guidance and NO OTP/code field.
+      expect(find.byType(EmailVerificationScreen), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Enter verification code'), findsNothing);
+      expect(find.text('Verify Code'), findsNothing);
+      expect(find.text('Check your inbox'), findsOneWidget);
+      expect(find.textContaining('alice@gmail.com'), findsOneWidget);
+      expect(find.textContaining('no verification code is needed'), findsOneWidget);
+      expect(find.text("I've Verified, Sign In"), findsOneWidget);
+      expect(find.textContaining('Resend in '), findsOneWidget);
+
+      // Tapping "I've Verified, Sign In" returns to LoginScreen in Sign In mode.
+      await tester.ensureVisible(find.text("I've Verified, Sign In"));
+      await tester.tap(find.text("I've Verified, Sign In"));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(EmailVerificationScreen), findsNothing);
+      expect(find.text('Welcome Back'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Sign In'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ProfileSetupScreen and EditProfileScreen validate age range 9 to 100',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final fakeAuth = _FakeAuthRepository(verifiedIncompleteUser);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...commonOverrides(fakeAuth, incompleteProfile, 'user-2', locationOk: false),
+          ],
+          child: const MaterialApp(home: ProfileSetupScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Name *'),
+        'Sam',
+      );
+      final setupAgeField = find.widgetWithText(TextFormField, 'Age');
+      await tester.ensureVisible(setupAgeField);
+      await tester.enterText(setupAgeField, '8');
+      await tester.tap(find.text('Next Step'));
+      await tester.pumpAndSettle();
+      expect(find.text('Must be 9+'), findsOneWidget);
+
+      ScaffoldMessenger.of(
+        tester.element(find.byType(ProfileSetupScreen)),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
+
+      await tester.enterText(setupAgeField, '101');
+      await tester.tap(find.text('Next Step'));
+      await tester.pumpAndSettle();
+      expect(find.text('Invalid age'), findsOneWidget);
+
+      ScaffoldMessenger.of(
+        tester.element(find.byType(ProfileSetupScreen)),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
+
+      await tester.enterText(setupAgeField, '9');
+      await tester.tap(find.text('Next Step'));
+      await tester.pumpAndSettle();
+      expect(find.text('Must be 9+'), findsNothing);
+      expect(find.text('Step 2 of 2'), findsOneWidget);
+
+      final fakeAuthCompleted = _FakeAuthRepository(verifiedCompletedUser);
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('edit_profile_age_scope'),
+          overrides: [
+            ...commonOverrides(fakeAuthCompleted, completedProfile, 'user-1'),
+          ],
+          child: const MaterialApp(home: EditProfileScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final editAgeField = find.widgetWithText(TextFormField, 'Age');
+      await tester.ensureVisible(editAgeField);
+      await tester.enterText(editAgeField, '8');
+      await tester.ensureVisible(find.text('Save Profile'));
+      await tester.tap(find.text('Save Profile'));
+      await tester.pumpAndSettle();
+      expect(find.text('9-100'), findsOneWidget);
+
+      await tester.ensureVisible(editAgeField);
+      await tester.enterText(editAgeField, '100');
+      final editForm = tester.widget<Form>(find.byType(Form));
+      expect((editForm.key as GlobalKey<FormState>).currentState!.validate(), isTrue);
+      await tester.pump();
+      expect(find.text('9-100'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'ProfileSetupScreen shows descriptive progress text while profile is being created',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final createCompleter = Completer<void>();
+      final fakeAuth = _FakeAuthRepository(verifiedIncompleteUser);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...commonOverrides(fakeAuth, incompleteProfile, 'user-2', locationOk: false),
+            userRepositoryProvider.overrideWith(
+              (ref) => _FakeUserRepository(
+                currentProfile: incompleteProfile,
+                onCreateProfile: () => createCompleter.future,
+              ),
+            ),
+            storageServiceProvider.overrideWith((ref) => _FakeStorageService()),
+            locationServiceProvider.overrideWith((ref) => _FakeLocationService()),
+          ],
+          child: const MaterialApp(home: ProfileSetupScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Name *'),
+        'Sam',
+      );
+      await tester.tap(find.text('Next Step'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Finish Profile'), findsOneWidget);
+      await tester.tap(find.text('Finish Profile'));
+      for (int i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Creating your profile…'), findsOneWidget);
+      expect(find.text('Saving your profile…'), findsOneWidget);
+      expect(
+        find.textContaining('This can take a few seconds'),
+        findsOneWidget,
+      );
+
+      createCompleter.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Profile Created!'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Change Password requires verifying current password while password recovery skips it',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final fakeAuth = _FakeAuthRepository(verifiedCompletedUser);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWith((ref) => fakeAuth),
+          ],
+          child: const MaterialApp(home: ResetPasswordScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Change Password'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('change_password_current')),
+        findsOneWidget,
+      );
+
+      // Submitting without current password shows required validation error.
+      await tester.enterText(
+        find.byKey(const ValueKey('change_password_new')),
+        'NewPass123',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('change_password_confirm')),
+        'NewPass123',
+      );
+      await tester.ensureVisible(find.text('Update Password'));
+      await tester.tap(find.text('Update Password'));
+      await tester.pumpAndSettle();
+      expect(find.text('Please enter your current password'), findsOneWidget);
+
+      // Wrong current password surfaces error and keeps screen open.
+      await tester.enterText(
+        find.byKey(const ValueKey('change_password_current')),
+        'WrongPass123',
+      );
+      await tester.ensureVisible(find.text('Update Password'));
+      await tester.tap(find.text('Update Password'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Current password is incorrect. Please try again.'),
+        findsWidgets,
+      );
+      expect(fakeAuth.lastUpdatedPassword, isNull);
+
+      ScaffoldMessenger.of(
+        tester.element(find.byType(ResetPasswordScreen)),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
+
+      // Matching current and new password is rejected before network call.
+      await tester.enterText(
+        find.byKey(const ValueKey('change_password_current')),
+        'OldPassword123',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('change_password_new')),
+        'OldPassword123',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('change_password_confirm')),
+        'OldPassword123',
+      );
+      await tester.ensureVisible(find.text('Update Password'));
+      await tester.tap(find.text('Update Password'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('New password must be different from your current password.'),
+        findsOneWidget,
+      );
+
+      // Valid current password + valid new password succeeds.
+      await tester.enterText(
+        find.byKey(const ValueKey('change_password_new')),
+        'FreshPass123',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('change_password_confirm')),
+        'FreshPass123',
+      );
+      await tester.ensureVisible(find.text('Update Password'));
+      await tester.tap(find.text('Update Password'));
+      await tester.pumpAndSettle();
+      expect(fakeAuth.lastCurrentPassword, equals('OldPassword123'));
+      expect(fakeAuth.lastUpdatedPassword, equals('FreshPass123'));
+
+      // Password recovery mode does not ask for current password.
+      final fakeRecoveryAuth = _FakeAuthRepository(verifiedCompletedUser);
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('recovery_scope'),
+          overrides: [
+            authRepositoryProvider.overrideWith((ref) => fakeRecoveryAuth),
+          ],
+          child: const MaterialApp(
+            home: ResetPasswordScreen(isFromRecovery: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Set New Password'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('change_password_current')),
+        findsNothing,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('change_password_new')),
+        'RecoveredPass123',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('change_password_confirm')),
+        'RecoveredPass123',
+      );
+      await tester.ensureVisible(find.text('Update Password'));
+      await tester.tap(find.text('Update Password'));
+      await tester.pumpAndSettle();
+      expect(fakeRecoveryAuth.lastCurrentPassword, isNull);
+      expect(fakeRecoveryAuth.lastUpdatedPassword, equals('RecoveredPass123'));
+    },
+  );
+
+  testWidgets(
+    'Forgot Password bottom sheet opens, validates, submits, and dismisses cleanly without framework errors',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final fakeAuth = _FakeAuthRepository(null);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWith((ref) => fakeAuth),
+          ],
+          child: const MaterialApp(home: LoginScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Open Forgot Password sheet, focus text field, simulate keyboard inset, and dismiss by tapping scrim.
+      await tester.tap(find.text('Forgot Password?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reset Password'), findsOneWidget);
+
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(TextFormField),
+        ),
+        'alice@gmail.com',
+      );
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pump();
+
+      await tester.tapAt(const Offset(20, 20));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Reset Password'), findsNothing);
+
+      // 2. Re-open Forgot Password sheet, test failure error, then submit valid email successfully.
+      fakeAuth.resetPasswordShouldFail = true;
+      await tester.tap(find.text('Forgot Password?'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(TextFormField),
+        ),
+        'alice@gmail.com',
+      );
+      await tester.tap(find.text('Send Reset Link'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Reset Password'), findsOneWidget);
+      expect(
+        find.text('No account found with this email address.'),
+        findsOneWidget,
+      );
+
+      fakeAuth.resetPasswordShouldFail = false;
+      await tester.tap(find.text('Send Reset Link'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(fakeAuth.lastResetEmail, equals('alice@gmail.com'));
+      expect(find.text('Reset Password'), findsNothing);
+      expect(
+        find.text('Password reset link sent to alice@gmail.com!'),
+        findsOneWidget,
+      );
+    },
+  );
 }

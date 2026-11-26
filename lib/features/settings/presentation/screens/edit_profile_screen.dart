@@ -207,47 +207,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       if (user == null) throw Exception('Your profile could not be found. Please sign out and sign back in.');
 
       final storageSvc = ref.read(storageServiceProvider);
-
-      // Process image upload via StorageService (Cloudflare R2 direct SigV4 -> Firebase Storage)
-      Future<String> uploadOrEncode(String path, String slot) async {
-        final cached = XFileCache.get(path) ?? XFileCache.get(path.trim());
-        return await storageSvc.uploadImage(
-          filePath: path,
-          fileBytes: cached,
-          folder: 'profiles',
-          fileName: '${user.uid}_${slot}_${DateTime.now().millisecondsSinceEpoch}.jpg',
-        );
-      }
-
-      // Profile Picture
-      String? uploadedProfilePic;
-      if (_profilePicture != null) {
-        uploadedProfilePic = await uploadOrEncode(_profilePicture!, 'pfp');
-      }
-
-      // Posts (up to 6) processed concurrently
-      final List<String> rawUploadedPosts = await Future.wait(
-        _posts.asMap().entries.map(
-          (entry) => uploadOrEncode(entry.value, 'post_${entry.key}'),
-        ),
+      final uploadedMedia = await storageSvc.uploadProfileMedia(
+        uid: user.uid,
+        profilePicture: _profilePicture,
+        posts: _posts,
       );
-
-      // Prevent secondary photos from duplicating the profile picture
-      final List<String> uploadedPosts = rawUploadedPosts
-          .where((p) => p.isNotEmpty && p != uploadedProfilePic)
-          .toList();
-
-      // Assemble final profilePictures:
-      // - Index 0: Profile Picture (or '' if none set, provided posts exist)
-      // - Indices 1..: Posts
-      final List<String> finalPictures = [];
-      if (uploadedProfilePic != null && uploadedProfilePic.isNotEmpty) {
-        finalPictures.add(uploadedProfilePic);
-        finalPictures.addAll(uploadedPosts);
-      } else if (uploadedPosts.isNotEmpty) {
-        finalPictures.add('');
-        finalPictures.addAll(uploadedPosts);
-      }
+      final uploadedProfilePic = uploadedMedia.profilePictureUrl;
+      final uploadedPosts = uploadedMedia.postUrls;
+      final finalPictures = uploadedMedia.allPictures;
 
       final previousMediaUrls = <String>{
         if (user.profilePicture.trim().isNotEmpty) user.profilePicture.trim(),
@@ -962,8 +929,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         validator: (value) {
                           if (value != null && value.trim().isNotEmpty) {
                             final age = int.tryParse(value.trim());
-                            if (age == null || age < 18 || age > 100) {
-                              return '18-100';
+                            if (age == null || !UserRepository.isValidAge(age)) {
+                              return '${UserRepository.minAge}-${UserRepository.maxAge}';
                             }
                           }
                           return null;

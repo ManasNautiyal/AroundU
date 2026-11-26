@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/services/storage_service.dart';
-import '../../../../core/widgets/image_helper.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../discovery/data/repositories/discovery_repository.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
@@ -23,6 +22,7 @@ class OnboardingState {
   final String? profilePicture;
   final List<String> posts; // Maximum 6 posts
   final bool isLoading;
+  final String? loadingMessage;
 
   OnboardingState({
     this.currentPage = 0,
@@ -34,6 +34,7 @@ class OnboardingState {
     this.profilePicture,
     this.posts = const [],
     this.isLoading = false,
+    this.loadingMessage,
   });
 
   OnboardingState copyWith({
@@ -49,6 +50,8 @@ class OnboardingState {
     bool clearProfilePicture = false,
     List<String>? posts,
     bool? isLoading,
+    String? loadingMessage,
+    bool clearLoadingMessage = false,
   }) {
     return OnboardingState(
       currentPage: currentPage ?? this.currentPage,
@@ -62,14 +65,18 @@ class OnboardingState {
           : (profilePicture ?? this.profilePicture),
       posts: posts ?? this.posts,
       isLoading: isLoading ?? this.isLoading,
+      loadingMessage: clearLoadingMessage
+          ? null
+          : (loadingMessage ?? this.loadingMessage),
     );
   }
 
   /// Helper to check if step 1 (Basic Info) is valid and complete.
   /// Only name is required; bio, age, gender, interests are optional.
-  /// If age is provided, user must be at least 18.
+  /// If age is provided, user must be between [UserRepository.minAge] and [UserRepository.maxAge].
   bool get isBasicInfoValid =>
-      name.trim().isNotEmpty && (age == null || (age! >= 18 && age! <= 100));
+      name.trim().isNotEmpty &&
+      (age == null || UserRepository.isValidAge(age!));
 
   /// Helper to check if a profile picture is set.
   bool get isPicturesValid => profilePicture != null;
@@ -213,13 +220,18 @@ class OnboardingController extends _$OnboardingController {
         'Please enter your name before finishing.',
       );
     }
-    if (state.age != null && state.age! < 18) {
-      throw UserProfileValidationException(
-        'You must be at least 18 years old to join AroundU.',
-      );
+    final ageError = UserRepository.validateAge(state.age);
+    if (ageError != null) {
+      throw UserProfileValidationException(ageError);
     }
 
-    state = state.copyWith(isLoading: true);
+    final hasMedia = state.profilePicture != null || state.posts.isNotEmpty;
+    state = state.copyWith(
+      isLoading: true,
+      loadingMessage: hasMedia
+          ? 'Uploading your photos…'
+          : 'Preparing your profile…',
+    );
     try {
       final userRepo = ref.read(userRepositoryProvider);
       final authRepo = ref.read(authRepositoryProvider);
@@ -230,47 +242,22 @@ class OnboardingController extends _$OnboardingController {
       }
 
       final storageSvc = ref.read(storageServiceProvider);
-
-      // Process image upload via StorageService (Cloudflare R2 direct SigV4 -> Firebase Storage)
-      Future<String> uploadOrEncode(String path, String slot) async {
-        final cached = XFileCache.get(path) ?? XFileCache.get(path.trim());
-        return await storageSvc.uploadImage(
-          filePath: path,
-          fileBytes: cached,
-          folder: 'profiles',
-          fileName: '${uid}_${slot}_${DateTime.now().millisecondsSinceEpoch}.jpg',
-        );
-      }
-
-      // Profile Picture
-      String? slot0Url;
-      if (state.profilePicture != null) {
-        slot0Url = await uploadOrEncode(state.profilePicture!, 'pfp');
-      }
-
-      // Posts (up to 6) processed concurrently
-      final List<String> uploadedPosts = await Future.wait(
-        state.posts.asMap().entries.map(
-          (entry) => uploadOrEncode(entry.value, 'post_${entry.key}'),
-        ),
+      final uploadedMedia = await storageSvc.uploadProfileMedia(
+        uid: uid,
+        profilePicture: state.profilePicture,
+        posts: state.posts,
       );
-
-      // Assemble final profilePictures:
-      // - Index 0: Profile Picture (or '' if none set)
-      // - Indices 1..: Posts
-      final List<String> finalPictures = [];
-      if (slot0Url != null && slot0Url.isNotEmpty) {
-        finalPictures.add(slot0Url);
-        finalPictures.addAll(uploadedPosts);
-      } else if (uploadedPosts.isNotEmpty) {
-        finalPictures.add('');
-        finalPictures.addAll(uploadedPosts);
-      }
+      final slot0Url = uploadedMedia.profilePictureUrl;
+      final uploadedPosts = uploadedMedia.postUrls;
+      final finalPictures = uploadedMedia.allPictures;
 
       final currentUser = authRepo.currentUser;
       final email = currentUser?.email?.trim().toLowerCase();
       final providerId = currentUser?.appMetadata['provider'] as String? ?? 'password';
 
+      state = state.copyWith(
+        loadingMessage: 'Setting up your location…',
+      );
       Map<String, dynamic>? locationData;
       try {
         final locService = ref.read(locationServiceProvider);
@@ -291,6 +278,9 @@ class OnboardingController extends _$OnboardingController {
         }
       } catch (_) {}
 
+      state = state.copyWith(
+        loadingMessage: 'Saving your profile…',
+      );
       await userRepo
           .createUserProfile(
             uid: uid,
@@ -313,10 +303,10 @@ class OnboardingController extends _$OnboardingController {
             ),
           );
 
-      state = state.copyWith(isLoading: false);
+      state = state.copyWith(isLoading: false, clearLoadingMessage: true);
     } catch (e) {
       debugPrint('[OnboardingController] finishProfile error: $e');
-      state = state.copyWith(isLoading: false);
+      state = state.copyWith(isLoading: false, clearLoadingMessage: true);
       rethrow;
     }
   }

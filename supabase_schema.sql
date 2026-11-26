@@ -1057,6 +1057,8 @@ END $$;
 
 -- ==============================================================================
 -- Supabase Storage Setup (Avatars Bucket & Security Policies)
+-- Note: Only user profile pictures (PFPs) are stored in Supabase `avatars`.
+-- Profile gallery posts and chat images are stored in Cloudflare R2 (`aroundu-media`).
 -- ==============================================================================
 INSERT INTO storage.buckets (id, name, public) 
 VALUES ('avatars', 'avatars', true) 
@@ -1085,7 +1087,6 @@ CREATE POLICY "Authenticated user avatar upload" ON storage.objects
     AND (
       owner = (select auth.uid())
       OR name LIKE ('profiles/' || (select auth.uid())::text || '/%')
-      OR name LIKE ('chats/' || (select auth.uid())::text || '/%')
       OR name LIKE ((select auth.uid())::text || '/%')
     )
   );
@@ -1098,7 +1099,6 @@ CREATE POLICY "Users can update own avatar" ON storage.objects
     AND (
       owner = (select auth.uid())
       OR name LIKE ('profiles/' || (select auth.uid())::text || '/%')
-      OR name LIKE ('chats/' || (select auth.uid())::text || '/%')
       OR name LIKE ((select auth.uid())::text || '/%')
     )
   );

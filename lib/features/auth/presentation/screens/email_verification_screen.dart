@@ -7,8 +7,9 @@ import '../../../../core/config/supabase_config.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/repositories/auth_repository.dart';
 
-/// Screen shown after email sign-up, prompting the user to verify their email.
-/// Polls Supabase Auth every 3 seconds to detect verification, or accepts a verification OTP code.
+/// Screen shown after email sign-up (or when signing in with an unconfirmed email),
+/// instructing the user to click the verification link sent to their inbox.
+/// Listens to Supabase Auth state changes and polls while a session is active.
 class EmailVerificationScreen extends ConsumerStatefulWidget {
   final String email;
 
@@ -27,13 +28,20 @@ class _EmailVerificationScreenState
   static const int _maxPolls = 100; // ~5 minutes cap to prevent infinite battery drain / rate limits
   static const int _maxResendsPerSession = 3;
   bool _isVerified = false;
+  bool _isCheckingVerification = false;
   bool _isResending = false;
   int _resendCount = 0;
   int _resendCooldown = 0;
   Timer? _cooldownTimer;
-  final TextEditingController _otpController = TextEditingController();
-  bool _isVerifyingOtp = false;
   StreamSubscription<AuthState>? _authSubscription;
+
+  bool get _hasActiveSession {
+    try {
+      return SupabaseConfig.client.auth.currentSession != null;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   void initState() {
@@ -109,29 +117,29 @@ class _EmailVerificationScreenState
     }
   }
 
-  Future<void> _verifyOtp() async {
-    final code = _otpController.text.trim();
-    if (code.isEmpty) return;
-    setState(() => _isVerifyingOtp = true);
+  Future<void> _handlePrimaryVerifyAction() async {
+    if (_isCheckingVerification || _isVerified) return;
+    setState(() => _isCheckingVerification = true);
     try {
-      final res = await SupabaseConfig.client.auth.verifyOTP(
-        email: widget.email,
-        token: code,
-        type: OtpType.signup,
-      );
-      if (res.user != null) {
-        await _handleVerifiedSuccess();
-      }
-    } catch (e) {
-      if (mounted) {
-        AppFeedback.showError(
+      final hadSession = _hasActiveSession;
+      await _checkVerification();
+      if (_isVerified || !mounted) return;
+
+      if (hadSession) {
+        AppFeedback.showInfo(
           context,
-          'Invalid verification code. Please check your email or resend.',
+          'We haven\'t detected verification yet. Please click the link in your email, or resend it below.',
         );
+      } else {
+        final navigator = Navigator.of(context);
+        _pollTimer?.cancel();
+        if (navigator.canPop()) {
+          navigator.pop('sign_in');
+        }
       }
     } finally {
       if (mounted) {
-        setState(() => _isVerifyingOtp = false);
+        setState(() => _isCheckingVerification = false);
       }
     }
   }
@@ -208,21 +216,50 @@ class _EmailVerificationScreenState
     _authSubscription?.cancel();
     _pollTimer?.cancel();
     _cooldownTimer?.cancel();
-    _otpController.dispose();
     super.dispose();
   }
 
   Future<void> _handleSignOutAndBack() async {
     final navigator = Navigator.of(context);
     _pollTimer?.cancel();
-    await SupabaseConfig.client.auth.signOut();
+    try {
+      await SupabaseConfig.client.auth.signOut();
+    } catch (_) {}
     if (mounted && navigator.canPop()) {
       navigator.pop(false);
     }
   }
 
+  Widget _buildInfoRow({
+    required IconData icon,
+    required String text,
+    required Color color,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1.5),
+          child: Icon(icon, size: 17, color: color),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: GoogleFonts.inter(
+              color: color,
+              fontSize: 13,
+              height: 1.45,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hasSession = _hasActiveSession;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
@@ -247,7 +284,7 @@ class _EmailVerificationScreenState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                 children: [
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
 
               // Status icon
               AnimatedSwitcher(
@@ -277,7 +314,7 @@ class _EmailVerificationScreenState
                         ),
                       ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 28),
 
               // Title
               Text(
@@ -307,7 +344,7 @@ class _EmailVerificationScreenState
                         textAlign: TextAlign.center,
                       )
                     : Text(
-                        'We sent a verification link to\n${widget.email}\n\nTap the link in your email to confirm your account and get started.',
+                        'We sent a verification link to\n${widget.email}\n\nOpen the email and click the verification link to confirm your account.',
                         key: const ValueKey('pending_desc'),
                         style: GoogleFonts.inter(
                           color: AppTheme.textSecondary,
@@ -318,61 +355,45 @@ class _EmailVerificationScreenState
                       ),
               ),
 
-              const SizedBox(height: 28),
+              const SizedBox(height: 24),
 
-              // OTP Code verification input (Direct confirmation)
+              // Link-only verification guidance & actions
               if (!_isVerified) ...[
-                TextField(
-                  controller: _otpController,
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  maxLength: 8,
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 6,
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: AppDecorations.card(
+                    borderRadius: AppTheme.radiusMd,
                   ),
-                  decoration: InputDecoration(
-                    counterText: '',
-                    hintText: 'Enter verification code',
-                    hintStyle: GoogleFonts.inter(
-                      color: AppTheme.textTertiary,
-                      fontSize: 14,
-                      letterSpacing: 0,
-                    ),
-                    filled: true,
-                    fillColor: AppTheme.darkGray,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppTheme.borderGray),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppTheme.borderGray),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Colors.white),
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildInfoRow(
+                        icon: Icons.link_rounded,
+                        text:
+                            'Clicking the link in the email verifies your account right away — no verification code is needed.',
+                        color: AppTheme.textPrimary,
+                      ),
+                      const SizedBox(height: 12),
+                      _buildInfoRow(
+                        icon: Icons.mark_email_read_outlined,
+                        text:
+                            'Check your Spam or Junk folder if you do not see the email within a minute.',
+                        color: AppTheme.textSecondary,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
                   height: 48,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: Colors.black,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      elevation: 0,
-                    ),
-                    onPressed: _isVerifyingOtp ? null : _verifyOtp,
-                    child: _isVerifyingOtp
+                  child: FilledButton(
+                    style: AppButtons.primary(borderRadius: AppTheme.radiusMd),
+                    onPressed: _isCheckingVerification
+                        ? null
+                        : _handlePrimaryVerifyAction,
+                    child: _isCheckingVerification
                         ? const SizedBox(
                             width: 18,
                             height: 18,
@@ -382,7 +403,9 @@ class _EmailVerificationScreenState
                             ),
                           )
                         : Text(
-                            'Verify Code',
+                            hasSession
+                                ? "I've Verified My Email"
+                                : "I've Verified, Sign In",
                             style: GoogleFonts.inter(
                               fontWeight: FontWeight.w700,
                               fontSize: 14,
@@ -390,29 +413,7 @@ class _EmailVerificationScreenState
                           ),
                   ),
                 ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    const Expanded(child: Divider(color: AppTheme.borderGray)),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        'OR',
-                        style: GoogleFonts.inter(
-                          color: AppTheme.textTertiary,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const Expanded(child: Divider(color: AppTheme.borderGray)),
-                  ],
-                ),
-                const SizedBox(height: 20),
-              ],
-
-              // Resend button (only show when not yet verified)
-              if (!_isVerified) ...[
+                const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   height: 48,
@@ -458,33 +459,34 @@ class _EmailVerificationScreenState
                     ),
                   ),
                 ],
-                const SizedBox(height: 16),
-                // Waiting indicator
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 1.5,
-                        color: AppTheme.textTertiary,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        'Waiting for verification…',
-                        style: GoogleFonts.inter(
+                if (hasSession) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.5,
                           color: AppTheme.textTertiary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w400,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Checking automatically for verification…',
+                          style: GoogleFonts.inter(
+                            color: AppTheme.textTertiary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 20),
                 // Logout / go back option for typos
                 TextButton(
                   onPressed: _handleSignOutAndBack,

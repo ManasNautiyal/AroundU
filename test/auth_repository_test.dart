@@ -22,6 +22,8 @@ void main() {
       final ex = EmailNotConfirmedException();
       expect(ex, isA<AuthException>());
       expect(ex.message, contains('verify your email'));
+      expect(ex.message, contains('verification link'));
+      expect(ex.message, isNot(contains('6-digit')));
     });
 
     test('Conflict exception messages are clear and actionable', () {
@@ -161,6 +163,26 @@ void main() {
 
     test('authStateChanges yields current null session without stalling', () async {
       await expectLater(repo.authStateChanges.first, completion(isNull));
+    });
+
+    test('updatePassword validates currentPassword when supplied', () async {
+      await expectLater(
+        repo.updatePassword('NewPass123', currentPassword: '   '),
+        throwsA(isA<AuthException>().having(
+          (e) => e.message,
+          'message',
+          contains('current password'),
+        )),
+      );
+
+      await expectLater(
+        repo.updatePassword('SamePass123', currentPassword: 'SamePass123'),
+        throwsA(isA<AuthException>().having(
+          (e) => e.message,
+          'message',
+          contains('different from your current password'),
+        )),
+      );
     });
   });
 }

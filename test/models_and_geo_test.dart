@@ -5,6 +5,8 @@ import 'package:aroundu/core/utils/geo_parser.dart';
 import 'package:aroundu/features/chat/data/models/proximity_room_model.dart';
 import 'package:aroundu/features/connections/data/models/interaction_model.dart';
 import 'package:aroundu/features/discovery/data/models/nearby_user.dart';
+import 'package:aroundu/features/discovery/data/repositories/user_repository.dart';
+import 'package:aroundu/features/onboarding/presentation/controllers/onboarding_providers.dart';
 
 String _encodeWkbPoint({
   required double lat,
@@ -229,6 +231,33 @@ void main() {
       expect(match.otherUserId('user-b'), equals('user-a'));
       expect(match.lastMessage?.text, equals('Hey!'));
       expect(match.lastMessage?.isRead, isFalse);
+    });
+  });
+
+  group('Age validation (9 to 100)', () {
+    test('UserRepository.isValidAge and validateAge enforce 9..100 range', () {
+      expect(UserRepository.minAge, equals(9));
+      expect(UserRepository.maxAge, equals(100));
+
+      expect(UserRepository.isValidAge(8), isFalse);
+      expect(UserRepository.isValidAge(9), isTrue);
+      expect(UserRepository.isValidAge(18), isTrue);
+      expect(UserRepository.isValidAge(100), isTrue);
+      expect(UserRepository.isValidAge(101), isFalse);
+
+      expect(UserRepository.validateAge(null), isNull);
+      expect(UserRepository.validateAge(8), contains('at least 9'));
+      expect(UserRepository.validateAge(9), isNull);
+      expect(UserRepository.validateAge(100), isNull);
+      expect(UserRepository.validateAge(101), contains('9 and 100'));
+    });
+
+    test('OnboardingState.isBasicInfoValid allows optional age or 9..100', () {
+      expect(OnboardingState(name: 'Alex', age: null).isBasicInfoValid, isTrue);
+      expect(OnboardingState(name: 'Alex', age: 8).isBasicInfoValid, isFalse);
+      expect(OnboardingState(name: 'Alex', age: 9).isBasicInfoValid, isTrue);
+      expect(OnboardingState(name: 'Alex', age: 100).isBasicInfoValid, isTrue);
+      expect(OnboardingState(name: 'Alex', age: 101).isBasicInfoValid, isFalse);
     });
   });
 }

@@ -22,6 +22,10 @@ class InteractionRepository {
     if (!_matchesChangedController.isClosed) _matchesChangedController.add(null);
   }
 
+  /// Triggers an immediate refresh of [getMatchesStream] (e.g. after sending
+  /// the first message in a newly matched conversation).
+  void notifyMatchesChanged() => _notifyMatchesChanged();
+
   void _notifyRequestsChanged() {
     if (!_requestsChangedController.isClosed) _requestsChangedController.add(null);
   }

@@ -73,7 +73,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       if (!isFormValid || !state.isBasicInfoValid) {
         final msg = state.name.trim().isEmpty
             ? 'Please fill in your name to continue.'
-            : 'Please enter a valid age between 18 and 100 (or leave it blank).';
+            : 'Please enter a valid age between ${UserRepository.minAge} and ${UserRepository.maxAge} (or leave it blank).';
         AppFeedback.showInfo(context, msg);
         return;
       }
@@ -268,16 +268,16 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     });
 
     return PopScope(
-      canPop: state.currentPage == 0,
+      canPop: !state.isLoading && state.currentPage == 0,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && state.currentPage > 0) {
+        if (!didPop && !state.isLoading && state.currentPage > 0) {
           _previousPage();
         }
       },
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Create Profile'),
-          leading: state.currentPage > 0
+          leading: (!state.isLoading && state.currentPage > 0)
               ? IconButton(
                   icon: const Icon(Icons.arrow_back),
                   onPressed: _previousPage,
@@ -286,7 +286,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         ),
         body: SafeArea(
           child: state.isLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? _buildCreatingProfileLoading(state)
               : Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 600),
@@ -339,6 +339,79 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     );
   }
 
+  Widget _buildCreatingProfileLoading(OnboardingState state) {
+    final statusText = state.loadingMessage ?? 'Saving your profile details…';
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
+            decoration: AppDecorations.card(borderRadius: AppTheme.radiusXl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppTheme.mediumGray,
+                    border: Border.all(
+                      color: AppTheme.borderGray,
+                      width: 0.8,
+                    ),
+                  ),
+                  child: const CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    valueColor: AlwaysStoppedAnimation(Colors.white),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Creating your profile…',
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 10),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(
+                    statusText,
+                    key: ValueKey<String>(statusText),
+                    style: GoogleFonts.inter(
+                      color: AppTheme.textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Please wait a moment while we set up your account. This can take a few seconds — please don\'t close or refresh.',
+                  style: GoogleFonts.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13.5,
+                    height: 1.5,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildProgressIndicator(int currentPage, ThemeData theme) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
@@ -356,11 +429,15 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   color: Colors.white,
                 ),
               ),
-              Text(
-                currentPage == 0 ? 'Basic Info' : 'Profile Pictures',
-                style: GoogleFonts.inter(
-                  color: AppTheme.textSecondary,
-                  fontSize: 13,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  currentPage == 0 ? 'Basic Info' : 'Profile Pictures',
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ],
@@ -505,15 +582,17 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   ),
                   decoration: buildInputDecoration(
                     'Age',
-                    '18-100',
+                    '${UserRepository.minAge}-${UserRepository.maxAge}',
                     Icons.cake_outlined,
                   ),
                   validator: (val) {
                     if (val == null || val.trim().isEmpty) return null;
                     final age = int.tryParse(val.trim());
                     if (age == null) return 'Invalid age';
-                    if (age < 18) return 'Must be 18+';
-                    if (age > 100) return 'Invalid age';
+                    if (age < UserRepository.minAge) {
+                      return 'Must be ${UserRepository.minAge}+';
+                    }
+                    if (age > UserRepository.maxAge) return 'Invalid age';
                     return null;
                   },
                   onChanged: (val) {

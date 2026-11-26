@@ -8,16 +8,40 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-const ALLOWED_FOLDERS = new Set(['profiles', 'chats']);
+const ALLOWED_FOLDERS = new Set(['profiles', 'posts', 'chats']);
 const ALLOWED_MIME_TYPES = new Set([
   'image/jpeg',
   'image/png',
   'image/webp',
   'image/gif',
 ]);
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB hard cap per image
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB hard cap per image
+
+function jsonResponse(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { ...corsHeaders, 'content-type': 'application/json' },
+  });
+}
+
+function encodeRfc3986(input: string): string {
+  return encodeURIComponent(input).replace(
+    /[!'()*]/g,
+    (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
+function decodeXmlEntities(input: string): string {
+  return input
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
 
 async function hmacSha256(keyBytes: Uint8Array, message: string): Promise<Uint8Array> {
   const cryptoKey = await crypto.subtle.importKey(
@@ -60,15 +84,17 @@ async function createPresignedR2Url({
   accessKeyId,
   secretAccessKey,
   bucket,
-  key,
+  key = '',
+  extraQueryParams = {},
   expiresSeconds = 300,
 }: {
-  method: 'PUT' | 'DELETE';
+  method: 'GET' | 'PUT' | 'DELETE';
   accountId: string;
   accessKeyId: string;
   secretAccessKey: string;
   bucket: string;
-  key: string;
+  key?: string;
+  extraQueryParams?: Record<string, string>;
   expiresSeconds?: number;
 }): Promise<string> {
   const now = new Date();
@@ -76,19 +102,25 @@ async function createPresignedR2Url({
   const dateStamp = amzDate.slice(0, 8);
   const host = `${accountId}.r2.cloudflarestorage.com`;
   const credentialScope = `${dateStamp}/auto/s3/aws4_request`;
-  const encodedKey = key.split('/').map(encodeURIComponent).join('/');
-  const canonicalUri = `/${bucket}/${encodedKey}`;
+  const encodedKey = key
+    ? key.split('/').map(encodeRfc3986).join('/')
+    : '';
+  const canonicalUri = encodedKey ? `/${bucket}/${encodedKey}` : `/${bucket}`;
 
-  const queryParams = new URLSearchParams({
+  const queryParams: Record<string, string> = {
+    ...extraQueryParams,
     'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
     'X-Amz-Credential': `${accessKeyId}/${credentialScope}`,
     'X-Amz-Date': amzDate,
     'X-Amz-Expires': String(expiresSeconds),
     'X-Amz-SignedHeaders': 'host',
-  });
-  queryParams.sort();
+  };
 
-  const canonicalQuery = queryParams.toString();
+  const canonicalQuery = Object.entries(queryParams)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([k, v]) => `${encodeRfc3986(k)}=${encodeRfc3986(v)}`)
+    .join('&');
+
   const canonicalHeaders = `host:${host}\n`;
   const canonicalRequest = [
     method,
@@ -111,36 +143,145 @@ async function createPresignedR2Url({
   return `https://${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }
 
+async function deleteR2Prefix({
+  accountId,
+  accessKeyId,
+  secretAccessKey,
+  bucket,
+  prefix,
+}: {
+  accountId: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucket: string;
+  prefix: string;
+}): Promise<number> {
+  let deletedCount = 0;
+  let continuationToken: string | null = null;
+
+  do {
+    const extraQueryParams: Record<string, string> = {
+      'list-type': '2',
+      prefix,
+    };
+    if (continuationToken) {
+      extraQueryParams['continuation-token'] = continuationToken;
+    }
+
+    const listUrl = await createPresignedR2Url({
+      method: 'GET',
+      accountId,
+      accessKeyId,
+      secretAccessKey,
+      bucket,
+      extraQueryParams,
+      expiresSeconds: 60,
+    });
+
+    const listRes = await fetch(listUrl);
+    if (!listRes.ok) {
+      break;
+    }
+
+    const xml = await listRes.text();
+    const keys: string[] = [];
+    const keyRegex = /<Key>([^<]+)<\/Key>/g;
+    let match: RegExpExecArray | null;
+    while ((match = keyRegex.exec(xml)) !== null) {
+      const k = decodeXmlEntities(match[1]);
+      if (k.startsWith(prefix)) {
+        keys.push(k);
+      }
+    }
+
+    for (let i = 0; i < keys.length; i += 10) {
+      const batch = keys.slice(i, i + 10);
+      const results = await Promise.all(
+        batch.map(async (k) => {
+          const deleteUrl = await createPresignedR2Url({
+            method: 'DELETE',
+            accountId,
+            accessKeyId,
+            secretAccessKey,
+            bucket,
+            key: k,
+            expiresSeconds: 60,
+          });
+          const res = await fetch(deleteUrl, { method: 'DELETE' });
+          return res.ok;
+        }),
+      );
+      deletedCount += results.filter(Boolean).length;
+    }
+
+    const isTruncated = /<IsTruncated>true<\/IsTruncated>/i.test(xml);
+    const nextTokenMatch = /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/i.exec(xml);
+    continuationToken = isTruncated && nextTokenMatch
+      ? decodeXmlEntities(nextTokenMatch[1])
+      : null;
+  } while (continuationToken);
+
+  return deletedCount;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
 
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: 'Missing Authorization header' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'content-type': 'application/json' },
-      });
+    const authHeader = req.headers.get('Authorization') ?? '';
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (!token) {
+      return jsonResponse({ error: 'Missing Authorization header' }, 401);
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+    const supabaseAnonKey =
+      Deno.env.get('SUPABASE_ANON_KEY') ?? req.headers.get('apikey') ?? '';
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader } },
+      global: { headers: { Authorization: `Bearer ${token}` } },
     });
 
-    const { data: authData, error: authError } = await supabase.auth.getUser();
+    const { data: authData, error: authError } = await supabase.auth.getUser(token);
     if (authError || !authData.user) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'content-type': 'application/json' },
-      });
+      return jsonResponse({ error: 'Unauthorized' }, 401);
     }
 
     const body = await req.json();
     const action = String(body.action ?? 'upload');
+
+    const accountId = (Deno.env.get('R2_ACCOUNT_ID') ?? '').trim();
+    const accessKeyId = (Deno.env.get('R2_ACCESS_KEY_ID') ?? '').trim();
+    const secretAccessKey = (Deno.env.get('R2_SECRET_ACCESS_KEY') ?? '').trim();
+    const bucket = (Deno.env.get('R2_BUCKET_NAME') ?? 'aroundu-media').trim();
+    const publicDomain = (Deno.env.get('R2_PUBLIC_DOMAIN') ?? '')
+      .split('#')[0]
+      .trim()
+      .replace(/^https?:\/\//i, '')
+      .replace(/\/+$/, '');
+
+    if (!accountId || !accessKeyId || !secretAccessKey || !publicDomain) {
+      return jsonResponse({ error: 'R2 environment not configured' }, 500);
+    }
+
+    if (action === 'delete_user_media') {
+      const uid = authData.user.id;
+      const counts = await Promise.all(
+        Array.from(ALLOWED_FOLDERS).map((folder) =>
+          deleteR2Prefix({
+            accountId,
+            accessKeyId,
+            secretAccessKey,
+            bucket,
+            prefix: `${folder}/${uid}/`,
+          }),
+        ),
+      );
+      const deletedCount = counts.reduce((sum, n) => sum + n, 0);
+      return jsonResponse({ deleted: true, deletedCount }, 200);
+    }
+
     const key = String(body.key ?? '').trim();
     const parts = key.split('/');
     const folder = parts[0] ?? '';
@@ -152,23 +293,7 @@ Deno.serve(async (req) => {
       ownerUid !== authData.user.id ||
       key.includes('..')
     ) {
-      return new Response(JSON.stringify({ error: 'Forbidden storage key' }), {
-        status: 403,
-        headers: { ...corsHeaders, 'content-type': 'application/json' },
-      });
-    }
-
-    const accountId = Deno.env.get('R2_ACCOUNT_ID') ?? '';
-    const accessKeyId = Deno.env.get('R2_ACCESS_KEY_ID') ?? '';
-    const secretAccessKey = Deno.env.get('R2_SECRET_ACCESS_KEY') ?? '';
-    const bucket = Deno.env.get('R2_BUCKET_NAME') ?? 'aroundu-media';
-    const publicDomain = Deno.env.get('R2_PUBLIC_DOMAIN') ?? '';
-
-    if (!accountId || !accessKeyId || !secretAccessKey || !publicDomain) {
-      return new Response(JSON.stringify({ error: 'R2 environment not configured' }), {
-        status: 500,
-        headers: { ...corsHeaders, 'content-type': 'application/json' },
-      });
+      return jsonResponse({ error: 'Forbidden storage key' }, 403);
     }
 
     if (action === 'delete') {
@@ -182,25 +307,16 @@ Deno.serve(async (req) => {
         expiresSeconds: 60,
       });
       const delRes = await fetch(deleteUrl, { method: 'DELETE' });
-      return new Response(JSON.stringify({ deleted: delRes.ok }), {
-        status: delRes.ok ? 200 : 502,
-        headers: { ...corsHeaders, 'content-type': 'application/json' },
-      });
+      return jsonResponse({ deleted: delRes.ok }, delRes.ok ? 200 : 502);
     }
 
     const contentType = String(body.contentType ?? 'image/jpeg');
     const sizeBytes = Number(body.sizeBytes ?? 0);
     if (!ALLOWED_MIME_TYPES.has(contentType)) {
-      return new Response(JSON.stringify({ error: 'Unsupported MIME type' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'content-type': 'application/json' },
-      });
+      return jsonResponse({ error: 'Unsupported MIME type' }, 400);
     }
     if (sizeBytes <= 0 || sizeBytes > MAX_UPLOAD_BYTES) {
-      return new Response(JSON.stringify({ error: 'File size exceeds 5 MB limit' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'content-type': 'application/json' },
-      });
+      return jsonResponse({ error: 'File size exceeds 10 MB limit' }, 400);
     }
 
     const uploadUrl = await createPresignedR2Url({
@@ -213,20 +329,15 @@ Deno.serve(async (req) => {
       expiresSeconds: 300,
     });
 
-    return new Response(
-      JSON.stringify({
-        uploadUrl,
-        publicUrl: `https://${publicDomain}/${key}`,
-      }),
+    const encodedKey = key.split('/').map(encodeRfc3986).join('/');
+    return jsonResponse(
       {
-        status: 200,
-        headers: { ...corsHeaders, 'content-type': 'application/json' },
+        uploadUrl,
+        publicUrl: `https://${publicDomain}/${encodedKey}`,
       },
+      200,
     );
   } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
-      status: 500,
-      headers: { ...corsHeaders, 'content-type': 'application/json' },
-    });
+    return jsonResponse({ error: String(err) }, 500);
   }
 });

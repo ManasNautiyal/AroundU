@@ -23,7 +23,7 @@ class AuthException implements Exception {
 class EmailNotConfirmedException extends AuthException {
   EmailNotConfirmedException([
     super.message =
-        'Please verify your email address before signing in. Enter the 6-digit code sent to your inbox or request a new one.',
+        'Please verify your email address before signing in. Click the verification link sent to your inbox or request a new one.',
   ]);
 }
 
@@ -577,12 +577,40 @@ class AuthRepository {
     }
   }
 
-  Future<void> updatePassword(String newPassword) async {
+  Future<void> updatePassword(
+    String newPassword, {
+    String? currentPassword,
+  }) async {
+    final trimmedCurrent = currentPassword?.trim();
+    if (currentPassword != null && (trimmedCurrent == null || trimmedCurrent.isEmpty)) {
+      throw AuthException('Please enter your current password.');
+    }
+
     final passwordError = validatePassword(newPassword);
     if (passwordError != null) {
       throw AuthException(passwordError);
     }
+
     final trimmed = newPassword.trim();
+    if (trimmedCurrent != null && trimmedCurrent == trimmed) {
+      throw AuthException(
+        'New password must be different from your current password.',
+      );
+    }
+
+    if (trimmedCurrent != null) {
+      try {
+        await reauthenticateWithPassword(trimmedCurrent);
+      } on AuthException catch (e) {
+        if (e.message == 'Incorrect password. Please try again.') {
+          throw AuthException(
+            'Current password is incorrect. Please try again.',
+          );
+        }
+        rethrow;
+      }
+    }
+
     try {
       await _client.auth.updateUser(
         UserAttributes(password: trimmed),
@@ -751,7 +779,7 @@ class AuthRepository {
     final lower = rawMessage.toLowerCase();
     if (lower.contains('email not confirmed') ||
         lower.contains('not confirmed')) {
-      return 'Please verify your email address before signing in. Check your inbox for the verification link or 6-digit code.';
+      return 'Please verify your email address before signing in. Check your inbox and click the verification link.';
     }
     if (lower.contains('invalid email') ||
         lower.contains('unable to validate email') ||

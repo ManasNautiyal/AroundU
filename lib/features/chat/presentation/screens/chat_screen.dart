@@ -14,6 +14,7 @@ import '../../data/models/message_model.dart';
 import '../../data/repositories/chat_repository.dart';
 import '../controllers/chat_history_pager.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../connections/data/repositories/interaction_repository.dart';
 import '../../../safety/data/repositories/block_service.dart';
 import '../widgets/message_reaction_bar.dart';
 import '../widgets/quoted_message_preview.dart';
@@ -340,6 +341,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         durationSeconds: durationSeconds,
         replyTo: replyPayload,
       );
+      try {
+        ref.read(interactionRepositoryProvider).notifyMatchesChanged();
+      } catch (_) {}
     } catch (e) {
       if (mounted) {
         AppFeedback.showError(
@@ -379,6 +383,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         fileBytes: bytes,
         fileName: picked.name,
         folder: 'chats',
+        target: StorageTarget.cloudflareR2,
       );
 
       _sendMessage(
@@ -389,7 +394,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (mounted) {
         AppFeedback.showError(
           context,
-          'Failed to upload image. Please try again.',
+          e is StorageUploadException
+              ? e.message
+              : 'Failed to upload image. Please try again.',
         );
       }
     } finally {

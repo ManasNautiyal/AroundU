@@ -1,0 +1,364 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:aroundu/core/services/storage_service.dart';
+import 'package:aroundu/core/widgets/image_helper.dart';
+import 'package:aroundu/features/chat/data/repositories/chat_repository.dart';
+import 'package:aroundu/features/discovery/data/repositories/user_repository.dart';
+
+class _MockHttpClient extends http.BaseClient {
+  final Future<http.Response> Function(http.BaseRequest request, Uint8List body)
+      _handler;
+
+  _MockHttpClient(this._handler);
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final bodyBytes = await request.finalize().toBytes();
+    final resp = await _handler(request, bodyBytes);
+    return http.StreamedResponse(
+      Stream.value(resp.bodyBytes),
+      resp.statusCode,
+      headers: resp.headers,
+      request: request,
+    );
+  }
+}
+
+void main() {
+  final sampleJpeg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4]);
+  final samplePng = Uint8List.fromList([
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+  ]);
+
+  group('Storage routing split (PFP -> Supabase Storage, others -> Cloudflare R2)', () {
+    test('uploadImage with StorageTarget.supabase uploads PFP only to Supabase avatars bucket', () async {
+      final supabasePaths = <String>[];
+      int presignCalls = 0;
+
+      final supabaseHttp = _MockHttpClient((req, body) async {
+        if (req.url.path.contains('/functions/v1/r2-presign')) {
+          presignCalls++;
+          return http.Response('{"error":"should not be called"}', 500);
+        }
+        if (req.url.path.contains('/storage/v1/object/avatars/')) {
+          supabasePaths.add(req.url.path);
+          return http.Response(
+            jsonEncode({'Key': 'avatars/profiles/guest/pfp.jpg'}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final r2Http = _MockHttpClient((req, body) async {
+        fail('R2 HTTP client should never be called for PFP uploads');
+      });
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: supabaseHttp,
+      );
+      final storage = StorageService(client: client, httpClient: r2Http);
+
+      final url = await storage.uploadImage(
+        filePath: 'pfp.jpg',
+        fileBytes: sampleJpeg,
+        folder: 'profiles',
+        fileName: 'pfp.jpg',
+        target: StorageTarget.supabase,
+      );
+
+      expect(presignCalls, equals(0));
+      expect(supabasePaths, hasLength(1));
+      expect(
+        supabasePaths.first,
+        contains('/storage/v1/object/avatars/profiles/guest/pfp.jpg'),
+      );
+      expect(
+        url,
+        equals(
+          'https://example.supabase.co/storage/v1/object/public/avatars/profiles/guest/pfp.jpg',
+        ),
+      );
+      storage.dispose();
+    });
+
+    test('uploadImage defaults to Cloudflare R2 and never falls back to Supabase Storage', () async {
+      final supabaseStorageUploads = <String>[];
+      final r2PutUrls = <Uri>[];
+      final presignPayloads = <Map<String, dynamic>>[];
+
+      final supabaseHttp = _MockHttpClient((req, body) async {
+        if (req.url.path.contains('/functions/v1/r2-presign')) {
+          final decoded = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+          presignPayloads.add(decoded);
+          final key = decoded['key'] as String;
+          return http.Response(
+            jsonEncode({
+              'uploadUrl': 'https://acct.r2.cloudflarestorage.com/aroundu-media/$key?sig=1',
+              'publicUrl': 'https://pub-test.r2.dev/$key',
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (req.url.path.contains('/storage/v1/object/')) {
+          supabaseStorageUploads.add(req.url.path);
+          return http.Response('{}', 200);
+        }
+        return http.Response('{}', 200);
+      });
+
+      final r2Http = _MockHttpClient((req, body) async {
+        if (req.method == 'PUT') {
+          r2PutUrls.add(req.url);
+          expect(req.headers['content-type'], equals('image/png'));
+          return http.Response('', 200);
+        }
+        return http.Response('', 404);
+      });
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: supabaseHttp,
+      );
+      final storage = StorageService(client: client, httpClient: r2Http);
+
+      final url = await storage.uploadImage(
+        filePath: 'photo (1).png',
+        fileBytes: samplePng,
+        folder: 'posts',
+        fileName: 'photo (1).png',
+      );
+
+      expect(supabaseStorageUploads, isEmpty);
+      expect(presignPayloads, hasLength(1));
+      expect(presignPayloads.first['action'], equals('upload'));
+      expect(presignPayloads.first['key'], equals('posts/guest/photo__1_.png'));
+      expect(presignPayloads.first['contentType'], equals('image/png'));
+      expect(r2PutUrls, hasLength(1));
+      expect(url, equals('https://pub-test.r2.dev/posts/guest/photo__1_.png'));
+      storage.dispose();
+    });
+
+    test('uploadImage to R2 throws StorageUploadException on failure instead of leaking to Supabase Storage', () async {
+      int supabaseStorageUploads = 0;
+
+      final supabaseHttp = _MockHttpClient((req, body) async {
+        if (req.url.path.contains('/functions/v1/r2-presign')) {
+          return http.Response(
+            jsonEncode({'error': 'R2 environment not configured'}),
+            500,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (req.url.path.contains('/storage/v1/object/')) {
+          supabaseStorageUploads++;
+          return http.Response('{}', 200);
+        }
+        return http.Response('{}', 200);
+      });
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: supabaseHttp,
+      );
+      final storage = StorageService(
+        client: client,
+        httpClient: _MockHttpClient((_, _) async => http.Response('', 500)),
+      );
+
+      await expectLater(
+        storage.uploadImage(
+          filePath: 'chat.jpg',
+          fileBytes: sampleJpeg,
+          folder: 'chats',
+          target: StorageTarget.cloudflareR2,
+        ),
+        throwsA(isA<StorageUploadException>()),
+      );
+      expect(supabaseStorageUploads, equals(0));
+      storage.dispose();
+    });
+
+    test('uploadProfileMedia stores PFP in Supabase Storage and posts in Cloudflare R2', () async {
+      XFileCache.set('local_pfp.jpg', sampleJpeg);
+      XFileCache.set('local_post1.jpg', sampleJpeg);
+      XFileCache.set('local_post2.png', samplePng);
+      addTearDown(XFileCache.clear);
+
+      final supabaseKeys = <String>[];
+      final r2Keys = <String>[];
+      final deletedR2Keys = <String>[];
+
+      final supabaseHttp = _MockHttpClient((req, body) async {
+        if (req.url.path.contains('/functions/v1/r2-presign')) {
+          final decoded = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+          if (decoded['action'] == 'delete') {
+            deletedR2Keys.add(decoded['key'] as String);
+            return http.Response(
+              jsonEncode({'deleted': true}),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          final key = decoded['key'] as String;
+          r2Keys.add(key);
+          return http.Response(
+            jsonEncode({
+              'uploadUrl': 'https://acct.r2.cloudflarestorage.com/aroundu-media/$key?sig=1',
+              'publicUrl': 'https://media.aroundu.app/$key',
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (req.url.path.contains('/storage/v1/object/avatars/')) {
+          supabaseKeys.add(req.url.path);
+          return http.Response(
+            jsonEncode({'Key': req.url.path}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final r2Http = _MockHttpClient((req, body) async {
+        if (req.method == 'PUT') return http.Response('', 200);
+        return http.Response('', 404);
+      });
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: supabaseHttp,
+      );
+      final storage = StorageService(client: client, httpClient: r2Http);
+
+      final result = await storage.uploadProfileMedia(
+        uid: 'user-123',
+        profilePicture: 'local_pfp.jpg',
+        posts: ['local_post1.jpg', 'local_post2.png'],
+      );
+
+      expect(supabaseKeys, hasLength(1));
+      expect(supabaseKeys.first, contains('profiles/guest/user-123_pfp_'));
+      expect(r2Keys, hasLength(2));
+      expect(r2Keys[0], startsWith('posts/guest/user-123_post_0_'));
+      expect(r2Keys[1], startsWith('posts/guest/user-123_post_1_'));
+      expect(result.profilePictureUrl, startsWith('https://example.supabase.co/storage/v1/object/public/avatars/'));
+      expect(result.postUrls, hasLength(2));
+      expect(result.postUrls.every((u) => u.startsWith('https://media.aroundu.app/posts/')), isTrue);
+      expect(result.allPictures, equals([result.profilePictureUrl!, ...result.postUrls]));
+
+      // Custom domain learned at runtime is also recognized by deleteImageByUrl.
+      await storage.deleteImageByUrl(result.postUrls.first);
+      expect(deletedR2Keys, equals([r2Keys.first]));
+      storage.dispose();
+    });
+
+    test('ChatRepository.uploadChatImage routes chat photos to Cloudflare R2', () async {
+      final presignKeys = <String>[];
+      int supabaseUploads = 0;
+
+      final supabaseHttp = _MockHttpClient((req, body) async {
+        if (req.url.path.contains('/functions/v1/r2-presign')) {
+          final decoded = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+          final key = decoded['key'] as String;
+          presignKeys.add(key);
+          return http.Response(
+            jsonEncode({
+              'uploadUrl': 'https://acct.r2.cloudflarestorage.com/aroundu-media/$key',
+              'publicUrl': 'https://pub-test.r2.dev/$key',
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (req.url.path.contains('/storage/v1/object/')) {
+          supabaseUploads++;
+        }
+        return http.Response('{}', 200);
+      });
+
+      final r2Http = _MockHttpClient((req, body) async {
+        return req.method == 'PUT' ? http.Response('', 200) : http.Response('', 404);
+      });
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: supabaseHttp,
+      );
+      final storage = StorageService(client: client, httpClient: r2Http);
+      final chatRepo = ChatRepository(client: client, storageService: storage);
+
+      final chatUrl = await chatRepo.uploadChatImage(
+        matchId: 'match-1',
+        filePath: 'pic.jpg',
+        fileBytes: sampleJpeg,
+        fileName: 'pic.jpg',
+      );
+
+      expect(supabaseUploads, equals(0));
+      expect(presignKeys, equals(['chats/guest/pic.jpg']));
+      expect(chatUrl, equals('https://pub-test.r2.dev/chats/guest/pic.jpg'));
+      storage.dispose();
+    });
+
+    test('UserRepository.deleteUserStorageData triggers both Supabase and R2 cleanup', () async {
+      final r2Actions = <String>[];
+      final supabaseListPrefixes = <String>[];
+
+      final supabaseHttp = _MockHttpClient((req, body) async {
+        if (req.url.path.contains('/storage/v1/object/list/avatars')) {
+          final decoded = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+          supabaseListPrefixes.add(decoded['prefix']?.toString() ?? '');
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }
+        if (req.url.path.contains('/functions/v1/r2-presign')) {
+          final decoded = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+          r2Actions.add(decoded['action']?.toString() ?? '');
+          return http.Response(
+            jsonEncode({'deleted': true, 'deletedCount': 2}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+      });
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: supabaseHttp,
+      );
+      final storage = StorageService(client: client);
+      final userRepo = UserRepository(client: client, storageService: storage);
+
+      await userRepo.deleteUserStorageData('u-99');
+
+      expect(
+        supabaseListPrefixes,
+        containsAll(['u-99', 'profiles/u-99', 'chats/u-99']),
+      );
+      expect(r2Actions, equals(['delete_user_media']));
+      storage.dispose();
+    });
+  });
+}
