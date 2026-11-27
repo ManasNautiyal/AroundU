@@ -423,7 +423,7 @@ class _LocationPermissionScreenState
               ),
               const SizedBox(height: 14),
               Text(
-                'AroundU collects location data (quantized to an approximate ~150 m grid before sharing) to connect you with people nearby and enable local proximity rooms, including during background discovery unless Ghost Mode is enabled.',
+                'AroundU uses your location to find people nearby and connect you with them. Your location is shared only approximately (within a 150-metre area). This also works in the background unless you turn on Ghost Mode.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                   color: AppTheme.textSecondary,

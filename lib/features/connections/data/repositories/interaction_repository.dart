@@ -18,6 +18,7 @@ class InteractionRepository {
   final _matchesChangedController = StreamController<void>.broadcast();
   final _requestsChangedController = StreamController<void>.broadcast();
   final _likesChangedController = StreamController<void>.broadcast();
+  final Map<String, Future<String>> _inFlightAccepts = {};
 
   InteractionRepository({
     SupabaseClient? client,
@@ -373,7 +374,9 @@ class InteractionRepository {
   }
 
   /// Accepts a connection request. Returns the match ID (UUID).
-  Future<String> acceptConnectionRequest(MessageRequestModel request) async {
+  /// Coalesces concurrent calls for the same user pair so rapid taps or
+  /// parallel flows cannot insert duplicate intro messages.
+  Future<String> acceptConnectionRequest(MessageRequestModel request) {
     final safeSenderId = sanitizePostgrestId(request.senderId, label: 'senderId');
     final safeReceiverId = sanitizePostgrestId(request.receiverId, label: 'receiverId');
     final u1 = safeSenderId.compareTo(safeReceiverId) < 0
@@ -383,6 +386,62 @@ class InteractionRepository {
         ? safeReceiverId
         : safeSenderId;
 
+    final inFlightKey = 'pair:$u1:$u2';
+    final existingFuture = _inFlightAccepts[inFlightKey];
+    if (existingFuture != null) {
+      return existingFuture;
+    }
+
+    final future = _executeAcceptConnectionRequest(
+      request: request,
+      safeSenderId: safeSenderId,
+      safeReceiverId: safeReceiverId,
+      u1: u1,
+      u2: u2,
+    );
+    _inFlightAccepts[inFlightKey] = future;
+    return future.whenComplete(() {
+      if (identical(_inFlightAccepts[inFlightKey], future)) {
+        _inFlightAccepts.remove(inFlightKey);
+      }
+    });
+  }
+
+  Future<bool> _hasRecentIntroMessage({
+    required String matchId,
+    required String introText,
+    required List<String> allowedSenderIds,
+  }) async {
+    try {
+      final rows = await _client
+          .from('messages')
+          .select('id, sender_id, text, created_at')
+          .eq('match_id', matchId)
+          .order('created_at', ascending: false)
+          .limit(10);
+      final now = DateTime.now().toUtc();
+      for (final raw in rows) {
+        final senderId = raw['sender_id']?.toString() ?? '';
+        final text = raw['text']?.toString() ?? '';
+        if (text != introText || !allowedSenderIds.contains(senderId)) {
+          continue;
+        }
+        final createdAt = DateTime.tryParse(raw['created_at']?.toString() ?? '')?.toUtc();
+        if (createdAt == null || now.difference(createdAt).abs().inMinutes <= 5) {
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  Future<String> _executeAcceptConnectionRequest({
+    required MessageRequestModel request,
+    required String safeSenderId,
+    required String safeReceiverId,
+    required String u1,
+    required String u2,
+  }) async {
     final introText = request.introMessage.trim().isNotEmpty
         ? request.introMessage.trim()
         : 'Connected!';
@@ -448,44 +507,22 @@ class InteractionRepository {
         }
       }
 
-      // 3. Add first message (best effort: avoid blocking match creation if cross-user RLS restricts sender_id)
-      if (matchId.isNotEmpty) {
-        try {
-          await _client.from('messages').insert({
-            'match_id': matchId,
-            'sender_id': safeSenderId,
-            'text': introText,
-            'type': 'text',
-            'is_read': false,
-            'created_at': DateTime.now().toIso8601String(),
-          });
-        } catch (msgErr) {
-          appLog(
-            '[InteractionRepository] initial message insert warning: $msgErr',
-          );
-          try {
-            final myUid = _client.auth.currentUser?.id;
-            if (myUid != null && myUid.isNotEmpty) {
-              await _client.from('messages').insert({
-                'match_id': matchId,
-                'sender_id': myUid,
-                'text': introText,
-                'type': 'text',
-                'is_read': false,
-                'created_at': DateTime.now().toIso8601String(),
-              });
-            }
-          } catch (_) {}
-        }
+      if (matchId.isEmpty) {
+        return '';
       }
 
-      // 4. Delete connection request cleanly
+      // 3. Claim and delete the connection request before inserting the intro message
+      //    so concurrent callers cannot insert duplicate intro bubbles.
+      bool claimedRequest = true;
       try {
         if (request.id.isNotEmpty) {
-          await _client
+          final deletedRow = await _client
               .from('connection_requests')
               .delete()
-              .eq('id', request.id);
+              .eq('id', request.id)
+              .select('id')
+              .maybeSingle();
+          claimedRequest = deletedRow != null;
         }
         await _client.from('connection_requests').delete().or(
           'and(sender_id.eq.$safeSenderId,receiver_id.eq.$safeReceiverId),and(sender_id.eq.$safeReceiverId,receiver_id.eq.$safeSenderId)',
@@ -494,6 +531,48 @@ class InteractionRepository {
         appLog(
           '[InteractionRepository] delete connection request warning: $delErr',
         );
+      }
+
+      // 4. Add first message only if this caller claimed the request and no recent identical intro exists
+      if (claimedRequest) {
+        final myUid = _client.auth.currentUser?.id;
+        final allowedSenders = <String>[
+          safeSenderId,
+          if (myUid != null && myUid.isNotEmpty) myUid,
+        ];
+        final alreadyExists = await _hasRecentIntroMessage(
+          matchId: matchId,
+          introText: introText,
+          allowedSenderIds: allowedSenders,
+        );
+        if (!alreadyExists) {
+          try {
+            await _client.from('messages').insert({
+              'match_id': matchId,
+              'sender_id': safeSenderId,
+              'text': introText,
+              'type': 'text',
+              'is_read': false,
+              'created_at': DateTime.now().toIso8601String(),
+            });
+          } catch (msgErr) {
+            appLog(
+              '[InteractionRepository] initial message insert warning: $msgErr',
+            );
+            try {
+              if (myUid != null && myUid.isNotEmpty) {
+                await _client.from('messages').insert({
+                  'match_id': matchId,
+                  'sender_id': myUid,
+                  'text': introText,
+                  'type': 'text',
+                  'is_read': false,
+                  'created_at': DateTime.now().toIso8601String(),
+                });
+              }
+            } catch (_) {}
+          }
+        }
       }
 
       _notifyMatchesChanged();

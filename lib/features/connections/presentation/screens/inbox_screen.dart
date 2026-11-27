@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -20,6 +21,7 @@ import '../../../chat/data/repositories/chat_repository.dart';
 import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
 import '../../../chat/presentation/widgets/create_room_sheet.dart';
 import '../../../safety/data/repositories/block_service.dart';
+import '../controllers/chat_indicators_provider.dart';
 
 /// Checks if a match with null `last_message` has at least one message in its
 /// conversation (e.g., legacy matches created prior to `last_message` denormalization).
@@ -59,6 +61,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   bool _showReceivedLikes = true;
   bool _showReceivedRequests = true;
   int _chatsSubTab = 0; // 0: Primary (1-on-1), 1: Chatrooms, 2: Requests
+  String? _lastUserId;
+  final Set<String> _highlightedNewRoomIds = <String>{};
   String? _selectedMatchId;
   UserModel? _selectedTargetUser;
   ProximityRoomModel? _selectedRoom;
@@ -109,41 +113,152 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     required bool isSelected,
     required VoidCallback onTap,
     IconData? icon,
+    bool showRedIndicator = false,
+    Key? indicatorKey,
   }) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        alignment: Alignment.center,
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: isSelected ? AppTheme.darkGray : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm - 2),
+              border: isSelected
+                  ? Border.all(color: AppTheme.borderGray, width: 0.8)
+                  : null,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    size: 14,
+                    color: isSelected ? Colors.white : AppTheme.textSecondary,
+                  ),
+                  const SizedBox(width: 5),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                      color: isSelected ? Colors.white : AppTheme.textSecondary,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (showRedIndicator)
+            Positioned(
+              top: 2,
+              right: 4,
+              child: IgnorePointer(
+                child: Container(
+                  key: indicatorKey,
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: AppTheme.heartRed,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isSelected ? AppTheme.darkGray : AppTheme.offBlack,
+                      width: 1.2,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChatsSegmentBar({
+    required int primaryCount,
+    required int roomsCount,
+    required int requestsCount,
+    required bool hasUnreadPrimary,
+    required bool hasUnseenRooms,
+    required bool hasIncomingRequests,
+    required List<ProximityRoomModel> proximityRooms,
+    required String currentUserId,
+    required EdgeInsetsGeometry padding,
+  }) {
+    return Padding(
+      padding: padding,
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          color: isSelected ? AppTheme.darkGray : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm - 2),
-          border: isSelected
-              ? Border.all(color: AppTheme.borderGray, width: 0.8)
-              : null,
+          color: AppTheme.offBlack,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          border: Border.all(color: AppTheme.borderGray, width: 0.8),
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (icon != null) ...[
-              Icon(
-                icon,
-                size: 14,
-                color: isSelected ? Colors.white : AppTheme.textSecondary,
+            Expanded(
+              child: _buildSegmentButton(
+                label: 'Primary ($primaryCount)',
+                isSelected: _chatsSubTab == 0,
+                showRedIndicator: hasUnreadPrimary,
+                indicatorKey: const ValueKey('chats_indicator_primary'),
+                onTap: () => setState(() {
+                  _chatsSubTab = 0;
+                  _highlightedNewRoomIds.clear();
+                }),
               ),
-              const SizedBox(width: 5),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: isSelected ? Colors.white : AppTheme.textSecondary,
-                ),
-                overflow: TextOverflow.ellipsis,
+            ),
+            Expanded(
+              child: _buildSegmentButton(
+                label: 'Rooms ($roomsCount)',
+                isSelected: _chatsSubTab == 1,
+                showRedIndicator: hasUnseenRooms,
+                indicatorKey: const ValueKey('chats_indicator_rooms'),
+                onTap: () {
+                  final seenIds = currentUserId.isEmpty
+                      ? const <String>{}
+                      : ref.read(seenRoomsProvider(currentUserId));
+                  final newlyOpened = proximityRooms
+                      .where((r) =>
+                          r.creatorId != currentUserId &&
+                          !seenIds.contains(r.id))
+                      .map((r) => r.id);
+                  setState(() {
+                    _chatsSubTab = 1;
+                    _highlightedNewRoomIds.addAll(newlyOpened);
+                  });
+                  if (currentUserId.isNotEmpty) {
+                    unawaited(
+                      ref
+                          .read(seenRoomsProvider(currentUserId).notifier)
+                          .markRoomsSeen(proximityRooms.map((r) => r.id)),
+                    );
+                  }
+                },
+              ),
+            ),
+            Expanded(
+              child: _buildSegmentButton(
+                label: 'Requests ($requestsCount)',
+                isSelected: _chatsSubTab == 2,
+                showRedIndicator: hasIncomingRequests,
+                indicatorKey: const ValueKey('chats_indicator_requests'),
+                onTap: () => setState(() {
+                  _chatsSubTab = 2;
+                  _highlightedNewRoomIds.clear();
+                }),
               ),
             ),
           ],
@@ -166,6 +281,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final theme = Theme.of(context);
     final currentUserId =
         ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
+    if (_lastUserId != currentUserId) {
+      _lastUserId = currentUserId;
+      _highlightedNewRoomIds.clear();
+    }
     final activeConnectionsAsync = ref.watch(
       matchesStreamProvider(currentUserId: currentUserId),
     );
@@ -176,21 +295,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       blockedUsersStreamProvider(currentUserId: currentUserId),
     ).valueOrNull ?? const [];
 
-    List<MatchModel> filterBlockedMatches(List<MatchModel> list) {
-      if (blockedUsers.isEmpty) return list;
-      return list.where((m) {
-        final otherId = m.user1Id == currentUserId ? m.user2Id : m.user1Id;
-        return !blockedUsers.contains(otherId);
-      }).toList();
-    }
+    List<MatchModel> filterBlockedMatches(List<MatchModel> list) =>
+        filterUnblockedMatches(list, currentUserId, blockedUsers);
 
-    List<MessageRequestModel> filterBlockedRequests(List<MessageRequestModel> list) {
-      if (blockedUsers.isEmpty) return list;
-      return list.where((r) {
-        final otherId = r.senderId == currentUserId ? r.receiverId : r.senderId;
-        return !blockedUsers.contains(otherId);
-      }).toList();
-    }
+    List<MessageRequestModel> filterBlockedRequests(
+      List<MessageRequestModel> list,
+    ) =>
+        filterUnblockedRequests(list, currentUserId, blockedUsers);
 
     List<InteractionModel> filterBlockedLikes(List<InteractionModel> list) {
       if (blockedUsers.isEmpty) return list;
@@ -200,10 +311,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       }).toList();
     }
 
-    List<ProximityRoomModel> filterBlockedRooms(List<ProximityRoomModel> list) {
-      if (blockedUsers.isEmpty) return list;
-      return list.where((r) => !blockedUsers.contains(r.creatorId)).toList();
-    }
+    List<ProximityRoomModel> filterBlockedRooms(List<ProximityRoomModel> list) =>
+        filterUnblockedRooms(list, blockedUsers);
 
     final decoration = BoxDecoration(color: theme.scaffoldBackgroundColor);
 
@@ -216,6 +325,19 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         final proximityRoomsAsync = ref.watch(proximityRoomsProvider);
         final List<ProximityRoomModel> proximityRooms =
             filterBlockedRooms(proximityRoomsAsync.valueOrNull ?? []);
+        final seenRoomIds = currentUserId.isEmpty
+            ? const <String>{}
+            : ref.watch(seenRoomsProvider(currentUserId));
+        final hasUnreadPrimary =
+            countUnreadPrimaryChats(connections, currentUserId) > 0;
+        final hasIncomingRequests =
+            countIncomingRequests(requests, currentUserId) > 0;
+        final hasUnseenRooms = countUnseenRooms(
+              proximityRooms,
+              currentUserId: currentUserId,
+              seenRoomIds: seenRoomIds,
+            ) >
+            0;
         final isDesktop = MediaQuery.sizeOf(context).width >= 768;
 
         if (isDesktop) {
@@ -309,41 +431,18 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       ),
                       const SizedBox(height: 6),
                       // Segmented Tab Filter
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-                        child: Container(
-                          height: 36,
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: AppTheme.offBlack,
-                            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                            border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: _buildSegmentButton(
-                                  label: 'Primary (${primaryChats.length})',
-                                  isSelected: _chatsSubTab == 0,
-                                  onTap: () => setState(() => _chatsSubTab = 0),
-                                ),
-                              ),
-                              Expanded(
-                                child: _buildSegmentButton(
-                                  label: 'Rooms (${proximityRooms.length})',
-                                  isSelected: _chatsSubTab == 1,
-                                  onTap: () => setState(() => _chatsSubTab = 1),
-                                ),
-                              ),
-                              Expanded(
-                                child: _buildSegmentButton(
-                                  label: 'Requests (${requests.length})',
-                                  isSelected: _chatsSubTab == 2,
-                                  onTap: () => setState(() => _chatsSubTab = 2),
-                                ),
-                              ),
-                            ],
-                          ),
+                      _buildChatsSegmentBar(
+                        primaryCount: primaryChats.length,
+                        roomsCount: proximityRooms.length,
+                        requestsCount: requests.length,
+                        hasUnreadPrimary: hasUnreadPrimary,
+                        hasUnseenRooms: hasUnseenRooms,
+                        hasIncomingRequests: hasIncomingRequests,
+                        proximityRooms: proximityRooms,
+                        currentUserId: currentUserId,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16.0,
+                          vertical: 4.0,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -430,44 +529,18 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 child: Column(
                   children: [
                 // Segmented subtabs
-                Padding(
+                _buildChatsSegmentBar(
+                  primaryCount: primaryChats.length,
+                  roomsCount: proximityRooms.length,
+                  requestsCount: requests.length,
+                  hasUnreadPrimary: hasUnreadPrimary,
+                  hasUnseenRooms: hasUnseenRooms,
+                  hasIncomingRequests: hasIncomingRequests,
+                  proximityRooms: proximityRooms,
+                  currentUserId: currentUserId,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16.0,
                     vertical: 8.0,
-                  ),
-                  child: Container(
-                    height: 36,
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: AppTheme.offBlack,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                      border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _buildSegmentButton(
-                            label: 'Primary (${primaryChats.length})',
-                            isSelected: _chatsSubTab == 0,
-                            onTap: () => setState(() => _chatsSubTab = 0),
-                          ),
-                        ),
-                        Expanded(
-                          child: _buildSegmentButton(
-                            label: 'Rooms (${proximityRooms.length})',
-                            isSelected: _chatsSubTab == 1,
-                            onTap: () => setState(() => _chatsSubTab = 1),
-                          ),
-                        ),
-                        Expanded(
-                          child: _buildSegmentButton(
-                            label: 'Requests (${requests.length})',
-                            isSelected: _chatsSubTab == 2,
-                            onTap: () => setState(() => _chatsSubTab = 2),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
 
@@ -953,7 +1026,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     bool isSelected = false,
     VoidCallback? onTap,
   }) {
-    final currentUserId = ref.watch(authRepositoryProvider).currentUser?.uid;
+    final currentUserId = ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
+    final seenRoomIds = currentUserId.isEmpty
+        ? const <String>{}
+        : ref.watch(seenRoomsProvider(currentUserId));
+    final isNewRoom = room.creatorId != currentUserId &&
+        (_highlightedNewRoomIds.contains(room.id) ||
+            !seenRoomIds.contains(room.id));
     return Container(
       decoration: BoxDecoration(
         color: isSelected ? AppTheme.darkGray : Colors.transparent,
@@ -965,6 +1044,16 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         child: InkWell(
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           onTap: () {
+            setState(() {
+              _highlightedNewRoomIds.remove(room.id);
+            });
+            if (currentUserId.isNotEmpty) {
+              unawaited(
+                ref
+                    .read(seenRoomsProvider(currentUserId).notifier)
+                    .markRoomsSeen([room.id]),
+              );
+            }
             if (onTap != null) {
               onTap();
             } else {
@@ -980,19 +1069,42 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 8.0),
           child: Row(
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppTheme.darkGray,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                ),
-                child: const Icon(
-                  Icons.storefront_rounded,
-                  color: Colors.white70,
-                  size: 22,
-                ),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppTheme.darkGray,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                      border: Border.all(color: AppTheme.borderGray, width: 0.8),
+                    ),
+                    child: const Icon(
+                      Icons.storefront_rounded,
+                      color: Colors.white70,
+                      size: 22,
+                    ),
+                  ),
+                  if (isNewRoom)
+                    Positioned(
+                      top: -2,
+                      right: -2,
+                      child: Container(
+                        key: ValueKey('room_unseen_dot_${room.id}'),
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: AppTheme.heartRed,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppTheme.black,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1130,6 +1242,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   child: _buildSegmentButton(
                     label: 'Received (${receivedRequests.length})',
                     isSelected: _showReceivedRequests,
+                    showRedIndicator: receivedRequests.isNotEmpty,
+                    indicatorKey: const ValueKey('requests_indicator_received'),
                     onTap: () => setState(() => _showReceivedRequests = true),
                   ),
                 ),
@@ -1648,7 +1762,7 @@ class MatchTile extends ConsumerWidget {
   }
 }
 
-class MessageRequestTile extends ConsumerWidget {
+class MessageRequestTile extends ConsumerStatefulWidget {
   final MessageRequestModel request;
   final ThemeData theme;
   final Function(BuildContext, UserModel) onShowProfile;
@@ -1663,7 +1777,128 @@ class MessageRequestTile extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MessageRequestTile> createState() => _MessageRequestTileState();
+}
+
+class _MessageRequestTileState extends ConsumerState<MessageRequestTile> {
+  bool _isProcessing = false;
+
+  @override
+  void didUpdateWidget(covariant MessageRequestTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.request.id != widget.request.id) {
+      _isProcessing = false;
+    }
+  }
+
+  Future<bool> _handleRemoveRequest({
+    required UserModel user,
+    required String currentUserId,
+    required bool isOutgoing,
+    bool showErrorFeedback = true,
+  }) async {
+    if (_isProcessing) return false;
+    setState(() => _isProcessing = true);
+
+    bool succeeded = false;
+    final repo = ref.read(interactionRepositoryProvider);
+    try {
+      await repo.declineConnectionRequest(widget.request.id);
+      ref.invalidate(
+        connectionRequestsStreamProvider(currentUserId: currentUserId),
+      );
+      succeeded = true;
+      if (mounted) {
+        AppFeedback.showInfo(
+          context,
+          isOutgoing
+              ? 'Cancelled request to ${user.name}.'
+              : 'Declined request from ${user.name}.',
+        );
+      }
+      return true;
+    } catch (_) {
+      if (showErrorFeedback && mounted) {
+        AppFeedback.showError(
+          context,
+          isOutgoing
+              ? 'Couldn\'t cancel this request. Please try again.'
+              : 'Couldn\'t decline this request. Please try again.',
+        );
+      }
+      return false;
+    } finally {
+      if (!succeeded && mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
+  }
+
+  Future<bool> _handleAcceptRequest({
+    required UserModel user,
+    required String currentUserId,
+    required bool openChatOnFallback,
+  }) async {
+    if (_isProcessing) return false;
+    setState(() => _isProcessing = true);
+
+    bool succeeded = false;
+    final repo = ref.read(interactionRepositoryProvider);
+    try {
+      final matchId = await repo.acceptConnectionRequest(widget.request);
+      if (matchId.isEmpty) {
+        throw Exception('Failed to create match');
+      }
+
+      ref.invalidate(
+        connectionRequestsStreamProvider(currentUserId: currentUserId),
+      );
+      ref.invalidate(
+        matchesStreamProvider(currentUserId: currentUserId),
+      );
+      succeeded = true;
+
+      if (mounted) {
+        if (!openChatOnFallback) {
+          AppFeedback.showSuccess(context, 'Connected with ${user.name}!');
+          widget.onAccepted?.call(matchId, user);
+        } else if (widget.onAccepted != null) {
+          widget.onAccepted!(matchId, user);
+        } else {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ChatScreen(
+                matchId: matchId,
+                targetUser: user,
+              ),
+            ),
+          );
+        }
+      }
+      return true;
+    } catch (_) {
+      if (mounted) {
+        AppFeedback.showError(
+          context,
+          openChatOnFallback
+              ? 'Couldn\'t accept this request. Please try again.'
+              : 'Couldn\'t accept this connection request. Please try again.',
+        );
+      }
+      return false;
+    } finally {
+      if (!succeeded && mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final request = widget.request;
+    final theme = widget.theme;
+    final onShowProfile = widget.onShowProfile;
     final subTextColor = theme.colorScheme.onSurface.withValues(alpha: 0.7);
 
     final currentUserId =
@@ -1757,32 +1992,13 @@ class MessageRequestTile extends ConsumerWidget {
                         height: 44,
                         child: OutlinedButton.icon(
                           style: AppButtons.secondary(borderRadius: 14, fontSize: 13),
-                          onPressed: () async {
-                            final repo = ref.read(
-                              interactionRepositoryProvider,
-                            );
-                            try {
-                              await repo.declineConnectionRequest(request.id);
-                              ref.invalidate(
-                                connectionRequestsStreamProvider(
-                                  currentUserId: currentUserId,
-                                ),
-                              );
-                              if (context.mounted) {
-                                AppFeedback.showInfo(
-                                  context,
-                                  'Cancelled request to ${user.name}.',
-                                );
-                              }
-                            } catch (e) {
-                              if (context.mounted) {
-                                AppFeedback.showError(
-                                  context,
-                                  'Couldn\'t cancel this request. Please try again.',
-                                );
-                              }
-                            }
-                          },
+                          onPressed: _isProcessing
+                              ? null
+                              : () => _handleRemoveRequest(
+                                    user: user,
+                                    currentUserId: currentUserId,
+                                    isOutgoing: true,
+                                  ),
                           icon: const Icon(Icons.close, size: 16),
                           label: Text(
                             'Cancel Request',
@@ -1799,32 +2015,13 @@ class MessageRequestTile extends ConsumerWidget {
                         height: 44,
                         child: OutlinedButton.icon(
                           style: AppButtons.secondary(borderRadius: 14, fontSize: 13),
-                          onPressed: () async {
-                            final repo = ref.read(
-                              interactionRepositoryProvider,
-                            );
-                            try {
-                              await repo.declineConnectionRequest(request.id);
-                              ref.invalidate(
-                                connectionRequestsStreamProvider(
-                                  currentUserId: currentUserId,
-                                ),
-                              );
-                              if (context.mounted) {
-                                AppFeedback.showInfo(
-                                  context,
-                                  'Declined request from ${user.name}.',
-                                );
-                              }
-                            } catch (e) {
-                              if (context.mounted) {
-                                AppFeedback.showError(
-                                  context,
-                                  'Couldn\'t decline this request. Please try again.',
-                                );
-                              }
-                            }
-                          },
+                          onPressed: _isProcessing
+                              ? null
+                              : () => _handleRemoveRequest(
+                                    user: user,
+                                    currentUserId: currentUserId,
+                                    isOutgoing: false,
+                                  ),
                           icon: const Icon(Icons.close, size: 16),
                           label: Text(
                             'Decline',
@@ -1841,55 +2038,25 @@ class MessageRequestTile extends ConsumerWidget {
                         height: 44,
                         child: FilledButton.icon(
                           style: AppButtons.primary(borderRadius: 14, fontSize: 13),
-                          onPressed: () async {
-                            final repo = ref.read(
-                              interactionRepositoryProvider,
-                            );
-                            try {
-                              final matchId =
-                                  await repo.acceptConnectionRequest(request);
-                              if (matchId.isEmpty) {
-                                throw Exception('Failed to create match');
-                              }
-
-                              ref.invalidate(
-                                connectionRequestsStreamProvider(
-                                  currentUserId: currentUserId,
-                                ),
-                              );
-                              ref.invalidate(
-                                matchesStreamProvider(
-                                  currentUserId: currentUserId,
-                                ),
-                              );
-
-                              if (context.mounted) {
-                                if (onAccepted != null) {
-                                  onAccepted!(matchId, user);
-                                } else {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => ChatScreen(
-                                        matchId: matchId,
-                                        targetUser: user,
-                                      ),
-                                    ),
-                                  );
-                                }
-                              }
-                            } catch (e) {
-                              if (context.mounted) {
-                                AppFeedback.showError(
-                                  context,
-                                  'Couldn\'t accept this request. Please try again.',
-                                );
-                              }
-                            }
-                          },
-                          icon: const Icon(Icons.check, size: 16),
+                          onPressed: _isProcessing
+                              ? null
+                              : () => _handleAcceptRequest(
+                                    user: user,
+                                    currentUserId: currentUserId,
+                                    openChatOnFallback: true,
+                                  ),
+                          icon: _isProcessing
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.black,
+                                  ),
+                                )
+                              : const Icon(Icons.check, size: 16),
                           label: Text(
-                            'Accept',
+                            _isProcessing ? 'Accepting...' : 'Accept',
                             style: GoogleFonts.inter(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -1908,20 +2075,15 @@ class MessageRequestTile extends ConsumerWidget {
         if (isOutgoing) {
           return Dismissible(
             key: Key('out_req_${request.id}'),
-            direction: DismissDirection.endToStart,
-            confirmDismiss: (_) async {
-              final repo = ref.read(interactionRepositoryProvider);
-              try {
-                await repo.declineConnectionRequest(request.id);
-                ref.invalidate(connectionRequestsStreamProvider(currentUserId: currentUserId));
-                if (context.mounted) {
-                  AppFeedback.showInfo(context, 'Cancelled request to ${user.name}.');
-                }
-                return true;
-              } catch (_) {
-                return false;
-              }
-            },
+            direction: _isProcessing
+                ? DismissDirection.none
+                : DismissDirection.endToStart,
+            confirmDismiss: (_) => _handleRemoveRequest(
+              user: user,
+              currentUserId: currentUserId,
+              isOutgoing: true,
+              showErrorFeedback: false,
+            ),
             background: Container(
               alignment: Alignment.centerRight,
               padding: const EdgeInsets.only(right: 20),
@@ -1944,49 +2106,23 @@ class MessageRequestTile extends ConsumerWidget {
 
         return Dismissible(
           key: Key('in_req_${request.id}'),
-          direction: DismissDirection.horizontal,
-          confirmDismiss: (direction) async {
-            final repo = ref.read(interactionRepositoryProvider);
+          direction: _isProcessing
+              ? DismissDirection.none
+              : DismissDirection.horizontal,
+          confirmDismiss: (direction) {
             if (direction == DismissDirection.startToEnd) {
-              try {
-                final matchId = await repo.acceptConnectionRequest(request);
-                if (matchId.isEmpty) {
-                  if (context.mounted) {
-                    AppFeedback.showError(
-                      context,
-                      'Couldn\'t accept this connection request. Please try again.',
-                    );
-                  }
-                  return false;
-                }
-                ref.invalidate(connectionRequestsStreamProvider(currentUserId: currentUserId));
-                ref.invalidate(matchesStreamProvider(currentUserId: currentUserId));
-                if (context.mounted) {
-                  AppFeedback.showSuccess(context, 'Connected with ${user.name}!');
-                  onAccepted?.call(matchId, user);
-                }
-                return true;
-              } catch (_) {
-                if (context.mounted) {
-                  AppFeedback.showError(
-                    context,
-                    'Couldn\'t accept this connection request. Please try again.',
-                  );
-                }
-                return false;
-              }
-            } else {
-              try {
-                await repo.declineConnectionRequest(request.id);
-                ref.invalidate(connectionRequestsStreamProvider(currentUserId: currentUserId));
-                if (context.mounted) {
-                  AppFeedback.showInfo(context, 'Declined request from ${user.name}.');
-                }
-                return true;
-              } catch (_) {
-                return false;
-              }
+              return _handleAcceptRequest(
+                user: user,
+                currentUserId: currentUserId,
+                openChatOnFallback: false,
+              );
             }
+            return _handleRemoveRequest(
+              user: user,
+              currentUserId: currentUserId,
+              isOutgoing: false,
+              showErrorFeedback: false,
+            );
           },
           background: Container(
             alignment: Alignment.centerLeft,

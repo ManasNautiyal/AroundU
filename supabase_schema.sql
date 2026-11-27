@@ -783,7 +783,8 @@ BEGIN
   FROM public.connection_requests
   WHERE id = p_request_id
     AND receiver_id = v_uid
-    AND status = 'pending';
+    AND status = 'pending'
+  FOR UPDATE;
 
   IF req IS NULL THEN
     RAISE EXCEPTION 'Connection request not found or unauthorized.';
@@ -806,13 +807,17 @@ BEGIN
     v_u2 := req.sender_id;
   END IF;
 
+  -- Serialize concurrent match + intro creation for this user pair (e.g. mutual sends)
+  PERFORM pg_advisory_xact_lock(hashtext(v_u1::text), hashtext(v_u2::text));
+
   v_intro := COALESCE(NULLIF(TRIM(req.intro_message), ''), 'Connected!');
 
   SELECT id INTO v_match_id
   FROM public.matches
   WHERE (user1_id = v_u1 AND user2_id = v_u2)
      OR (user1_id = v_u2 AND user2_id = v_u1)
-  LIMIT 1;
+  LIMIT 1
+  FOR UPDATE;
 
   PERFORM set_config('app.bypass_match_check', 'true', true);
 
@@ -845,17 +850,29 @@ BEGIN
     WHERE id = v_match_id;
   END IF;
 
-  INSERT INTO public.messages (match_id, sender_id, text, type, is_read, created_at)
-  VALUES (
-    v_match_id,
-    req.sender_id,
-    v_intro,
-    'text',
-    false,
-    NOW()
-  );
+  DELETE FROM public.connection_requests
+  WHERE id = p_request_id
+     OR (sender_id = v_uid AND receiver_id = req.sender_id);
 
-  DELETE FROM public.connection_requests WHERE id = p_request_id;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.messages m
+    WHERE m.match_id = v_match_id
+      AND m.sender_id = req.sender_id
+      AND m.text = v_intro
+      AND m.created_at >= NOW() - INTERVAL '1 minute'
+  ) THEN
+    INSERT INTO public.messages (match_id, sender_id, text, type, is_read, created_at)
+    VALUES (
+      v_match_id,
+      req.sender_id,
+      v_intro,
+      'text',
+      false,
+      NOW()
+    );
+  END IF;
+
   PERFORM set_config('app.bypass_match_check', '', true);
 
   RETURN v_match_id;

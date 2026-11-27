@@ -10,6 +10,7 @@ import '../../../../core/widgets/image_helper.dart';
 import '../../../admin/presentation/controllers/admin_controller.dart';
 import '../../../admin/presentation/screens/admin_portal_screen.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
 import '../../../discovery/presentation/controllers/discovery_providers.dart';
@@ -18,6 +19,7 @@ import '../../../safety/data/repositories/block_service.dart';
 import '../../../settings/presentation/screens/settings_screen.dart';
 import '../../data/models/interaction_model.dart';
 import '../../data/repositories/interaction_repository.dart';
+import '../controllers/chat_indicators_provider.dart';
 import '../widgets/match_overlay.dart';
 import 'inbox_screen.dart';
 import '../../../../main.dart';
@@ -80,29 +82,43 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
         ? (ref.watch(blockedUsersStreamProvider(currentUserId: currentUser.uid)).valueOrNull ?? [])
         : <String>[];
 
-    // Unread message count across active matched conversations (excluding blocked users)
+    // Unread Primary chats, incoming requests, and unseen newly-created rooms
     final rawMatches = currentUser != null
         ? (ref.watch(matchesStreamProvider(currentUserId: currentUser.uid)).valueOrNull ?? [])
         : <MatchModel>[];
-    final matches = rawMatches.where((m) {
-      if (blockedUsers.isEmpty || currentUser == null) return true;
-      final otherId = m.otherUserId(currentUser.uid);
-      return !blockedUsers.contains(otherId);
-    }).toList();
-    final unreadChatsCount = matches.where((m) =>
-        m.lastMessage != null &&
-        !m.lastMessage!.isRead &&
-        m.lastMessage!.senderId != currentUser?.uid).length;
-
-    // Pending incoming connection requests count for Chats tab badge
-    final pendingCount = currentUser != null
-        ? (ref.watch(connectionRequestsStreamProvider(currentUserId: currentUser.uid)).valueOrNull ?? [])
-            .where((r) =>
-                r.receiverId == currentUser.uid &&
-                !blockedUsers.contains(r.senderId))
-            .length
+    final matches = currentUser != null
+        ? filterUnblockedMatches(rawMatches, currentUser.uid, blockedUsers)
+        : <MatchModel>[];
+    final unreadChatsCount = currentUser != null
+        ? countUnreadPrimaryChats(matches, currentUser.uid)
         : 0;
-    final totalChatBadgeCount = unreadChatsCount + pendingCount;
+
+    final rawRequests = currentUser != null
+        ? (ref.watch(connectionRequestsStreamProvider(currentUserId: currentUser.uid)).valueOrNull ?? [])
+        : [];
+    final pendingCount = currentUser != null
+        ? countIncomingRequests(
+            filterUnblockedRequests(rawRequests.cast(), currentUser.uid, blockedUsers),
+            currentUser.uid,
+          )
+        : 0;
+
+    final rawRooms = currentUser != null
+        ? (ref.watch(proximityRoomsProvider).valueOrNull ?? const [])
+        : const [];
+    final seenRoomIds = currentUser != null
+        ? ref.watch(seenRoomsProvider(currentUser.uid))
+        : const <String>{};
+    final unseenRoomsCount = currentUser != null
+        ? countUnseenRooms(
+            filterUnblockedRooms(rawRooms.cast(), blockedUsers),
+            currentUserId: currentUser.uid,
+            seenRoomIds: seenRoomIds,
+          )
+        : 0;
+
+    final totalChatBadgeCount =
+        unreadChatsCount + pendingCount + unseenRoomsCount;
 
     // Listen for incoming mutual matches
     if (currentUser != null) {
@@ -338,16 +354,16 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 icon: Badge.count(
                   count: totalChatBadgeCount,
                   isLabelVisible: totalChatBadgeCount > 0,
-                  backgroundColor: AppTheme.activeGreen,
-                  textColor: Colors.black,
+                  backgroundColor: AppTheme.heartRed,
+                  textColor: Colors.white,
                   textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 10),
                   child: const Icon(Icons.chat_bubble_outline_rounded),
                 ),
                 selectedIcon: Badge.count(
                   count: totalChatBadgeCount,
                   isLabelVisible: totalChatBadgeCount > 0,
-                  backgroundColor: AppTheme.activeGreen,
-                  textColor: Colors.black,
+                  backgroundColor: AppTheme.heartRed,
+                  textColor: Colors.white,
                   textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 10),
                   child: const Icon(Icons.chat_bubble_rounded),
                 ),
