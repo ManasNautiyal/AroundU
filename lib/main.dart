@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/supabase_config.dart';
+import 'core/utils/input_sanitizer.dart';
 import 'core/utils/web_url_strategy.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/app_observers.dart';
@@ -27,7 +28,7 @@ import 'features/admin/presentation/controllers/admin_controller.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   PlatformDispatcher.instance.onError = (error, stack) {
-    debugPrint('[AroundU] Unhandled async error: $error');
+    appLog('[AroundU] Unhandled async error: $error');
     return true;
   };
   if (kIsWeb) {

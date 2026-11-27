@@ -95,6 +95,9 @@ class UserRepository {
             ? [cleanPfp, ...cleanPosts]
             : (cleanPosts.isNotEmpty ? ['', ...cleanPosts] : <String>[]));
 
+    final cleanGender = _sanitizeGender(gender);
+    final cleanInterests = _sanitizeInterests(interests) ?? <String>[];
+
     final publicData = <String, dynamic>{
       'id': uid,
       'name': sanitizedName,
@@ -107,8 +110,8 @@ class UserRepository {
       'last_active': DateTime.now().toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
       if (age != null) 'age': age, // ignore: use_null_aware_elements
-      if (gender != null) 'gender': gender, // ignore: use_null_aware_elements
-      'interests': interests ?? <String>[],
+      if (cleanGender != null) 'gender': cleanGender, // ignore: use_null_aware_elements
+      'interests': cleanInterests,
     };
 
     if (location != null) {
@@ -148,6 +151,34 @@ class UserRepository {
         rethrow;
       }
     }
+  }
+
+  static String? _sanitizeGender(String? gender) {
+    if (gender == null) return null;
+    final trimmed = gender.trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.length > 40) {
+      throw UserProfileValidationException(
+        'Gender must be 40 characters or less.',
+      );
+    }
+    return trimmed;
+  }
+
+  static List<String>? _sanitizeInterests(List<String>? interests) {
+    if (interests == null) return null;
+    final seen = <String>{};
+    final result = <String>[];
+    for (final raw in interests) {
+      final clean = raw.trim();
+      if (clean.isEmpty) continue;
+      final clipped = clean.length > 40 ? clean.substring(0, 40) : clean;
+      if (seen.add(clipped.toLowerCase())) {
+        result.add(clipped);
+        if (result.length >= 25) break;
+      }
+    }
+    return result;
   }
 
   static String _validateStoredImageRef(String rawUrl) {
@@ -192,6 +223,9 @@ class UserRepository {
       throw UserProfileValidationException(ageError);
     }
 
+    final cleanGender = _sanitizeGender(gender);
+    final cleanInterests = _sanitizeInterests(interests);
+
     final updateData = <String, dynamic>{
       'name': sanitizedName,
       'bio': sanitizedBio,
@@ -199,8 +233,8 @@ class UserRepository {
       'last_active': DateTime.now().toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
       if (age != null || clearAge) 'age': age, // ignore: use_null_aware_elements
-      if (gender != null || clearGender) 'gender': gender, // ignore: use_null_aware_elements
-      if (interests != null) 'interests': interests, // ignore: use_null_aware_elements
+      if (cleanGender != null || clearGender) 'gender': cleanGender, // ignore: use_null_aware_elements
+      if (cleanInterests != null) 'interests': cleanInterests, // ignore: use_null_aware_elements
     };
 
     if (profilePicture != null) {
@@ -357,8 +391,11 @@ class UserRepository {
         target: StorageTarget.cloudflareR2,
       );
     }
-    if (localPath.startsWith('http://') || localPath.startsWith('https://')) {
-      return localPath;
+    if (localPath.startsWith('http://') ||
+        localPath.startsWith('https://') ||
+        localPath.startsWith('base64:') ||
+        localPath.startsWith('data:')) {
+      return _validateStoredImageRef(localPath);
     }
     throw UnsupportedError(
       'Use StorageService.uploadImage for cross-platform image uploads.',

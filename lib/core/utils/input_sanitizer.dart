@@ -27,6 +27,28 @@ String sanitizePostgrestId(String value, {String label = 'id'}) {
   return trimmed;
 }
 
+final Set<String> _runtimeTrustedMediaHosts = <String>{};
+
+const String _configuredR2PublicDomain = String.fromEnvironment(
+  'R2_PUBLIC_DOMAIN',
+  defaultValue: '',
+);
+
+/// Registers a trusted Cloudflare R2 public CDN host learned at runtime from
+/// authenticated `r2-presign` responses so image widgets can validate it safely.
+void registerTrustedMediaHost(String rawHostOrUrl) {
+  final cleaned = rawHostOrUrl
+      .split('#')
+      .first
+      .trim()
+      .replaceFirst(RegExp(r'^https?://', caseSensitive: false), '')
+      .replaceAll(RegExp(r'/.*$'), '')
+      .toLowerCase();
+  if (cleaned.isNotEmpty) {
+    _runtimeTrustedMediaHosts.add(cleaned);
+  }
+}
+
 /// Validates that [url] is an empty string/null or uses a trusted HTTPS storage
 /// or OAuth avatar origin (prevents external tracker URL injection / cleartext HTTP).
 bool isSafeNetworkMediaUrl(
@@ -46,16 +68,28 @@ bool isSafeNetworkMediaUrl(
   }
 
   final host = uri.host.toLowerCase();
+  String normalizeDomain(String raw) => raw
+      .split('#')
+      .first
+      .trim()
+      .replaceFirst(RegExp(r'^https?://', caseSensitive: false), '')
+      .replaceAll(RegExp(r'/.*$'), '')
+      .toLowerCase();
+
   if (expectedR2Domain != null && expectedR2Domain.trim().isNotEmpty) {
-    final normalized = expectedR2Domain
-        .trim()
-        .replaceFirst(RegExp(r'^https?://', caseSensitive: false), '')
-        .replaceAll(RegExp(r'/+$'), '')
-        .toLowerCase();
-    if (host == normalized) return true;
+    if (host == normalizeDomain(expectedR2Domain)) return true;
   }
 
-  if (host.endsWith('.r2.dev')) return true;
+  if (_configuredR2PublicDomain.trim().isNotEmpty &&
+      host == normalizeDomain(_configuredR2PublicDomain)) {
+    return true;
+  }
+
+  if (_runtimeTrustedMediaHosts.contains(host)) return true;
+
+  if (host.endsWith('.r2.dev')) {
+    return true;
+  }
 
   if (host.endsWith('.supabase.co') &&
       (uri.path.contains('/storage/v1/object/public/avatars/') ||

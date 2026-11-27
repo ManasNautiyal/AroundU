@@ -675,6 +675,9 @@ BEGIN
   DELETE FROM public.blocks
   WHERE blocker_id = calling_user_id OR blocked_id = calling_user_id;
 
+  DELETE FROM public.security_rate_limits
+  WHERE rate_key LIKE ('%:' || calling_user_id::text);
+
   DELETE FROM public.users
   WHERE id = calling_user_id;
 
@@ -918,28 +921,55 @@ BEGIN
   caller_is_admin := public.is_admin_user();
 
   IF caller_is_admin IS NOT TRUE THEN
-    IF NEW.is_admin IS DISTINCT FROM OLD.is_admin THEN
-      RAISE EXCEPTION 'Unauthorized: Non-admin users cannot alter is_admin status.';
-    END IF;
+    IF TG_OP = 'INSERT' THEN
+      IF COALESCE(NEW.is_admin, FALSE) IS TRUE THEN
+        RAISE EXCEPTION 'Unauthorized: Non-admin users cannot set is_admin status.';
+      END IF;
 
-    IF NEW.is_email_verified IS DISTINCT FROM OLD.is_email_verified THEN
-      RAISE EXCEPTION 'Unauthorized: Non-admin users cannot alter is_email_verified directly.';
-    END IF;
+      IF COALESCE(NEW.is_banned, FALSE) IS TRUE THEN
+        RAISE EXCEPTION 'Unauthorized: Non-admin users cannot set ban status.';
+      END IF;
 
-    IF NEW.is_banned IS DISTINCT FROM OLD.is_banned THEN
-      RAISE EXCEPTION 'Unauthorized: Non-admin users cannot alter ban status.';
-    END IF;
+      IF COALESCE(NEW.is_deleted, FALSE) IS TRUE THEN
+        RAISE EXCEPTION 'Unauthorized: Non-admin users cannot insert deleted status.';
+      END IF;
 
-    IF OLD.is_deleted IS TRUE AND NEW.is_deleted IS DISTINCT FROM OLD.is_deleted THEN
-      RAISE EXCEPTION 'Unauthorized: Non-admin users cannot reactivate a deleted or banned account.';
-    END IF;
+      IF COALESCE(NEW.is_email_verified, FALSE) IS TRUE THEN
+        IF NOT EXISTS (
+          SELECT 1 FROM auth.users au
+          WHERE au.id = NEW.id AND au.email_confirmed_at IS NOT NULL
+        ) THEN
+          RAISE EXCEPTION 'Unauthorized: Non-admin users cannot alter is_email_verified directly.';
+        END IF;
+      END IF;
 
-    IF NEW.likes_count IS DISTINCT FROM OLD.likes_count THEN
-      IF NOT (
-        pg_trigger_depth() > 1
-        AND current_setting('app.bypass_sensitive_check', true) = 'true'
-      ) THEN
-        RAISE EXCEPTION 'Unauthorized: likes_count is managed automatically by the server.';
+      IF COALESCE(NEW.likes_count, 0) <> 0 THEN
+        NEW.likes_count := 0;
+      END IF;
+    ELSE
+      IF NEW.is_admin IS DISTINCT FROM OLD.is_admin THEN
+        RAISE EXCEPTION 'Unauthorized: Non-admin users cannot alter is_admin status.';
+      END IF;
+
+      IF NEW.is_email_verified IS DISTINCT FROM OLD.is_email_verified THEN
+        RAISE EXCEPTION 'Unauthorized: Non-admin users cannot alter is_email_verified directly.';
+      END IF;
+
+      IF NEW.is_banned IS DISTINCT FROM OLD.is_banned THEN
+        RAISE EXCEPTION 'Unauthorized: Non-admin users cannot alter ban status.';
+      END IF;
+
+      IF OLD.is_deleted IS TRUE AND NEW.is_deleted IS DISTINCT FROM OLD.is_deleted THEN
+        RAISE EXCEPTION 'Unauthorized: Non-admin users cannot reactivate a deleted or banned account.';
+      END IF;
+
+      IF NEW.likes_count IS DISTINCT FROM OLD.likes_count THEN
+        IF NOT (
+          pg_trigger_depth() > 1
+          AND current_setting('app.bypass_sensitive_check', true) = 'true'
+        ) THEN
+          RAISE EXCEPTION 'Unauthorized: likes_count is managed automatically by the server.';
+        END IF;
       END IF;
     END IF;
   END IF;
@@ -950,7 +980,7 @@ $$;
 
 DROP TRIGGER IF EXISTS trg_protect_user_sensitive_columns ON public.users;
 CREATE TRIGGER trg_protect_user_sensitive_columns
-  BEFORE UPDATE ON public.users
+  BEFORE INSERT OR UPDATE ON public.users
   FOR EACH ROW EXECUTE FUNCTION public.protect_user_sensitive_columns();
 
 REVOKE ALL ON FUNCTION public.protect_user_sensitive_columns() FROM PUBLIC, anon, authenticated;
@@ -982,6 +1012,11 @@ BEGIN
   IF (TG_OP = 'INSERT' OR NEW.bio IS DISTINCT FROM OLD.bio)
      AND char_length(COALESCE(NEW.bio, '')) > 150 THEN
     RAISE EXCEPTION 'Bio cannot exceed 150 characters.';
+  END IF;
+
+  IF (TG_OP = 'INSERT' OR NEW.gender IS DISTINCT FROM OLD.gender)
+     AND char_length(COALESCE(NEW.gender, '')) > 40 THEN
+    RAISE EXCEPTION 'Gender exceeds maximum allowed length.';
   END IF;
 
   IF (TG_OP = 'INSERT' OR NEW.photos IS DISTINCT FROM OLD.photos)
@@ -1148,6 +1183,10 @@ BEGIN
     RAISE EXCEPTION 'Invalid message type.';
   END IF;
 
+  IF NEW.duration_seconds IS NOT NULL AND (NEW.duration_seconds < 0 OR NEW.duration_seconds > 600) THEN
+    RAISE EXCEPTION 'Invalid message duration_seconds.';
+  END IF;
+
   IF NEW.media_url IS NOT NULL AND TRIM(NEW.media_url) <> '' THEN
     IF NOT public.is_valid_media_url(NEW.media_url, FALSE, 'chats', NEW.sender_id) THEN
       RAISE EXCEPTION 'Invalid or unauthorized message media_url.';
@@ -1160,7 +1199,7 @@ $$;
 
 DROP TRIGGER IF EXISTS trg_validate_direct_message_write ON public.messages;
 CREATE TRIGGER trg_validate_direct_message_write
-  BEFORE INSERT ON public.messages
+  BEFORE INSERT OR UPDATE ON public.messages
   FOR EACH ROW EXECUTE FUNCTION public.validate_direct_message_write();
 
 REVOKE ALL ON FUNCTION public.validate_direct_message_write() FROM PUBLIC, anon, authenticated;
@@ -1180,6 +1219,10 @@ BEGIN
     RAISE EXCEPTION 'Invalid message type.';
   END IF;
 
+  IF NEW.duration_seconds IS NOT NULL AND (NEW.duration_seconds < 0 OR NEW.duration_seconds > 600) THEN
+    RAISE EXCEPTION 'Invalid room message duration_seconds.';
+  END IF;
+
   IF NEW.media_url IS NOT NULL AND TRIM(NEW.media_url) <> '' THEN
     IF NOT public.is_valid_media_url(NEW.media_url, FALSE, 'chats', NEW.sender_id) THEN
       RAISE EXCEPTION 'Invalid or unauthorized room message media_url.';
@@ -1192,7 +1235,7 @@ $$;
 
 DROP TRIGGER IF EXISTS trg_validate_room_message_write ON public.proximity_room_messages;
 CREATE TRIGGER trg_validate_room_message_write
-  BEFORE INSERT ON public.proximity_room_messages
+  BEFORE INSERT OR UPDATE ON public.proximity_room_messages
   FOR EACH ROW EXECUTE FUNCTION public.validate_room_message_write();
 
 REVOKE ALL ON FUNCTION public.validate_room_message_write() FROM PUBLIC, anon, authenticated;
@@ -1254,9 +1297,14 @@ BEGIN
   IF NEW.last_message IS DISTINCT FROM OLD.last_message THEN
     IF current_setting('app.bypass_match_check', true) <> 'true'
        AND NOT public.is_admin_user() THEN
-      IF (NEW.last_message->>'sender_id') IS DISTINCT FROM v_uid::text
-         AND (NEW.last_message->>'sender_id') IS DISTINCT FROM (OLD.last_message->>'sender_id') THEN
-        RAISE EXCEPTION 'Unauthorized: Invalid last_message sender_id.';
+      IF (NEW.last_message->>'sender_id') IS DISTINCT FROM v_uid::text THEN
+        -- Non-sender may only mark an existing peer last_message as read without altering content.
+        IF OLD.last_message IS NULL
+           OR NEW.last_message IS NULL
+           OR (NEW.last_message - 'is_read') IS DISTINCT FROM (OLD.last_message - 'is_read')
+           OR COALESCE((NEW.last_message->>'is_read')::boolean, FALSE) IS NOT TRUE THEN
+          RAISE EXCEPTION 'Unauthorized: Cannot alter peer last_message content.';
+        END IF;
       END IF;
     END IF;
   END IF;
@@ -1310,6 +1358,42 @@ CREATE TRIGGER trg_protect_connection_request_immutable_fields
   FOR EACH ROW EXECUTE FUNCTION public.protect_connection_request_immutable_fields();
 
 REVOKE ALL ON FUNCTION public.protect_connection_request_immutable_fields() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.validate_connection_request_write()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+BEGIN
+  IF NEW.sender_id = NEW.receiver_id THEN
+    RAISE EXCEPTION 'Cannot send connection request to yourself.';
+  END IF;
+
+  IF TG_OP = 'INSERT' OR NEW.intro_message IS DISTINCT FROM OLD.intro_message THEN
+    NEW.intro_message := TRIM(COALESCE(NEW.intro_message, ''));
+    IF NEW.intro_message = '' THEN
+      RAISE EXCEPTION 'Intro message cannot be empty.';
+    END IF;
+    IF char_length(NEW.intro_message) > 500 THEN
+      RAISE EXCEPTION 'Intro message cannot exceed 500 characters.';
+    END IF;
+  END IF;
+
+  IF COALESCE(NEW.status, 'pending') NOT IN ('pending', 'accepted', 'rejected') THEN
+    RAISE EXCEPTION 'Invalid connection request status.';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_validate_connection_request_write ON public.connection_requests;
+CREATE TRIGGER trg_validate_connection_request_write
+  BEFORE INSERT OR UPDATE ON public.connection_requests
+  FOR EACH ROW EXECUTE FUNCTION public.validate_connection_request_write();
+
+REVOKE ALL ON FUNCTION public.validate_connection_request_write() FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.protect_message_immutable_fields()
 RETURNS trigger
@@ -1904,6 +1988,9 @@ BEGIN
 
   DELETE FROM public.blocks
   WHERE blocker_id = target_user_id OR blocked_id = target_user_id;
+
+  DELETE FROM public.security_rate_limits
+  WHERE rate_key LIKE ('%:' || target_user_id::text);
 
   IF TG_TABLE_SCHEMA = 'auth' AND TG_TABLE_NAME = 'users' THEN
     DELETE FROM public.users WHERE id = target_user_id;

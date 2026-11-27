@@ -9,6 +9,7 @@ import '../../../discovery/presentation/controllers/discovery_providers.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/image_helper.dart';
 import 'edit_profile_screen.dart';
 import 'legal_screens.dart';
@@ -950,7 +951,7 @@ class _SettingsBody extends ConsumerWidget {
                 await authRepo.signOut();
                 rootNavigatorKey.currentState?.popUntil((route) => route.isFirst);
               } catch (e) {
-                debugPrint('[SettingsScreen] Logout error: $e');
+                appLog('[SettingsScreen] Logout error: $e');
                 final navCtx = rootNavigatorKey.currentContext ?? parentContext;
                 if (navCtx.mounted) {
                   AppFeedback.showError(
@@ -978,7 +979,6 @@ class _SettingsBody extends ConsumerWidget {
           onPressed: () async {
             final authRepo = ref.read(authRepositoryProvider);
             final userRepo = ref.read(userRepositoryProvider);
-            final interactionRepo = ref.read(interactionRepositoryProvider);
             final container = ProviderScope.containerOf(
               rootNavigatorKey.currentContext ?? parentContext,
               listen: false,
@@ -1060,21 +1060,16 @@ class _SettingsBody extends ConsumerWidget {
 
             var accountDeleted = false;
             try {
-              // 1. Clean up user's profile pictures from storage (best effort)
+              // 1. Clean up user's profile pictures from storage while session is active (best effort)
               await userRepo
                   .deleteUserStorageData(currentUid)
                   .catchError((_) {});
 
-              // 2. Remove all user likes, received likes, and connection requests (best effort)
-              await interactionRepo
-                  .removeAllUserLikesAndLiked(currentUid)
-                  .catchError((_) {});
-
-              // 3. Atomically delete user account & profile
+              // 2. Atomically delete user account, profile, and all relational rows
               await authRepo.deleteCurrentUser();
               accountDeleted = true;
             } catch (e) {
-              debugPrint('[SettingsScreen] Account deletion error: $e');
+              appLog('[SettingsScreen] Account deletion error: $e');
               dismissLoadingDialog();
               final activeCtx = rootNavigatorKey.currentContext ??
                   (parentContext.mounted ? parentContext : null);

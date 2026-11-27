@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
@@ -1022,7 +1023,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
         }
       }
     } catch (e, st) {
-      debugPrint('[ProfileReelPage] Error liking user: $e\n$st');
+      appLog('[ProfileReelPage] Error liking user: $e\n$st');
       if (mounted) {
         // B-08: Only reset optimistic state on error — on success leave it set
         // so UI stays stable until the Firestore stream confirms.
@@ -1367,7 +1368,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                                     );
                                   }
                                 } catch (e, st) {
-                                  debugPrint('[ProfileReelPage] sendConnectionRequest error: $e\n$st');
+                                  appLog('[ProfileReelPage] sendConnectionRequest error: $e\n$st');
                                   // B-13: Guard mounted check before setModalState to avoid "setState after dispose"
                                   if (builderContext.mounted) {
                                     setModalState(() => isSending = false);

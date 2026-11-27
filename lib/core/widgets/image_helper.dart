@@ -96,10 +96,15 @@ ImageProvider getUserImageProvider(String url) {
       return MemoryImage(_Base64ImageCache.decodeAndCache(base64String));
     } catch (_) {}
   } else if (cleanUrl.startsWith('https://')) {
+    if (!isSafeNetworkMediaUrl(cleanUrl, allowOAuthAvatar: true)) {
+      return const AssetImage('assets/images/default_avatar.png');
+    }
     return CachedNetworkImageProvider(cleanUrl);
   } else if (cleanUrl.startsWith('http://')) {
     // Reject insecure cleartext HTTP URLs
     return const AssetImage('assets/images/default_avatar.png');
+  } else if (cleanUrl.startsWith('assets/')) {
+    return AssetImage(cleanUrl);
   } else if (kIsWeb && cleanUrl.startsWith('blob:')) {
     return NetworkImage(cleanUrl);
   }
@@ -122,7 +127,7 @@ ImageProvider getUserImageProvider(String url) {
     return MemoryImage(_Base64ImageCache.decodeAndCache(cleanUrl));
   } catch (_) {}
 
-  return CachedNetworkImageProvider(cleanUrl);
+  return const AssetImage('assets/images/default_avatar.png');
 }
 
 /// Dynamically resolves a string containing a photo to an [Image] or network image [Widget].
@@ -218,6 +223,15 @@ Widget getUserImageWidget(
           ),
     );
   } else if (cleanUrl.startsWith('https://')) {
+    if (!isSafeNetworkMediaUrl(cleanUrl, allowOAuthAvatar: true)) {
+      return errorWidget ??
+          Image.asset(
+            'assets/images/default_avatar.png',
+            fit: fit,
+            width: width,
+            height: height,
+          );
+    }
     return CachedNetworkImage(
       imageUrl: cleanUrl,
       fit: fit,
@@ -246,6 +260,13 @@ Widget getUserImageWidget(
           width: width,
           height: height,
         );
+  } else if (cleanUrl.startsWith('assets/')) {
+    return Image.asset(
+      cleanUrl,
+      fit: fit,
+      width: width,
+      height: height,
+    );
   }
 
   if (!kIsWeb) {
@@ -278,22 +299,13 @@ Widget getUserImageWidget(
     );
   } catch (_) {}
 
-  return CachedNetworkImage(
-    imageUrl: cleanUrl,
-    fit: fit,
-    width: width,
-    height: height,
-    memCacheWidth: effectiveMemWidth,
-    memCacheHeight: effectiveMemHeight,
-    errorWidget: errorWidget != null
-        ? (context, url, error) => errorWidget
-        : (context, url, error) => Image.asset(
-              'assets/images/default_avatar.png',
-              fit: fit,
-              width: width,
-              height: height,
-            ),
-  );
+  return errorWidget ??
+      Image.asset(
+        'assets/images/default_avatar.png',
+        fit: fit,
+        width: width,
+        height: height,
+      );
 }
 
 

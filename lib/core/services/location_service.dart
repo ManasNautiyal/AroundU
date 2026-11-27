@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../utils/input_sanitizer.dart';
 
 part 'location_service.g.dart';
 
@@ -177,19 +178,19 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
   Position? currentPos;
   try {
     currentPos = await locService.getCurrentPosition();
-    debugPrint('LOCATION: Got current position');
+    appLog('LOCATION: Got current position');
   } catch (e) {
-    debugPrint('LOCATION: getCurrentPosition failed: $e');
+    appLog('LOCATION: getCurrentPosition failed: $e');
     // Try last known as fallback
     try {
       currentPos = await Geolocator.getLastKnownPosition();
       if (currentPos != null) {
-        debugPrint('LOCATION: Using last known position');
+        appLog('LOCATION: Using last known position');
       } else {
-        debugPrint('LOCATION: No last known position available');
+        appLog('LOCATION: No last known position available');
       }
     } catch (e2) {
-      debugPrint('LOCATION: getLastKnownPosition also failed: $e2');
+      appLog('LOCATION: getLastKnownPosition also failed: $e2');
     }
   }
 
@@ -205,19 +206,19 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
 
   while (retries < maxRetries) {
     try {
-      debugPrint('LOCATION: Starting position stream (attempt ${retries + 1})');
+      appLog('LOCATION: Starting position stream (attempt ${retries + 1})');
       final stream = locService.getPositionStream();
       await for (final pos in stream) {
-        debugPrint('LOCATION: Stream emitted position update');
+        appLog('LOCATION: Stream emitted position update');
         yield pos;
         retries = 0; // Reset retry count on successful emission
       }
       // Stream ended normally
-      debugPrint('LOCATION: Position stream ended normally');
+      appLog('LOCATION: Position stream ended normally');
       break;
     } catch (e) {
       retries++;
-      debugPrint('LOCATION: Position stream error (attempt $retries/$maxRetries): $e');
+      appLog('LOCATION: Position stream error (attempt $retries/$maxRetries): $e');
       if (retries < maxRetries) {
         await Future.delayed(_kStreamRetryDelay);
       }
@@ -225,7 +226,7 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
   }
 
   if (retries >= maxRetries && currentPos == null) {
-    debugPrint('LOCATION: All stream retries exhausted. Position updates stopped.');
+    appLog('LOCATION: All stream retries exhausted. Position updates stopped.');
     throw Exception(
       'Unable to acquire GPS location. Please check your connection and tap Scan Again.',
     );
@@ -254,7 +255,7 @@ final locationPermissionAndServiceStatusProvider = FutureProvider<bool>((
     }
     return true;
   } catch (e) {
-    debugPrint('[locationPermissionStatus] check error: $e');
+    appLog('[locationPermissionStatus] check error: $e');
     return false;
   }
 });

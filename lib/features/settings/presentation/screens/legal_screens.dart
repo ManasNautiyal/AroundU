@@ -38,17 +38,22 @@ class PrivacyPolicyScreen extends StatelessWidget {
               ),
             const SizedBox(height: 16),
             Text(
-              'Last updated: October 2026\n\n'
-              'At AroundU, we take your privacy seriously. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our mobile application.\n\n'
+              'Last updated: November 2026\n\n'
+              'AroundU ("we", "our", or "us") is committed to protecting your privacy and safety. This Privacy Policy explains what information we collect, how we use it, and the controls available to you.\n\n'
               '1. Information We Collect\n'
-              'We may collect information about you in a variety of ways. The information we may collect includes personal data such as your name, profile photos, and demographic information, as well as precise location data to connect you with people nearby.\n\n'
-              '2. Use of Your Information\n'
-              'Having accurate information about you permits us to provide you with a smooth, efficient, and customized experience. Specifically, we may use information collected about you via the app to create and manage your account, match you with nearby users, and facilitate communication.\n\n'
-              '3. Disclosure of Your Information\n'
-              'We may share information we have collected about you in certain situations, such as with other users to facilitate connections, or as required by law.\n\n'
-              '4. Security of Your Information\n'
-              'We use administrative, technical, and physical security measures to help protect your personal information. While we have taken reasonable steps to secure the personal information you provide to us, please be aware that despite our efforts, no security measures are perfect or impenetrable.\n\n'
-              'For any questions about our privacy practices, please contact our support team.',
+              '• Account & Profile Information: Your email address, display name, age, bio, optional gender and interests, and profile photos you choose to upload.\n'
+              '• Location Data: Approximate location quantized to an ~150-meter grid before saving or displaying relative distances to nearby users and local proximity rooms. Exact GPS coordinates are never displayed to other users.\n'
+              '• Communications & Safety Records: Direct messages, proximity room messages, likes, connection requests, block lists, and safety reports you submit.\n\n'
+              '2. How We Use Your Information\n'
+              'We use your information strictly to operate AroundU: authenticating your account securely, calculating nearby discovery within your chosen radius, delivering chats and local rooms, preventing abuse, and enforcing community safety.\n\n'
+              '3. Visibility, Ghost Mode & Controls\n'
+              'You can hide your profile from nearby discovery at any time by enabling Ghost Mode in Settings or the navigation menu, and you can block or report any user directly from their profile or chat.\n\n'
+              '4. Data Storage & Permanent Account Deletion\n'
+              'Account authentication and database records are hosted on Supabase with Row Level Security. Uploaded media assets are stored via Cloudflare R2 CDN / Supabase Storage. You can permanently delete your account, profile, messages, likes, blocks, and stored media at any time via Settings > Delete Account.\n\n'
+              '5. Children & Minimum Age\n'
+              'AroundU is intended for users aged 13 and older (or the minimum legal age in your region). We do not knowingly allow accounts below this threshold.\n\n'
+              '6. Contact\n'
+              'For privacy questions or data deletion assistance, please reach out via the support contact listed on the AroundU app store page.',
               style: GoogleFonts.inter(
                 color: AppTheme.textSecondary,
                 fontSize: 15,
@@ -101,19 +106,20 @@ class TermsOfServiceScreen extends StatelessWidget {
               ),
             const SizedBox(height: 16),
             Text(
-              'Last updated: October 2026\n\n'
-              'Please read these Terms of Service carefully before using the AroundU mobile application.\n\n'
-              '1. Acceptance of Terms\n'
-              'By accessing or using the app, you agree to be bound by these Terms. If you disagree with any part of the terms, then you may not access the service.\n\n'
-              '2. User Guidelines\n'
-              'You agree to use AroundU for lawful purposes only. You must not post any content that is offensive, harmful, or violates the rights of others. We reserve the right to suspend or terminate accounts that violate our community standards.\n\n'
-              '3. Location Services\n'
-              'AroundU relies on location services to function properly. By using the app, you consent to the collection and use of your location data as outlined in our Privacy Policy.\n\n'
-              '4. Intellectual Property\n'
-              'The app and its original content, features, and functionality are owned by AroundU and are protected by international copyright, trademark, patent, trade secret, and other intellectual property or proprietary rights laws.\n\n'
-              '5. Limitation of Liability\n'
-              'In no event shall AroundU, nor its directors, employees, partners, agents, suppliers, or affiliates, be liable for any indirect, incidental, special, consequential or punitive damages, including without limitation, loss of profits, data, use, goodwill, or other intangible losses, resulting from your access to or use of or inability to access or use the app.\n\n'
-              'For support or questions regarding these terms, please contact us.',
+              'Last updated: November 2026\n\n'
+              'Please read these Terms of Service carefully before using the AroundU application.\n\n'
+              '1. Eligibility & Acceptance\n'
+              'By creating an account or using AroundU, you confirm that you meet the minimum age requirement (at least 13 years old, or higher where required by local law or app store rating) and agree to these Terms and our Privacy Policy.\n\n'
+              '2. Community Standards & Zero-Tolerance Policy\n'
+              'AroundU has zero tolerance for objectionable content or abusive behavior. You may not post or send illegal content, harassment, threats, hate speech, non-consensual imagery, impersonation, or spam. You may block or report users at any time; moderation teams review reports and may permanently ban offending accounts.\n\n'
+              '3. Location Services & Personal Safety\n'
+              'AroundU connects people physically nearby using approximate ~150-meter quantized locations. Always exercise caution when interacting with people you meet online and use in-app blocking/reporting if someone behaves inappropriately.\n\n'
+              '4. User Content & Account Termination\n'
+              'You retain ownership of photos and messages you post, and grant AroundU a limited license solely to host and display them inside the service. You may permanently delete your account at any time in Settings.\n\n'
+              '5. Intellectual Property & Limitation of Liability\n'
+              'All AroundU branding, software, and interface assets remain the property of AroundU. To the fullest extent permitted by law, AroundU is provided "as is" without liability for indirect, incidental, or consequential damages.\n\n'
+              '6. Contact\n'
+              'For support, abuse reports, or legal inquiries, please reach out via the support contact listed on the AroundU app store page.',
               style: GoogleFonts.inter(
                 color: AppTheme.textSecondary,
                 fontSize: 15,

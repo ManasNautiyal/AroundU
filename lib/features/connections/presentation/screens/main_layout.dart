@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../admin/presentation/controllers/admin_controller.dart';
 import '../../../admin/presentation/screens/admin_portal_screen.dart';
@@ -853,7 +854,7 @@ class _SidebarUserProfileCardState
                               (route) => false,
                             );
                           } catch (e) {
-                            debugPrint('[MainLayout] Logout error: $e');
+                            appLog('[MainLayout] Logout error: $e');
                           }
                         }
                       }

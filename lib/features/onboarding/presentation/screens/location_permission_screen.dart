@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/location_service.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../controllers/onboarding_providers.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
 import '../../../discovery/data/repositories/discovery_repository.dart';
@@ -116,7 +117,7 @@ class _LocationPermissionScreenState
             ref.invalidate(currentUserModelProvider);
           }
         } catch (e) {
-          debugPrint('[LocationPermissionScreen] Initial location update notice: $e');
+          appLog('[LocationPermissionScreen] Initial location update notice: $e');
         }
       }());
     }
@@ -160,7 +161,7 @@ class _LocationPermissionScreenState
         }
       }
     } catch (e) {
-      debugPrint('[LocationPermissionScreen] Error requesting location: $e');
+      appLog('[LocationPermissionScreen] Error requesting location: $e');
       if (mounted) {
         AppFeedback.showError(
           context,
@@ -426,7 +427,7 @@ class _LocationPermissionScreenState
               ),
               const SizedBox(height: 14),
               Text(
-                'To discover nearby connections and matching vibes in the background, AroundU needs your location permission set to Always Allow.',
+                'AroundU collects location data (quantized to an approximate ~150 m grid before sharing) to connect you with people nearby and enable local proximity rooms, including during background discovery unless Ghost Mode is enabled.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                   color: AppTheme.textSecondary,

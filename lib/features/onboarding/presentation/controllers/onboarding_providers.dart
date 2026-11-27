@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../discovery/data/repositories/discovery_repository.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
@@ -305,7 +306,7 @@ class OnboardingController extends _$OnboardingController {
 
       state = state.copyWith(isLoading: false, clearLoadingMessage: true);
     } catch (e) {
-      debugPrint('[OnboardingController] finishProfile error: $e');
+      appLog('[OnboardingController] finishProfile error: $e');
       state = state.copyWith(isLoading: false, clearLoadingMessage: true);
       rethrow;
     }

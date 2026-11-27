@@ -9,6 +9,7 @@ import '../../features/discovery/presentation/controllers/discovery_providers.da
 import '../../features/safety/data/repositories/block_service.dart';
 import 'location_service.dart';
 import 'notification_service.dart';
+import '../utils/input_sanitizer.dart';
 import '../../features/connections/data/models/interaction_model.dart';
 import '../../features/connections/data/models/message_request_model.dart';
 
@@ -28,13 +29,13 @@ final locationTrackerProvider = Provider<void>((ref) {
     final userModelAsync = ref.read(currentUserModelProvider);
 
     if (currentUserId == null) {
-      debugPrint('LOCATION_TRACKER: No authenticated user, skipping write');
+      appLog('LOCATION_TRACKER: No authenticated user, skipping write');
       return;
     }
 
     // Wait for profile load before writing so Ghost Mode / ban status is known
     if (userModelAsync.isLoading && !userModelAsync.hasValue) {
-      debugPrint('LOCATION_TRACKER: Profile still loading, deferring location write');
+      appLog('LOCATION_TRACKER: Profile still loading, deferring location write');
       return;
     }
 
@@ -42,11 +43,11 @@ final locationTrackerProvider = Provider<void>((ref) {
     final isGhostMode =
         (userModel?.isGhostMode ?? false) || ref.read(ghostModeControllerProvider);
     if (isGhostMode) {
-      debugPrint('LOCATION_TRACKER: Ghost mode is ON, skipping write');
+      appLog('LOCATION_TRACKER: Ghost mode is ON, skipping write');
       return;
     }
     if (userModel != null && userModel.isAccountRestricted) {
-      debugPrint('LOCATION_TRACKER: Account restricted/deleted, skipping write');
+      appLog('LOCATION_TRACKER: Account restricted/deleted, skipping write');
       return;
     }
 
@@ -85,11 +86,11 @@ final locationTrackerProvider = Provider<void>((ref) {
           return;
         }
       }
-      debugPrint(
+      appLog(
         'LOCATION_TRACKER: Moved ${distance.toStringAsFixed(1)}m (${secondsSinceLastWrite}s), writing throttled location to Supabase',
       );
     } else {
-      debugPrint(
+      appLog(
         'LOCATION_TRACKER: Writing position to Supabase (force=$force, missing=$isLocationMissing)',
       );
     }
@@ -104,12 +105,12 @@ final locationTrackerProvider = Provider<void>((ref) {
           );
       lastWrittenPosition = position;
       lastWriteTime = DateTime.now();
-      debugPrint('LOCATION_TRACKER: Successfully wrote location to Supabase');
+      appLog('LOCATION_TRACKER: Successfully wrote location to Supabase');
       if (!isDisposed) {
         ref.invalidate(proximityRoomsProvider);
       }
     } catch (e) {
-      debugPrint('LOCATION_TRACKER: FAILED to write location: $e');
+      appLog('LOCATION_TRACKER: FAILED to write location: $e');
     }
   }
 

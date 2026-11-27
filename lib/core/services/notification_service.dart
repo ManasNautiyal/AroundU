@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../utils/input_sanitizer.dart';
 
 class NotificationService {
   static final _notifications = FlutterLocalNotificationsPlugin();
@@ -9,7 +10,7 @@ class NotificationService {
   /// Initialize local notifications for Android & iOS.
   static Future<void> initialize() async {
     if (kIsWeb) {
-      debugPrint('[NotificationService] Local notifications skipped on Web.');
+      appLog('[NotificationService] Local notifications skipped on Web.');
       return;
     }
     const androidSettings = AndroidInitializationSettings(
@@ -47,9 +48,9 @@ class NotificationService {
           await androidPlatform.createNotificationChannel(channel);
         }
       }
-      debugPrint('[NotificationService] Initialized successfully.');
+      appLog('[NotificationService] Initialized successfully.');
     } catch (e) {
-      debugPrint('[NotificationService] Initialization error: $e');
+      appLog('[NotificationService] Initialization error: $e');
     }
   }
 
@@ -78,7 +79,7 @@ class NotificationService {
       }
       return false;
     } catch (e) {
-      debugPrint('[NotificationService] Error requesting permissions: $e');
+      appLog('[NotificationService] Error requesting permissions: $e');
       return false;
     }
   }
@@ -91,16 +92,16 @@ class NotificationService {
 
     try {
       await requestPermissions();
-      debugPrint('[NotificationService] Push notifications ready for user $currentUserId');
+      appLog('[NotificationService] Push notifications ready for user $currentUserId');
     } catch (e) {
-      debugPrint('[NotificationService] Error during notification setup: $e');
+      appLog('[NotificationService] Error during notification setup: $e');
     }
   }
 
   /// Removes push token on logout.
   static Future<void> removeFcmToken(String uid) async {
     _activeUserId = null;
-    debugPrint('[NotificationService] Notification token cleaned up for $uid');
+    appLog('[NotificationService] Notification token cleaned up for $uid');
   }
 
   /// Shows an instant local notification banner.
@@ -135,7 +136,7 @@ class NotificationService {
 
       await _notifications.show(id, title, body, details, payload: payload);
     } catch (e) {
-      debugPrint('[NotificationService] Error showing notification: $e');
+      appLog('[NotificationService] Error showing notification: $e');
     }
   }
 }

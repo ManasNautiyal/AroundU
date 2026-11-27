@@ -1,3 +1,5 @@
+# Both functions validate caller tokens inside the handler via `supabase.auth.getUser(token)`
+# after handling CORS preflight (OPTIONS) requests.
 [functions.r2-presign]
 verify_jwt = false
 

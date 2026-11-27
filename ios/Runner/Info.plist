@@ -3,11 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>AroundU requires access to your location in the foreground to discover other users within 100 meters.</string>
+	<string>AroundU uses your approximate location (~150 m grid) while open to discover nearby people and proximity rooms within 500 meters.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>AroundU requires background location access to keep you visible to nearby users and receive notifications when crossing paths.</string>
+	<string>AroundU can optionally refresh your approximate location (~150 m grid) in the background so nearby discovery and proximity rooms stay accurate unless Ghost Mode is enabled.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
-	<string>AroundU requires background location access to keep you visible to nearby users and receive notifications when crossing paths.</string>
+	<string>AroundU can optionally refresh your approximate location (~150 m grid) in the background so nearby discovery and proximity rooms stay accurate unless Ghost Mode is enabled.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>AroundU requires access to your photo library to select profile and chat pictures.</string>
 	<key>NSCameraUsageDescription</key>

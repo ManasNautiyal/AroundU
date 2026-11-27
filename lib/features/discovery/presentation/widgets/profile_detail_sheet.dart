@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../data/models/nearby_user.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
@@ -328,7 +329,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                                     Navigator.pop(context);
                                   }
                                 } catch (e, st) {
-                                  debugPrint('[ProfileDetailSheet] sendConnectionRequest error: $e\n$st');
+                                  appLog('[ProfileDetailSheet] sendConnectionRequest error: $e\n$st');
                                   if (builderContext.mounted) {
                                     setModalState(() => isSending = false);
                                     final errorMsg = e is Exception || e is ArgumentError
@@ -991,7 +992,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                                       }
                                     }
                                   } catch (e, st) {
-                                    debugPrint('[ProfileDetailSheet] Error liking user: $e\n$st');
+                                    appLog('[ProfileDetailSheet] Error liking user: $e\n$st');
                                     if (context.mounted) {
                                       AppFeedback.showError(
                                         context,

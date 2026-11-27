@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
 import '../controllers/onboarding_providers.dart';
 import '../../../../core/widgets/image_helper.dart';
@@ -113,7 +114,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             .setProfilePicture(image.path);
       }
     } catch (e) {
-      debugPrint('[ProfileSetup] Error picking profile picture: $e');
+      appLog('[ProfileSetup] Error picking profile picture: $e');
       if (e.toString().contains('already_active')) return;
       if (mounted) {
         AppFeedback.showError(
@@ -150,7 +151,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         ref.read(onboardingControllerProvider.notifier).addPost(image.path);
       }
     } catch (e) {
-      debugPrint('[ProfileSetup] Error adding post image: $e');
+      appLog('[ProfileSetup] Error adding post image: $e');
       if (e.toString().contains('already_active')) return;
       if (mounted) {
         AppFeedback.showError(
@@ -172,7 +173,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         _showSuccessDialog();
       }
     } catch (e, stackTrace) {
-      debugPrint('[ProfileSetup] Save error: $e\n$stackTrace');
+      appLog('[ProfileSetup] Save error: $e\n$stackTrace');
       if (mounted) {
         String errorMsg;
         if (e is UserProfileValidationException) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../data/models/message_model.dart';
 import '../../data/repositories/chat_repository.dart';
 
@@ -69,7 +70,7 @@ class ChatHistoryPager extends ChangeNotifier {
         }
       }
     } catch (e) {
-      debugPrint('[ChatHistoryPager] Failed to load older messages: $e');
+      appLog('[ChatHistoryPager] Failed to load older messages: $e');
     } finally {
       _isLoadingOlder = false;
       notifyListeners();

@@ -1415,7 +1415,9 @@ class MatchTile extends ConsumerWidget {
           .isNotEmpty;
 
       // Backfill denormalized preview onto match document at most once per match
-      if (_backfilledMatchIds.add(connection.id)) {
+      // and only when the current user sent the fallback message.
+      if (lastMsgSenderId == currentUserId &&
+          _backfilledMatchIds.add(connection.id)) {
         Future.microtask(() async {
           try {
             await SupabaseConfig.client

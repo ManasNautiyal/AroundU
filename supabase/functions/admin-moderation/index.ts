@@ -1,8 +1,9 @@
 // AroundU Privileged Admin Moderation Edge Function
 // Enforces Auth-layer user bans, session revocation, and audit logging.
 // Deploy with: supabase functions deploy admin-moderation
-// Optional CORS restriction (comma-separated origins):
-//   supabase secrets set ALLOWED_ORIGINS=https://aroundu.app
+// Optional production CORS restriction (comma-separated origins, once deployed to a domain/host):
+//   supabase secrets set ALLOWED_ORIGINS=https://your-hosted-web-origin
+// When ALLOWED_ORIGINS is set, set ALLOW_LOCALHOST_CORS=true only for local web testing.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -11,6 +12,8 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 function resolveCorsHeaders(req: Request): Record<string, string> {
   const origin = (req.headers.get('Origin') ?? '').trim();
   const configuredRaw = (Deno.env.get('ALLOWED_ORIGINS') ?? '').trim();
+  const allowLocalCors =
+    (Deno.env.get('ALLOW_LOCALHOST_CORS') ?? '').trim().toLowerCase() === 'true';
   const allowedList = configuredRaw
     .split(',')
     .map((s) => s.trim().toLowerCase())
@@ -26,10 +29,11 @@ function resolveCorsHeaders(req: Request): Record<string, string> {
       originLower === 'http://127.0.0.1';
 
     if (allowedList.length > 0) {
-      if (allowedList.includes(originLower) || isLocalOrigin) {
+      if (allowedList.includes(originLower) || (allowLocalCors && isLocalOrigin)) {
         allowOrigin = origin;
       }
-    } else if (isLocalOrigin || originLower === 'https://aroundu.app') {
+    } else if (isLocalOrigin) {
+      // Pre-domain / local Web testing mode before ALLOWED_ORIGINS is configured.
       allowOrigin = origin;
     }
   }
@@ -88,7 +92,17 @@ Deno.serve(async (req) => {
       return jsonResponse(req, { error: 'Forbidden' }, 403);
     }
 
-    const body = await req.json();
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await req.json();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return jsonResponse(req, { error: 'Invalid JSON payload' }, 400);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return jsonResponse(req, { error: 'Invalid JSON payload' }, 400);
+    }
+
     const action = String(body.action ?? '').trim();
     const adminId = authData.user.id;
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
@@ -117,23 +131,30 @@ Deno.serve(async (req) => {
       }
 
       // Ban/unban at Supabase Auth level and revoke refresh sessions when banning
-      await adminClient.auth.admin.updateUserById(targetUserId, {
+      const { error: authBanErr } = await adminClient.auth.admin.updateUserById(targetUserId, {
         ban_duration: isBanned ? '876000h' : 'none',
       });
+      if (authBanErr) {
+        console.error('[admin-moderation] Auth ban update failed:', authBanErr);
+        return jsonResponse(req, { error: 'Auth ban update failed' }, 500);
+      }
       if (isBanned) {
         try {
           await adminClient.auth.admin.signOut(targetUserId, 'global');
-        } catch (_) {
-          // Best-effort token revocation
+        } catch (signOutErr) {
+          console.error('[admin-moderation] Global signOut warning:', signOutErr);
         }
       }
 
-      await adminClient.from('admin_audit_logs').insert({
+      const { error: auditErr } = await adminClient.from('admin_audit_logs').insert({
         admin_id: adminId,
         action: isBanned ? 'ban_user' : 'unban_user',
         target_user_id: targetUserId,
         details: { is_banned: isBanned },
       });
+      if (auditErr) {
+        console.error('[admin-moderation] Audit log insert warning:', auditErr);
+      }
 
       return jsonResponse(req, { success: true, isBanned }, 200);
     }
@@ -169,7 +190,10 @@ Deno.serve(async (req) => {
     if (action === 'update_report_status') {
       const reportId = String(body.reportId ?? '').trim();
       const status = String(body.status ?? '').trim();
-      if (!UUID_REGEX.test(reportId) || !['pending', 'reviewed', 'resolved', 'dismissed'].includes(status)) {
+      if (
+        !UUID_REGEX.test(reportId) ||
+        !['pending', 'reviewed', 'resolved', 'resolved_banned', 'dismissed'].includes(status)
+      ) {
         return jsonResponse(req, { error: 'Invalid report update parameters' }, 400);
       }
 

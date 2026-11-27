@@ -2,8 +2,9 @@
 // Deploy with: supabase functions deploy r2-presign
 // Configure secrets:
 //   supabase secrets set R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET_NAME=aroundu-media R2_PUBLIC_DOMAIN=pub-xxx.r2.dev
-// Optional CORS restriction (comma-separated origins, e.g. "https://aroundu.app,http://localhost"):
-//   supabase secrets set ALLOWED_ORIGINS=https://aroundu.app
+// Optional production CORS restriction (comma-separated origins, once deployed to a domain/host):
+//   supabase secrets set ALLOWED_ORIGINS=https://your-hosted-web-origin
+// When ALLOWED_ORIGINS is set, set ALLOW_LOCALHOST_CORS=true only for local web testing.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -27,6 +28,8 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 function resolveCorsHeaders(req: Request): Record<string, string> {
   const origin = (req.headers.get('Origin') ?? '').trim();
   const configuredRaw = (Deno.env.get('ALLOWED_ORIGINS') ?? '').trim();
+  const allowLocalCors =
+    (Deno.env.get('ALLOW_LOCALHOST_CORS') ?? '').trim().toLowerCase() === 'true';
   const allowedList = configuredRaw
     .split(',')
     .map((s) => s.trim().toLowerCase())
@@ -42,10 +45,11 @@ function resolveCorsHeaders(req: Request): Record<string, string> {
       originLower === 'http://127.0.0.1';
 
     if (allowedList.length > 0) {
-      if (allowedList.includes(originLower) || isLocalOrigin) {
+      if (allowedList.includes(originLower) || (allowLocalCors && isLocalOrigin)) {
         allowOrigin = origin;
       }
-    } else if (isLocalOrigin || originLower === 'https://aroundu.app') {
+    } else if (isLocalOrigin) {
+      // Pre-domain / local Web testing mode before ALLOWED_ORIGINS is configured.
       allowOrigin = origin;
     }
   }
@@ -225,7 +229,7 @@ function extractOwnedRoomChatKeyFromUrl(
     const parsed = new URL(rawUrl.trim());
     if (parsed.protocol !== 'https:') return null;
     const host = parsed.hostname.toLowerCase();
-    if (host !== publicDomain.toLowerCase() && !host.endsWith('.r2.dev')) {
+    if (host !== publicDomain.toLowerCase()) {
       return null;
     }
     const decodedPath = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
@@ -360,9 +364,14 @@ Deno.serve(async (req) => {
       return jsonResponse(req, { error: 'Missing Authorization header' }, 401);
     }
 
-    const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
-    const supabaseAnonKey =
-      Deno.env.get('SUPABASE_ANON_KEY') ?? req.headers.get('apikey') ?? '';
+    const supabaseUrl = (Deno.env.get('SUPABASE_URL') ?? '').trim();
+    const supabaseAnonKey = (
+      Deno.env.get('SUPABASE_ANON_KEY') ?? req.headers.get('apikey') ?? ''
+    ).trim();
+    if (!supabaseUrl || !supabaseAnonKey) {
+      return jsonResponse(req, { error: 'Server environment misconfigured' }, 500);
+    }
+
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
     });
@@ -372,7 +381,17 @@ Deno.serve(async (req) => {
       return jsonResponse(req, { error: 'Unauthorized' }, 401);
     }
 
-    const body = await req.json();
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await req.json();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return jsonResponse(req, { error: 'Invalid JSON payload' }, 400);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return jsonResponse(req, { error: 'Invalid JSON payload' }, 400);
+    }
+
     const action = String(body.action ?? 'upload').trim();
     if (!['upload', 'delete', 'delete_user_media', 'delete_room_media'].includes(action)) {
       return jsonResponse(req, { error: 'Unsupported action' }, 400);
@@ -392,13 +411,18 @@ Deno.serve(async (req) => {
       return jsonResponse(req, { error: 'Account is deleted' }, 403);
     }
 
-    // Per-user rate limit via DB helper (fails cleanly if migration not yet applied)
+    // Per-user rate limit via DB helper (fail-closed on unexpected DB errors)
     const { data: withinLimit, error: rateErr } = await supabase.rpc('consume_rate_limit', {
       p_action: action === 'upload' ? 'r2_upload' : 'r2_delete',
       p_max_hits: action === 'upload' ? 30 : 60,
       p_window_seconds: 600,
     });
-    if (!rateErr && withinLimit === false) {
+    if (rateErr) {
+      if (rateErr.code !== 'PGRST202') {
+        console.error('[r2-presign] consume_rate_limit error:', rateErr);
+        return jsonResponse(req, { error: 'Rate limit service unavailable' }, 503);
+      }
+    } else if (withinLimit === false) {
       return jsonResponse(req, { error: 'Rate limit exceeded. Please try again shortly.' }, 429);
     }
 

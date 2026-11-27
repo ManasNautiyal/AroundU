@@ -13,6 +13,7 @@
         android:icon="@mipmap/launcher_icon"
         android:allowBackup="false"
         android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:networkSecurityConfig="@xml/network_security_config">
         <activity
             android:name=".MainActivity"
@@ -35,14 +36,16 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Verified HTTPS Android App Links for OAuth & password recovery -->
+            <!-- Verified HTTPS Android App Links (enable once a custom domain and /.well-known/assetlinks.json are configured) -->
+            <!--
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="aroundu.app" android:pathPrefix="/login-callback" />
+                <data android:scheme="https" android:host="YOUR_DOMAIN" android:pathPrefix="/login-callback" />
             </intent-filter>
-            <!-- Custom-scheme fallback callback (used with PKCE; do not set autoVerify on custom schemes) -->
+            -->
+            <!-- Custom-scheme callback (used with PKCE; do not set autoVerify on custom schemes) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

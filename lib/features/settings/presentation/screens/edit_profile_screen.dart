@@ -11,6 +11,7 @@ import '../../../discovery/data/repositories/user_repository.dart';
 import '../../../discovery/presentation/widgets/profile_detail_sheet.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/image_helper.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -121,7 +122,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         });
       }
     } catch (e) {
-      debugPrint('[EditProfile] Error picking profile picture: $e');
+      appLog('[EditProfile] Error picking profile picture: $e');
       if (e.toString().contains('already_active')) return;
       if (mounted) {
         AppFeedback.showError(
@@ -165,7 +166,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         });
       }
     } catch (e) {
-      debugPrint('[EditProfile] Error adding post image: $e');
+      appLog('[EditProfile] Error adding post image: $e');
       if (e.toString().contains('already_active')) return;
       if (mounted) {
         AppFeedback.showError(
@@ -256,7 +257,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         Navigator.pop(context);
       }
     } catch (e, stackTrace) {
-      debugPrint('[EditProfile] Save error: $e\n$stackTrace');
+      appLog('[EditProfile] Save error: $e\n$stackTrace');
       if (mounted) {
         String errorMsg;
         if (e is UserProfileValidationException) {

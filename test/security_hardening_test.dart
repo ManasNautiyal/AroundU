@@ -1,11 +1,15 @@
 import 'dart:convert';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
 
+import 'package:aroundu/core/services/storage_service.dart';
 import 'package:aroundu/core/utils/geo_parser.dart';
 import 'package:aroundu/core/utils/input_sanitizer.dart';
+import 'package:aroundu/core/widgets/image_helper.dart';
 import 'package:aroundu/features/admin/data/repositories/admin_repository.dart';
 import 'package:aroundu/features/auth/data/repositories/auth_repository.dart';
 import 'package:aroundu/features/chat/data/models/message_model.dart';
@@ -317,6 +321,114 @@ void main() {
       );
       await authRepo.sendPasswordResetEmail('unknown@gmail.com');
       expect(resetCalls, equals(['/auth/v1/recover']));
+    });
+
+    test('isSafeNetworkMediaUrl and getUserImageProvider/Widget block untrusted https and arbitrary fallbacks', () {
+      expect(
+        isSafeNetworkMediaUrl('https://pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev/profiles/u-1/pfp.jpg'),
+        isTrue,
+      );
+      registerTrustedMediaHost('https://images.custom-cdn.example/bucket');
+      expect(
+        isSafeNetworkMediaUrl('https://images.custom-cdn.example/posts/u-1/a.jpg'),
+        isTrue,
+      );
+
+      final evilProvider = getUserImageProvider('https://evil-tracker.com/pixel.png');
+      expect(evilProvider, isA<AssetImage>());
+      expect((evilProvider as AssetImage).assetName, equals('assets/images/default_avatar.png'));
+
+      final httpProvider = getUserImageProvider('http://pub-abc.r2.dev/profiles/u-1/pfp.jpg');
+      expect(httpProvider, isA<AssetImage>());
+
+      final rawUnknownProvider = getUserImageProvider('not-a-valid-image-or-base64!');
+      expect(rawUnknownProvider, isA<AssetImage>());
+
+      final svgProvider = getUserImageProvider('data:image/svg+xml;base64,PHN2Zz4=');
+      expect(svgProvider, isA<AssetImage>());
+
+      final validProvider = getUserImageProvider('https://pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev/profiles/u-1/pfp.jpg');
+      expect(validProvider, isA<CachedNetworkImageProvider>());
+
+      final evilWidget = getUserImageWidget('https://evil-tracker.com/pixel.png');
+      expect(evilWidget, isA<Image>());
+      expect(evilWidget, isNot(isA<CachedNetworkImage>()));
+
+      final unknownWidget = getUserImageWidget('ftp://evil-tracker.com/file');
+      expect(unknownWidget, isA<Image>());
+      expect(unknownWidget, isNot(isA<CachedNetworkImage>()));
+    });
+
+    test('StorageService.uploadImage and UserRepository.uploadProfilePicture reject untrusted URLs', () async {
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+      );
+      final storage = StorageService(client: client);
+      addTearDown(storage.dispose);
+      final userRepo = UserRepository(client: client, storageService: storage);
+
+      await expectLater(
+        storage.uploadImage(filePath: 'http://pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev/profiles/u-1/a.jpg'),
+        throwsA(isA<StorageUploadException>()),
+      );
+      await expectLater(
+        storage.uploadImage(filePath: 'https://evil-tracker.com/pixel.png'),
+        throwsA(isA<StorageUploadException>()),
+      );
+      await expectLater(
+        storage.uploadImage(filePath: 'data:image/svg+xml;base64,PHN2Zz4='),
+        throwsA(isA<StorageUploadException>()),
+      );
+
+      await expectLater(
+        userRepo.uploadProfilePicture(
+          uid: 'u-1',
+          slot: 'pfp',
+          localPath: 'https://evil-tracker.com/pixel.png',
+        ),
+        throwsA(isA<UserProfileValidationException>()),
+      );
+      await expectLater(
+        userRepo.createUserProfile(
+          uid: 'u-1',
+          name: 'Alice',
+          bio: 'Hi',
+          gender: 'x' * 41,
+        ),
+        throwsA(isA<UserProfileValidationException>()),
+      );
+    });
+
+    test('AdminRepository does not bypass 403 Edge Function failures with direct table updates', () async {
+      int tableUpdates = 0;
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, _) async {
+          if (req.url.path.endsWith('/functions/v1/admin-moderation')) {
+            return http.Response(
+              jsonEncode({'error': 'Forbidden'}),
+              403,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          if (req.url.path.contains('/rest/v1/')) {
+            tableUpdates++;
+          }
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }),
+      );
+
+      final repo = AdminRepository(client: client);
+      await expectLater(repo.setBanStatus('u-target', true), throwsException);
+      await expectLater(
+        repo.updateReportStatus('00000000-0000-0000-0000-000000000001', 'resolved_banned'),
+        throwsException,
+      );
+      expect(tableUpdates, equals(0));
     });
   });
 }

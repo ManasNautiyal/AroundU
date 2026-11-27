@@ -187,57 +187,70 @@ class AdminRepository {
     );
   }
 
+  /// Invokes `admin-moderation` Edge Function and returns `true` when handled.
+  /// Returns `false` ONLY when the Edge Function is missing/not deployed (404),
+  /// rethrowing authorization, validation, or server errors so audit logging and
+  /// auth session revocation are never silently bypassed.
+  Future<bool> _tryInvokeModeration(Map<String, dynamic> body) async {
+    try {
+      final res = await _client.functions.invoke(
+        'admin-moderation',
+        body: body,
+      );
+      if (res.status >= 200 && res.status < 300) {
+        return true;
+      }
+      if (res.status == 404) {
+        return false;
+      }
+      throw Exception('Moderation request failed (status ${res.status}).');
+    } catch (e) {
+      if (SupabaseConfig.isMissingEdgeFunctionError(e)) {
+        return false;
+      }
+      appLog('[AdminRepository] admin-moderation error (${body['action']}): $e');
+      rethrow;
+    }
+  }
+
   /// Ban or unban a user across Auth sessions & DB via privileged Edge Function,
   /// falling back to RLS-protected table update only if the function is not deployed yet.
   Future<void> setBanStatus(String uid, bool isBanned) async {
     try {
-      final res = await _client.functions.invoke(
-        'admin-moderation',
-        body: {
-          'action': 'set_ban_status',
-          'targetUserId': uid,
-          'isBanned': isBanned,
-        },
-      );
-      if (res.status >= 200 && res.status < 300) {
+      final handled = await _tryInvokeModeration({
+        'action': 'set_ban_status',
+        'targetUserId': uid,
+        'isBanned': isBanned,
+      });
+      if (handled) {
         _notifyAdminChanged();
         return;
       }
-    } catch (e) {
-      if (!SupabaseConfig.isMissingEdgeFunctionError(e)) {
-        appLog('[AdminRepository] admin-moderation setBanStatus warning: $e');
-      }
-    }
 
-    await _client.from('users').update({
-      'is_banned': isBanned,
-      'is_deleted': isBanned,
-      'is_ghost_mode': isBanned,
-      'updated_at': DateTime.now().toIso8601String(),
-    }).eq('id', uid);
-    _notifyAdminChanged();
+      await _client.from('users').update({
+        'is_banned': isBanned,
+        'is_deleted': isBanned,
+        'is_ghost_mode': isBanned,
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', uid);
+      _notifyAdminChanged();
+    } catch (e) {
+      appLog('[AdminRepository] setBanStatus error: $e');
+      rethrow;
+    }
   }
 
   /// Verify or revoke verification badge for a user.
   Future<void> setVerificationStatus(String uid, bool isVerified) async {
     try {
-      try {
-        final res = await _client.functions.invoke(
-          'admin-moderation',
-          body: {
-            'action': 'set_verification_status',
-            'targetUserId': uid,
-            'isVerified': isVerified,
-          },
-        );
-        if (res.status >= 200 && res.status < 300) {
-          _notifyAdminChanged();
-          return;
-        }
-      } catch (e) {
-        if (!SupabaseConfig.isMissingEdgeFunctionError(e)) {
-          appLog('[AdminRepository] admin-moderation setVerificationStatus warning: $e');
-        }
+      final handled = await _tryInvokeModeration({
+        'action': 'set_verification_status',
+        'targetUserId': uid,
+        'isVerified': isVerified,
+      });
+      if (handled) {
+        _notifyAdminChanged();
+        return;
       }
 
       await _client.from('users').update({
@@ -254,23 +267,14 @@ class AdminRepository {
   /// Update the status of a user report.
   Future<void> updateReportStatus(String reportId, String status) async {
     try {
-      try {
-        final res = await _client.functions.invoke(
-          'admin-moderation',
-          body: {
-            'action': 'update_report_status',
-            'reportId': reportId,
-            'status': status,
-          },
-        );
-        if (res.status >= 200 && res.status < 300) {
-          _notifyAdminChanged();
-          return;
-        }
-      } catch (e) {
-        if (!SupabaseConfig.isMissingEdgeFunctionError(e)) {
-          appLog('[AdminRepository] admin-moderation updateReportStatus warning: $e');
-        }
+      final handled = await _tryInvokeModeration({
+        'action': 'update_report_status',
+        'reportId': reportId,
+        'status': status,
+      });
+      if (handled) {
+        _notifyAdminChanged();
+        return;
       }
 
       await _client.from('reports').update({

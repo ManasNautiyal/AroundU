@@ -793,7 +793,10 @@ class AuthRepository {
     if (lower.contains('rate limit') || lower.contains('too many requests')) {
       return 'Too many attempts. Please wait a moment and try again.';
     }
-    return rawMessage.isNotEmpty ? rawMessage : 'An unexpected error occurred.';
+    if (rawMessage.isNotEmpty) {
+      appLog('[AuthRepository] Unmapped auth error: $rawMessage');
+    }
+    return 'Unable to complete authentication. Please check your details and try again.';
   }
 }
 

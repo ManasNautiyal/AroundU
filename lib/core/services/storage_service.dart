@@ -187,10 +187,33 @@ class StorageService {
     StorageTarget target = StorageTarget.cloudflareR2,
   }) async {
     final cleanPath = filePath.trim();
-    if (cleanPath.startsWith('http://') ||
-        cleanPath.startsWith('https://') ||
-        cleanPath.startsWith('base64:') ||
-        cleanPath.startsWith('data:image/')) {
+    if (cleanPath.startsWith('http://')) {
+      throw const StorageUploadException(
+        'Insecure HTTP image URLs are not supported.',
+      );
+    }
+    if (cleanPath.startsWith('https://')) {
+      if (!isSafeNetworkMediaUrl(
+            cleanPath,
+            allowOAuthAvatar: true,
+            expectedR2Domain: _normalizeDomain(_r2PublicDomain),
+          ) &&
+          _extractKnownR2ObjectKey(cleanPath) == null) {
+        throw const StorageUploadException(
+          'Untrusted external image URL.',
+        );
+      }
+      return cleanPath;
+    }
+    if (cleanPath.startsWith('data:')) {
+      if (!isSafeRasterDataUrl(cleanPath)) {
+        throw const StorageUploadException(
+          'Only raster image data URLs are supported.',
+        );
+      }
+      return cleanPath;
+    }
+    if (cleanPath.startsWith('base64:')) {
       return cleanPath;
     }
 
@@ -487,6 +510,7 @@ class StorageService {
         final host = Uri.tryParse(r2Url)?.host.toLowerCase() ?? '';
         if (host.isNotEmpty) {
           _knownR2Domains.add(host);
+          registerTrustedMediaHost(host);
         }
         appLog('[StorageService] Uploaded media to Cloudflare R2: $r2Url');
         return r2Url;
