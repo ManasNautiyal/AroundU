@@ -137,30 +137,57 @@ class SettingsScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         isScrollControlled: true,
         builder: (modalContext) {
-          return Container(
-            decoration: AppDecorations.bottomSheet(),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppDecorations.dragHandle(),
-                  Text(
-                    'Settings & Preferences',
-                    style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      fontSize: 18,
+          return SafeArea(
+            top: true,
+            bottom: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(modalContext).height * 0.88,
+              ),
+              child: Container(
+                decoration: AppDecorations.bottomSheet(),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppDecorations.dragHandle(),
+                    Row(
+                      children: [
+                        const SizedBox(width: 40),
+                        Expanded(
+                          child: Text(
+                            'Settings & Preferences',
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              fontSize: 18,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: AppTheme.textSecondary,
+                            size: 20,
+                          ),
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.pop(modalContext),
+                        ),
+                      ],
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 20),
-                  _SettingsBody(
-                    parentContext: context,
-                    modalContext: modalContext,
-                  ),
-                ],
+                    const SizedBox(height: 16),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: _SettingsBody(
+                          parentContext: context,
+                          modalContext: modalContext,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
@@ -804,14 +831,12 @@ class _SettingsBody extends ConsumerWidget {
         ),
         const SizedBox(height: 14),
 
-        // Settings menu items
+        // Settings menu items (push onto modal Navigator so Back returns to Settings)
         _SettingsMenuItem(
           icon: Icons.person_outline_rounded,
           label: 'Edit Profile',
           onTap: () {
-            Navigator.pop(modalContext);
-            Navigator.push(
-              parentContext,
+            Navigator.of(modalContext).push(
               MaterialPageRoute(
                 builder: (context) => const EditProfileScreen(),
               ),
@@ -822,10 +847,9 @@ class _SettingsBody extends ConsumerWidget {
           icon: Icons.location_on_outlined,
           label: 'Location Settings',
           onTap: () async {
-            Navigator.pop(modalContext);
             if (kIsWeb) {
               AppDialogs.showInfoDialog(
-                parentContext,
+                modalContext,
                 title: 'Browser Location Permissions',
                 message:
                     'To manage location permissions on the web, click the tune/lock icon in your browser address bar and adjust Location permissions.',
@@ -839,10 +863,9 @@ class _SettingsBody extends ConsumerWidget {
           icon: Icons.notifications_none_rounded,
           label: 'Notifications',
           onTap: () async {
-            Navigator.pop(modalContext);
             if (kIsWeb) {
               AppDialogs.showInfoDialog(
-                parentContext,
+                modalContext,
                 title: 'Browser Notifications',
                 message:
                     'To manage notifications on the web, click the tune/lock icon in your browser address bar and adjust Notification permissions.',
@@ -856,9 +879,7 @@ class _SettingsBody extends ConsumerWidget {
           icon: Icons.block_outlined,
           label: 'Blocked Users',
           onTap: () {
-            Navigator.pop(modalContext);
-            Navigator.push(
-              parentContext,
+            Navigator.of(modalContext).push(
               MaterialPageRoute(
                 builder: (context) => const BlockedUsersScreen(),
               ),
@@ -870,9 +891,7 @@ class _SettingsBody extends ConsumerWidget {
             icon: Icons.admin_panel_settings_outlined,
             label: 'Admin Portal',
             onTap: () {
-              Navigator.pop(modalContext);
-              Navigator.push(
-                parentContext,
+              Navigator.of(modalContext).push(
                 MaterialPageRoute(
                   builder: (context) => const AdminPortalScreen(),
                 ),
@@ -883,9 +902,7 @@ class _SettingsBody extends ConsumerWidget {
           icon: Icons.privacy_tip_outlined,
           label: 'Privacy Policy',
           onTap: () {
-            Navigator.pop(modalContext);
-            Navigator.push(
-              parentContext,
+            Navigator.of(modalContext).push(
               MaterialPageRoute(
                 builder: (context) => const PrivacyPolicyScreen(),
               ),
@@ -896,9 +913,7 @@ class _SettingsBody extends ConsumerWidget {
           icon: Icons.description_outlined,
           label: 'Terms of Service',
           onTap: () {
-            Navigator.pop(modalContext);
-            Navigator.push(
-              parentContext,
+            Navigator.of(modalContext).push(
               MaterialPageRoute(
                 builder: (context) => const TermsOfServiceScreen(),
               ),

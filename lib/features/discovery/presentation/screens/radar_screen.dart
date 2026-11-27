@@ -9,9 +9,12 @@ import '../../../../core/services/location_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
 import '../../../chat/presentation/widgets/create_room_sheet.dart';
+import '../../../connections/presentation/screens/main_layout.dart';
 import '../../data/repositories/discovery_repository.dart';
 import '../../data/repositories/user_repository.dart';
+import '../controllers/discovery_providers.dart';
 import '../widgets/profile_reel_page.dart';
 
 /// Discover / Radar screen redesigned as full-screen scrolling Reels / Shorts.
@@ -162,6 +165,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     final nearbyUsersAsync = ref.watch(
       nearbyUsersProvider(currentUserId: currentUserId),
     );
+    final isGhostMode = ref.watch(ghostModeControllerProvider);
 
     final screenSize = MediaQuery.sizeOf(context);
     final isDesktop = screenSize.width >= 768;
@@ -247,55 +251,145 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                 horizontal: 16,
                 vertical: 8,
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const SizedBox(width: 1),
-                  Text(
-                    'Discover',
-                    style: GoogleFonts.inter(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const Spacer(),
-                  // Proximity room shortcut
-                  Tooltip(
-                    message: 'Create Chat Room',
-                    child: Material(
-                      color: Colors.transparent,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () {
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: Colors.transparent,
-                            builder: (context) => const CreateRoomSheet(),
-                          );
-                        },
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppTheme.offBlack.withValues(alpha: 0.75),
-                            border: Border.all(
-                              color: AppTheme.borderGray,
-                              width: 0.8,
+                  Row(
+                    children: [
+                      const SizedBox(width: 1),
+                      Text(
+                        'Discover',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      const Spacer(),
+                      // Proximity room shortcut
+                      Tooltip(
+                        message: 'Create Chat Room',
+                        child: Material(
+                          color: Colors.transparent,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () {
+                              showModalBottomSheet(
+                                context: context,
+                                isScrollControlled: true,
+                                backgroundColor: Colors.transparent,
+                                builder: (context) => const CreateRoomSheet(),
+                              );
+                            },
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppTheme.offBlack.withValues(alpha: 0.75),
+                                border: Border.all(
+                                  color: AppTheme.borderGray,
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.add_rounded,
+                                color: Colors.white,
+                                size: 19,
+                              ),
                             ),
-                          ),
-                          child: const Icon(
-                            Icons.add_rounded,
-                            color: Colors.white,
-                            size: 19,
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
+                  if (isGhostMode) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.offBlack.withValues(alpha: 0.88),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                          border: Border.all(
+                            color: AppTheme.warningAmber.withValues(alpha: 0.45),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.visibility_off_rounded,
+                              color: AppTheme.warningAmber,
+                              size: 14,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'Ghost Mode On · You\'re hidden',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () async {
+                                  try {
+                                    await ref
+                                        .read(ghostModeControllerProvider.notifier)
+                                        .setGhostMode(false);
+                                    if (context.mounted) {
+                                      AppFeedback.showSuccess(
+                                        context,
+                                        'Ghost Mode disabled. You are now visible nearby.',
+                                      );
+                                    }
+                                  } catch (_) {
+                                    if (context.mounted) {
+                                      AppFeedback.showError(
+                                        context,
+                                        'Could not update visibility right now.',
+                                      );
+                                    }
+                                  }
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  child: Text(
+                                    'Go Visible',
+                                    style: GoogleFonts.inter(
+                                      color: AppTheme.warningAmber,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -503,6 +597,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
   // ─────────────────────────────────────────────────────────────────────────
 
   Widget _buildEmptyState(String currentUserId) {
+    final nearbyRooms =
+        ref.watch(proximityRoomsProvider).valueOrNull ?? const [];
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 36),
@@ -562,6 +659,15 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                   icon: const Icon(Icons.add_rounded, size: 17),
                   label: const Text('Create Room'),
                 ),
+                if (nearbyRooms.isNotEmpty)
+                  OutlinedButton.icon(
+                    style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
+                    onPressed: () {
+                      ref.read(mainNavTabProvider.notifier).setTab(1);
+                    },
+                    icon: const Icon(Icons.forum_outlined, size: 17),
+                    label: Text('Browse Rooms (${nearbyRooms.length})'),
+                  ),
                 OutlinedButton.icon(
                   style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
                   onPressed: () => _refreshDiscovery(currentUserId),
@@ -603,7 +709,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       iconData = Icons.security_rounded;
       title = 'Location Access Required';
       description =
-          'AroundU uses precise location to discover people within 500m of you.';
+          'AroundU uses your approximate location (~150 m grid) to discover people within 500m of you.';
       primaryBtnLabel = 'Grant Permission';
       primaryBtnAction = () async {
         if (_isGrantingPermission) return;

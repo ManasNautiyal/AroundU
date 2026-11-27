@@ -1,5 +1,4 @@
 import 'dart:ui' show ImageFilter;
-import '../../../../core/config/supabase_config.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,7 +13,8 @@ import '../../../chat/presentation/screens/chat_screen.dart';
 import '../../../connections/data/models/interaction_model.dart';
 import '../../../connections/data/models/message_request_model.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
-import '../../../safety/data/repositories/block_service.dart';
+import '../../../connections/presentation/widgets/connection_intro_sheet.dart';
+import '../../../safety/presentation/widgets/user_moderation_dialogs.dart';
 import '../../data/models/nearby_user.dart';
 import 'profile_detail_sheet.dart';
 
@@ -775,34 +775,66 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
           ),
         ],
 
-        // Interests chips (up to 4)
+        // Interests chips (up to 4, with interactive +N more indicator)
         if (user.interests.isNotEmpty) ...[
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
             runSpacing: 4,
-            children: user.interests.take(4).map((interest) {
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.25),
-                    width: 0.6,
+            children: [
+              ...user.interests.take(4).map((interest) {
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.25),
+                      width: 0.6,
+                    ),
+                  ),
+                  child: Text(
+                    interest,
+                    style: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      shadows: textShadows,
+                    ),
+                  ),
+                );
+              }),
+              if (user.interests.length > 4)
+                GestureDetector(
+                  onTap: () => _openProfileDetail(context, user),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.3),
+                        width: 0.6,
+                      ),
+                    ),
+                    child: Text(
+                      '+${user.interests.length - 4} more',
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        shadows: textShadows,
+                      ),
+                    ),
                   ),
                 ),
-                child: Text(
-                  interest,
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    shadows: textShadows,
-                  ),
-                ),
-              );
-            }).toList(),
+            ],
           ),
         ],
 
@@ -1253,170 +1285,12 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
     String currentUserId,
     UserModel user,
   ) {
-    final textController = TextEditingController();
-    bool isSending = false;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (modalContext) {
-        return StatefulBuilder(
-          builder: (builderContext, setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(builderContext).viewInsets.bottom,
-              ),
-              // Wrap in SingleChildScrollView to prevent RenderFlex overflow
-              // when the keyboard pushes content up.
-              child: SingleChildScrollView(
-                child: Container(
-                  decoration: AppDecorations.bottomSheet(),
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppDecorations.dragHandle(),
-                      Row(
-                        children: [
-                          ClipOval(
-                            child: getUserImageWidget(
-                              user.profilePicture,
-                              width: 36,
-                              height: 36,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Text ${user.name}',
-                              style: GoogleFonts.inter(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: textController,
-                        autofocus: true,
-                        maxLines: 3,
-                        maxLength: 150,
-                        style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-                        decoration: InputDecoration(
-                          hintText: 'Say something nice to break the ice...',
-                          hintStyle: GoogleFonts.inter(
-                            color: AppTheme.textTertiary,
-                            fontSize: 14,
-                          ),
-                          filled: true,
-                          fillColor: AppTheme.darkGray,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(
-                              color: AppTheme.borderGray,
-                              width: 0.8,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(
-                              color: Colors.white,
-                              width: 1.2,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: Colors.black,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        onPressed: isSending
-                            ? null
-                            : () async {
-                                final message = textController.text.trim();
-                                if (message.isEmpty) return;
-
-                                setModalState(() => isSending = true);
-                                try {
-                                  final repo = ref.read(
-                                    interactionRepositoryProvider,
-                                  );
-                                  await repo.sendConnectionRequest(
-                                    currentUserId: currentUserId,
-                                    targetUserId: user.uid,
-                                    introMessage: message,
-                                  );
-                                  if (builderContext.mounted) {
-                                    Navigator.pop(builderContext);
-                                  }
-                                  if (context.mounted) {
-                                    AppFeedback.showSuccess(
-                                      context,
-                                      'Chat request sent to ${user.name}!',
-                                    );
-                                  }
-                                } catch (e, st) {
-                                  appLog('[ProfileReelPage] sendConnectionRequest error: $e\n$st');
-                                  // B-13: Guard mounted check before setModalState to avoid "setState after dispose"
-                                  if (builderContext.mounted) {
-                                    setModalState(() => isSending = false);
-                                  }
-                                  if (context.mounted) {
-                                    final errorMsg = e is Exception || e is ArgumentError
-                                        ? e.toString().replaceFirst('Exception: ', '').replaceFirst('ArgumentError: ', '')
-                                        : 'Couldn\'t send your request. Please try again.';
-                                    AppFeedback.showError(
-                                      context,
-                                      errorMsg,
-                                    );
-                                  }
-                                }
-                              },
-                        child: isSending
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.black,
-                                ),
-                              )
-                            : Text(
-                                'Send Text',
-                                style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 14,
-                                ),
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    ).whenComplete(() {
-      // Use Future.delayed to defer disposal until after the dismiss animation
-      // completes, preventing "TextEditingController used after being disposed"
-      // when Flutter rebuilds the TextField during the exit transition.
-      Future.delayed(const Duration(milliseconds: 300), () {
-        textController.dispose();
-      });
-    });
+    showConnectionIntroSheet(
+      context,
+      ref,
+      currentUserId: currentUserId,
+      targetUser: user,
+    );
   }
 
   void _showMoreSheet(BuildContext context, String currentUserId, UserModel user) {
@@ -1492,107 +1366,26 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
     String currentUserId,
     UserModel user,
   ) async {
-    final confirmed = await AppDialogs.showConfirmDialog(
-      context: context,
-      title: 'Block ${user.name}?',
-      content:
-          'They will not be able to see your profile or send you messages.',
-      cancelText: 'Cancel',
-      confirmText: 'Block',
-      isDestructive: true,
+    await confirmAndBlockUser(
+      context,
+      ref,
+      currentUserId: currentUserId,
+      targetUserId: user.uid,
+      targetName: user.name,
+      content: 'They will not be able to see your profile or send you messages.',
     );
-
-    if (confirmed == true && context.mounted) {
-      await ref.read(blockServiceProvider).blockUser(
-            blockerId: currentUserId,
-            blockedId: user.uid,
-          );
-      if (context.mounted) {
-        AppFeedback.showInfo(context, '${user.name} has been blocked.');
-      }
-    }
   }
 
   void _reportUser(BuildContext context, UserModel user) {
     final currentUserId =
         ref.read(authRepositoryProvider).currentUser?.uid ?? '';
-    if (currentUserId.isEmpty) return;
-
-    final reasons = [
-      'Inappropriate profile content',
-      'Harassment or bullying',
-      'Spam or scam',
-      'Fake profile / catfishing',
-      'Underage user',
-      'Other',
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppTheme.darkGray,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  'Report ${user.name}',
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
-              ),
-              const Divider(color: AppTheme.borderGray, height: 1),
-              ...reasons.map(
-                (reason) => ListTile(
-                  title: Text(
-                    reason,
-                    style: GoogleFonts.inter(color: Colors.white),
-                  ),
-                  onTap: () async {
-                    Navigator.pop(sheetContext);
-                    try {
-                      await SupabaseConfig.client
-                          .from('reports')
-                          .insert({
-                        'reporter_id': currentUserId,
-                        'reported_user_id': user.uid,
-                        'reason': reason,
-                        'created_at': DateTime.now().toIso8601String(),
-                      });
-                      // Also block the reported user for immediate safety
-                      await ref.read(blockServiceProvider).blockUser(
-                            blockerId: currentUserId,
-                            blockedId: user.uid,
-                          );
-                      if (context.mounted) {
-                        AppFeedback.showInfo(
-                          context,
-                          '${user.name} has been reported and blocked.',
-                        );
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                        AppFeedback.showError(
-                          context,
-                          'Could not submit report. Please try again.',
-                        );
-                      }
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+    showReportUserDialog(
+      context,
+      ref,
+      currentUserId: currentUserId,
+      targetUserId: user.uid,
+      targetName: user.name,
+      reportSource: 'reel report',
     );
   }
 }

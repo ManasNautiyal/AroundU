@@ -775,9 +775,13 @@ class AppDialogs {
     required String title,
     required String message,
     String buttonText = 'Got It',
+    IconData? icon,
+    Color? iconColor,
+    bool barrierDismissible = true,
   }) {
     return showDialog<void>(
       context: context,
+      barrierDismissible: barrierDismissible,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.offBlack,
         surfaceTintColor: Colors.transparent,
@@ -786,15 +790,33 @@ class AppDialogs {
           side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-        title: Text(
-          title,
-          style: GoogleFonts.inter(
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
-            fontSize: 17,
-            letterSpacing: -0.2,
-          ),
-        ),
+        title: icon != null
+            ? Row(
+                children: [
+                  Icon(icon, color: iconColor ?? Colors.white, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        fontSize: 17,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Text(
+                title,
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  fontSize: 17,
+                  letterSpacing: -0.2,
+                ),
+              ),
         content: Text(
           message,
           style: GoogleFonts.inter(
@@ -894,6 +916,7 @@ class AppFeedback {
   }) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
+    final isWide = MediaQuery.sizeOf(context).width >= 600;
     messenger.clearSnackBars();
     messenger.showSnackBar(
       SnackBar(
@@ -917,11 +940,14 @@ class AppFeedback {
         backgroundColor: AppTheme.darkGray,
         elevation: 4,
         behavior: SnackBarBehavior.floating,
+        width: isWide ? 420 : null,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
         ),
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        margin: isWide
+            ? null
+            : const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         duration: duration,
       ),
     );

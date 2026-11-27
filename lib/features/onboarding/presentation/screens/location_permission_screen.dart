@@ -175,30 +175,38 @@ class _LocationPermissionScreenState
     }
   }
 
-  void _showLocationServiceDisabledDialog() {
-    showDialog(
+  void _showPermissionStatusDialog({
+    required String title,
+    required String message,
+    required String primaryLabel,
+    required VoidCallback onPrimary,
+  }) {
+    showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppTheme.darkGray,
+        backgroundColor: AppTheme.offBlack,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXl),
           side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
         ),
-        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        actionsPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
         title: Text(
-          'Location Services Disabled',
+          title,
           style: GoogleFonts.inter(
             fontWeight: FontWeight.w700,
             color: Colors.white,
-            fontSize: 18,
+            fontSize: 17,
+            letterSpacing: -0.2,
           ),
         ),
         content: Text(
-          kIsWeb
-              ? 'Location services are disabled in your browser. Please allow location access for AroundU in your browser settings to continue.'
-              : 'Your device GPS / Location Services are turned off. Please turn on Location in your device settings to continue.',
-          style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5),
+          message,
+          style: GoogleFonts.inter(
+            color: AppTheme.textSecondary,
+            fontSize: 13.5,
+            height: 1.5,
+          ),
         ),
         actions: [
           TextButton(
@@ -208,97 +216,84 @@ class _LocationPermissionScreenState
               style: GoogleFonts.inter(
                 color: AppTheme.textSecondary,
                 fontWeight: FontWeight.w500,
+                fontSize: 13.5,
               ),
             ),
           ),
           FilledButton(
-            style: AppButtons.primary(borderRadius: 14),
-            onPressed: () async {
+            style: AppButtons.primary(borderRadius: AppTheme.radiusMd),
+            onPressed: () {
               Navigator.pop(dialogContext);
-              if (!kIsWeb) {
-                await Geolocator.openLocationSettings();
-              }
+              onPrimary();
             },
-            child: Text(kIsWeb ? 'Got It' : 'Turn On Location'),
+            child: Text(primaryLabel),
           ),
         ],
       ),
+    );
+  }
+
+  void _showLocationServiceDisabledDialog() {
+    _showPermissionStatusDialog(
+      title: 'Location Services Disabled',
+      message: kIsWeb
+          ? 'Location services are disabled in your browser. Please allow location access for AroundU in your browser settings, then tap Check Again.'
+          : 'Your device GPS / Location Services are turned off. Please turn on Location in your device settings to continue.',
+      primaryLabel: kIsWeb ? 'Check Again' : 'Turn On Location',
+      onPrimary: () async {
+        if (kIsWeb) {
+          await _requestLocationPermission();
+        } else {
+          await Geolocator.openLocationSettings();
+        }
+      },
     );
   }
 
   void _showPermissionDeniedForeverDialog() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppTheme.darkGray,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        title: Text(
-          'Permission Permanently Denied',
-          style: GoogleFonts.inter(
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
-            fontSize: 18,
-          ),
-        ),
-        content: Text(
-          kIsWeb
-              ? 'Location access was blocked in your browser. Click the lock/settings icon next to the URL in your browser address bar, set Location to "Allow", and reload the page.'
-              : 'Location permission has been permanently denied for AroundU. Please enable Location in App Settings to proceed.',
-          style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(
-              'Cancel',
-              style: GoogleFonts.inter(
-                color: AppTheme.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          FilledButton(
-            style: AppButtons.primary(borderRadius: 14),
-            onPressed: () async {
-              Navigator.pop(dialogContext);
-              if (!kIsWeb) {
-                await Geolocator.openAppSettings();
-              }
-            },
-            child: Text(kIsWeb ? 'Got It' : 'Open App Settings'),
-          ),
-        ],
-      ),
+    _showPermissionStatusDialog(
+      title: 'Permission Permanently Denied',
+      message: kIsWeb
+          ? 'Location access was blocked in your browser. Click the lock/settings icon next to the URL in your browser address bar, set Location to "Allow", then tap Check Again.'
+          : 'Location permission has been permanently denied for AroundU. Please enable Location in App Settings to proceed.',
+      primaryLabel: kIsWeb ? 'Check Again' : 'Open App Settings',
+      onPrimary: () async {
+        if (kIsWeb) {
+          await _requestLocationPermission();
+        } else {
+          await Geolocator.openAppSettings();
+        }
+      },
     );
   }
 
   void _showPermissionDeniedDialog() {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppTheme.darkGray,
+        backgroundColor: AppTheme.offBlack,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXl),
           side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
         ),
-        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        actionsPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
         title: Text(
           'Location Access Required',
           style: GoogleFonts.inter(
             fontWeight: FontWeight.w700,
             color: Colors.white,
-            fontSize: 18,
+            fontSize: 17,
+            letterSpacing: -0.2,
           ),
         ),
         content: Text(
-          'AroundU requires precise location permissions to calculate relative distances between you and other users. Please enable location services in your device settings.',
-          style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5),
+          'AroundU uses approximate location (~150 m grid) to calculate relative distances between you and other users. Please enable location services in your device settings.',
+          style: GoogleFonts.inter(
+            color: AppTheme.textSecondary,
+            fontSize: 13.5,
+            height: 1.5,
+          ),
         ),
         actions: [
           TextButton(
@@ -309,15 +304,16 @@ class _LocationPermissionScreenState
               }
             },
             child: Text(
-              'Open Settings',
+              kIsWeb ? 'Cancel' : 'Open Settings',
               style: GoogleFonts.inter(
                 color: AppTheme.textSecondary,
                 fontWeight: FontWeight.w500,
+                fontSize: 13.5,
               ),
             ),
           ),
           FilledButton(
-            style: AppButtons.primary(borderRadius: 14),
+            style: AppButtons.primary(borderRadius: AppTheme.radiusMd),
             onPressed: () {
               Navigator.pop(dialogContext);
               _requestLocationPermission();

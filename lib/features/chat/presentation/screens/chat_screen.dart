@@ -15,7 +15,7 @@ import '../../data/repositories/chat_repository.dart';
 import '../controllers/chat_history_pager.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
-import '../../../safety/data/repositories/block_service.dart';
+import '../../../safety/presentation/widgets/user_moderation_dialogs.dart';
 import '../widgets/message_reaction_bar.dart';
 import '../widgets/quoted_message_preview.dart';
 import '../widgets/voice_note_widget.dart';
@@ -157,142 +157,61 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
 
+  Future<void> _dissolveMatchBestEffort() async {
+    try {
+      await SupabaseConfig.client
+          .from('matches')
+          .delete()
+          .eq('id', widget.matchId);
+    } catch (_) {}
+  }
+
+  void _closeChat() {
+    if (!mounted) return;
+    if (widget.isEmbedded) {
+      widget.onClose?.call();
+    } else {
+      Navigator.pop(context);
+    }
+  }
+
   Future<void> _blockUser() async {
     final currentUserId =
         ref.read(authRepositoryProvider).currentUser?.uid ?? '';
     if (currentUserId.isEmpty) return;
 
-    final confirmed = await AppDialogs.showConfirmDialog(
-      context: context,
-      title: 'Block ${widget.targetUser.name}?',
+    final blocked = await confirmAndBlockUser(
+      context,
+      ref,
+      currentUserId: currentUserId,
+      targetUserId: widget.targetUser.uid,
+      targetName: widget.targetUser.name,
       content:
           'They will not be able to message you or see you nearby. You can unblock them anytime in Settings.',
-      cancelText: 'Cancel',
-      confirmText: 'Block',
-      isDestructive: true,
+      onBeforeComplete: _dissolveMatchBestEffort,
     );
-
-    if (confirmed == true && mounted) {
-      await ref.read(blockServiceProvider).blockUser(
-        blockerId: currentUserId,
-        blockedId: widget.targetUser.uid,
-      );
-      // Dissolve the match session
-      try {
-        await SupabaseConfig.client
-            .from('matches')
-            .delete()
-            .eq('id', widget.matchId);
-      } catch (_) {}
-      if (mounted) {
-        Navigator.pop(context);
-        AppFeedback.showInfo(context, '${widget.targetUser.name} has been blocked.');
-      }
+    if (blocked && mounted) {
+      _closeChat();
     }
   }
 
   Future<void> _reportUser() async {
-    String? selectedReason;
-    final reasons = [
-      'Inappropriate messages',
-      'Harassment or bullying',
-      'Spam or scam',
-      'Impersonation',
-      'Other',
-    ];
+    final currentUserId =
+        ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+    if (currentUserId.isEmpty) return;
 
-    final reported = await showDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: AppTheme.darkGray,
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.radiusSheet),
-            side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-          ),
-          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          title: Text(
-            'Report ${widget.targetUser.name}',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-              fontSize: 18,
-            ),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Please select a reason for reporting:',
-                style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              ...reasons.map((r) => RadioListTile<String>(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    activeColor: Colors.white,
-                    title: Text(r, style: GoogleFonts.inter(color: Colors.white, fontSize: 13)),
-                    value: r,
-                    // ignore: deprecated_member_use
-                    groupValue: selectedReason,
-                    // ignore: deprecated_member_use
-                    onChanged: (val) {
-                      setDialogState(() => selectedReason = val);
-                    },
-                  )),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogCtx, false),
-              child: Text(
-                'Cancel',
-                style: GoogleFonts.inter(
-                  color: AppTheme.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            FilledButton(
-              style: AppButtons.primary(borderRadius: 14),
-              onPressed: selectedReason == null
-                  ? null
-                  : () => Navigator.pop(dialogCtx, true),
-              child: const Text('Submit Report'),
-            ),
-          ],
-        ),
-      ),
+    final reported = await showReportUserDialog(
+      context,
+      ref,
+      currentUserId: currentUserId,
+      targetUserId: widget.targetUser.uid,
+      targetName: widget.targetUser.name,
+      reportSource: 'chat report: ${widget.matchId}',
+      blockAfterReport: true,
+      onAfterReportAndBlock: _dissolveMatchBestEffort,
     );
-
-    if (reported == true && selectedReason != null && mounted) {
-      final currentUserId =
-          ref.read(authRepositoryProvider).currentUser?.uid ?? '';
-      if (currentUserId.isNotEmpty) {
-        try {
-          await SupabaseConfig.client.from('reports').insert({
-            'reporter_id': currentUserId,
-            'reported_user_id': widget.targetUser.uid,
-            'reason': selectedReason ?? 'Inappropriate behavior',
-            'details': 'chat report: ${widget.matchId}',
-            'created_at': DateTime.now().toIso8601String(),
-          });
-          // Auto-block for immediate safety
-          await ref.read(blockServiceProvider).blockUser(
-                blockerId: currentUserId,
-                blockedId: widget.targetUser.uid,
-              );
-        } catch (_) {}
-      }
-      if (mounted) {
-        AppFeedback.showInfo(
-          context,
-          'Report submitted. ${widget.targetUser.name} has been reported and blocked.',
-        );
-        Navigator.pop(context); // Leave chat after blocking
-      }
+    if (reported && mounted) {
+      _closeChat();
     }
   }
 

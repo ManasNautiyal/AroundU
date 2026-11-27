@@ -1,4 +1,3 @@
-import '../../../../core/config/supabase_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -7,11 +6,12 @@ import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../data/models/nearby_user.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
+import '../../../connections/presentation/widgets/connection_intro_sheet.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
 import '../../../connections/data/models/interaction_model.dart';
 import '../../../connections/data/models/message_request_model.dart';
-import '../../../safety/data/repositories/block_service.dart';
+import '../../../safety/presentation/widgets/user_moderation_dialogs.dart';
 
 // ─────────────────────────────────────────────
 // Profile Detail Sheet — Hinge-inspired
@@ -36,133 +36,32 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
     final currentUserId =
         ref.read(authRepositoryProvider).currentUser?.uid ?? '';
     final user = widget.userModel;
-    if (currentUserId.isEmpty) return;
-
-    final confirmed = await AppDialogs.showConfirmDialog(
-      context: context,
-      title: 'Block ${user.name}?',
-      content:
-          'They will not be able to see your profile or send you messages. You can unblock them anytime from Settings.',
-      cancelText: 'Cancel',
-      confirmText: 'Block',
-      isDestructive: true,
+    final blocked = await confirmAndBlockUser(
+      context,
+      ref,
+      currentUserId: currentUserId,
+      targetUserId: user.uid,
+      targetName: user.name,
     );
-
-    if (confirmed == true && mounted) {
-      await ref.read(blockServiceProvider).blockUser(
-        blockerId: currentUserId,
-        blockedId: user.uid,
-      );
-      if (mounted) {
-        Navigator.pop(context);
-        AppFeedback.showInfo(context, '${user.name} has been blocked.');
-      }
+    if (blocked && mounted) {
+      Navigator.pop(context);
     }
   }
 
   Future<void> _reportUser() async {
+    final currentUserId =
+        ref.read(authRepositoryProvider).currentUser?.uid ?? '';
     final user = widget.userModel;
-    String? selectedReason;
-    final reasons = [
-      'Inappropriate photos',
-      'Harassment or hate speech',
-      'Spam or scam',
-      'Fake profile',
-      'Other',
-    ];
-
-    final reported = await showDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: AppTheme.darkGray,
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-          ),
-          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          title: Text(
-            'Report ${user.name}',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-              fontSize: 18,
-            ),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Please select a reason for reporting this user:',
-                style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              ...reasons.map((r) => RadioListTile<String>(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    activeColor: Colors.white,
-                    title: Text(r, style: GoogleFonts.inter(color: Colors.white, fontSize: 13)),
-                    value: r,
-                    // ignore: deprecated_member_use
-                    groupValue: selectedReason,
-                    // ignore: deprecated_member_use
-                    onChanged: (val) {
-                      setDialogState(() => selectedReason = val);
-                    },
-                  )),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogCtx, false),
-              child: Text(
-                'Cancel',
-                style: GoogleFonts.inter(
-                  color: AppTheme.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            FilledButton(
-              style: AppButtons.primary(borderRadius: 14),
-              onPressed: selectedReason == null
-                  ? null
-                  : () => Navigator.pop(dialogCtx, true),
-              child: const Text('Submit Report'),
-            ),
-          ],
-        ),
-      ),
+    final reported = await showReportUserDialog(
+      context,
+      ref,
+      currentUserId: currentUserId,
+      targetUserId: user.uid,
+      targetName: user.name,
+      reportSource: 'profile report',
     );
-
-    if (reported == true && selectedReason != null && mounted) {
-      final currentUserId =
-          ref.read(authRepositoryProvider).currentUser?.uid ?? '';
-      if (currentUserId.isNotEmpty) {
-        try {
-          await SupabaseConfig.client.from('reports').insert({
-            'reporter_id': currentUserId,
-            'reported_user_id': user.uid,
-            'reason': selectedReason,
-            'details': 'profile report',
-            'created_at': DateTime.now().toIso8601String(),
-          });
-          // Auto-block for immediate safety
-          await ref.read(blockServiceProvider).blockUser(
-                blockerId: currentUserId,
-                blockedId: user.uid,
-              );
-        } catch (_) {}
-      }
-      if (mounted) {
-        AppFeedback.showInfo(
-          context,
-          'Report submitted. ${user.name} has been reported and blocked.',
-        );
-        Navigator.pop(context); // Close profile sheet
-      }
+    if (reported && mounted) {
+      Navigator.pop(context);
     }
   }
 
@@ -213,161 +112,20 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
     );
   }
 
-  void _showConnectDialog() {
-    final textController = TextEditingController();
+  Future<void> _showConnectDialog() async {
     final currentUserId =
         ref.read(authRepositoryProvider).currentUser?.uid ?? '';
-    final user = widget.userModel;
-    bool isSending = false;
+    if (currentUserId.isEmpty) return;
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (modalContext) {
-        return StatefulBuilder(
-          builder: (builderContext, setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(builderContext).viewInsets.bottom,
-              ),
-              child: SingleChildScrollView(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
-                    child: Container(
-                      decoration: AppDecorations.bottomSheet(),
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppDecorations.dragHandle(),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: const BoxDecoration(
-                              color: AppTheme.darkGray,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.chat_bubble_outline_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Text ${user.name}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 17,
-                                  ),
-                                ),
-                                Text(
-                                  'Send a friendly intro!',
-                                  style: GoogleFonts.inter(
-                                    color: AppTheme.textSecondary,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      TextField(
-                        controller: textController,
-                        maxLines: 4,
-                        minLines: 2,
-                        textCapitalization: TextCapitalization.sentences,
-                        style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-                        decoration: const InputDecoration(
-                          labelText: 'Intro Message',
-                          hintText: 'e.g. Hey! I noticed you nearby...',
-                          alignLabelWithHint: true,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: isSending
-                            ? null
-                            : () async {
-                                final message = textController.text.trim();
-                                if (message.isEmpty) {
-                                  AppFeedback.showError(
-                                    builderContext,
-                                    'Please type a message to connect.',
-                                  );
-                                  return;
-                                }
-                                setModalState(() => isSending = true);
-                                try {
-                                  final repo = ref.read(interactionRepositoryProvider);
-                                  await repo.sendConnectionRequest(
-                                    currentUserId: currentUserId,
-                                    targetUserId: user.uid,
-                                    introMessage: message,
-                                  );
-                                  if (builderContext.mounted) {
-                                    Navigator.pop(builderContext);
-                                  }
-                                  if (mounted) {
-                                    AppFeedback.showSuccess(
-                                      context,
-                                      'Chat request sent to ${user.name}!',
-                                    );
-                                    Navigator.pop(context);
-                                  }
-                                } catch (e, st) {
-                                  appLog('[ProfileDetailSheet] sendConnectionRequest error: $e\n$st');
-                                  if (builderContext.mounted) {
-                                    setModalState(() => isSending = false);
-                                    final errorMsg = e is Exception || e is ArgumentError
-                                        ? e.toString().replaceFirst('Exception: ', '').replaceFirst('ArgumentError: ', '')
-                                        : 'Couldn\'t send your request. Please try again.';
-                                    AppFeedback.showError(
-                                      builderContext,
-                                      errorMsg,
-                                    );
-                                  }
-                                }
-                              },
-                        child: isSending
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.black,
-                                ),
-                              )
-                            : const Text('Send Request'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-          },
-        );
-      },
-    ).whenComplete(() {
-      Future.delayed(const Duration(milliseconds: 300), () {
-        textController.dispose();
-      });
-    });
+    final sent = await showConnectionIntroSheet(
+      context,
+      ref,
+      currentUserId: currentUserId,
+      targetUser: widget.userModel,
+    );
+    if (sent && mounted) {
+      Navigator.pop(context);
+    }
   }
 
   void _showIncomingRequestSheet(MessageRequestModel request) {
@@ -592,7 +350,11 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
 
     final profilePic = user.profilePicture;
     final posts = user.posts;
-    final totalPhotosCount = (profilePic.isNotEmpty ? 1 : 0) + posts.length;
+    final allPhotos = <String>[
+      if (profilePic.isNotEmpty) profilePic,
+      ...posts,
+    ];
+    final totalPhotosCount = allPhotos.length;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.9,
@@ -611,7 +373,24 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                 controller: scrollController,
                 padding: const EdgeInsets.only(bottom: 110),
                 children: [
-                  AppDecorations.dragHandle(),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 40),
+                        Expanded(child: AppDecorations.dragHandle()),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: AppTheme.textSecondary,
+                            size: 20,
+                          ),
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    ),
+                  ),
 
                   // Primary Photo with Gradient Overlay
                   Padding(
@@ -640,7 +419,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                                   child: GestureDetector(
                                     onTap: () {
                                       if (profilePic.isNotEmpty) {
-                                        _openPhotoViewer([profilePic], 0);
+                                        _openPhotoViewer(allPhotos, 0);
                                       }
                                     },
                                     child: Container(
@@ -908,7 +687,10 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                                 child: MouseRegion(
                                   cursor: SystemMouseCursors.click,
                                   child: GestureDetector(
-                                    onTap: () => _openPhotoViewer(posts, i),
+                                    onTap: () => _openPhotoViewer(
+                                      allPhotos,
+                                      profilePic.isNotEmpty ? i + 1 : i,
+                                    ),
                                     child: getUserImageWidget(
                                       posts[i],
                                       fit: BoxFit.cover,

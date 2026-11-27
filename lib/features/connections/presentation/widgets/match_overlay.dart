@@ -83,14 +83,16 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> {
 
           // Content
           SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
+            child: Stack(
+              children: [
+                Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
                       // Heart badge
                       Container(
                         padding: const EdgeInsets.all(14),
@@ -220,6 +222,24 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> {
                   ),
                 ),
               ),
+            ),
+                Positioned(
+                  top: 8,
+                  right: 12,
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppTheme.textSecondary,
+                      size: 22,
+                    ),
+                    tooltip: 'Dismiss',
+                    onPressed: () {
+                      Navigator.pop(context);
+                      widget.onKeepLooking();
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
         ],

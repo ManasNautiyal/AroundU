@@ -22,6 +22,21 @@ import '../widgets/match_overlay.dart';
 import 'inbox_screen.dart';
 import '../../../../main.dart';
 
+/// Shared active navigation tab index for [MainLayout] so child views (such
+/// as empty radar states) can navigate directly to Chats/Rooms or Connections.
+class MainNavTabController extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void setTab(int index) {
+    state = index;
+  }
+}
+
+final mainNavTabProvider = NotifierProvider<MainNavTabController, int>(
+  MainNavTabController.new,
+);
+
 class MainLayout extends ConsumerStatefulWidget {
   const MainLayout({super.key});
 
@@ -30,7 +45,6 @@ class MainLayout extends ConsumerStatefulWidget {
 }
 
 class _MainLayoutState extends ConsumerState<MainLayout> {
-  int _currentIndex = 0;
   String? _lastMatchUserId;
   Set<String> _knownMatchIds = {};
   bool _isFirstMatchesLoad = true;
@@ -49,7 +63,14 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
       _lastMatchUserId = currentUser?.uid;
       _knownMatchIds = {};
       _isFirstMatchesLoad = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(mainNavTabProvider.notifier).setTab(0);
+        }
+      });
     }
+
+    final currentTabIndex = ref.watch(mainNavTabProvider);
 
     final isAdmin = ref.watch(isAdminProvider).valueOrNull ?? false;
     final screenWidth = MediaQuery.sizeOf(context).width;
@@ -118,7 +139,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     ];
 
     // Ensure index stays in valid range
-    final activeIndex = _currentIndex.clamp(0, allTabs.length - 1);
+    final activeIndex = currentTabIndex.clamp(0, allTabs.length - 1);
 
     // ─────────────────────────────────────────────────────────────────────────
     // DESKTOP LAYOUT (Sidebar + Main Stage)
@@ -140,16 +161,16 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
               final isEditingText = focusScope?.context?.widget is EditableText;
               if (!isEditingText) {
                 if (event.logicalKey == LogicalKeyboardKey.digit1) {
-                  setState(() => _currentIndex = 0);
+                  ref.read(mainNavTabProvider.notifier).setTab(0);
                   return KeyEventResult.handled;
                 } else if (event.logicalKey == LogicalKeyboardKey.digit2) {
-                  setState(() => _currentIndex = 1);
+                  ref.read(mainNavTabProvider.notifier).setTab(1);
                   return KeyEventResult.handled;
                 } else if (event.logicalKey == LogicalKeyboardKey.digit3) {
-                  setState(() => _currentIndex = 2);
+                  ref.read(mainNavTabProvider.notifier).setTab(2);
                   return KeyEventResult.handled;
                 } else if (event.logicalKey == LogicalKeyboardKey.digit4) {
-                  setState(() => _currentIndex = 3);
+                  ref.read(mainNavTabProvider.notifier).setTab(3);
                   return KeyEventResult.handled;
                 }
               }
@@ -192,7 +213,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                             index: 0,
                             isSelected: activeIndex == 0,
                             isCompact: isCompact,
-                            onTap: () => setState(() => _currentIndex = 0),
+                            onTap: () => ref.read(mainNavTabProvider.notifier).setTab(0),
                           ),
                           _SidebarNavTile(
                             icon: Icons.chat_bubble_outline_rounded,
@@ -202,7 +223,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                             isSelected: activeIndex == 1,
                             isCompact: isCompact,
                             badgeCount: totalChatBadgeCount,
-                            onTap: () => setState(() => _currentIndex = 1),
+                            onTap: () => ref.read(mainNavTabProvider.notifier).setTab(1),
                           ),
                           _SidebarNavTile(
                             icon: Icons.favorite_outline_rounded,
@@ -211,7 +232,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                             index: 2,
                             isSelected: activeIndex == 2,
                             isCompact: isCompact,
-                            onTap: () => setState(() => _currentIndex = 2),
+                            onTap: () => ref.read(mainNavTabProvider.notifier).setTab(2),
                           ),
                           _SidebarNavTile(
                             icon: Icons.person_outline_rounded,
@@ -220,7 +241,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                             index: 3,
                             isSelected: activeIndex == 3,
                             isCompact: isCompact,
-                            onTap: () => setState(() => _currentIndex = 3),
+                            onTap: () => ref.read(mainNavTabProvider.notifier).setTab(3),
                           ),
                           if (isAdmin) ...[
                             const SizedBox(height: 18),
@@ -256,7 +277,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                               isSelected: activeIndex == 4,
                               isCompact: isCompact,
                               isSpecial: true,
-                              onTap: () => setState(() => _currentIndex = 4),
+                              onTap: () => ref
+                                  .read(mainNavTabProvider.notifier)
+                                  .setTab(4),
                             ),
                           ],
                         ],
@@ -267,7 +290,8 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                     _SidebarUserProfileCard(
                       currentUser: currentUser,
                       isCompact: isCompact,
-                      onSelectProfile: () => setState(() => _currentIndex = 3),
+                      onSelectProfile: () =>
+                          ref.read(mainNavTabProvider.notifier).setTab(3),
                     ),
                   ],
                 ),
@@ -291,7 +315,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     // ─────────────────────────────────────────────────────────────────────────
     // Clamp to _baseTabs length to prevent RangeError when resizing from desktop
     // with admin tab (index 4) to mobile viewport (H-16).
-    final mobileIndex = _currentIndex.clamp(0, _baseTabs.length - 1);
+    final mobileIndex = currentTabIndex.clamp(0, _baseTabs.length - 1);
     return Scaffold(
       body: IndexedStack(index: mobileIndex, children: _baseTabs),
       bottomNavigationBar: Column(
@@ -302,9 +326,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
             selectedIndex: mobileIndex,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
             onDestinationSelected: (index) {
-              setState(() {
-                _currentIndex = index;
-              });
+              ref.read(mainNavTabProvider.notifier).setTab(index);
             },
             destinations: [
               const NavigationDestination(
@@ -388,7 +410,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: GestureDetector(
-              onTap: () => setState(() => _currentIndex = 0),
+              onTap: () => ref.read(mainNavTabProvider.notifier).setTab(0),
               child: logoWidget,
             ),
           ),
@@ -401,7 +423,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
-          onTap: () => setState(() => _currentIndex = 0),
+          onTap: () => ref.read(mainNavTabProvider.notifier).setTab(0),
           child: Row(
             children: [
               logoWidget,

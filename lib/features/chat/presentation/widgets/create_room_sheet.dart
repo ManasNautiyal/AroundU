@@ -18,6 +18,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
   final _formKey = GlobalKey<FormState>();
   double _radius = 200.0;
   bool _isLoading = false;
+  String? _errorMessage;
 
   @override
   void dispose() {
@@ -30,6 +31,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
 
     setState(() {
       _isLoading = true;
+      _errorMessage = null;
     });
 
     try {
@@ -61,10 +63,11 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
       }
     } catch (e) {
       if (mounted) {
-        AppFeedback.showError(
-          context,
-          'Couldn\'t create the chat zone. Please try again.',
-        );
+        setState(() {
+          _errorMessage = e.toString().contains('location')
+              ? 'Your location isn\'t available yet. Please wait a moment and try again.'
+              : 'Couldn\'t create the chat zone. Please try again.';
+        });
       }
     } finally {
       if (mounted) {
@@ -85,49 +88,79 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       decoration: AppDecorations.bottomSheet(),
-      child: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppDecorations.dragHandle(),
-              Text(
-                'Create Chat Zone',
-                style: GoogleFonts.inter(
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  fontSize: 18,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppDecorations.dragHandle(),
+                Row(
+                  children: [
+                    const SizedBox(width: 40),
+                    Expanded(
+                      child: Text(
+                        'Create Chat Zone',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          fontSize: 18,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: AppTheme.textSecondary,
+                        size: 20,
+                      ),
+                      tooltip: 'Close',
+                      onPressed:
+                          _isLoading ? null : () => Navigator.pop(context),
+                    ),
+                  ],
                 ),
-                textAlign: TextAlign.center,
-              ),
-            const SizedBox(height: 8),
-            Text(
-              'Anyone within range can see and join this chat room.',
-              style: GoogleFonts.inter(
-                color: AppTheme.textSecondary,
-                fontSize: 13,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            TextFormField(
-              controller: _nameController,
-              autofocus: true,
-              style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-              decoration: AppDecorations.input(
-                label: 'Room Name',
-                hint: 'e.g., Library Study Desk, Table 5',
-                prefixIcon: const Icon(Icons.storefront_rounded, size: 20, color: AppTheme.textSecondary),
-              ),
-              validator: (val) {
-                if (val == null || val.trim().isEmpty) {
-                  return 'Please enter a name for the chat zone';
-                }
-                return null;
-              },
-            ),
+                const SizedBox(height: 6),
+                Text(
+                  'Anyone within range can see and join this chat room.',
+                  style: GoogleFonts.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                TextFormField(
+                  controller: _nameController,
+                  autofocus: true,
+                  enabled: !_isLoading,
+                  maxLength: 50,
+                  onChanged: (_) {
+                    if (_errorMessage != null) {
+                      setState(() => _errorMessage = null);
+                    }
+                  },
+                  style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+                  decoration: AppDecorations.input(
+                    label: 'Room Name',
+                    hint: 'e.g., Library Study Desk, Table 5',
+                    prefixIcon: const Icon(
+                      Icons.storefront_rounded,
+                      size: 20,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) {
+                      return 'Please enter a name for the chat zone';
+                    }
+                    return null;
+                  },
+                ),
             const SizedBox(height: 24),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -174,7 +207,30 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                 });
               },
             ),
-            const SizedBox(height: 24),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.errorRed.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  border: Border.all(
+                    color: AppTheme.errorRed.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Text(
+                  _errorMessage!,
+                  style: GoogleFonts.inter(
+                    color: AppTheme.errorRed,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
             FilledButton(
               style: AppButtons.primary(),
               onPressed: _isLoading ? null : _createRoom,
@@ -199,6 +255,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
         ),
       ),
     ),
+  ),
   );
   }
 }

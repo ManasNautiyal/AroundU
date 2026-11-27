@@ -205,20 +205,20 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   }
 
   void _showSuccessDialog() {
-    showDialog(
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppTheme.darkGray,
+        backgroundColor: AppTheme.offBlack,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXl),
           side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
         ),
-        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        actionsPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
         title: Row(
           children: [
-            const Icon(Icons.check_circle_rounded, color: Color(0xFF6BCB77)),
+            const Icon(Icons.check_circle_rounded, color: AppTheme.activeGreen),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -226,7 +226,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 style: GoogleFonts.inter(
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
-                  fontSize: 18,
+                  fontSize: 17,
+                  letterSpacing: -0.2,
                 ),
               ),
             ),
@@ -234,11 +235,15 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         ),
         content: Text(
           'Your profile is now set up. Prepare to discover people AroundU!',
-          style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5),
+          style: GoogleFonts.inter(
+            color: AppTheme.textSecondary,
+            fontSize: 13.5,
+            height: 1.5,
+          ),
         ),
         actions: [
           FilledButton(
-            style: AppButtons.primary(borderRadius: 14),
+            style: AppButtons.primary(borderRadius: AppTheme.radiusMd),
             onPressed: () async {
               Navigator.pop(dialogContext);
               await ref
