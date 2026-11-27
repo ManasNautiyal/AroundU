@@ -24,6 +24,31 @@ class LocationService {
     return await Geolocator.requestPermission();
   }
 
+  /// Returns the cached OS position if available (mobile only) for instant
+  /// warm startup while a fresh GPS fix is being acquired.
+  Future<Position?> getLastKnownPosition() async {
+    if (kIsWeb) return null;
+    try {
+      return await Geolocator.getLastKnownPosition();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Acquires a fast coarse position on Web (Wi-Fi/IP) so initial discovery
+  /// does not stall for 25s waiting for a high-accuracy browser fix.
+  Future<Position?> getFastInitialPosition() async {
+    if (!kIsWeb) return getLastKnownPosition();
+    try {
+      return await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.medium,
+        timeLimit: const Duration(seconds: 6),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Get the current position of the user once.
   Future<Position> getCurrentPosition() async {
     final serviceEnabled = await isLocationServiceEnabled();
@@ -154,14 +179,14 @@ LocationService locationService(LocationServiceRef ref) {
 @riverpod
 Stream<Position> userPosition(UserPositionRef ref) async* {
   final locStatusAsync = ref.watch(locationPermissionAndServiceStatusProvider);
-  if (locStatusAsync.isLoading) {
-    // Waiting for location service & permission check
+  final locService = ref.watch(locationServiceProvider);
+  if (locStatusAsync.isLoading && !locStatusAsync.hasValue) {
+    // Waiting for initial location service & permission check
     return;
   }
 
   final isLocationOk = locStatusAsync.valueOrNull ?? false;
   if (!isLocationOk) {
-    final locService = ref.watch(locationServiceProvider);
     final serviceEnabled = await locService.isLocationServiceEnabled();
     if (!serviceEnabled) {
       throw const LocationServiceDisabledException();
@@ -172,35 +197,54 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
     }
     throw const LocationPermissionDeniedException();
   }
-  final locService = ref.watch(locationServiceProvider);
 
-  // 1. Try to emit an initial position quickly
+  // 1. Warm start immediately using last-known OS position (or quick medium fix on Web)
+  //    so UI and nearby discovery don't hang on "Scanning for people nearby".
   Position? currentPos;
   try {
-    currentPos = await locService.getCurrentPosition();
+    final warmPos = await locService.getFastInitialPosition();
+    if (warmPos != null) {
+      currentPos = warmPos;
+      appLog('LOCATION: Warm-started with cached/fast position');
+      yield warmPos;
+    }
+  } catch (_) {}
+
+  // 2. Acquire a fresh high-accuracy position and refine only if needed
+  try {
+    final freshPos = await locService.getCurrentPosition();
     appLog('LOCATION: Got current position');
+    final shouldEmit = currentPos == null ||
+        Geolocator.distanceBetween(
+              currentPos.latitude,
+              currentPos.longitude,
+              freshPos.latitude,
+              freshPos.longitude,
+            ) >=
+            25.0;
+    currentPos = freshPos;
+    if (shouldEmit) {
+      yield freshPos;
+    }
   } catch (e) {
     appLog('LOCATION: getCurrentPosition failed: $e');
-    // Try last known as fallback
-    try {
-      currentPos = await Geolocator.getLastKnownPosition();
-      if (currentPos != null) {
-        appLog('LOCATION: Using last known position');
-      } else {
-        appLog('LOCATION: No last known position available');
+    if (currentPos == null) {
+      try {
+        currentPos = await locService.getLastKnownPosition();
+        if (currentPos != null) {
+          appLog('LOCATION: Using last known position');
+          yield currentPos;
+        } else {
+          appLog('LOCATION: No last known position available');
+        }
+      } catch (e2) {
+        appLog('LOCATION: getLastKnownPosition also failed: $e2');
       }
-    } catch (e2) {
-      appLog('LOCATION: getLastKnownPosition also failed: $e2');
     }
   }
 
-  if (currentPos != null) {
-    yield currentPos;
-  }
-
-  // 2. Listen to position stream — this is the primary source of ongoing updates.
-  //    Retry up to 3 times with a delay if the stream errors out (e.g. brief
-  //    permission hiccup or GPS cold-start timeout).
+  // 3. Listen to position stream — primary source of ongoing movement updates.
+  //    Retry up to 3 times with a delay if the stream errors out.
   int retries = 0;
   const maxRetries = 3;
 
@@ -210,6 +254,7 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
       final stream = locService.getPositionStream();
       await for (final pos in stream) {
         appLog('LOCATION: Stream emitted position update');
+        currentPos = pos;
         yield pos;
         retries = 0; // Reset retry count on successful emission
       }

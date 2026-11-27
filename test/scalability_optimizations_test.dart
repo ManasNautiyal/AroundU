@@ -182,6 +182,77 @@ void main() {
       await sub.cancel();
       await trigger.close();
     });
+
+    test('applyScopedRealtimeDelta patches INSERT, UPDATE, filter-out, and DELETE in memory without refetch', () {
+      int compareItems(({String id, int ts, String status}) a, ({String id, int ts, String status}) b) =>
+          b.ts.compareTo(a.ts);
+
+      ({String id, int ts, String status})? fromRecord(Map<String, dynamic> r) {
+        if (r['status'] != 'pending') return null;
+        return (
+          id: r['id'] as String,
+          ts: r['ts'] as int,
+          status: r['status'] as String,
+        );
+      }
+
+      var current = [
+        (id: 'r-2', ts: 20, status: 'pending'),
+        (id: 'r-1', ts: 10, status: 'pending'),
+      ];
+
+      // INSERT newer item -> sorted to front and capped by maxItems
+      final inserted = applyScopedRealtimeDelta<({String id, int ts, String status})>(
+        currentItems: current,
+        eventType: PostgresChangeEvent.insert,
+        newRecord: const {'id': 'r-3', 'ts': 30, 'status': 'pending'},
+        oldRecord: const {},
+        itemFromRecord: fromRecord,
+        itemId: (x) => x.id,
+        sortComparator: compareItems,
+        maxItems: 2,
+      );
+      expect(inserted.handled, isTrue);
+      expect(inserted.items.map((e) => e.id).toList(), equals(['r-3', 'r-2']));
+
+      // UPDATE item transitioning out of pending filter -> removed cleanly
+      current = inserted.items;
+      final accepted = applyScopedRealtimeDelta<({String id, int ts, String status})>(
+        currentItems: current,
+        eventType: PostgresChangeEvent.update,
+        newRecord: const {'id': 'r-3', 'ts': 30, 'status': 'accepted'},
+        oldRecord: const {},
+        itemFromRecord: fromRecord,
+        itemId: (x) => x.id,
+        sortComparator: compareItems,
+      );
+      expect(accepted.handled, isTrue);
+      expect(accepted.items.map((e) => e.id).toList(), equals(['r-2']));
+
+      // DELETE removes by oldRecord id
+      current = accepted.items;
+      final deleted = applyScopedRealtimeDelta<({String id, int ts, String status})>(
+        currentItems: current,
+        eventType: PostgresChangeEvent.delete,
+        newRecord: const {},
+        oldRecord: const {'id': 'r-2'},
+        itemFromRecord: fromRecord,
+        itemId: (x) => x.id,
+      );
+      expect(deleted.handled, isTrue);
+      expect(deleted.items, isEmpty);
+
+      // DELETE missing oldRecord id falls back safely to snapshot refresh
+      final missingOldId = applyScopedRealtimeDelta<({String id, int ts, String status})>(
+        currentItems: current,
+        eventType: PostgresChangeEvent.delete,
+        newRecord: const {},
+        oldRecord: const {},
+        itemFromRecord: fromRecord,
+        itemId: (x) => x.id,
+      );
+      expect(missingOldId.handled, isFalse);
+    });
   });
 
   group('ChatRepository cursor pagination', () {

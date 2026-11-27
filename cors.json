@@ -2,7 +2,7 @@
   {
     "AllowedOrigins": ["*"],
     "AllowedMethods": ["GET", "HEAD", "PUT"],
-    "AllowedHeaders": ["Content-Type"],
+    "AllowedHeaders": ["Content-Type", "Cache-Control"],
     "ExposeHeaders": ["ETag"],
     "MaxAgeSeconds": 3600
   }

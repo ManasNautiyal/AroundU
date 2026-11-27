@@ -1,0 +1,30 @@
+{
+  "rules": [
+    {
+      "id": "abort-incomplete-multipart-uploads",
+      "enabled": true,
+      "conditions": {
+        "prefix": ""
+      },
+      "abortMultipartUploadsTransition": {
+        "condition": {
+          "maxAge": 86400,
+          "type": "Age"
+        }
+      }
+    },
+    {
+      "id": "expire-ephemeral-chat-media-90d",
+      "enabled": true,
+      "conditions": {
+        "prefix": "chats/"
+      },
+      "deleteObjectsTransition": {
+        "condition": {
+          "maxAge": 7776000,
+          "type": "Age"
+        }
+      }
+    }
+  ]
+}

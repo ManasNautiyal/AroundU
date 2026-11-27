@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
 import '../../../chat/presentation/widgets/create_room_sheet.dart';
 import '../../../connections/presentation/screens/main_layout.dart';
+import '../../data/models/nearby_user.dart';
 import '../../data/repositories/discovery_repository.dart';
 import '../../data/repositories/user_repository.dart';
 import '../controllers/discovery_providers.dart';
@@ -37,6 +39,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
   late final AnimationController _pulseController;
   int _currentProfileIndex = 0;
   bool _isGrantingPermission = false;
+  String? _cachedForUserId;
+  List<NearbyUser>? _cachedNearbyUsers;
 
   @override
   void initState() {
@@ -63,73 +67,128 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       final currentUserId =
           ref.read(authRepositoryProvider).currentUser?.uid ?? '';
       if (currentUserId.isNotEmpty) {
-        _handleAppResumed(currentUserId);
+        unawaited(_handleAppResumed(currentUserId));
       }
     }
   }
 
+  /// Checks if location permissions just became valid (e.g. after returning from
+  /// device settings) or if discovery was stuck in an error state, without
+  /// wiping loaded nearby profiles back to the scanning screen.
   Future<void> _handleAppResumed(String currentUserId) async {
     try {
       final locService = ref.read(locationServiceProvider);
       final isEnabled = await locService.isLocationServiceEnabled();
-      if (!isEnabled) return;
-      final perm = await locService.checkPermission();
-      if (perm == LocationPermission.always ||
-          perm == LocationPermission.whileInUse) {
-        await _refreshDiscovery(currentUserId);
+      final perm = isEnabled
+          ? await locService.checkPermission()
+          : LocationPermission.denied;
+      final isOkNow = isEnabled &&
+          (perm == LocationPermission.always ||
+              perm == LocationPermission.whileInUse);
+
+      if (!mounted) return;
+      final wasOk =
+          ref.read(locationPermissionAndServiceStatusProvider).valueOrNull;
+      final currentNearby =
+          ref.read(nearbyUsersProvider(currentUserId: currentUserId));
+
+      // Only trigger full recovery if permission status flipped or discovery errored.
+      // Normal foreground resumes are already refreshed silently in background by
+      // lifecyclePollingStream's own AppLifecycleListener without resetting UI.
+      if (wasOk != null && wasOk != isOkNow) {
+        ref.invalidate(locationPermissionAndServiceStatusProvider);
+        ref.invalidate(userPositionProvider);
+      } else if (isOkNow && currentNearby.hasError) {
+        await _refreshDiscovery(currentUserId, resetPage: false);
       }
     } catch (_) {}
   }
 
-  Future<void> _refreshDiscovery(String currentUserId) async {
-    if (_verticalPageController.hasClients) {
-      _verticalPageController.jumpToPage(0);
+  Future<void> _refreshDiscovery(
+    String currentUserId, {
+    bool resetPage = true,
+  }) async {
+    if (resetPage) {
+      if (_verticalPageController.hasClients) {
+        _verticalPageController.jumpToPage(0);
+      }
+      if (mounted) {
+        setState(() {
+          _currentProfileIndex = 0;
+        });
+      }
     }
-    if (mounted) {
-      setState(() {
-        _currentProfileIndex = 0;
-      });
-    }
-    ref.invalidate(locationPermissionAndServiceStatusProvider);
-    ref.invalidate(nearbyUsersProvider(currentUserId: currentUserId));
 
-    // Fetch latest GPS once; only write DB location if moved >= 50m (or unset).
+    // Fetch latest GPS; avoid invalidating healthy permission/position providers
+    // so cached profiles remain visible while updates run silently.
     try {
       final locService = ref.read(locationServiceProvider);
-      final perm = await locService.checkPermission();
-      if (perm == LocationPermission.always ||
-          perm == LocationPermission.whileInUse) {
-        final pos = await locService.getCurrentPosition().timeout(
-          const Duration(seconds: 6),
-        );
-        if (!mounted) return;
-        final prevCenter = ref.read(geoQueryCenterProvider);
-        final movedMeters = prevCenter == null
-            ? double.infinity
-            : Geolocator.distanceBetween(
-                prevCenter.latitude,
-                prevCenter.longitude,
-                pos.latitude,
-                pos.longitude,
-              );
-        ref.read(geoQueryCenterProvider.notifier).setCenter(pos);
-        if (movedMeters >= 50.0) {
-          await ref.read(discoveryRepositoryProvider).updateUserLocation(
-            uid: currentUserId,
-            latitude: pos.latitude,
-            longitude: pos.longitude,
-          );
-          if (!mounted) return;
-          ref.invalidate(currentUserModelProvider);
+      final isEnabled = await locService.isLocationServiceEnabled();
+      final perm = isEnabled
+          ? await locService.checkPermission()
+          : LocationPermission.denied;
+      final isOkNow = isEnabled &&
+          (perm == LocationPermission.always ||
+              perm == LocationPermission.whileInUse);
+
+      if (isOkNow) {
+        if (ref.read(locationPermissionAndServiceStatusProvider).valueOrNull != true) {
+          ref.invalidate(locationPermissionAndServiceStatusProvider);
         }
-        ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
+        Position? pos;
+        try {
+          pos = await locService.getCurrentPosition().timeout(
+                const Duration(seconds: 6),
+              );
+        } catch (_) {
+          pos = await locService.getLastKnownPosition();
+        }
+        if (!mounted) return;
+
+        if (pos != null) {
+          final prevCenter = ref.read(geoQueryCenterProvider);
+          final movedMeters = prevCenter == null
+              ? double.infinity
+              : Geolocator.distanceBetween(
+                  prevCenter.latitude,
+                  prevCenter.longitude,
+                  pos.latitude,
+                  pos.longitude,
+                );
+          if (prevCenter == null || movedMeters > 200.0) {
+            ref.read(geoQueryCenterProvider.notifier).setCenter(pos);
+          } else {
+            ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
+          }
+          if (movedMeters >= 50.0 && !ref.read(ghostModeControllerProvider)) {
+            await ref.read(discoveryRepositoryProvider).updateUserLocation(
+              uid: currentUserId,
+              latitude: pos.latitude,
+              longitude: pos.longitude,
+            );
+            if (!mounted) return;
+            if (ref.read(currentUserModelProvider).valueOrNull?.location == null) {
+              ref.invalidate(currentUserModelProvider);
+            }
+          }
+        } else {
+          if (ref.read(userPositionProvider).hasError ||
+              !ref.read(userPositionProvider).hasValue) {
+            ref.invalidate(userPositionProvider);
+          }
+          ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
+        }
       } else {
+        ref.invalidate(locationPermissionAndServiceStatusProvider);
         ref.invalidate(userPositionProvider);
         ref.invalidate(geoQueryCenterProvider);
         ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
       }
     } catch (_) {
-      ref.invalidate(userPositionProvider);
+      if (ref.read(userPositionProvider).hasError ||
+          !ref.read(userPositionProvider).hasValue) {
+        ref.invalidate(userPositionProvider);
+      }
       ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
     }
   }
@@ -162,10 +221,73 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       );
     }
 
+    if (_cachedForUserId != currentUserId) {
+      _cachedForUserId = currentUserId;
+      _cachedNearbyUsers = null;
+    }
+
     final nearbyUsersAsync = ref.watch(
       nearbyUsersProvider(currentUserId: currentUserId),
     );
     final isGhostMode = ref.watch(ghostModeControllerProvider);
+
+    Widget buildProfileFeed(List<NearbyUser> users) {
+      if (users.isEmpty) {
+        return _buildEmptyState(currentUserId);
+      }
+
+      // Clamp current index if users left range or were blocked (M-08)
+      if (_currentProfileIndex >= users.length) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && users.isNotEmpty) {
+            final clamped = users.length - 1;
+            setState(() => _currentProfileIndex = clamped);
+            if (_verticalPageController.hasClients) {
+              _verticalPageController.jumpToPage(clamped);
+            }
+          }
+        });
+      }
+
+      // Warm up cache for the next profile after the currently active page
+      final precacheIdx = _currentProfileIndex.clamp(0, users.length - 1);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && users.length > precacheIdx + 1) {
+          _precacheNextProfile(precacheIdx, users);
+        }
+      });
+
+      return RefreshIndicator(
+        color: Colors.white,
+        backgroundColor: AppTheme.darkGray,
+        onRefresh: () async {
+          await _refreshDiscovery(currentUserId, resetPage: false);
+        },
+        child: PageView.builder(
+          controller: _verticalPageController,
+          scrollDirection: Axis.vertical,
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: ClampingScrollPhysics(),
+          ),
+          itemCount: users.length,
+          onPageChanged: (idx) {
+            HapticFeedback.selectionClick();
+            _precacheNextProfile(idx, users);
+            if (_currentProfileIndex != idx) {
+              setState(() {
+                _currentProfileIndex = idx;
+              });
+            }
+          },
+          itemBuilder: (context, index) {
+            return ProfileReelPage(
+              key: ValueKey(users[index].user.uid),
+              nearbyUser: users[index],
+            );
+          },
+        ),
+      );
+    }
 
     final screenSize = MediaQuery.sizeOf(context);
     final isDesktop = screenSize.width >= 768;
@@ -174,69 +296,28 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       children: [
         // ── Main Content ──────────────────────────────────────────
         nearbyUsersAsync.when(
-          loading: () => _buildLoadingState(),
-          error: (err, stack) => _buildLocationErrorWidget(
-            err,
-            theme,
-            currentUserId,
-          ),
-          data: (users) {
-            if (users.isEmpty) {
-              return _buildEmptyState(currentUserId);
+          skipLoadingOnRefresh: true,
+          loading: () {
+            final cached = _cachedNearbyUsers;
+            if (cached != null) {
+              return buildProfileFeed(cached);
             }
-
-            // Clamp current index if users left range or were blocked (M-08)
-            if (_currentProfileIndex >= users.length) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && users.isNotEmpty) {
-                  final clamped = users.length - 1;
-                  setState(() => _currentProfileIndex = clamped);
-                  if (_verticalPageController.hasClients) {
-                    _verticalPageController.jumpToPage(clamped);
-                  }
-                }
-              });
+            return _buildLoadingState();
+          },
+          error: (err, stack) {
+            final cached = _cachedNearbyUsers;
+            if (cached != null && cached.isNotEmpty) {
+              return buildProfileFeed(cached);
             }
-
-            // Warm up cache for the next profile after the currently active page
-            final precacheIdx = _currentProfileIndex.clamp(0, users.length - 1);
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && users.length > precacheIdx + 1) {
-                _precacheNextProfile(precacheIdx, users);
-              }
-            });
-
-            return RefreshIndicator(
-              color: Colors.white,
-              backgroundColor: AppTheme.darkGray,
-              onRefresh: () async {
-                _refreshDiscovery(currentUserId);
-                await Future.delayed(const Duration(milliseconds: 600));
-              },
-              child: PageView.builder(
-                controller: _verticalPageController,
-                scrollDirection: Axis.vertical,
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: ClampingScrollPhysics(),
-                ),
-                itemCount: users.length,
-                onPageChanged: (idx) {
-                  HapticFeedback.selectionClick();
-                  _precacheNextProfile(idx, users);
-                  if (_currentProfileIndex != idx) {
-                    setState(() {
-                      _currentProfileIndex = idx;
-                    });
-                  }
-                },
-                itemBuilder: (context, index) {
-                  return ProfileReelPage(
-                    key: ValueKey(users[index].user.uid),
-                    nearbyUser: users[index],
-                  );
-                },
-              ),
+            return _buildLocationErrorWidget(
+              err,
+              theme,
+              currentUserId,
             );
+          },
+          data: (users) {
+            _cachedNearbyUsers = users;
+            return buildProfileFeed(users);
           },
         ),
 
@@ -399,7 +480,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     );
 
     // ── Desktop Site Experience ──────────────────────────────────────────────
-    final users = nearbyUsersAsync.valueOrNull ?? [];
+    final users =
+        nearbyUsersAsync.valueOrNull ?? _cachedNearbyUsers ?? const [];
     final totalUsers = users.length;
     final currentIndex = totalUsers > 0
         ? _currentProfileIndex.clamp(0, totalUsers - 1)

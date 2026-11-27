@@ -101,6 +101,7 @@ class DiscoveryRepository {
   }) {
     return lifecyclePollingStream<List<NearbyUser>>(
       interval: const Duration(seconds: 45),
+      keepLastValueOnError: true,
       fetch: () => _fetchNearbyUsersOnce(
         currentUserId: currentUserId,
         currentPosition: currentPosition,
@@ -286,8 +287,8 @@ AsyncValue<List<NearbyUser>> nearbyUsers(
   }
 
   if (rawAsync.isLoading) {
-    if (rawAsync.hasValue && (rawAsync.valueOrNull?.isNotEmpty ?? false)) {
-      // Fall through to filter
+    if (rawAsync.hasValue) {
+      // Preserve last fetched result (including empty) while refreshing in background
     } else {
       return const AsyncLoading();
     }

@@ -244,9 +244,10 @@ final lifecycleObserverProvider = Provider.family<void, String>((ref, uid) {
   // when the app is quickly backgrounded/foregrounded (e.g., switching apps briefly).
   DateTime? lastResumeTime;
 
-  // Create a listener that updates last active and refreshes location status when the app resumes
+  // Create a listener that updates lastActive and checks permission transitions
+  // without wiping already-active GPS streams back to AsyncLoading.
   final listener = AppLifecycleListener(
-    onResume: () {
+    onResume: () async {
       final now = DateTime.now();
       // Skip if we already handled a resume in the last 30 seconds
       if (lastResumeTime != null && now.difference(lastResumeTime!).inSeconds < 30) {
@@ -255,10 +256,31 @@ final lifecycleObserverProvider = Provider.family<void, String>((ref, uid) {
       lastResumeTime = now;
 
       repository.updateLastActive(uid);
-      ref.invalidate(locationPermissionAndServiceStatusProvider);
-      // Only invalidate position — geoQueryCenter has its own 200m threshold
-      // that handles movement detection without needing a full reset.
-      ref.invalidate(userPositionProvider);
+
+      try {
+        final locService = ref.read(locationServiceProvider);
+        final serviceEnabled = await locService
+            .isLocationServiceEnabled()
+            .timeout(const Duration(seconds: 4), onTimeout: () => false);
+        final perm = serviceEnabled
+            ? await locService
+                .checkPermission()
+                .timeout(const Duration(seconds: 4), onTimeout: () => LocationPermission.denied)
+            : LocationPermission.denied;
+        final isOkNow = serviceEnabled &&
+            (perm == LocationPermission.always ||
+                perm == LocationPermission.whileInUse);
+        final prevStatus =
+            ref.read(locationPermissionAndServiceStatusProvider);
+        final wasOk = prevStatus.valueOrNull;
+
+        if (prevStatus.hasError || (wasOk != null && wasOk != isOkNow)) {
+          ref.invalidate(locationPermissionAndServiceStatusProvider);
+          ref.invalidate(userPositionProvider);
+        } else if (isOkNow && ref.read(userPositionProvider).hasError) {
+          ref.invalidate(userPositionProvider);
+        }
+      } catch (_) {}
     },
   );
 

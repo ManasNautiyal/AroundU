@@ -18,6 +18,18 @@ class StorageUploadException implements Exception {
   String toString() => message;
 }
 
+class _PreparedUpload {
+  final String key;
+  final Uint8List bytes;
+  final String contentType;
+
+  const _PreparedUpload({
+    required this.key,
+    required this.bytes,
+    required this.contentType,
+  });
+}
+
 /// Target object storage backend for an uploaded media asset.
 ///
 /// Only the primary profile picture (`pfp`) is stored in Supabase Object Storage
@@ -172,19 +184,11 @@ class StorageService {
     return null;
   }
 
-  /// Uploads a local image file or bytes to the designated [target] storage
-  /// backend and returns its public URL.
-  ///
-  /// - [StorageTarget.supabase]: Strictly uploads to Supabase Storage (`avatars`).
-  ///   Reserved exclusively for user profile pictures (PFPs).
-  /// - [StorageTarget.cloudflareR2] (default): Strictly uploads to Cloudflare R2
-  ///   via presigned URL without falling back to Supabase Storage.
-  Future<String> uploadImage({
+  Future<({String? resolvedUrl, _PreparedUpload? upload})> _prepareUploadPayload({
     required String filePath,
     String folder = 'posts',
     String? fileName,
     Uint8List? fileBytes,
-    StorageTarget target = StorageTarget.cloudflareR2,
   }) async {
     final cleanPath = filePath.trim();
     if (cleanPath.startsWith('http://')) {
@@ -203,7 +207,7 @@ class StorageService {
           'Untrusted external image URL.',
         );
       }
-      return cleanPath;
+      return (resolvedUrl: cleanPath, upload: null);
     }
     if (cleanPath.startsWith('data:')) {
       if (!isSafeRasterDataUrl(cleanPath)) {
@@ -211,10 +215,10 @@ class StorageService {
           'Only raster image data URLs are supported.',
         );
       }
-      return cleanPath;
+      return (resolvedUrl: cleanPath, upload: null);
     }
     if (cleanPath.startsWith('base64:')) {
-      return cleanPath;
+      return (resolvedUrl: cleanPath, upload: null);
     }
 
     final Uint8List bytes;
@@ -311,18 +315,53 @@ class StorageService {
     final safeFileName = _sanitizeFileName(rawFileName);
     final key = '$safeFolder/$uid/$safeFileName';
 
-    if (target == StorageTarget.supabase) {
-      return _uploadProfilePictureToSupabase(
+    return (
+      resolvedUrl: null,
+      upload: _PreparedUpload(
         key: key,
         bytes: bytes,
         contentType: detectedContentType,
+      ),
+    );
+  }
+
+  /// Uploads a local image file or bytes to the designated [target] storage
+  /// backend and returns its public URL.
+  ///
+  /// - [StorageTarget.supabase]: Strictly uploads to Supabase Storage (`avatars`).
+  ///   Reserved exclusively for user profile pictures (PFPs).
+  /// - [StorageTarget.cloudflareR2] (default): Strictly uploads to Cloudflare R2
+  ///   via presigned URL without falling back to Supabase Storage.
+  Future<String> uploadImage({
+    required String filePath,
+    String folder = 'posts',
+    String? fileName,
+    Uint8List? fileBytes,
+    StorageTarget target = StorageTarget.cloudflareR2,
+  }) async {
+    final prepared = await _prepareUploadPayload(
+      filePath: filePath,
+      folder: folder,
+      fileName: fileName,
+      fileBytes: fileBytes,
+    );
+    if (prepared.resolvedUrl != null) {
+      return prepared.resolvedUrl!;
+    }
+    final payload = prepared.upload!;
+
+    if (target == StorageTarget.supabase) {
+      return _uploadProfilePictureToSupabase(
+        key: payload.key,
+        bytes: payload.bytes,
+        contentType: payload.contentType,
       );
     }
 
     return _uploadOtherPictureToR2(
-      key: key,
-      bytes: bytes,
-      contentType: detectedContentType,
+      key: payload.key,
+      bytes: payload.bytes,
+      contentType: payload.contentType,
     );
   }
 
@@ -364,6 +403,9 @@ class StorageService {
 
   /// Uploads profile picture and gallery posts to Cloudflare R2 ($0 egress)
   /// cleanly for both onboarding and profile editing.
+  ///
+  /// When 2 or more local images need uploading, batches presigned URL generation
+  /// into a single `upload_batch` Edge Function call to cut invocation & DB cost.
   Future<UploadedProfileMedia> uploadProfileMedia({
     required String uid,
     String? profilePicture,
@@ -371,43 +413,60 @@ class StorageService {
   }) async {
     final ts = DateTime.now().millisecondsSinceEpoch;
 
-    Future<String> uploadSlot(
+    Future<({String? resolvedUrl, _PreparedUpload? upload})> prepareSlot(
       String path,
-      String slot, {
-      required StorageTarget target,
-      required String folder,
-    }) async {
+      String slot,
+      String folder,
+    ) async {
       final cached = XFileCache.get(path) ?? XFileCache.get(path.trim());
       final ext = _resolveExtension(path: path, bytes: cached);
-      return await uploadImage(
+      return await _prepareUploadPayload(
         filePath: path,
         fileBytes: cached,
         folder: folder,
         fileName: '${uid}_${slot}_$ts$ext',
-        target: target,
       );
     }
 
-    String? uploadedProfilePic;
-    if (profilePicture != null && profilePicture.trim().isNotEmpty) {
-      uploadedProfilePic = await uploadSlot(
-        profilePicture,
-        'pfp',
-        target: StorageTarget.cloudflareR2,
-        folder: 'profiles',
-      );
-    }
-
-    final List<String> rawUploadedPosts = await Future.wait(
+    final hasPfp = profilePicture != null && profilePicture.trim().isNotEmpty;
+    final preparedPfp =
+        hasPfp ? await prepareSlot(profilePicture, 'pfp', 'profiles') : null;
+    final preparedPosts = await Future.wait(
       posts.asMap().entries.map(
-            (entry) => uploadSlot(
+            (entry) => prepareSlot(
               entry.value,
               'post_${entry.key}',
-              target: StorageTarget.cloudflareR2,
-              folder: 'posts',
+              'posts',
             ),
           ),
     );
+
+    final pendingKeys = <_PreparedUpload>[
+      if (preparedPfp?.upload != null) preparedPfp!.upload!,
+      for (final p in preparedPosts)
+        if (p.upload != null) p.upload!,
+    ];
+
+    final uploadedByKey = <String, String>{};
+    if (pendingKeys.length == 1) {
+      final single = pendingKeys.first;
+      uploadedByKey[single.key] = await _uploadOtherPictureToR2(
+        key: single.key,
+        bytes: single.bytes,
+        contentType: single.contentType,
+      );
+    } else if (pendingKeys.length >= 2) {
+      uploadedByKey.addAll(await _uploadBatchToR2(pendingKeys));
+    }
+
+    final uploadedProfilePic = preparedPfp == null
+        ? null
+        : (preparedPfp.resolvedUrl ?? uploadedByKey[preparedPfp.upload!.key]);
+
+    final rawUploadedPosts = <String>[
+      for (final p in preparedPosts)
+        p.resolvedUrl ?? uploadedByKey[p.upload!.key] ?? '',
+    ];
 
     final List<String> uploadedPosts = rawUploadedPosts
         .where((p) => p.isNotEmpty && p != uploadedProfilePic)
@@ -606,6 +665,158 @@ class StorageService {
     return null;
   }
 
+  Future<Map<String, String>> _uploadBatchToR2(
+    List<_PreparedUpload> uploads,
+  ) async {
+    for (final u in uploads) {
+      if (u.bytes.length > maxR2UploadBytes) {
+        throw const StorageUploadException(
+          'Image exceeds the 10 MB upload limit. Please choose a smaller image.',
+        );
+      }
+    }
+
+    if (!_isR2PresignConfigured) {
+      final fallback = <String, String>{};
+      for (final u in uploads) {
+        final inline = _tryInlineDataUrlFallback(
+          bytes: u.bytes,
+          contentType: u.contentType,
+        );
+        if (inline == null) {
+          throw const StorageUploadException(
+            'Cloudflare R2 upload endpoint is not configured.',
+          );
+        }
+        fallback[u.key] = inline;
+      }
+      return fallback;
+    }
+
+    const batchSize = 10;
+    final uploadedUrls = <String, String>{};
+
+    for (var i = 0; i < uploads.length; i += batchSize) {
+      final chunk = uploads.sublist(
+        i,
+        i + batchSize > uploads.length ? uploads.length : i + batchSize,
+      );
+
+      Map<String, dynamic>? batchResp;
+      bool fallbackToSingle = false;
+      try {
+        batchResp = await _callPresignService({
+          'action': 'upload_batch',
+          'items': [
+            for (final item in chunk)
+              {
+                'key': item.key,
+                'contentType': item.contentType,
+                'sizeBytes': item.bytes.length,
+              },
+          ],
+        });
+      } on FunctionException catch (fe) {
+        final detailsStr = '${fe.details}'.toLowerCase();
+        if (fe.status == 400 && detailsStr.contains('unsupported action')) {
+          fallbackToSingle = true;
+        } else {
+          appLog(
+            '[StorageService] r2-presign batch error (${fe.status}): ${fe.details}',
+          );
+          rethrow;
+        }
+      }
+
+      final rawItems = batchResp?['items'];
+      if (!fallbackToSingle && rawItems is List && rawItems.length == chunk.length) {
+        final normalizedDomain = _normalizeDomain(_r2PublicDomain);
+        final byKey = {for (final u in chunk) u.key: u};
+        final results = await Future.wait(
+          rawItems.map((entry) async {
+            if (entry is! Map) {
+              throw const StorageUploadException(
+                'Invalid batch upload response from storage service.',
+              );
+            }
+            final key = entry['key']?.toString() ?? '';
+            final uploadUrl = entry['uploadUrl']?.toString() ?? '';
+            final payload = byKey[key];
+            if (payload == null || uploadUrl.isEmpty) {
+              throw const StorageUploadException(
+                'Incomplete presigned upload URL from storage service.',
+              );
+            }
+            final publicUrl = entry['publicUrl']?.toString() ??
+                'https://$normalizedDomain/$key';
+            final putOk = await _putPresignedBytes(
+              uploadUrl: uploadUrl,
+              bytes: payload.bytes,
+              contentType: payload.contentType,
+            );
+            if (!putOk) {
+              throw const StorageUploadException(
+                'Failed to upload image to Cloudflare R2 storage. Please check your connection and try again.',
+              );
+            }
+            _rememberUploadedDomain(publicUrl);
+            appLog('[StorageService] Uploaded media to Cloudflare R2: $publicUrl');
+            return MapEntry(key, publicUrl);
+          }),
+        );
+        uploadedUrls.addEntries(results);
+        continue;
+      }
+
+      // Fallback when connected to a legacy single-item r2-presign deployment.
+      final singleEntries = await Future.wait(
+        chunk.map((item) async {
+          final url = await _uploadOtherPictureToR2(
+            key: item.key,
+            bytes: item.bytes,
+            contentType: item.contentType,
+          );
+          return MapEntry(item.key, url);
+        }),
+      );
+      uploadedUrls.addEntries(singleEntries);
+    }
+
+    return uploadedUrls;
+  }
+
+  void _rememberUploadedDomain(String publicUrl) {
+    final host = Uri.tryParse(publicUrl)?.host.toLowerCase() ?? '';
+    if (host.isNotEmpty) {
+      _knownR2Domains.add(host);
+      registerTrustedMediaHost(host);
+    }
+  }
+
+  Future<bool> _putPresignedBytes({
+    required String uploadUrl,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    final putResponse = await _httpClient.put(
+      Uri.parse(uploadUrl),
+      headers: {
+        'content-type': contentType,
+        'cache-control': 'public, max-age=$_immutableCacheControl, immutable',
+      },
+      body: bytes,
+    );
+
+    if (putResponse.statusCode >= 200 && putResponse.statusCode < 300) {
+      return true;
+    }
+
+    appLog(
+      '[StorageService] R2 presigned PUT failed (${putResponse.statusCode}): ${putResponse.body}',
+    );
+    return false;
+  }
+
   Future<String?> _uploadViaPresignedUrl({
     required Uint8List bytes,
     required String key,
@@ -625,22 +836,15 @@ class StorageService {
         'https://$normalizedDomain/$key';
     if (uploadUrl.isEmpty) return null;
 
-    final putResponse = await _httpClient.put(
-      Uri.parse(uploadUrl),
-      headers: {
-        'content-type': contentType,
-        'cache-control': 'public, max-age=$_immutableCacheControl, immutable',
-      },
-      body: bytes,
+    final ok = await _putPresignedBytes(
+      uploadUrl: uploadUrl,
+      bytes: bytes,
+      contentType: contentType,
     );
-
-    if (putResponse.statusCode >= 200 && putResponse.statusCode < 300) {
+    if (ok) {
+      _rememberUploadedDomain(publicUrl);
       return publicUrl;
     }
-
-    appLog(
-      '[StorageService] R2 presigned PUT failed (${putResponse.statusCode}): ${putResponse.body}',
-    );
     return null;
   }
 
@@ -684,17 +888,58 @@ class StorageService {
     }
   }
 
-  /// Best-effort deletion of all Cloudflare R2 media uploaded in [roomId].
-  Future<void> deleteRoomR2Media(String roomId) async {
-    if (!_isR2PresignConfigured || roomId.trim().isEmpty) return;
+  Future<void> _deleteScopedR2Media({
+    required String action,
+    required String idKey,
+    required String idValue,
+    required String label,
+  }) async {
+    final trimmed = idValue.trim();
+    if (!_isR2PresignConfigured || trimmed.isEmpty) return;
     try {
       await _callPresignService({
-        'action': 'delete_room_media',
-        'roomId': roomId.trim(),
+        'action': action,
+        idKey: trimmed,
       });
     } catch (e) {
-      appLog('[StorageService] Room R2 cleanup skipped: $e');
+      appLog('[StorageService] $label R2 cleanup skipped: $e');
     }
+  }
+
+  /// Best-effort deletion of all Cloudflare R2 media uploaded in [roomId].
+  Future<void> deleteRoomR2Media(String roomId) => _deleteScopedR2Media(
+        action: 'delete_room_media',
+        idKey: 'roomId',
+        idValue: roomId,
+        label: 'Room',
+      );
+
+  /// Best-effort deletion of all Cloudflare R2 media uploaded in [matchId].
+  Future<void> deleteMatchR2Media(String matchId) => _deleteScopedR2Media(
+        action: 'delete_match_media',
+        idKey: 'matchId',
+        idValue: matchId,
+        label: 'Match',
+      );
+
+  /// Best-effort purge of R2 media inside any match between [uidA] and [uidB]
+  /// before deleting the `matches` row.
+  Future<void> deleteMatchR2MediaBetweenUsers(String uidA, String uidB) async {
+    if (!_isR2PresignConfigured) return;
+    try {
+      final safeA = sanitizePostgrestId(uidA, label: 'uidA');
+      final safeB = sanitizePostgrestId(uidB, label: 'uidB');
+      final existingMatches = await _client
+          .from('matches')
+          .select('id')
+          .or('and(user1_id.eq.$safeA,user2_id.eq.$safeB),and(user1_id.eq.$safeB,user2_id.eq.$safeA)');
+      for (final row in existingMatches) {
+        final matchId = row['id']?.toString() ?? '';
+        if (matchId.isNotEmpty) {
+          await deleteMatchR2Media(matchId);
+        }
+      }
+    } catch (_) {}
   }
 
   void dispose() {

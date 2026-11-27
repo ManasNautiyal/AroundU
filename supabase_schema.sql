@@ -1847,9 +1847,12 @@ ALTER TABLE public.blocks REPLICA IDENTITY FULL;
 ALTER TABLE public.likes REPLICA IDENTITY FULL;
 ALTER TABLE public.connection_requests REPLICA IDENTITY FULL;
 ALTER TABLE public.matches REPLICA IDENTITY FULL;
-ALTER TABLE public.messages REPLICA IDENTITY FULL;
+-- Chat messages soft-delete via UPDATE (is_deleted = TRUE), so DEFAULT avoids
+-- duplicating large text/reply_to/reactions payloads in WAL & Realtime on
+-- every read-receipt or reaction UPDATE.
+ALTER TABLE public.messages REPLICA IDENTITY DEFAULT;
 ALTER TABLE public.proximity_rooms REPLICA IDENTITY DEFAULT;
-ALTER TABLE public.proximity_room_messages REPLICA IDENTITY FULL;
+ALTER TABLE public.proximity_room_messages REPLICA IDENTITY DEFAULT;
 ALTER TABLE public.reports REPLICA IDENTITY DEFAULT;
 
 DO $$
@@ -2424,3 +2427,25 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.cleanup_stale_ephemeral_data() FROM PUBLIC, anon, authenticated;
+
+-- Automatically schedule ephemeral pruning every 6 hours if `pg_cron` is enabled
+-- in Supabase Dashboard -> Database -> Extensions -> pg_cron.
+-- Tip: To also prune R2 objects from expired rooms/chats automatically, apply
+-- `r2-lifecycle.json` to your Cloudflare R2 bucket or schedule an external cron
+-- calling the `r2-presign` `cleanup_expired_room_media` action.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM cron.job WHERE jobname = 'aroundu-cleanup-stale-ephemeral-data'
+    ) THEN
+      PERFORM cron.schedule(
+        'aroundu-cleanup-stale-ephemeral-data',
+        '17 */6 * * *',
+        'SELECT public.cleanup_stale_ephemeral_data();'
+      );
+    END IF;
+  END IF;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'pg_cron scheduling skipped: %', SQLERRM;
+END $$;

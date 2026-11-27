@@ -159,6 +159,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _dissolveMatchBestEffort() async {
     try {
+      await ref.read(storageServiceProvider).deleteMatchR2Media(widget.matchId);
+    } catch (_) {}
+    try {
       await SupabaseConfig.client
           .from('matches')
           .delete()

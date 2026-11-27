@@ -201,6 +201,7 @@ void main() {
       final supabaseUploads = <String>[];
       final r2Keys = <String>[];
       final deletedR2Keys = <String>[];
+      int batchCalls = 0;
 
       final supabaseHttp = _MockHttpClient((req, body) async {
         if (req.url.path.contains('/functions/v1/r2-presign')) {
@@ -209,6 +210,25 @@ void main() {
             deletedR2Keys.add(decoded['key'] as String);
             return http.Response(
               jsonEncode({'deleted': true}),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          if (decoded['action'] == 'upload_batch') {
+            batchCalls++;
+            final rawItems = decoded['items'] as List;
+            final respItems = rawItems.map((entry) {
+              final m = entry as Map<String, dynamic>;
+              final key = m['key'] as String;
+              r2Keys.add(key);
+              return {
+                'key': key,
+                'uploadUrl': 'https://acct.r2.cloudflarestorage.com/aroundu-media/$key?sig=1',
+                'publicUrl': 'https://media.aroundu.app/$key',
+              };
+            }).toList();
+            return http.Response(
+              jsonEncode({'items': respItems}),
               200,
               headers: {'content-type': 'application/json'},
             );
@@ -255,6 +275,7 @@ void main() {
       );
 
       expect(supabaseUploads, isEmpty);
+      expect(batchCalls, equals(1));
       expect(r2Keys, hasLength(3));
       expect(r2Keys[0], startsWith('profiles/guest/user-123_pfp_'));
       expect(r2Keys[0], endsWith('.jpg'));
@@ -397,6 +418,103 @@ void main() {
         containsAll(['u-99', 'profiles/u-99', 'chats/u-99']),
       );
       expect(r2Actions, equals(['delete_user_media']));
+      storage.dispose();
+    });
+
+    test('uploadProfileMedia falls back to single presign calls if upload_batch is unsupported (400)', () async {
+      XFileCache.set('fb_pfp.jpg', sampleJpeg);
+      XFileCache.set('fb_post.png', samplePng);
+      addTearDown(XFileCache.clear);
+
+      final actions = <String>[];
+      final supabaseHttp = _MockHttpClient((req, body) async {
+        if (req.url.path.contains('/functions/v1/r2-presign')) {
+          final decoded = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+          final action = decoded['action']?.toString() ?? '';
+          actions.add(action);
+          if (action == 'upload_batch') {
+            return http.Response(
+              jsonEncode({'error': 'Unsupported action'}),
+              400,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          final key = decoded['key'] as String;
+          return http.Response(
+            jsonEncode({
+              'uploadUrl': 'https://acct.r2.cloudflarestorage.com/aroundu-media/$key',
+              'publicUrl': 'https://pub-test.r2.dev/$key',
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final r2Http = _MockHttpClient((req, _) async {
+        expect(req.headers['cache-control'], equals('public, max-age=31536000, immutable'));
+        return http.Response('', 200);
+      });
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: supabaseHttp,
+      );
+      final storage = StorageService(client: client, httpClient: r2Http);
+
+      final result = await storage.uploadProfileMedia(
+        uid: 'u-fb',
+        profilePicture: 'fb_pfp.jpg',
+        posts: ['fb_post.png'],
+      );
+
+      expect(actions, equals(['upload_batch', 'upload', 'upload']));
+      expect(result.profilePictureUrl, contains('profiles/guest/u-fb_pfp_'));
+      expect(result.postUrls, hasLength(1));
+      storage.dispose();
+    });
+
+    test('StorageService.deleteMatchR2MediaBetweenUsers cleans up R2 match chat media cleanly', () async {
+      final callOrder = <String>[];
+
+      final supabaseHttp = _MockHttpClient((req, body) async {
+        if (req.method == 'GET' && req.url.path.contains('/rest/v1/matches')) {
+          callOrder.add('db:find_matches');
+          return http.Response(
+            jsonEncode([{'id': 'match-99'}]),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (req.url.path.contains('/functions/v1/r2-presign')) {
+          final decoded = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+          callOrder.add('r2:${decoded['action']}:${decoded['matchId']}');
+          return http.Response(
+            jsonEncode({'deleted': true, 'deletedCount': 3}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+      });
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: supabaseHttp,
+      );
+      final storage = StorageService(client: client);
+
+      await storage.deleteMatchR2MediaBetweenUsers('u-1', 'u-2');
+
+      expect(
+        callOrder,
+        equals(['db:find_matches', 'r2:delete_match_media:match-99']),
+      );
       storage.dispose();
     });
   });

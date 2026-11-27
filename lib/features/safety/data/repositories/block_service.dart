@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
+import '../../../../core/services/storage_service.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
 
@@ -9,10 +10,14 @@ part 'block_service.g.dart';
 
 class BlockService {
   final SupabaseClient _client;
+  final StorageService _storageService;
   final _blocksChangedController = StreamController<void>.broadcast();
 
-  BlockService({SupabaseClient? client})
-      : _client = client ?? SupabaseConfig.client;
+  BlockService({
+    SupabaseClient? client,
+    StorageService? storageService,
+  })  : _client = client ?? SupabaseConfig.client,
+        _storageService = storageService ?? StorageService(client: client);
 
   void _notifyBlocksChanged() {
     if (!_blocksChangedController.isClosed) {
@@ -29,6 +34,12 @@ class BlockService {
       final safeBlockerId = sanitizePostgrestId(blockerId, label: 'blockerId');
       final safeBlockedId = sanitizePostgrestId(blockedId, label: 'blockedId');
       if (safeBlockerId == safeBlockedId) return;
+
+      // Best-effort purge of R2 media inside any active match before cascade delete.
+      await _storageService.deleteMatchR2MediaBetweenUsers(
+        safeBlockerId,
+        safeBlockedId,
+      );
 
       try {
         await _client.rpc(
@@ -185,7 +196,9 @@ class BlockService {
 
 @riverpod
 BlockService blockService(BlockServiceRef ref) {
-  return BlockService();
+  return BlockService(
+    storageService: ref.watch(storageServiceProvider),
+  );
 }
 
 @riverpod
