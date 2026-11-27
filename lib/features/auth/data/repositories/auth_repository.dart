@@ -8,6 +8,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/notification_service.dart';
+import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/email_validator.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 
@@ -178,7 +179,7 @@ class AuthRepository {
       if (user != null) {
         try {
           await _client.from('users').update({
-            'last_active': DateTime.now().toIso8601String(),
+            'last_active': nowUtcIsoString(),
           }).eq('id', user.id);
         } catch (_) {}
       }
@@ -266,8 +267,8 @@ class AuthRepository {
             'is_profile_completed': false,
             'is_ghost_mode': false,
             'discovery_radius': 5.0,
-            'last_active': DateTime.now().toIso8601String(),
-            'created_at': DateTime.now().toIso8601String(),
+            'last_active': nowUtcIsoString(),
+            'created_at': nowUtcIsoString(),
           });
         } catch (e) {
           appLog('[AuthRepository] Profile table upsert warning: $e');
@@ -473,7 +474,7 @@ class AuthRepository {
               'profile_picture': '',
               'is_ghost_mode': true,
               'is_deleted': true,
-              'last_active': DateTime.now().toIso8601String(),
+              'last_active': nowUtcIsoString(),
             }).eq('id', safeUid);
           } catch (_) {}
         }

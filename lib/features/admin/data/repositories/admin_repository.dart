@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
+import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
 
@@ -231,7 +232,7 @@ class AdminRepository {
         'is_banned': isBanned,
         'is_deleted': isBanned,
         'is_ghost_mode': isBanned,
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': nowUtcIsoString(),
       }).eq('id', uid);
       _notifyAdminChanged();
     } catch (e) {
@@ -255,7 +256,7 @@ class AdminRepository {
 
       await _client.from('users').update({
         'is_email_verified': isVerified,
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': nowUtcIsoString(),
       }).eq('id', uid);
       _notifyAdminChanged();
     } catch (e) {

@@ -1,3 +1,5 @@
+import '../../../../core/utils/date_time_utils.dart';
+
 /// Represents a block relationship between two users.
 class BlockModel {
   final String id;
@@ -13,17 +15,7 @@ class BlockModel {
   });
 
   factory BlockModel.fromMap(Map<String, dynamic> map, String id) {
-    final rawTs = map['timestamp'] ?? map['created_at'];
-    DateTime parsed;
-    if (rawTs is DateTime) {
-      parsed = rawTs;
-    } else if (rawTs is String) {
-      parsed = DateTime.tryParse(rawTs) ?? DateTime.now();
-    } else if (rawTs is int) {
-      parsed = DateTime.fromMillisecondsSinceEpoch(rawTs);
-    } else {
-      parsed = DateTime.now();
-    }
+    final parsed = parseLocalDateTime(map['timestamp'] ?? map['created_at']);
 
     return BlockModel(
       id: id,
@@ -37,7 +29,7 @@ class BlockModel {
     return {
       'blocker_id': blockerId,
       'blocked_id': blockedId,
-      'created_at': timestamp.toIso8601String(),
+      'created_at': timestamp.toUtc().toIso8601String(),
     };
   }
 }

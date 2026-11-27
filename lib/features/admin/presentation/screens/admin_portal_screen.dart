@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
+import '../../../../core/utils/date_time_utils.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
@@ -666,13 +666,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             final reporterId = (data['reporter_id'] ?? data['reporterId'] ?? 'Anonymous').toString();
             final status = (data['status'] ?? 'pending').toString();
 
-            DateTime? time;
-            final rawTs = data['timestamp'] ?? data['created_at'];
-            if (rawTs is DateTime) {
-              time = rawTs;
-            } else if (rawTs is String) {
-              time = DateTime.tryParse(rawTs);
-            }
+            final time = tryParseLocalDateTime(
+              data['timestamp'] ?? data['created_at'],
+            );
 
             final isDismissed = status == 'dismissed';
 
@@ -719,7 +715,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       ),
                       if (time != null)
                         Text(
-                          DateFormat.yMMMd().add_jm().format(time),
+                          formatLocalDateTime(time),
                           style: GoogleFonts.inter(color: AppTheme.textTertiary, fontSize: 11),
                         ),
                     ],

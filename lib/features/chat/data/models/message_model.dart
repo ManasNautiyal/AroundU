@@ -1,3 +1,5 @@
+import '../../../../core/utils/date_time_utils.dart';
+
 enum MessageType { text, image, voiceNote, location }
 
 class ReplyToModel {
@@ -82,17 +84,9 @@ class MessageModel {
       });
     }
 
-    final rawTs = map['timestamp'] ?? map['created_at'];
-    final DateTime parsedTimestamp;
-    if (rawTs is DateTime) {
-      parsedTimestamp = rawTs;
-    } else if (rawTs is String) {
-      parsedTimestamp = DateTime.tryParse(rawTs) ?? DateTime.now();
-    } else if (rawTs is int) {
-      parsedTimestamp = DateTime.fromMillisecondsSinceEpoch(rawTs);
-    } else {
-      parsedTimestamp = DateTime.now();
-    }
+    final parsedTimestamp = parseLocalDateTime(
+      map['timestamp'] ?? map['created_at'],
+    );
 
     return MessageModel(
       id: id,
@@ -114,7 +108,7 @@ class MessageModel {
     return {
       'sender_id': senderId,
       'text': text,
-      'created_at': timestamp.toIso8601String(),
+      'created_at': timestamp.toUtc().toIso8601String(),
       'is_read': isRead,
       'type': type.name,
       if (mediaUrl != null) 'media_url': mediaUrl,

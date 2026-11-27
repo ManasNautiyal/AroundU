@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
 import '../models/interaction_model.dart';
@@ -94,7 +95,7 @@ class InteractionRepository {
         {
           'sender_id': safeCurrentId,
           'receiver_id': safeTargetId,
-          'created_at': DateTime.now().toIso8601String(),
+          'created_at': nowUtcIsoString(),
         },
         onConflict: 'sender_id,receiver_id',
       );
@@ -127,7 +128,7 @@ class InteractionRepository {
             {
               'user1_id': u1,
               'user2_id': u2,
-              'created_at': DateTime.now().toIso8601String(),
+              'created_at': nowUtcIsoString(),
             },
             onConflict: 'user1_id,user2_id',
           );
@@ -301,7 +302,7 @@ class InteractionRepository {
         'receiver_id': safeTargetId,
         'intro_message': sanitizedIntro,
         'status': 'pending',
-        'created_at': DateTime.now().toIso8601String(),
+        'created_at': nowUtcIsoString(),
       },
       onConflict: 'sender_id,receiver_id',
     );
@@ -480,11 +481,11 @@ class InteractionRepository {
           'last_message': {
             'text': introText,
             'sender_id': safeSenderId,
-            'created_at': DateTime.now().toIso8601String(),
+            'created_at': nowUtcIsoString(),
             'is_read': false,
             'type': 'text',
           },
-          'created_at': DateTime.now().toIso8601String(),
+          'created_at': nowUtcIsoString(),
         }, onConflict: 'user1_id,user2_id').select('id').maybeSingle();
 
         matchId = matchRes?['id']?.toString() ?? '';
@@ -553,7 +554,7 @@ class InteractionRepository {
               'text': introText,
               'type': 'text',
               'is_read': false,
-              'created_at': DateTime.now().toIso8601String(),
+              'created_at': nowUtcIsoString(),
             });
           } catch (msgErr) {
             appLog(
@@ -567,7 +568,7 @@ class InteractionRepository {
                   'text': introText,
                   'type': 'text',
                   'is_read': false,
-                  'created_at': DateTime.now().toIso8601String(),
+                  'created_at': nowUtcIsoString(),
                 });
               }
             } catch (_) {}

@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../models/nearby_user.dart';
 import 'discovery_repository.dart';
@@ -107,8 +108,8 @@ class UserRepository {
       'is_profile_completed': true,
       'is_ghost_mode': false,
       'email': cleanEmail,
-      'last_active': DateTime.now().toIso8601String(),
-      'updated_at': DateTime.now().toIso8601String(),
+      'last_active': nowUtcIsoString(),
+      'updated_at': nowUtcIsoString(),
       if (age != null) 'age': age, // ignore: use_null_aware_elements
       if (cleanGender != null) 'gender': cleanGender, // ignore: use_null_aware_elements
       'interests': cleanInterests,
@@ -230,8 +231,8 @@ class UserRepository {
       'name': sanitizedName,
       'bio': sanitizedBio,
       'is_profile_completed': true,
-      'last_active': DateTime.now().toIso8601String(),
-      'updated_at': DateTime.now().toIso8601String(),
+      'last_active': nowUtcIsoString(),
+      'updated_at': nowUtcIsoString(),
       if (age != null || clearAge) 'age': age, // ignore: use_null_aware_elements
       if (cleanGender != null || clearGender) 'gender': cleanGender, // ignore: use_null_aware_elements
       if (cleanInterests != null) 'interests': cleanInterests, // ignore: use_null_aware_elements
@@ -405,7 +406,7 @@ class UserRepository {
   Future<void> updateGhostMode(String uid, bool isGhostMode) async {
     await _client.from('users').update({
       'is_ghost_mode': isGhostMode,
-      'last_active': DateTime.now().toIso8601String(),
+      'last_active': nowUtcIsoString(),
     }).eq('id', uid);
   }
 
@@ -432,7 +433,7 @@ class UserRepository {
         'profile_picture': '',
         'is_ghost_mode': true,
         'is_deleted': true,
-        'last_active': DateTime.now().toIso8601String(),
+        'last_active': nowUtcIsoString(),
       }).eq('id', uid);
     } catch (_) {}
   }

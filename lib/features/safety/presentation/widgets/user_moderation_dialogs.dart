@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../data/repositories/block_service.dart';
 
@@ -256,7 +257,7 @@ Future<bool> showReportUserDialog(
                         'details': fullDetails.length > 1000
                             ? fullDetails.substring(0, 1000)
                             : fullDetails,
-                        'created_at': DateTime.now().toIso8601String(),
+                        'created_at': nowUtcIsoString(),
                       });
                       if (blockAfterReport) {
                         await ref.read(blockServiceProvider).blockUser(

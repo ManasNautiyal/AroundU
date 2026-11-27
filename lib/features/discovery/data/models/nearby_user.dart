@@ -1,3 +1,4 @@
+import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/geo_parser.dart';
 
 /// Represents a user profile in AroundU.
@@ -155,13 +156,7 @@ class UserModel {
       profilePicture: isExplicitDeleted ? '' : pfp,
       posts: isExplicitDeleted ? const [] : secondaryPosts,
       isGhostMode: map['is_ghost_mode'] == true || map['isGhostMode'] == true,
-      lastActive: () {
-        final la = map['lastActive'] ?? map['last_active'];
-        if (la is DateTime) return la;
-        if (la is String) return DateTime.tryParse(la) ?? DateTime.now();
-        if (la is int) return DateTime.fromMillisecondsSinceEpoch(la);
-        return DateTime.now();
-      }(),
+      lastActive: parseLocalDateTime(map['lastActive'] ?? map['last_active']),
       location: parseGeoLocation(map),
       likesCount: ((map['likes_count'] ?? map['likesCount']) is num)
           ? ((map['likes_count'] ?? map['likesCount']) as num).toInt()
@@ -191,7 +186,7 @@ class UserModel {
               ? [profilePicture, ...posts]
               : (posts.isNotEmpty ? ['', ...posts] : <String>[])),
       'is_ghost_mode': isGhostMode,
-      'last_active': lastActive.toIso8601String(),
+      'last_active': lastActive.toUtc().toIso8601String(),
       if (lat != null && lng != null && !isDeleted && !isBanned)
         'location': 'SRID=4326;POINT($lng $lat)',
       'likes_count': likesCount,

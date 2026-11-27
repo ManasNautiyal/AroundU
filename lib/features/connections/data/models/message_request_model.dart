@@ -1,3 +1,5 @@
+import '../../../../core/utils/date_time_utils.dart';
+
 /// Represents a pending social connection request with an intro message note.
 class MessageRequestModel {
   final String id;
@@ -15,17 +17,7 @@ class MessageRequestModel {
   });
 
   factory MessageRequestModel.fromMap(Map<String, dynamic> map, String id) {
-    final rawTs = map['timestamp'] ?? map['created_at'];
-    DateTime parsed;
-    if (rawTs is DateTime) {
-      parsed = rawTs;
-    } else if (rawTs is String) {
-      parsed = DateTime.tryParse(rawTs) ?? DateTime.now();
-    } else if (rawTs is int) {
-      parsed = DateTime.fromMillisecondsSinceEpoch(rawTs);
-    } else {
-      parsed = DateTime.now();
-    }
+    final parsed = parseLocalDateTime(map['timestamp'] ?? map['created_at']);
 
     return MessageRequestModel(
       id: id,
@@ -41,7 +33,7 @@ class MessageRequestModel {
       'sender_id': senderId,
       'receiver_id': receiverId,
       'intro_message': introMessage,
-      'created_at': timestamp.toIso8601String(),
+      'created_at': timestamp.toUtc().toIso8601String(),
     };
   }
 }

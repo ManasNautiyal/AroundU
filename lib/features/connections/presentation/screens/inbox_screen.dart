@@ -16,7 +16,7 @@ import '../../data/repositories/interaction_repository.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../discovery/presentation/controllers/user_providers.dart';
 import '../../../chat/data/models/proximity_room_model.dart';
-import 'package:intl/intl.dart';
+import '../../../../core/utils/date_time_utils.dart';
 import '../../../chat/data/repositories/chat_repository.dart';
 import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
 import '../../../chat/presentation/widgets/create_room_sheet.dart';
@@ -1540,7 +1540,7 @@ class MatchTile extends ConsumerWidget {
               'last_message': {
                 'text': lastMsgText,
                 'sender_id': lastMsgSenderId,
-                'created_at': lastMsgTimestamp?.toIso8601String() ?? DateTime.now().toIso8601String(),
+                'created_at': lastMsgTimestamp?.toUtc().toIso8601String() ?? nowUtcIsoString(),
                 'is_read': lastMsgIsRead,
                 'type': lastMsgType,
               }
@@ -1561,7 +1561,7 @@ class MatchTile extends ConsumerWidget {
 
     final isOutgoing = lastMsgSenderId != null && lastMsgSenderId == currentUserId;
     final formattedTime = lastMsgTimestamp != null
-        ? DateFormat('h:mm a').format(lastMsgTimestamp)
+        ? formatLocalTime(lastMsgTimestamp)
         : '';
 
     Widget buildTileContent(UserModel? user, {bool isFallback = false}) {

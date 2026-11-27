@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
 import '../../../discovery/data/repositories/discovery_repository.dart';
@@ -87,7 +88,7 @@ class ChatRepository {
       if (!SupabaseConfig.isMissingRpcError(rpcErr)) rethrow;
     }
 
-    final nowIso = DateTime.now().toIso8601String();
+    final nowIso = nowUtcIsoString();
 
     // Fallback: Insert message + denormalize lastMessage preview onto match
     await _client.from('messages').insert({
@@ -247,7 +248,7 @@ class ChatRepository {
                   : (latest['text']?.toString() ?? ''),
               'sender_id': latest['sender_id']?.toString() ?? '',
               'created_at': latest['created_at']?.toString() ??
-                  DateTime.now().toIso8601String(),
+                  nowUtcIsoString(),
               'is_read': latest['is_read'] == true,
               'type': latest['type']?.toString() ?? 'text',
             },
@@ -416,7 +417,7 @@ class ChatRepository {
       'media_url': safeMediaUrl,
       'duration_seconds': durationSeconds,
       'reply_to': replyTo?.toMap(),
-      'created_at': DateTime.now().toIso8601String(),
+      'created_at': nowUtcIsoString(),
       'reactions': {},
     });
   }
@@ -443,7 +444,7 @@ class ChatRepository {
       'creator_id': creatorId,
       'location': pointWkt,
       'radius_in_meters': radiusInMeters,
-      'created_at': DateTime.now().toIso8601String(),
+      'created_at': nowUtcIsoString(),
     });
     _notifyRoomsChanged();
   }

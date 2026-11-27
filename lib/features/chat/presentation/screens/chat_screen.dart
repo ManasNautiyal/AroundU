@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
+import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../../core/services/storage_service.dart';
@@ -44,6 +44,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _scrollController = ScrollController();
   final _historyPager = ChatHistoryPager();
   late final FocusNode _composerFocusNode;
+  late final ChatRepository _chatRepository;
+  late final String _currentUserId;
   ReplyToModel? _replyTo;
   bool _isSending = false;
   bool _isUploadingImage = false;
@@ -56,6 +58,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    _chatRepository = ref.read(chatRepositoryProvider);
+    _currentUserId = ref.read(authRepositoryProvider).currentUser?.uid ?? '';
     _composerFocusNode = FocusNode(
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent &&
@@ -139,12 +143,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void dispose() {
     _typingTimer?.cancel();
     _typingDebounce?.cancel();
-    final currentUserId =
-        ref.read(authRepositoryProvider).currentUser?.uid ?? '';
-    if (currentUserId.isNotEmpty) {
-      ref.read(chatRepositoryProvider).setTypingStatus(
+    if (_lastTypingState && _currentUserId.isNotEmpty) {
+      _chatRepository.setTypingStatus(
         matchId: widget.matchId,
-        userId: currentUserId,
+        userId: _currentUserId,
         isTyping: false,
       );
     }
@@ -532,7 +534,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                   _buildMessageItem(message, isMe, theme);
 
                               final isFirstOfDay = index == combined.length - 1 ||
-                                  _isDifferentDay(
+                                  isDifferentLocalDay(
                                     message.timestamp,
                                     combined[index + 1].timestamp,
                                   );
@@ -579,27 +581,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
-  bool _isDifferentDay(DateTime date1, DateTime date2) {
-    return date1.year != date2.year ||
-        date1.month != date2.month ||
-        date1.day != date2.day;
-  }
-
   Widget _buildDateDivider(DateTime timestamp) {
-    final now = DateTime.now();
-    final isToday = timestamp.year == now.year &&
-        timestamp.month == now.month &&
-        timestamp.day == now.day;
-    final yesterday = now.subtract(const Duration(days: 1));
-    final isYesterday = timestamp.year == yesterday.year &&
-        timestamp.month == yesterday.month &&
-        timestamp.day == yesterday.day;
-
-    final text = isToday
-        ? 'Today'
-        : (isYesterday
-            ? 'Yesterday'
-            : DateFormat('MMMM d, yyyy').format(timestamp));
+    final text = formatLocalDateLabel(timestamp);
 
     return Center(
       child: Container(
@@ -702,7 +685,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ? const EdgeInsets.only(left: 64, top: 3, bottom: 3)
         : const EdgeInsets.only(right: 64, top: 3, bottom: 3);
 
-    final formattedTime = DateFormat('h:mm a').format(message.timestamp);
+    final formattedTime = formatLocalTime(message.timestamp);
 
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,

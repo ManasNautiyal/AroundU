@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
+import '../../../../core/utils/date_time_utils.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
@@ -546,7 +546,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
 
                                 final isFirstOfDay =
                                     index == combined.length - 1 ||
-                                        _isDifferentDay(
+                                        isDifferentLocalDay(
                                           message.timestamp,
                                           combined[index + 1].timestamp,
                                         );
@@ -645,27 +645,8 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     );
   }
 
-  bool _isDifferentDay(DateTime date1, DateTime date2) {
-    return date1.year != date2.year ||
-        date1.month != date2.month ||
-        date1.day != date2.day;
-  }
-
   Widget _buildDateDivider(DateTime timestamp) {
-    final now = DateTime.now();
-    final isToday = timestamp.year == now.year &&
-        timestamp.month == now.month &&
-        timestamp.day == now.day;
-    final yesterday = now.subtract(const Duration(days: 1));
-    final isYesterday = timestamp.year == yesterday.year &&
-        timestamp.month == yesterday.month &&
-        timestamp.day == yesterday.day;
-
-    final text = isToday
-        ? 'Today'
-        : (isYesterday
-            ? 'Yesterday'
-            : DateFormat('MMMM d, yyyy').format(timestamp));
+    final text = formatLocalDateLabel(timestamp);
 
     return Center(
       child: Container(
@@ -806,7 +787,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
             bottom: isConsecutive ? 1.5 : 3,
           );
 
-    final formattedTime = DateFormat('h:mm a').format(message.timestamp);
+    final formattedTime = formatLocalTime(message.timestamp);
     final avatarUrl = sender?.profilePicture ?? '';
 
     return Align(

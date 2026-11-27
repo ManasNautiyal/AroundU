@@ -64,7 +64,7 @@ class DiscoveryRepository {
 
       await _client.from('users').update({
         'location': pointWkt,
-        'last_active': now.toIso8601String(),
+        'last_active': now.toUtc().toIso8601String(),
       }).eq('id', uid);
       _lastActiveWrittenAt[uid] = now;
     } catch (e) {
@@ -84,7 +84,7 @@ class DiscoveryRepository {
     }
     try {
       await _client.from('users').update({
-        'last_active': now.toIso8601String(),
+        'last_active': now.toUtc().toIso8601String(),
       }).eq('id', uid);
       _lastActiveWrittenAt[uid] = now;
     } catch (e) {

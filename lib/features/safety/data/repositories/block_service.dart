@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
 
@@ -59,7 +60,7 @@ class BlockService {
         {
           'blocker_id': safeBlockerId,
           'blocked_id': safeBlockedId,
-          'created_at': DateTime.now().toIso8601String(),
+          'created_at': nowUtcIsoString(),
         },
         onConflict: 'blocker_id,blocked_id',
       );
