@@ -521,20 +521,24 @@ Deno.serve(async (req) => {
         return jsonResponse(req, { error: 'Account is deleted' }, 403);
       }
 
-      // Per-user rate limit via DB helper (fail-closed on unexpected DB errors)
+      // Per-user rate limit via service-role DB helper (fail-closed on unexpected DB errors)
       const isUploadAction = action === 'upload' || action === 'upload_batch';
-      const { data: withinLimit, error: rateErr } = await supabase.rpc('consume_rate_limit', {
-        p_action: isUploadAction ? 'r2_upload' : 'r2_delete',
-        p_max_hits: isUploadAction ? 30 : 60,
-        p_window_seconds: 600,
-      });
-      if (rateErr) {
-        if (rateErr.code !== 'PGRST202') {
-          console.error('[r2-presign] consume_rate_limit error:', rateErr);
-          return jsonResponse(req, { error: 'Rate limit service unavailable' }, 503);
+      if (serviceRoleKey) {
+        const rateClient = createClient(supabaseUrl, serviceRoleKey);
+        const { data: withinLimit, error: rateErr } = await rateClient.rpc('consume_user_rate_limit', {
+          p_user_id: callerUid,
+          p_action: isUploadAction ? 'r2_upload' : 'r2_delete',
+          p_max_hits: isUploadAction ? 30 : 60,
+          p_window_seconds: 600,
+        });
+        if (rateErr) {
+          if (rateErr.code !== 'PGRST202') {
+            console.error('[r2-presign] consume_user_rate_limit error:', rateErr);
+            return jsonResponse(req, { error: 'Rate limit service unavailable' }, 503);
+          }
+        } else if (withinLimit === false) {
+          return jsonResponse(req, { error: 'Rate limit exceeded. Please try again shortly.' }, 429);
         }
-      } else if (withinLimit === false) {
-        return jsonResponse(req, { error: 'Rate limit exceeded. Please try again shortly.' }, 429);
       }
     }
 

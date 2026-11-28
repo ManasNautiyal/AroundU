@@ -70,7 +70,39 @@ class InteractionRepository {
         }
         return rpcResult;
       }
+      final parsedBool = rpcResult?.toString().toLowerCase();
+      if (parsedBool == 'true' || parsedBool == 'false') {
+        final isMutual = parsedBool == 'true';
+        _notifyLikesChanged();
+        if (isMutual) {
+          _notifyMatchesChanged();
+        }
+        return isMutual;
+      }
     } catch (rpcErr) {
+      // Handle rare duplicate-match race / reversed-pair index error (23505) on
+      // un-updated SQL functions by verifying if like & match already exist.
+      if (rpcErr is PostgrestException && rpcErr.code == '23505') {
+        try {
+          final existingLike = await _client
+              .from('likes')
+              .select('id')
+              .eq('sender_id', safeCurrentId)
+              .eq('receiver_id', safeTargetId)
+              .maybeSingle();
+          final existingMatch = await _client
+              .from('matches')
+              .select('id')
+              .or('and(user1_id.eq.$safeCurrentId,user2_id.eq.$safeTargetId),and(user1_id.eq.$safeTargetId,user2_id.eq.$safeCurrentId)')
+              .maybeSingle();
+          if (existingLike != null && existingMatch != null) {
+            _notifyLikesChanged();
+            _notifyMatchesChanged();
+            return true;
+          }
+        } catch (_) {}
+      }
+
       allowLegacyFallback = SupabaseConfig.isMissingRpcError(rpcErr);
       appLog('[InteractionRepository] sendLike RPC warning: $rpcErr');
       if (!allowLegacyFallback) rethrow;
@@ -90,16 +122,24 @@ class InteractionRepository {
     } catch (_) {}
 
     try {
-      // 2. Write Like
-      await _client.from('likes').upsert(
-        {
-          'sender_id': safeCurrentId,
-          'receiver_id': safeTargetId,
-          'created_at': nowUtcIsoString(),
-        },
-        onConflict: 'sender_id,receiver_id',
-      );
-      _notifyLikesChanged();
+      // 2. Write Like only if not already present (likes has no UPDATE RLS policy).
+      final alreadyLiked = await _client
+          .from('likes')
+          .select('id')
+          .eq('sender_id', safeCurrentId)
+          .eq('receiver_id', safeTargetId)
+          .maybeSingle();
+      if (alreadyLiked == null) {
+        await _client.from('likes').upsert(
+          {
+            'sender_id': safeCurrentId,
+            'receiver_id': safeTargetId,
+            'created_at': nowUtcIsoString(),
+          },
+          onConflict: 'sender_id,receiver_id',
+          ignoreDuplicates: true,
+        );
+      }
 
       // 3. Check for mutual like
       final mutual = await _client
@@ -110,7 +150,7 @@ class InteractionRepository {
           .maybeSingle();
 
       if (mutual != null) {
-        final existingMatch = await _client
+        var existingMatch = await _client
             .from('matches')
             .select('id')
             .or('and(user1_id.eq.$safeCurrentId,user2_id.eq.$safeTargetId),and(user1_id.eq.$safeTargetId,user2_id.eq.$safeCurrentId)')
@@ -124,18 +164,34 @@ class InteractionRepository {
               ? safeTargetId
               : safeCurrentId;
 
-          await _client.from('matches').upsert(
-            {
-              'user1_id': u1,
-              'user2_id': u2,
-              'created_at': nowUtcIsoString(),
-            },
-            onConflict: 'user1_id,user2_id',
-          );
-          _notifyMatchesChanged();
+          try {
+            await _client.from('matches').upsert(
+              {
+                'user1_id': u1,
+                'user2_id': u2,
+                'created_at': nowUtcIsoString(),
+              },
+              onConflict: 'user1_id,user2_id',
+              ignoreDuplicates: true,
+            );
+          } catch (matchErr) {
+            existingMatch = await _client
+                .from('matches')
+                .select('id')
+                .or('and(user1_id.eq.$safeCurrentId,user2_id.eq.$safeTargetId),and(user1_id.eq.$safeTargetId,user2_id.eq.$safeCurrentId)')
+                .maybeSingle();
+            if (existingMatch == null) {
+              appLog('[InteractionRepository] legacy match create failed: $matchErr');
+              rethrow;
+            }
+          }
         }
+        _notifyLikesChanged();
+        _notifyMatchesChanged();
         return true;
       }
+
+      _notifyLikesChanged();
     } catch (e) {
       appLog('[InteractionRepository] sendLike error: $e');
       rethrow;
@@ -589,6 +645,19 @@ class InteractionRepository {
   Future<void> declineConnectionRequest(String requestId) async {
     await _client.from('connection_requests').delete().eq('id', requestId);
     _notifyRequestsChanged();
+  }
+
+  /// Permanently deletes a 1-on-1 chat (cascading its messages) and performs
+  /// best-effort cleanup of uploaded Cloudflare R2 chat media for [matchId].
+  Future<void> deleteChat({required String matchId}) async {
+    final safeMatchId = sanitizePostgrestId(matchId, label: 'matchId');
+    try {
+      await _storageService.deleteMatchR2Media(safeMatchId);
+    } catch (e) {
+      appLog('[InteractionRepository] deleteMatchR2Media warning: $e');
+    }
+    await _client.from('matches').delete().eq('id', safeMatchId);
+    _notifyMatchesChanged();
   }
 
   /// Unlikes a user and purges any match chat media before removing the match.

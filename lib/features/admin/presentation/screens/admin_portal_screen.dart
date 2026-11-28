@@ -467,8 +467,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   final name = (data['name'] ?? data['displayName'] ?? 'Unnamed User').toString();
                   final email = (data['email'] ?? 'No email').toString();
                   final isBanned = data['is_banned'] == true ||
-                      data['is_deleted'] == true ||
                       data['isBanned'] == true;
+                  final isDeleted = data['is_deleted'] == true;
                   final isVerified = data['is_email_verified'] == true || data['isVerified'] == true;
                   final hasExplicitPfp = data.containsKey('profile_picture') ||
                       data.containsKey('profilePicture');
@@ -541,6 +541,27 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                 ),
                               ),
                             ),
+                          ] else if (isDeleted) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppTheme.textTertiary.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: AppTheme.textTertiary.withValues(alpha: 0.4),
+                                  width: 0.6,
+                                ),
+                              ),
+                              child: Text(
+                                'DELETED',
+                                style: GoogleFonts.inter(
+                                  color: AppTheme.textSecondary,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
                           ],
                         ],
                       ),
@@ -595,16 +616,17 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                               style: GoogleFonts.inter(color: Colors.white, fontSize: 13.5),
                             ),
                           ),
-                          PopupMenuItem(
-                            value: 'toggle_ban',
-                            child: Text(
-                              isBanned ? 'Unban User' : 'Ban User',
-                              style: GoogleFonts.inter(
-                                color: isBanned ? Colors.white : AppTheme.heartRed,
-                                fontSize: 13.5,
+                          if (!isDeleted || isBanned)
+                            PopupMenuItem(
+                              value: 'toggle_ban',
+                              child: Text(
+                                isBanned ? 'Unban User' : 'Ban User',
+                                style: GoogleFonts.inter(
+                                  color: isBanned ? Colors.white : AppTheme.heartRed,
+                                  fontSize: 13.5,
+                                ),
                               ),
                             ),
-                          ),
                         ],
                       ),
                     ),

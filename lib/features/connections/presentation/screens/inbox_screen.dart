@@ -17,9 +17,11 @@ import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../discovery/presentation/controllers/user_providers.dart';
 import '../../../chat/data/models/proximity_room_model.dart';
 import '../../../../core/utils/date_time_utils.dart';
+import '../../../../core/utils/input_sanitizer.dart';
 import '../../../chat/data/repositories/chat_repository.dart';
 import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
 import '../../../chat/presentation/widgets/create_room_sheet.dart';
+import '../../../chat/presentation/widgets/delete_chat_dialog.dart';
 import '../../../safety/data/repositories/block_service.dart';
 import '../controllers/chat_indicators_provider.dart';
 
@@ -886,6 +888,16 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   });
                 }
               : null,
+          onDeleted: isDesktop
+              ? () {
+                  if (_selectedMatchId == connection.id && mounted) {
+                    setState(() {
+                      _selectedMatchId = null;
+                      _selectedTargetUser = null;
+                    });
+                  }
+                }
+              : null,
         );
       },
     );
@@ -1399,6 +1411,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       itemBuilder: (context, index) {
         final like = likes[index];
         return ReceivedLikeTile(
+          key: ValueKey('received_like_${like.id}'),
           like: like,
           currentUserId: currentUserId,
           theme: theme,
@@ -1446,6 +1459,7 @@ class MatchTile extends ConsumerWidget {
   final ThemeData theme;
   final bool isSelected;
   final void Function(UserModel user)? onTap;
+  final VoidCallback? onDeleted;
 
   const MatchTile({
     super.key,
@@ -1454,6 +1468,7 @@ class MatchTile extends ConsumerWidget {
     required this.theme,
     this.isSelected = false,
     this.onTap,
+    this.onDeleted,
   });
 
   @override
@@ -1575,133 +1590,224 @@ class MatchTile extends ConsumerWidget {
       final displayName = isDeleted ? 'Deleted User' : effectiveUser.displayName;
       final avatarUrl = isDeleted ? '' : effectiveUser.profilePicture;
 
-      return Container(
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.darkGray : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          border: isSelected ? Border.all(color: AppTheme.borderGray, width: 0.8) : null,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
+      Future<bool> handleDeleteChat() async {
+        final deleted = await confirmAndDeleteChat(
+          context,
+          ref,
+          matchId: connection.id,
+          peerLabel: displayName,
+        );
+        if (deleted) {
+          onDeleted?.call();
+        }
+        return deleted;
+      }
+
+      return Dismissible(
+        key: ValueKey('match-tile-${connection.id}'),
+        direction: DismissDirection.endToStart,
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          decoration: BoxDecoration(
+            color: AppTheme.heartRed.withValues(alpha: 0.16),
             borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            onTap: () {
-              if (onTap != null) {
-                onTap!(effectiveUser);
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) =>
-                        ChatScreen(matchId: connection.id, targetUser: effectiveUser),
-                  ),
-                );
-              }
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 8.0),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: AppTheme.mediumGray,
-                    backgroundImage: getUserImageProvider(avatarUrl),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                displayName,
-                                style: GoogleFonts.inter(
-                                  fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w500,
-                                  fontSize: 14.5,
-                                  color: isDeleted ? AppTheme.textSecondary : Colors.white,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (formattedTime.isNotEmpty)
-                              Text(
-                                formattedTime,
-                                style: GoogleFonts.inter(
-                                  color: hasUnread
-                                      ? Colors.white
-                                      : AppTheme.textSecondary,
-                                  fontWeight: hasUnread
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                  fontSize: 11,
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            if (isOutgoing) ...[
-                              Icon(
-                                Icons.done_all_rounded,
-                                size: 15,
-                                color: lastMsgIsRead
-                                    ? AppTheme.activeGreen
-                                    : AppTheme.textTertiary,
-                              ),
-                              const SizedBox(width: 4),
-                            ],
-                            Expanded(
-                              child: Text(
-                                lastMsgText != null
-                                    ? (lastMsgType == 'image'
-                                            ? 'Photo'
-                                            : (lastMsgType == 'voiceNote'
-                                                ? 'Voice Note'
-                                                : lastMsgText))
-                                    : 'Start chatting...',
-                                style: GoogleFonts.inter(
-                                  color: hasUnread
-                                      ? Colors.white
-                                      : AppTheme.textSecondary,
-                                  fontWeight: hasUnread
-                                      ? FontWeight.w500
-                                      : FontWeight.w400,
-                                  fontSize: 13,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (hasUnread) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.activeGreen,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.delete_outline_rounded,
+                color: AppTheme.heartRed,
+                size: 20,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Delete',
+                style: GoogleFonts.inter(
+                  color: AppTheme.heartRed,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        ),
+        confirmDismiss: (_) => handleDeleteChat(),
+        child: Container(
+          decoration: BoxDecoration(
+            color: isSelected ? AppTheme.darkGray : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            border: isSelected ? Border.all(color: AppTheme.borderGray, width: 0.8) : null,
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              onTap: () {
+                if (onTap != null) {
+                  onTap!(effectiveUser);
+                } else {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          ChatScreen(matchId: connection.id, targetUser: effectiveUser),
+                    ),
+                  );
+                }
+              },
+              onLongPress: handleDeleteChat,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 8.0),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: AppTheme.mediumGray,
+                      backgroundImage: getUserImageProvider(avatarUrl),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
                                 child: Text(
-                                  'NEW',
+                                  displayName,
                                   style: GoogleFonts.inter(
-                                    color: Colors.black,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.5,
+                                    fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w500,
+                                    fontSize: 14.5,
+                                    color: isDeleted ? AppTheme.textSecondary : Colors.white,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (formattedTime.isNotEmpty)
+                                Text(
+                                  formattedTime,
+                                  style: GoogleFonts.inter(
+                                    color: hasUnread
+                                        ? Colors.white
+                                        : AppTheme.textSecondary,
+                                    fontWeight: hasUnread
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
+                                    fontSize: 11,
                                   ),
                                 ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              if (isOutgoing) ...[
+                                Icon(
+                                  Icons.done_all_rounded,
+                                  size: 15,
+                                  color: lastMsgIsRead
+                                      ? AppTheme.activeGreen
+                                      : AppTheme.textTertiary,
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  lastMsgText != null
+                                      ? (lastMsgType == 'image'
+                                              ? 'Photo'
+                                              : (lastMsgType == 'voiceNote'
+                                                  ? 'Voice Note'
+                                                  : lastMsgText))
+                                      : 'Start chatting...',
+                                  style: GoogleFonts.inter(
+                                    color: hasUnread
+                                        ? Colors.white
+                                        : AppTheme.textSecondary,
+                                    fontWeight: hasUnread
+                                        ? FontWeight.w500
+                                        : FontWeight.w400,
+                                    fontSize: 13,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (hasUnread) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.activeGreen,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    'NEW',
+                                    style: GoogleFonts.inter(
+                                      color: Colors.black,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    PopupMenuButton<String>(
+                      tooltip: 'Chat options',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                      icon: const Icon(
+                        Icons.more_vert_rounded,
+                        size: 18,
+                        color: AppTheme.textTertiary,
+                      ),
+                      color: AppTheme.darkGray,
+                      surfaceTintColor: Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+                      ),
+                      onSelected: (val) {
+                        if (val == 'delete_chat') {
+                          handleDeleteChat();
+                        }
+                      },
+                      itemBuilder: (ctx) => [
+                        PopupMenuItem<String>(
+                          value: 'delete_chat',
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.delete_outline_rounded,
+                                color: AppTheme.heartRed,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Delete Chat',
+                                style: GoogleFonts.inter(
+                                  color: AppTheme.heartRed,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ],
-                          ],
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -2223,6 +2329,14 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
   bool _isLiking = false;
 
   @override
+  void didUpdateWidget(covariant ReceivedLikeTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.like.id != widget.like.id) {
+      _isLiking = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final subTextColor = widget.theme.colorScheme.onSurfaceVariant;
 
@@ -2312,11 +2426,12 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                                       );
                                     }
                                   }
-                                } catch (e) {
+                                } catch (e, st) {
+                                  appLog('[ReceivedLikeTile] sendLike error: $e\n$st');
                                   if (context.mounted) {
                                     AppFeedback.showError(
                                       context,
-                                      'Couldn\'t like ${sender.name}. Please try again.',
+                                      'Couldn\'t like ${sender.displayName}. Please try again.',
                                     );
                                   }
                                 } finally {

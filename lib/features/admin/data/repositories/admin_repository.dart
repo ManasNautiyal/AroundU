@@ -230,7 +230,6 @@ class AdminRepository {
 
       await _client.from('users').update({
         'is_banned': isBanned,
-        'is_deleted': isBanned,
         'is_ghost_mode': isBanned,
         'updated_at': nowUtcIsoString(),
       }).eq('id', uid);

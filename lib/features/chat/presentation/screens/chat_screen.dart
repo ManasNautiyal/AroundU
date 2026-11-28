@@ -1,5 +1,4 @@
 import 'dart:async';
-import '../../../../core/config/supabase_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +16,7 @@ import '../controllers/chat_history_pager.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
 import '../../../safety/presentation/widgets/user_moderation_dialogs.dart';
+import '../widgets/delete_chat_dialog.dart';
 import '../widgets/message_reaction_bar.dart';
 import '../widgets/quoted_message_preview.dart';
 import '../widgets/voice_note_widget.dart';
@@ -162,14 +162,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _dissolveMatchBestEffort() async {
     try {
-      await ref.read(storageServiceProvider).deleteMatchR2Media(widget.matchId);
+      await ref
+          .read(interactionRepositoryProvider)
+          .deleteChat(matchId: widget.matchId);
     } catch (_) {}
-    try {
-      await SupabaseConfig.client
-          .from('matches')
-          .delete()
-          .eq('id', widget.matchId);
-    } catch (_) {}
+  }
+
+  Future<void> _deleteChat() async {
+    final targetUser = _effectiveTargetUser();
+    final peerLabel = targetUser.isAccountDeleted
+        ? 'Deleted User'
+        : targetUser.displayName;
+    final deleted = await confirmAndDeleteChat(
+      context,
+      ref,
+      matchId: widget.matchId,
+      peerLabel: peerLabel,
+    );
+    if (deleted && mounted) {
+      _closeChat();
+    }
   }
 
   void _closeChat() {
@@ -450,6 +462,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 _blockUser();
               } else if (val == 'report') {
                 _reportUser();
+              } else if (val == 'delete_chat') {
+                _deleteChat();
               }
             },
             itemBuilder: (ctx) => [
@@ -481,6 +495,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     const Icon(Icons.block_outlined, color: AppTheme.heartRed, size: 20),
                     const SizedBox(width: 10),
                     Text('Block User', style: GoogleFonts.inter(color: AppTheme.heartRed, fontSize: 13.5)),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'delete_chat',
+                child: Row(
+                  children: [
+                    const Icon(Icons.delete_outline_rounded, color: AppTheme.heartRed, size: 20),
+                    const SizedBox(width: 10),
+                    Text('Delete Chat', style: GoogleFonts.inter(color: AppTheme.heartRed, fontSize: 13.5)),
                   ],
                 ),
               ),

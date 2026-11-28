@@ -117,14 +117,34 @@ Deno.serve(async (req) => {
         return jsonResponse(req, { error: 'Admins cannot ban themselves' }, 400);
       }
 
+      const updatePayload: Record<string, unknown> = {
+        is_banned: isBanned,
+        is_ghost_mode: isBanned,
+        updated_at: new Date().toISOString(),
+      };
+
+      // Repair accounts that were previously flagged is_deleted=true by older
+      // ban logic while never reactivating genuinely scrubbed accounts.
+      if (!isBanned) {
+        const { data: existingRow } = await adminClient
+          .from('users')
+          .select('name, email, is_deleted')
+          .eq('id', targetUserId)
+          .maybeSingle();
+        const existingEmail = String(existingRow?.email ?? '').toLowerCase();
+        const existingName = String(existingRow?.name ?? '');
+        if (
+          existingRow?.is_deleted === true &&
+          existingName !== 'Deleted User' &&
+          !existingEmail.endsWith('@aroundu.local')
+        ) {
+          updatePayload.is_deleted = false;
+        }
+      }
+
       const { error: dbErr } = await adminClient
         .from('users')
-        .update({
-          is_banned: isBanned,
-          is_deleted: isBanned,
-          is_ghost_mode: isBanned,
-          updated_at: new Date().toISOString(),
-        })
+        .update(updatePayload)
         .eq('id', targetUserId);
       if (dbErr) {
         return jsonResponse(req, { error: 'Database update failed' }, 500);

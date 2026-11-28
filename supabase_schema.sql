@@ -221,11 +221,16 @@ CREATE POLICY "No direct client access" ON public.auth_lookup_rate_limits
   WITH CHECK (false);
 
 -- ==============================================================================
--- Security Helpers (Role, Active-Account, Rate Limiting, Geo Fuzzing & Media URL)
+-- Private Internal Schema & Security Helpers
 -- ==============================================================================
+-- Functions placed in `private` are not exposed via PostgREST `/rest/v1/rpc/*`.
+CREATE SCHEMA IF NOT EXISTS private;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA private TO authenticated, service_role;
+
 -- Grant admin privileges via DB instead of hardcoded emails:
 --   UPDATE public.users SET is_admin = TRUE WHERE LOWER(email) = '<admin-email>';
-CREATE OR REPLACE FUNCTION public.is_admin_user()
+CREATE OR REPLACE FUNCTION private.is_admin_user()
 RETURNS boolean
 LANGUAGE sql
 STABLE
@@ -246,10 +251,36 @@ AS $$
   );
 $$;
 
+REVOKE ALL ON FUNCTION private.is_admin_user() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.is_admin_user() TO authenticated, service_role;
+
+-- Public own-account admin status check for client/Edge Functions (SECURITY INVOKER:
+-- caller can only inspect their own `public.users` row allowed by RLS).
+CREATE OR REPLACE FUNCTION public.is_admin_user()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public, auth
+AS $$
+  SELECT (select auth.uid()) IS NOT NULL AND (
+    EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE u.id = (select auth.uid())
+        AND u.is_admin = TRUE
+        AND COALESCE(u.is_deleted, FALSE) = FALSE
+        AND COALESCE(u.is_banned, FALSE) = FALSE
+    )
+    OR (
+      SELECT COALESCE((auth.jwt()->'app_metadata'->>'role'), '') = 'admin'
+    )
+  );
+$$;
+
 REVOKE ALL ON FUNCTION public.is_admin_user() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_admin_user() TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.is_active_user()
+CREATE OR REPLACE FUNCTION private.is_active_user()
 RETURNS boolean
 LANGUAGE sql
 STABLE
@@ -264,10 +295,12 @@ AS $$
   );
 $$;
 
-REVOKE ALL ON FUNCTION public.is_active_user() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.is_active_user() TO authenticated;
+REVOKE ALL ON FUNCTION private.is_active_user() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.is_active_user() TO authenticated, service_role;
 
-CREATE OR REPLACE FUNCTION public.consume_rate_limit(
+-- Service-role-only rate limiter invoked exclusively by trusted Edge Functions (`r2-presign`).
+CREATE OR REPLACE FUNCTION public.consume_user_rate_limit(
+  p_user_id UUID,
   p_action TEXT,
   p_max_hits INT DEFAULT 30,
   p_window_seconds INT DEFAULT 600
@@ -278,7 +311,6 @@ SECURITY DEFINER
 SET search_path = public, auth
 AS $$
 DECLARE
-  v_uid UUID := (select auth.uid());
   v_action TEXT := LOWER(TRIM(COALESCE(p_action, '')));
   v_max INT;
   v_win_secs INT;
@@ -287,14 +319,14 @@ DECLARE
   v_window INTERVAL;
   v_count INT;
 BEGIN
-  IF v_uid IS NULL OR v_action NOT IN ('r2_upload', 'r2_delete') THEN
+  IF p_user_id IS NULL OR v_action NOT IN ('r2_upload', 'r2_delete') THEN
     RETURN FALSE;
   END IF;
 
   v_max := CASE WHEN v_action = 'r2_upload' THEN LEAST(GREATEST(COALESCE(p_max_hits, 30), 1), 30)
                 ELSE LEAST(GREATEST(COALESCE(p_max_hits, 60), 1), 60) END;
   v_win_secs := LEAST(GREATEST(COALESCE(p_window_seconds, 600), 60), 3600);
-  v_key := 'u:' || v_uid::text || ':' || v_action;
+  v_key := 'u:' || p_user_id::text || ':' || v_action;
   v_window := make_interval(secs => v_win_secs);
 
   INSERT INTO public.security_rate_limits (rate_key, window_started, hit_count)
@@ -314,8 +346,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.consume_rate_limit(TEXT, INT, INT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.consume_rate_limit(TEXT, INT, INT) TO authenticated;
+REVOKE ALL ON FUNCTION public.consume_user_rate_limit(UUID, TEXT, INT, INT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consume_user_rate_limit(UUID, TEXT, INT, INT) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.fuzz_geography_point(p_loc extensions.geography)
 RETURNS extensions.geography
@@ -418,9 +450,10 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.is_valid_media_url(TEXT, BOOLEAN, TEXT, UUID) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.is_valid_media_url(TEXT, BOOLEAN, TEXT, UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_valid_media_url(TEXT, BOOLEAN, TEXT, UUID) TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.is_user_in_room_range(p_room_id UUID, p_user_id UUID)
+CREATE OR REPLACE FUNCTION private.is_user_in_room_range(p_room_id UUID, p_user_id UUID)
 RETURNS boolean
 LANGUAGE sql
 STABLE
@@ -461,8 +494,8 @@ AS $$
   );
 $$;
 
-REVOKE ALL ON FUNCTION public.is_user_in_room_range(UUID, UUID) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.is_user_in_room_range(UUID, UUID) TO authenticated;
+REVOKE ALL ON FUNCTION private.is_user_in_room_range(UUID, UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.is_user_in_room_range(UUID, UUID) TO authenticated, service_role;
 
 -- ==============================================================================
 -- High-Performance PostGIS Radar Functions
@@ -498,7 +531,7 @@ DECLARE
   v_uid UUID := (select auth.uid());
   v_radius_km DOUBLE PRECISION := LEAST(GREATEST(COALESCE(radius_in_km, 1.0), 0.1), 10.0);
 BEGIN
-  IF v_uid IS NULL OR NOT public.is_active_user() THEN
+  IF v_uid IS NULL OR NOT private.is_active_user() THEN
     RETURN;
   END IF;
   IF requesting_user_id IS NOT NULL AND requesting_user_id <> v_uid THEN
@@ -577,7 +610,7 @@ DECLARE
   v_uid UUID := (select auth.uid());
   v_cap_m DOUBLE PRECISION := LEAST(GREATEST(COALESCE(radius_meters, 10000.0), 50.0), 10000.0);
 BEGIN
-  IF v_uid IS NULL OR NOT public.is_active_user() THEN
+  IF v_uid IS NULL OR NOT private.is_active_user() THEN
     RETURN;
   END IF;
 
@@ -775,7 +808,7 @@ DECLARE
   v_match_id UUID;
   v_intro TEXT;
 BEGIN
-  IF v_uid IS NULL OR NOT public.is_active_user() THEN
+  IF v_uid IS NULL OR NOT private.is_active_user() THEN
     RAISE EXCEPTION 'Account is restricted or inactive.';
   END IF;
 
@@ -891,7 +924,7 @@ AS $$
 DECLARE
   v_uid UUID := (select auth.uid());
 BEGIN
-  IF v_uid IS NULL OR NOT public.is_active_user() THEN
+  IF v_uid IS NULL OR NOT private.is_active_user() THEN
     RAISE EXCEPTION 'Unauthorized or account restricted.';
   END IF;
   IF p_blocked_id IS NULL OR p_blocked_id = v_uid THEN
@@ -935,7 +968,7 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  caller_is_admin := public.is_admin_user();
+  caller_is_admin := private.is_admin_user();
 
   IF caller_is_admin IS NOT TRUE THEN
     IF TG_OP = 'INSERT' THEN
@@ -1313,7 +1346,7 @@ BEGIN
 
   IF NEW.last_message IS DISTINCT FROM OLD.last_message THEN
     IF current_setting('app.bypass_match_check', true) <> 'true'
-       AND NOT public.is_admin_user() THEN
+       AND NOT private.is_admin_user() THEN
       IF (NEW.last_message->>'sender_id') IS DISTINCT FROM v_uid::text THEN
         -- Non-sender may only mark an existing peer last_message as read without altering content.
         IF OLD.last_message IS NULL
@@ -1566,7 +1599,7 @@ DROP POLICY IF EXISTS "Users viewable by authenticated users" ON public.users;
 DROP POLICY IF EXISTS "Users can view own profile or admins view all" ON public.users;
 CREATE POLICY "Users can view own profile or admins view all" ON public.users
   FOR SELECT TO authenticated
-  USING (id = (select auth.uid()) OR public.is_admin_user() = true);
+  USING (id = (select auth.uid()) OR private.is_admin_user() = true);
 
 DROP POLICY IF EXISTS "Users can insert their own profile" ON public.users;
 CREATE POLICY "Users can insert their own profile" ON public.users
@@ -1577,20 +1610,20 @@ DROP POLICY IF EXISTS "Users can update their own profile" ON public.users;
 DROP POLICY IF EXISTS "Users can update own profile" ON public.users;
 CREATE POLICY "Users can update own profile" ON public.users
   FOR UPDATE TO authenticated
-  USING ((id = (select auth.uid()) AND public.is_active_user()) OR public.is_admin_user() = true)
-  WITH CHECK ((id = (select auth.uid()) AND public.is_active_user()) OR public.is_admin_user() = true);
+  USING ((id = (select auth.uid()) AND private.is_active_user()) OR private.is_admin_user() = true)
+  WITH CHECK ((id = (select auth.uid()) AND private.is_active_user()) OR private.is_admin_user() = true);
 
 DROP POLICY IF EXISTS "Admins or owners can delete profile" ON public.users;
 CREATE POLICY "Admins or owners can delete profile" ON public.users
   FOR DELETE TO authenticated
-  USING ((id = (select auth.uid()) AND public.is_active_user()) OR public.is_admin_user() = true);
+  USING ((id = (select auth.uid()) AND private.is_active_user()) OR private.is_admin_user() = true);
 
 -- 2. Blocks Policies
 DROP POLICY IF EXISTS "Users can view and manage blocks" ON public.blocks;
 DROP POLICY IF EXISTS "Users can view blocks they are part of" ON public.blocks;
 CREATE POLICY "Users can view blocks they are part of" ON public.blocks
   FOR SELECT TO authenticated
-  USING ((blocker_id = (select auth.uid()) OR blocked_id = (select auth.uid())) AND public.is_active_user());
+  USING ((blocker_id = (select auth.uid()) OR blocked_id = (select auth.uid())) AND private.is_active_user());
 
 DROP POLICY IF EXISTS "Users can create blocks" ON public.blocks;
 CREATE POLICY "Users can create blocks" ON public.blocks
@@ -1598,20 +1631,20 @@ CREATE POLICY "Users can create blocks" ON public.blocks
   WITH CHECK (
     blocker_id = (select auth.uid())
     AND blocked_id <> (select auth.uid())
-    AND public.is_active_user()
+    AND private.is_active_user()
   );
 
 DROP POLICY IF EXISTS "Users can remove their blocks" ON public.blocks;
 CREATE POLICY "Users can remove their blocks" ON public.blocks
   FOR DELETE TO authenticated
-  USING (blocker_id = (select auth.uid()) AND public.is_active_user());
+  USING (blocker_id = (select auth.uid()) AND private.is_active_user());
 
 -- 3. Likes Policies
 DROP POLICY IF EXISTS "Users can manage their likes" ON public.likes;
 DROP POLICY IF EXISTS "Users can view likes they sent or received" ON public.likes;
 CREATE POLICY "Users can view likes they sent or received" ON public.likes
   FOR SELECT TO authenticated
-  USING ((sender_id = (select auth.uid()) OR receiver_id = (select auth.uid())) AND public.is_active_user());
+  USING ((sender_id = (select auth.uid()) OR receiver_id = (select auth.uid())) AND private.is_active_user());
 
 DROP POLICY IF EXISTS "Users can insert likes" ON public.likes;
 CREATE POLICY "Users can insert likes" ON public.likes
@@ -1619,7 +1652,7 @@ CREATE POLICY "Users can insert likes" ON public.likes
   WITH CHECK (
     sender_id = (select auth.uid())
     AND receiver_id <> (select auth.uid())
-    AND public.is_active_user()
+    AND private.is_active_user()
     AND NOT EXISTS (
       SELECT 1 FROM public.blocks b
       WHERE (b.blocker_id = (select auth.uid()) AND b.blocked_id = receiver_id)
@@ -1630,14 +1663,14 @@ CREATE POLICY "Users can insert likes" ON public.likes
 DROP POLICY IF EXISTS "Users can delete likes" ON public.likes;
 CREATE POLICY "Users can delete likes" ON public.likes
   FOR DELETE TO authenticated
-  USING (sender_id = (select auth.uid()) AND public.is_active_user());
+  USING (sender_id = (select auth.uid()) AND private.is_active_user());
 
 -- 4. Connection Requests Policies
 DROP POLICY IF EXISTS "Users can manage connection requests" ON public.connection_requests;
 DROP POLICY IF EXISTS "Users can view requests they sent or received" ON public.connection_requests;
 CREATE POLICY "Users can view requests they sent or received" ON public.connection_requests
   FOR SELECT TO authenticated
-  USING ((sender_id = (select auth.uid()) OR receiver_id = (select auth.uid())) AND public.is_active_user());
+  USING ((sender_id = (select auth.uid()) OR receiver_id = (select auth.uid())) AND private.is_active_user());
 
 DROP POLICY IF EXISTS "Users can insert connection requests" ON public.connection_requests;
 CREATE POLICY "Users can insert connection requests" ON public.connection_requests
@@ -1646,7 +1679,7 @@ CREATE POLICY "Users can insert connection requests" ON public.connection_reques
     sender_id = (select auth.uid())
     AND receiver_id <> (select auth.uid())
     AND COALESCE(status, 'pending') = 'pending'
-    AND public.is_active_user()
+    AND private.is_active_user()
     AND NOT EXISTS (
       SELECT 1 FROM public.blocks b
       WHERE (b.blocker_id = (select auth.uid()) AND b.blocked_id = receiver_id)
@@ -1657,9 +1690,9 @@ CREATE POLICY "Users can insert connection requests" ON public.connection_reques
 DROP POLICY IF EXISTS "Users can update connection requests" ON public.connection_requests;
 CREATE POLICY "Users can update connection requests" ON public.connection_requests
   FOR UPDATE TO authenticated
-  USING ((sender_id = (select auth.uid()) OR receiver_id = (select auth.uid())) AND public.is_active_user())
+  USING ((sender_id = (select auth.uid()) OR receiver_id = (select auth.uid())) AND private.is_active_user())
   WITH CHECK (
-    public.is_active_user() AND (
+    private.is_active_user() AND (
       receiver_id = (select auth.uid())
       OR (sender_id = (select auth.uid()) AND status = 'pending')
     )
@@ -1668,7 +1701,7 @@ CREATE POLICY "Users can update connection requests" ON public.connection_reques
 DROP POLICY IF EXISTS "Users can delete connection requests" ON public.connection_requests;
 CREATE POLICY "Users can delete connection requests" ON public.connection_requests
   FOR DELETE TO authenticated
-  USING ((sender_id = (select auth.uid()) OR receiver_id = (select auth.uid())) AND public.is_active_user());
+  USING ((sender_id = (select auth.uid()) OR receiver_id = (select auth.uid())) AND private.is_active_user());
 
 -- 5. Matches Policies (Created solely by SECURITY DEFINER RPCs)
 DROP POLICY IF EXISTS "Participants can manage matches" ON public.matches;
@@ -1677,8 +1710,8 @@ DROP POLICY IF EXISTS "Participants can view their matches" ON public.matches;
 CREATE POLICY "Participants can view their matches" ON public.matches
   FOR SELECT TO authenticated
   USING (
-    ((user1_id = (select auth.uid()) OR user2_id = (select auth.uid())) AND public.is_active_user())
-    OR public.is_admin_user() = true
+    ((user1_id = (select auth.uid()) OR user2_id = (select auth.uid())) AND private.is_active_user())
+    OR private.is_admin_user() = true
   );
 
 DROP POLICY IF EXISTS "Participants can create matches" ON public.matches;
@@ -1690,13 +1723,13 @@ CREATE POLICY "Matches created only by server RPCs" ON public.matches
 DROP POLICY IF EXISTS "Participants can update matches" ON public.matches;
 CREATE POLICY "Participants can update matches" ON public.matches
   FOR UPDATE TO authenticated
-  USING ((user1_id = (select auth.uid()) OR user2_id = (select auth.uid())) AND public.is_active_user())
-  WITH CHECK ((user1_id = (select auth.uid()) OR user2_id = (select auth.uid())) AND public.is_active_user());
+  USING ((user1_id = (select auth.uid()) OR user2_id = (select auth.uid())) AND private.is_active_user())
+  WITH CHECK ((user1_id = (select auth.uid()) OR user2_id = (select auth.uid())) AND private.is_active_user());
 
 DROP POLICY IF EXISTS "Participants can delete matches" ON public.matches;
 CREATE POLICY "Participants can delete matches" ON public.matches
   FOR DELETE TO authenticated
-  USING ((user1_id = (select auth.uid()) OR user2_id = (select auth.uid())) AND public.is_active_user());
+  USING ((user1_id = (select auth.uid()) OR user2_id = (select auth.uid())) AND private.is_active_user());
 
 -- 6. Messages Policies
 DROP POLICY IF EXISTS "Participants can view messages" ON public.messages;
@@ -1704,7 +1737,7 @@ DROP POLICY IF EXISTS "Match participants can view messages" ON public.messages;
 CREATE POLICY "Match participants can view messages" ON public.messages
   FOR SELECT TO authenticated
   USING (
-    public.is_active_user()
+    private.is_active_user()
     AND EXISTS (
       SELECT 1 FROM public.matches m
       WHERE m.id = match_id AND (m.user1_id = (select auth.uid()) OR m.user2_id = (select auth.uid()))
@@ -1717,7 +1750,7 @@ CREATE POLICY "Match participants can insert messages" ON public.messages
   FOR INSERT TO authenticated
   WITH CHECK (
     sender_id = (select auth.uid())
-    AND public.is_active_user()
+    AND private.is_active_user()
     AND EXISTS (
       SELECT 1 FROM public.matches m
       WHERE m.id = match_id
@@ -1735,14 +1768,14 @@ DROP POLICY IF EXISTS "Match participants can update messages" ON public.message
 CREATE POLICY "Match participants can update messages" ON public.messages
   FOR UPDATE TO authenticated
   USING (
-    public.is_active_user()
+    private.is_active_user()
     AND EXISTS (
       SELECT 1 FROM public.matches m
       WHERE m.id = match_id AND (m.user1_id = (select auth.uid()) OR m.user2_id = (select auth.uid()))
     )
   )
   WITH CHECK (
-    public.is_active_user()
+    private.is_active_user()
     AND EXISTS (
       SELECT 1 FROM public.matches m
       WHERE m.id = match_id AND (m.user1_id = (select auth.uid()) OR m.user2_id = (select auth.uid()))
@@ -1752,7 +1785,7 @@ CREATE POLICY "Match participants can update messages" ON public.messages
 DROP POLICY IF EXISTS "Senders can delete messages" ON public.messages;
 CREATE POLICY "Senders can delete messages" ON public.messages
   FOR DELETE TO authenticated
-  USING (sender_id = (select auth.uid()) AND public.is_active_user());
+  USING (sender_id = (select auth.uid()) AND private.is_active_user());
 
 -- 7. Proximity Public Rooms Policies
 DROP POLICY IF EXISTS "Creators manage proximity rooms" ON public.proximity_rooms;
@@ -1761,8 +1794,8 @@ DROP POLICY IF EXISTS "Anyone authenticated can view proximity rooms" ON public.
 CREATE POLICY "Anyone authenticated can view proximity rooms" ON public.proximity_rooms
   FOR SELECT TO authenticated
   USING (
-    public.is_admin_user() = true
-    OR (public.is_active_user() AND public.is_user_in_room_range(id, (select auth.uid())))
+    private.is_admin_user() = true
+    OR (private.is_active_user() AND private.is_user_in_room_range(id, (select auth.uid())))
   );
 
 DROP POLICY IF EXISTS "Users can create proximity rooms" ON public.proximity_rooms;
@@ -1770,20 +1803,20 @@ CREATE POLICY "Users can create proximity rooms" ON public.proximity_rooms
   FOR INSERT TO authenticated
   WITH CHECK (
     creator_id = (select auth.uid())
-    AND public.is_active_user()
-    AND (COALESCE(is_global, FALSE) = FALSE OR public.is_admin_user() = true)
+    AND private.is_active_user()
+    AND (COALESCE(is_global, FALSE) = FALSE OR private.is_admin_user() = true)
   );
 
 DROP POLICY IF EXISTS "Creators or Admins can update proximity rooms" ON public.proximity_rooms;
 CREATE POLICY "Creators or Admins can update proximity rooms" ON public.proximity_rooms
   FOR UPDATE TO authenticated
-  USING ((creator_id = (select auth.uid()) AND public.is_active_user()) OR public.is_admin_user() = true)
-  WITH CHECK ((creator_id = (select auth.uid()) AND public.is_active_user() AND (COALESCE(is_global, FALSE) = FALSE OR public.is_admin_user() = true)) OR public.is_admin_user() = true);
+  USING ((creator_id = (select auth.uid()) AND private.is_active_user()) OR private.is_admin_user() = true)
+  WITH CHECK ((creator_id = (select auth.uid()) AND private.is_active_user() AND (COALESCE(is_global, FALSE) = FALSE OR private.is_admin_user() = true)) OR private.is_admin_user() = true);
 
 DROP POLICY IF EXISTS "Creators or Admins can delete proximity rooms" ON public.proximity_rooms;
 CREATE POLICY "Creators or Admins can delete proximity rooms" ON public.proximity_rooms
   FOR DELETE TO authenticated
-  USING ((creator_id = (select auth.uid()) AND public.is_active_user()) OR public.is_admin_user() = true);
+  USING ((creator_id = (select auth.uid()) AND private.is_active_user()) OR private.is_admin_user() = true);
 
 -- 8. Proximity Room Messages Policies
 DROP POLICY IF EXISTS "Proximity room messages read" ON public.proximity_room_messages;
@@ -1791,8 +1824,8 @@ DROP POLICY IF EXISTS "Anyone authenticated can view room messages" ON public.pr
 CREATE POLICY "Anyone authenticated can view room messages" ON public.proximity_room_messages
   FOR SELECT TO authenticated
   USING (
-    public.is_admin_user() = true
-    OR (public.is_active_user() AND public.is_user_in_room_range(room_id, (select auth.uid())))
+    private.is_admin_user() = true
+    OR (private.is_active_user() AND private.is_user_in_room_range(room_id, (select auth.uid())))
   );
 
 DROP POLICY IF EXISTS "Proximity room messages insert" ON public.proximity_room_messages;
@@ -1801,8 +1834,8 @@ CREATE POLICY "Users can insert room messages" ON public.proximity_room_messages
   FOR INSERT TO authenticated
   WITH CHECK (
     sender_id = (select auth.uid())
-    AND public.is_active_user()
-    AND public.is_user_in_room_range(room_id, (select auth.uid()))
+    AND private.is_active_user()
+    AND private.is_user_in_room_range(room_id, (select auth.uid()))
   );
 
 DROP POLICY IF EXISTS "Anyone authenticated can update room messages" ON public.proximity_room_messages;
@@ -1810,20 +1843,20 @@ DROP POLICY IF EXISTS "Users can update own room messages" ON public.proximity_r
 DROP POLICY IF EXISTS "Authenticated users can update room messages" ON public.proximity_room_messages;
 CREATE POLICY "Authenticated users can update room messages" ON public.proximity_room_messages
   FOR UPDATE TO authenticated
-  USING (sender_id = (select auth.uid()) AND public.is_active_user())
-  WITH CHECK (sender_id = (select auth.uid()) AND public.is_active_user());
+  USING (sender_id = (select auth.uid()) AND private.is_active_user())
+  WITH CHECK (sender_id = (select auth.uid()) AND private.is_active_user());
 
 DROP POLICY IF EXISTS "Users can delete own room messages" ON public.proximity_room_messages;
 CREATE POLICY "Users can delete own room messages" ON public.proximity_room_messages
   FOR DELETE TO authenticated
-  USING (sender_id = (select auth.uid()) AND public.is_active_user());
+  USING (sender_id = (select auth.uid()) AND private.is_active_user());
 
 -- 9. Reports & Admin Audit Logs Policies
 DROP POLICY IF EXISTS "Admins can view and update reports" ON public.reports;
 DROP POLICY IF EXISTS "Admins can view reports" ON public.reports;
 CREATE POLICY "Admins can view reports" ON public.reports
   FOR SELECT TO authenticated
-  USING (public.is_admin_user() = true);
+  USING (private.is_admin_user() = true);
 
 DROP POLICY IF EXISTS "Users can insert reports" ON public.reports;
 DROP POLICY IF EXISTS "Users can file reports" ON public.reports;
@@ -1832,24 +1865,24 @@ CREATE POLICY "Users can file reports" ON public.reports
   WITH CHECK (
     reporter_id = (select auth.uid())
     AND reported_user_id <> (select auth.uid())
-    AND public.is_active_user()
+    AND private.is_active_user()
   );
 
 DROP POLICY IF EXISTS "Admins can update reports" ON public.reports;
 CREATE POLICY "Admins can update reports" ON public.reports
   FOR UPDATE TO authenticated
-  USING (public.is_admin_user() = true)
-  WITH CHECK (public.is_admin_user() = true);
+  USING (private.is_admin_user() = true)
+  WITH CHECK (private.is_admin_user() = true);
 
 DROP POLICY IF EXISTS "Admins can delete reports" ON public.reports;
 CREATE POLICY "Admins can delete reports" ON public.reports
   FOR DELETE TO authenticated
-  USING (public.is_admin_user() = true);
+  USING (private.is_admin_user() = true);
 
 DROP POLICY IF EXISTS "Admins can view audit logs" ON public.admin_audit_logs;
 CREATE POLICY "Admins can view audit logs" ON public.admin_audit_logs
   FOR SELECT TO authenticated
-  USING (public.is_admin_user() = true);
+  USING (private.is_admin_user() = true);
 
 DROP POLICY IF EXISTS "No direct audit log writes" ON public.admin_audit_logs;
 CREATE POLICY "No direct audit log writes" ON public.admin_audit_logs
@@ -1937,7 +1970,7 @@ CREATE POLICY "Authenticated user avatar upload" ON storage.objects
   FOR INSERT TO authenticated
   WITH CHECK (
     bucket_id = 'avatars'
-    AND public.is_active_user()
+    AND private.is_active_user()
     AND (
       owner = (select auth.uid())
       OR name LIKE ('profiles/' || (select auth.uid())::text || '/%')
@@ -1950,7 +1983,7 @@ CREATE POLICY "Users can update own avatar" ON storage.objects
   FOR UPDATE TO authenticated
   USING (
     bucket_id = 'avatars'
-    AND public.is_active_user()
+    AND private.is_active_user()
     AND (
       owner = (select auth.uid())
       OR name LIKE ('profiles/' || (select auth.uid())::text || '/%')
@@ -2037,6 +2070,7 @@ CREATE TRIGGER trg_cleanup_auth_user_data
 -- ==============================================================================
 -- Batched Profile Lookup, Atomic Social/Chat RPCs & Ephemeral Data Cleanup
 -- ==============================================================================
+DROP FUNCTION IF EXISTS public.get_profiles_summary(UUID[]);
 CREATE OR REPLACE FUNCTION public.get_profiles_summary(p_user_ids UUID[])
 RETURNS TABLE (
   id UUID,
@@ -2070,31 +2104,31 @@ BEGIN
     SELECT 1 FROM public.users cu
     WHERE cu.id = v_uid
       AND (COALESCE(cu.is_banned, FALSE) = TRUE OR COALESCE(cu.is_deleted, FALSE) = TRUE)
-  ) AND NOT public.is_admin_user() THEN
+  ) AND NOT private.is_admin_user() THEN
     RETURN;
   END IF;
 
   RETURN QUERY
   SELECT
-    u.id,
-    u.name,
-    u.age,
-    u.bio,
-    u.gender,
-    u.interests,
-    u.photos,
-    u.profile_picture,
-    COALESCE(u.likes_count, 0) AS likes_count,
-    COALESCE(u.is_ghost_mode, FALSE) AS is_ghost_mode,
-    COALESCE(u.is_deleted, FALSE) AS is_deleted,
-    COALESCE(u.is_banned, FALSE) AS is_banned,
-    COALESCE(u.is_profile_completed, FALSE) AS is_profile_completed,
-    u.last_active
+    u.id::UUID,
+    u.name::TEXT,
+    u.age::INT,
+    u.bio::TEXT,
+    u.gender::TEXT,
+    u.interests::TEXT[],
+    u.photos::TEXT[],
+    u.profile_picture::TEXT,
+    COALESCE(u.likes_count, 0)::INT AS likes_count,
+    COALESCE(u.is_ghost_mode, FALSE)::BOOLEAN AS is_ghost_mode,
+    COALESCE(u.is_deleted, FALSE)::BOOLEAN AS is_deleted,
+    COALESCE(u.is_banned, FALSE)::BOOLEAN AS is_banned,
+    COALESCE(u.is_profile_completed, FALSE)::BOOLEAN AS is_profile_completed,
+    u.last_active::TIMESTAMPTZ
   FROM public.users u
   WHERE u.id = ANY(p_user_ids)
     AND (
       u.id = v_uid
-      OR public.is_admin_user()
+      OR private.is_admin_user()
       OR NOT EXISTS (
         SELECT 1 FROM public.blocks b
         WHERE (b.blocker_id = v_uid AND b.blocked_id = u.id)
@@ -2108,6 +2142,7 @@ $$;
 REVOKE ALL ON FUNCTION public.get_profiles_summary(UUID[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_profiles_summary(UUID[]) TO authenticated;
 
+DROP FUNCTION IF EXISTS public.send_like_and_check_match(UUID);
 CREATE OR REPLACE FUNCTION public.send_like_and_check_match(p_target_user_id UUID)
 RETURNS BOOLEAN
 LANGUAGE plpgsql
@@ -2120,7 +2155,7 @@ DECLARE
   v_u2 UUID;
   v_is_mutual BOOLEAN := FALSE;
 BEGIN
-  IF v_uid IS NULL OR NOT public.is_active_user() THEN
+  IF v_uid IS NULL OR NOT private.is_active_user() THEN
     RAISE EXCEPTION 'Account is restricted or inactive.';
   END IF;
   IF p_target_user_id IS NULL OR p_target_user_id = v_uid THEN
@@ -2143,9 +2178,19 @@ BEGIN
     RETURN FALSE;
   END IF;
 
-  INSERT INTO public.likes (sender_id, receiver_id, created_at)
-  VALUES (v_uid, p_target_user_id, NOW())
-  ON CONFLICT (sender_id, receiver_id) DO NOTHING;
+  v_u1 := LEAST(v_uid, p_target_user_id);
+  v_u2 := GREATEST(v_uid, p_target_user_id);
+  PERFORM pg_advisory_xact_lock(hashtext(v_u1::text), hashtext(v_u2::text));
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.likes l
+    WHERE l.sender_id = v_uid
+      AND l.receiver_id = p_target_user_id
+  ) THEN
+    INSERT INTO public.likes (sender_id, receiver_id, created_at)
+    VALUES (v_uid, p_target_user_id, NOW())
+    ON CONFLICT DO NOTHING;
+  END IF;
 
   SELECT EXISTS (
     SELECT 1 FROM public.likes l
@@ -2154,12 +2199,15 @@ BEGIN
   ) INTO v_is_mutual;
 
   IF v_is_mutual THEN
-    v_u1 := LEAST(v_uid, p_target_user_id);
-    v_u2 := GREATEST(v_uid, p_target_user_id);
-
-    INSERT INTO public.matches (user1_id, user2_id, created_at)
-    VALUES (v_u1, v_u2, NOW())
-    ON CONFLICT (user1_id, user2_id) DO NOTHING;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.matches m
+      WHERE (m.user1_id = v_u1 AND m.user2_id = v_u2)
+         OR (m.user1_id = v_u2 AND m.user2_id = v_u1)
+    ) THEN
+      INSERT INTO public.matches (user1_id, user2_id, created_at)
+      VALUES (v_u1, v_u2, NOW())
+      ON CONFLICT DO NOTHING;
+    END IF;
   END IF;
 
   RETURN v_is_mutual;
@@ -2187,7 +2235,7 @@ DECLARE
   v_reverse_id UUID;
   v_match_id UUID;
 BEGIN
-  IF v_uid IS NULL OR NOT public.is_active_user() THEN
+  IF v_uid IS NULL OR NOT private.is_active_user() THEN
     RAISE EXCEPTION 'Account is restricted or inactive.';
   END IF;
   IF p_target_user_id IS NULL OR p_target_user_id = v_uid THEN
@@ -2260,8 +2308,8 @@ CREATE OR REPLACE FUNCTION public.send_direct_message(
 )
 RETURNS UUID
 LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, auth
+SECURITY INVOKER
+SET search_path = public, auth, private
 AS $$
 DECLARE
   v_uid UUID := (select auth.uid());
@@ -2271,7 +2319,7 @@ DECLARE
   v_text TEXT := LEFT(COALESCE(p_text, ''), 2000);
   v_type TEXT := COALESCE(NULLIF(TRIM(p_type), ''), 'text');
 BEGIN
-  IF v_uid IS NULL OR NOT public.is_active_user() THEN
+  IF v_uid IS NULL OR NOT private.is_active_user() THEN
     RAISE EXCEPTION 'Account is restricted or inactive.';
   END IF;
 
@@ -2313,7 +2361,6 @@ BEGIN
   )
   RETURNING id INTO v_msg_id;
 
-  PERFORM set_config('app.bypass_match_check', 'true', true);
   UPDATE public.matches
   SET last_message = jsonb_build_object(
     'text', v_text,
@@ -2323,7 +2370,6 @@ BEGIN
     'type', v_type
   )
   WHERE id = p_match_id;
-  PERFORM set_config('app.bypass_match_check', '', true);
 
   RETURN v_msg_id;
 END;
@@ -2335,13 +2381,13 @@ GRANT EXECUTE ON FUNCTION public.send_direct_message(UUID, TEXT, TEXT, TEXT, INT
 CREATE OR REPLACE FUNCTION public.mark_match_messages_read(p_match_id UUID)
 RETURNS void
 LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, auth
+SECURITY INVOKER
+SET search_path = public, auth, private
 AS $$
 DECLARE
   v_uid UUID := (select auth.uid());
 BEGIN
-  IF v_uid IS NULL OR NOT public.is_active_user() THEN
+  IF v_uid IS NULL OR NOT private.is_active_user() THEN
     RETURN;
   END IF;
 
@@ -2353,22 +2399,18 @@ BEGIN
     RETURN;
   END IF;
 
-  PERFORM set_config('app.allow_read_update', 'true', true);
   UPDATE public.messages
   SET is_read = TRUE
   WHERE match_id = p_match_id
     AND sender_id <> v_uid
     AND is_read = FALSE;
-  PERFORM set_config('app.allow_read_update', '', true);
 
-  PERFORM set_config('app.bypass_match_check', 'true', true);
   UPDATE public.matches
   SET last_message = jsonb_set(last_message, '{is_read}', 'true'::jsonb)
   WHERE id = p_match_id
     AND last_message IS NOT NULL
     AND (last_message->>'sender_id') IS DISTINCT FROM v_uid::text
     AND COALESCE((last_message->>'is_read')::boolean, FALSE) = FALSE;
-  PERFORM set_config('app.bypass_match_check', '', true);
 END;
 $$;
 
@@ -2383,14 +2425,14 @@ CREATE OR REPLACE FUNCTION public.toggle_message_reaction(
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, auth
+SET search_path = public, auth, private
 AS $$
 DECLARE
   v_uid UUID := (select auth.uid());
   v_uid_text TEXT;
   v_emoji TEXT := LEFT(TRIM(COALESCE(p_emoji, '')), 16);
 BEGIN
-  IF v_uid IS NULL OR NOT public.is_active_user() OR p_message_id IS NULL OR v_emoji = '' THEN
+  IF v_uid IS NULL OR NOT private.is_active_user() OR p_message_id IS NULL OR v_emoji = '' THEN
     RETURN;
   END IF;
   v_uid_text := v_uid::text;
@@ -2405,7 +2447,7 @@ BEGIN
       ELSE jsonb_set(COALESCE(prm.reactions, '{}'::jsonb), ARRAY[v_uid_text], to_jsonb(v_emoji), TRUE)
     END
     WHERE prm.id = p_message_id
-      AND public.is_user_in_room_range(prm.room_id, v_uid);
+      AND private.is_user_in_room_range(prm.room_id, v_uid);
   ELSE
     UPDATE public.messages msg
     SET reactions = CASE
@@ -2474,3 +2516,8 @@ BEGIN
 EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'pg_cron scheduling skipped: %', SQLERRM;
 END $$;
+
+-- Drop deprecated `public` helper definitions once all policies and RPCs use `private.*`.
+DROP FUNCTION IF EXISTS public.is_active_user();
+DROP FUNCTION IF EXISTS public.is_user_in_room_range(UUID, UUID);
+DROP FUNCTION IF EXISTS public.consume_rate_limit(TEXT, INT, INT);
