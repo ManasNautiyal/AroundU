@@ -29,7 +29,7 @@ Future<bool> confirmAndBlockUser(
   required String targetUserId,
   required String targetName,
   String content =
-      'They will not be able to see your profile or send you messages. You can unblock them anytime from Settings.',
+      'They won\'t be able to see your profile or message you. You can unblock them anytime in Settings.',
   Future<void> Function()? onBeforeComplete,
 }) async {
   if (currentUserId.isEmpty || targetUserId.isEmpty) return false;
@@ -189,7 +189,7 @@ Future<bool> showReportUserDialog(
                 if (blockAfterReport) ...[
                   const SizedBox(height: 4),
                   Text(
-                    'Submitting will also block $targetName so they can no longer view your profile or message you.',
+                    'Submitting will also block $targetName.',
                     style: GoogleFonts.inter(
                       color: AppTheme.textTertiary,
                       fontSize: 11.5,

@@ -628,7 +628,7 @@ void main() {
       expect(find.text('Verify Code'), findsNothing);
       expect(find.text('Check your inbox'), findsOneWidget);
       expect(find.textContaining('alice@gmail.com'), findsOneWidget);
-      expect(find.textContaining('no verification code is needed'), findsOneWidget);
+      expect(find.textContaining('no code needed'), findsOneWidget);
       expect(find.text("I've Verified, Sign In"), findsOneWidget);
       expect(find.textContaining('Resend in '), findsOneWidget);
 
@@ -774,7 +774,7 @@ void main() {
       expect(find.text('Creating your profile…'), findsOneWidget);
       expect(find.text('Saving your profile…'), findsOneWidget);
       expect(
-        find.textContaining('This can take a few seconds'),
+        find.textContaining('Setting up your account.'),
         findsOneWidget,
       );
 

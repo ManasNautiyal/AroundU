@@ -832,7 +832,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                               if (pendingRequest.senderId == currentUserId) {
                                 AppFeedback.showInfo(
                                   context,
-                                  'Chat request sent to ${user.name}. Waiting for response.',
+                                  'Request sent to ${user.name}.',
                                 );
                               } else {
                                 _showIncomingRequestSheet(pendingRequest);

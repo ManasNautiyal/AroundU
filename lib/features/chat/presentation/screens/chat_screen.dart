@@ -10,6 +10,7 @@ import '../../../../core/widgets/image_helper.dart';
 import '../../../../core/services/storage_service.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../discovery/data/models/nearby_user.dart';
+import '../../../discovery/presentation/controllers/user_providers.dart';
 import '../../data/models/message_model.dart';
 import '../../data/repositories/chat_repository.dart';
 import '../controllers/chat_history_pager.dart';
@@ -180,19 +181,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
+  UserModel _effectiveTargetUser({bool watch = false}) {
+    if (widget.targetUser.uid.isEmpty) return widget.targetUser;
+    final asyncVal = watch
+        ? ref.watch(userProfileProvider(widget.targetUser.uid))
+        : ref.read(userProfileProvider(widget.targetUser.uid));
+    return asyncVal.valueOrNull ?? widget.targetUser;
+  }
+
   Future<void> _blockUser() async {
     final currentUserId =
         ref.read(authRepositoryProvider).currentUser?.uid ?? '';
     if (currentUserId.isEmpty) return;
 
+    final targetUser = _effectiveTargetUser();
     final blocked = await confirmAndBlockUser(
       context,
       ref,
       currentUserId: currentUserId,
-      targetUserId: widget.targetUser.uid,
-      targetName: widget.targetUser.name,
+      targetUserId: targetUser.uid,
+      targetName: targetUser.displayName,
       content:
-          'They will not be able to message you or see you nearby. You can unblock them anytime in Settings.',
+          'They won\'t be able to message or find you. You can unblock them anytime in Settings.',
       onBeforeComplete: _dissolveMatchBestEffort,
     );
     if (blocked && mounted) {
@@ -205,12 +215,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ref.read(authRepositoryProvider).currentUser?.uid ?? '';
     if (currentUserId.isEmpty) return;
 
+    final targetUser = _effectiveTargetUser();
     final reported = await showReportUserDialog(
       context,
       ref,
       currentUserId: currentUserId,
-      targetUserId: widget.targetUser.uid,
-      targetName: widget.targetUser.name,
+      targetUserId: targetUser.uid,
+      targetName: targetUser.displayName,
       reportSource: 'chat report: ${widget.matchId}',
       blockAfterReport: true,
       onAfterReportAndBlock: _dissolveMatchBestEffort,
@@ -341,12 +352,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final typingStatusAsync = ref.watch(
       typingStatusStreamProvider(matchId: widget.matchId),
     );
+    final targetUser = _effectiveTargetUser(watch: true);
     final isTargetTyping =
-        typingStatusAsync.valueOrNull?[widget.targetUser.uid] ?? false;
+        typingStatusAsync.valueOrNull?[targetUser.uid] ?? false;
 
-    final isDeleted = widget.targetUser.isAccountDeleted;
-    final displayName = isDeleted ? 'Deleted User' : widget.targetUser.displayName;
-    final avatarUrl = isDeleted ? '' : widget.targetUser.profilePicture;
+    final isDeleted = targetUser.isAccountDeleted;
+    final displayName = isDeleted ? 'Deleted User' : targetUser.displayName;
+    final avatarUrl = isDeleted ? '' : targetUser.profilePicture;
 
     return Scaffold(
       appBar: AppBar(
@@ -369,7 +381,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 isScrollControlled: true,
                 backgroundColor: Colors.transparent,
                 builder: (context) =>
-                    ProfileDetailSheet(userModel: widget.targetUser),
+                    ProfileDetailSheet(userModel: targetUser),
               );
             },
             child: Row(
@@ -431,7 +443,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     isScrollControlled: true,
                     backgroundColor: Colors.transparent,
                     builder: (context) =>
-                        ProfileDetailSheet(userModel: widget.targetUser),
+                        ProfileDetailSheet(userModel: targetUser),
                   );
                 }
               } else if (val == 'block') {
@@ -614,7 +626,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         setState(() {
           _replyTo = ReplyToModel(
             messageId: message.id,
-            senderName: isMe ? 'You' : widget.targetUser.name,
+            senderName: isMe ? 'You' : _effectiveTargetUser().displayName,
             text: message.text,
           );
         });
@@ -655,7 +667,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               setState(() {
                 _replyTo = ReplyToModel(
                   messageId: message.id,
-                  senderName: isMe ? 'You' : widget.targetUser.name,
+                  senderName: isMe ? 'You' : _effectiveTargetUser().displayName,
                   text: message.text,
                 );
               });
@@ -854,7 +866,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Widget _buildInputArea(ThemeData theme) {
-    if (widget.targetUser.isAccountDeleted) {
+    if (_effectiveTargetUser(watch: true).isAccountDeleted) {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -874,7 +886,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  'This account has been deleted. You cannot send messages.',
+                  'You can\'t reply to a deleted account.',
                   style: GoogleFonts.inter(
                     color: AppTheme.textSecondary,
                     fontSize: 12,
@@ -1034,6 +1046,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Widget _buildHumanEmptyChat(ThemeData theme) {
+    final targetUser = _effectiveTargetUser(watch: true);
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
@@ -1052,12 +1065,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               child: CircleAvatar(
                 radius: 40,
                 backgroundColor: AppTheme.mediumGray,
-                backgroundImage: getUserImageProvider(widget.targetUser.profilePicture),
+                backgroundImage: getUserImageProvider(targetUser.profilePicture),
               ),
             ),
             const SizedBox(height: 16),
             Text(
-              'Start a conversation with ${widget.targetUser.name}',
+              'Start a conversation with ${targetUser.displayName}',
               style: GoogleFonts.inter(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
@@ -1069,7 +1082,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 320),
               child: Text(
-                'You matched with ${widget.targetUser.name}. Say hello or share what you have in common to get things started.',
+                'Say hello or pick an icebreaker below.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                   fontSize: 13,

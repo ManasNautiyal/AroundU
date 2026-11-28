@@ -22,6 +22,7 @@ class UserProfileValidationException implements Exception {
 class UserRepository {
   static const int minAge = 13;
   static const int maxAge = 100;
+  static const int _profileBatchSize = 100;
 
   static const String publicProfileColumns =
       'id, name, age, bio, gender, interests, photos, profile_picture, '
@@ -271,7 +272,8 @@ class UserRepository {
     bool throwOnError = false,
   }) async {
     try {
-      final isSelf = currentUserId != null && currentUserId == uid;
+      final resolvedSelfId = currentUserId ?? _client.auth.currentUser?.id;
+      final isSelf = resolvedSelfId != null && resolvedSelfId == uid;
       if (!isSelf) {
         try {
           final rpcRows = await _client.rpc(
@@ -284,13 +286,10 @@ class UserRepository {
             if (rpcRows.isEmpty) return null;
             final first = rpcRows.first;
             if (first is Map) {
-              final model = UserModel.fromMap(
+              return UserModel.fromMap(
                 Map<String, dynamic>.from(first),
                 uid,
               );
-              if (model.name.trim().isNotEmpty) {
-                return model;
-              }
             }
             return null;
           }
@@ -309,10 +308,7 @@ class UserRepository {
           .eq('id', uid)
           .maybeSingle();
       if (res != null) {
-        final model = UserModel.fromMap(Map<String, dynamic>.from(res), uid);
-        if (model.name.trim().isNotEmpty) {
-          return model;
-        }
+        return UserModel.fromMap(Map<String, dynamic>.from(res), uid);
       }
     } catch (e) {
       appLog('[UserRepository] getUserProfile error: $e');
@@ -334,24 +330,27 @@ class UserRepository {
     final result = <String, UserModel>{};
     bool allowDirectFallback = false;
     try {
-      final rpcRows = await _client.rpc(
-        'get_profiles_summary',
-        params: {'p_user_ids': uniqueIds},
-      );
-      if (rpcRows is List) {
-        for (final row in rpcRows) {
-          if (row is Map) {
-            final map = Map<String, dynamic>.from(row);
-            final id = map['id']?.toString() ?? '';
-            if (id.isEmpty) continue;
-            final model = UserModel.fromMap(map, id);
-            if (model.name.trim().isNotEmpty) {
-              result[id] = model;
+      for (var i = 0; i < uniqueIds.length; i += _profileBatchSize) {
+        final chunk = uniqueIds.sublist(
+          i,
+          (i + _profileBatchSize).clamp(0, uniqueIds.length),
+        );
+        final rpcRows = await _client.rpc(
+          'get_profiles_summary',
+          params: {'p_user_ids': chunk},
+        );
+        if (rpcRows is List) {
+          for (final row in rpcRows) {
+            if (row is Map) {
+              final map = Map<String, dynamic>.from(row);
+              final id = map['id']?.toString() ?? '';
+              if (id.isEmpty) continue;
+              result[id] = UserModel.fromMap(map, id);
             }
           }
         }
-        return result;
       }
+      return result;
     } catch (rpcErr) {
       allowDirectFallback = SupabaseConfig.isMissingRpcError(rpcErr);
       appLog('[UserRepository] get_profiles_summary RPC warning: $rpcErr');
@@ -360,17 +359,20 @@ class UserRepository {
 
     if (!allowDirectFallback) return result;
 
-    final rows = await _client
-        .from('users')
-        .select(publicProfileColumns)
-        .inFilter('id', uniqueIds);
-    for (final row in rows) {
-      final map = Map<String, dynamic>.from(row);
-      final id = map['id']?.toString() ?? '';
-      if (id.isEmpty) continue;
-      final model = UserModel.fromMap(map, id);
-      if (model.name.trim().isNotEmpty) {
-        result[id] = model;
+    for (var i = 0; i < uniqueIds.length; i += _profileBatchSize) {
+      final chunk = uniqueIds.sublist(
+        i,
+        (i + _profileBatchSize).clamp(0, uniqueIds.length),
+      );
+      final rows = await _client
+          .from('users')
+          .select(publicProfileColumns)
+          .inFilter('id', chunk);
+      for (final row in rows) {
+        final map = Map<String, dynamic>.from(row);
+        final id = map['id']?.toString() ?? '';
+        if (id.isEmpty) continue;
+        result[id] = UserModel.fromMap(map, id);
       }
     }
     return result;

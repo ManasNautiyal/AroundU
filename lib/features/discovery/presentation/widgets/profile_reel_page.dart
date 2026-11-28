@@ -1099,7 +1099,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
       if (pendingRequest.senderId == currentUserId) {
         AppFeedback.showInfo(
           context,
-          'Chat request sent to ${user.name}. Waiting for response.',
+          'Request sent to ${user.name}.',
         );
       } else {
         _showIncomingRequestSheet(context, currentUserId, user, pendingRequest);
@@ -1372,7 +1372,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
       currentUserId: currentUserId,
       targetUserId: user.uid,
       targetName: user.name,
-      content: 'They will not be able to see your profile or send you messages.',
+      content: 'They won\'t be able to see your profile or message you.',
     );
   }
 

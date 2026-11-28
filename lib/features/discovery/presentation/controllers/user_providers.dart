@@ -104,5 +104,11 @@ Future<UserModel?> userProfile(UserProfileRef ref, String uid) async {
     timer?.cancel();
   });
 
-  return ref.watch(userProfileBatcherProvider).fetch(uid);
+  final model = await ref.watch(userProfileBatcherProvider).fetch(uid);
+  if (model == null) {
+    // Never pin a null/missing profile lookup for 5 minutes; retry cleanly later.
+    timer?.cancel();
+    link.close();
+  }
+  return model;
 }

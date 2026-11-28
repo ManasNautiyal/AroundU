@@ -140,7 +140,7 @@ class _BlockedUserTile extends ConsumerWidget {
                 context: context,
                 title: 'Unblock $name?',
                 content:
-                    'They will be able to see you on the radar and send connection requests again.',
+                    'They\'ll be able to see you nearby and send requests again.',
                 cancelText: 'Cancel',
                 confirmText: 'Unblock',
               );

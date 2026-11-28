@@ -532,7 +532,7 @@ class StorageService {
     if (inlineFallback != null) return inlineFallback;
 
     throw const StorageUploadException(
-      'Failed to upload profile picture to storage. Please choose a smaller image or check your connection.',
+      'Couldn\'t upload your photo. Try a smaller one or check your connection.',
     );
   }
 
@@ -543,7 +543,7 @@ class StorageService {
   }) async {
     if (bytes.length > maxR2UploadBytes) {
       throw const StorageUploadException(
-        'Image exceeds the 10 MB upload limit. Please choose a smaller image.',
+        'Photo must be under 10 MB.',
       );
     }
 
@@ -555,7 +555,7 @@ class StorageService {
       if (inlineFallback != null) return inlineFallback;
 
       throw const StorageUploadException(
-        'Cloudflare R2 upload endpoint is not configured.',
+        'Photo upload isn\'t available right now.',
       );
     }
 
@@ -589,7 +589,7 @@ class StorageService {
     if (inlineFallback != null) return inlineFallback;
 
     throw const StorageUploadException(
-      'Failed to upload image to Cloudflare R2 storage. Please check your connection and try again.',
+      'Couldn\'t upload photo. Check your connection and try again.',
     );
   }
 
@@ -671,7 +671,7 @@ class StorageService {
     for (final u in uploads) {
       if (u.bytes.length > maxR2UploadBytes) {
         throw const StorageUploadException(
-          'Image exceeds the 10 MB upload limit. Please choose a smaller image.',
+          'Photo must be under 10 MB.',
         );
       }
     }
@@ -685,7 +685,7 @@ class StorageService {
         );
         if (inline == null) {
           throw const StorageUploadException(
-            'Cloudflare R2 upload endpoint is not configured.',
+            'Photo upload isn\'t available right now.',
           );
         }
         fallback[u.key] = inline;
@@ -736,7 +736,7 @@ class StorageService {
           rawItems.map((entry) async {
             if (entry is! Map) {
               throw const StorageUploadException(
-                'Invalid batch upload response from storage service.',
+                'Couldn\'t upload photos. Please try again.',
               );
             }
             final key = entry['key']?.toString() ?? '';
@@ -744,7 +744,7 @@ class StorageService {
             final payload = byKey[key];
             if (payload == null || uploadUrl.isEmpty) {
               throw const StorageUploadException(
-                'Incomplete presigned upload URL from storage service.',
+                'Couldn\'t upload photos. Please try again.',
               );
             }
             final publicUrl = entry['publicUrl']?.toString() ??
@@ -756,7 +756,7 @@ class StorageService {
             );
             if (!putOk) {
               throw const StorageUploadException(
-                'Failed to upload image to Cloudflare R2 storage. Please check your connection and try again.',
+                'Couldn\'t upload photo. Check your connection and try again.',
               );
             }
             _rememberUploadedDomain(publicUrl);

@@ -41,7 +41,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
 
       final position = positionAsync.valueOrNull;
       if (position == null) {
-        throw Exception('Your location isn\'t available yet. Please wait a moment and try again.');
+        throw Exception('Still finding your location. Try again in a moment.');
       }
 
       await ref
@@ -58,15 +58,15 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
         Navigator.pop(context);
         AppFeedback.showSuccess(
           context,
-          '"${_nameController.text.trim()}" chat zone created!',
+          '"${_nameController.text.trim()}" room created!',
         );
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _errorMessage = e.toString().contains('location')
-              ? 'Your location isn\'t available yet. Please wait a moment and try again.'
-              : 'Couldn\'t create the chat zone. Please try again.';
+              ? 'Still finding your location. Try again in a moment.'
+              : 'Couldn\'t create the room. Please try again.';
         });
       }
     } finally {
@@ -126,7 +126,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Anyone within range can see and join this chat room.',
+                  'People nearby can see and join this room.',
                   style: GoogleFonts.inter(
                     color: AppTheme.textSecondary,
                     fontSize: 13,

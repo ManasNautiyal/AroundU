@@ -134,7 +134,7 @@ class _EmailVerificationScreenState
       if (hadSession) {
         AppFeedback.showInfo(
           context,
-          'We haven\'t detected verification yet. Please click the link in your email, or resend it below.',
+          'Not verified yet. Open the link in your email or resend it below.',
         );
       } else {
         final navigator = Navigator.of(context);
@@ -350,7 +350,7 @@ class _EmailVerificationScreenState
                         textAlign: TextAlign.center,
                       )
                     : Text(
-                        'We sent a verification link to\n${widget.email}\n\nOpen the email and click the verification link to confirm your account.',
+                        'We sent a verification link to\n${widget.email}\n\nOpen it to confirm your account.',
                         key: const ValueKey('pending_desc'),
                         style: GoogleFonts.inter(
                           color: AppTheme.textSecondary,
@@ -377,14 +377,14 @@ class _EmailVerificationScreenState
                       _buildInfoRow(
                         icon: Icons.link_rounded,
                         text:
-                            'Clicking the link in the email verifies your account right away — no verification code is needed.',
+                            'Tap the link in your email to verify — no code needed.',
                         color: AppTheme.textPrimary,
                       ),
                       const SizedBox(height: 12),
                       _buildInfoRow(
                         icon: Icons.mark_email_read_outlined,
                         text:
-                            'Check your Spam or Junk folder if you do not see the email within a minute.',
+                            'Check your Spam or Junk folder if you don\'t see it.',
                         color: AppTheme.textSecondary,
                       ),
                     ],
@@ -456,7 +456,7 @@ class _EmailVerificationScreenState
                 if (_resendCount >= _maxResendsPerSession) ...[
                   const SizedBox(height: 10),
                   Text(
-                    'Please check your Spam/Junk folder or tap below if you entered the wrong email.',
+                    'Check Spam or Junk, or change your email below.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       color: AppTheme.textSecondary,

@@ -203,8 +203,10 @@ class UserModel {
   /// Whether this account is unavailable due to deletion or ban.
   bool get isAccountRestricted => isAccountDeleted || isBanned;
 
-  /// Safe display name, returning 'Deleted User' if scrubbed.
-  String get displayName => isAccountDeleted ? 'Deleted User' : name;
+  /// Safe display name, returning 'Deleted User' if scrubbed or 'AroundU User' if unset.
+  String get displayName => isAccountDeleted
+      ? 'Deleted User'
+      : (name.trim().isNotEmpty ? name : 'AroundU User');
 
   /// The main profile avatar image URL (or base64). Returns '' if deleted or not set.
   String get profilePicture {

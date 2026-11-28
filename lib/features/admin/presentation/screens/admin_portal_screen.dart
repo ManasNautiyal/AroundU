@@ -227,7 +227,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           ),
           const SizedBox(height: 6),
           Text(
-            'Real-time overview of AroundU active accounts, reports, and engagement.',
+            'Live overview of active accounts, reports, and activity.',
             style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 14),
           ),
           const SizedBox(height: 24),
@@ -304,10 +304,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '• User moderation actions (Bans / Verification) take effect in real time.\n'
-                  '• Resolved or invalid user reports should be marked as "Dismissed".\n'
-                  '• Proximity rooms can be pruned directly if their contents violate terms of service.\n'
-                  '• Desktop view provides expanded side-by-side management tools.',
+                  '• Bans and verifications apply immediately.\n'
+                  '• Mark resolved or invalid reports as "Dismissed".\n'
+                  '• Remove chat rooms that violate community guidelines.\n'
+                  '• Desktop view shows side-by-side moderation tools.',
                   style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.6, fontSize: 13),
                 ),
               ],

@@ -151,8 +151,8 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
 
     _exitRoom(
       isCreator
-          ? 'You moved out of range. "${widget.room.name}" was deleted.'
-          : 'You moved out of this proximity room\'s range.',
+          ? 'You left the area, so "${widget.room.name}" closed.'
+          : 'You moved out of range for this room.',
     );
   }
 
@@ -163,7 +163,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       if (!mounted) return;
       ref.invalidate(proximityRoomsProvider);
       _exitRoom(
-        '"${widget.room.name}" was closed because the owner moved out of range.',
+        '"${widget.room.name}" closed because its owner left the area.',
       );
     });
   }
@@ -282,11 +282,10 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   Future<void> _confirmDeleteRoom() async {
     final confirm = await AppDialogs.showConfirmDialog(
       context: context,
-      title: 'Delete Chat Zone?',
-      content:
-          'Are you sure you want to delete "${widget.room.name}"? This will permanently close the chat room for everyone nearby.',
+      title: 'Close Room?',
+      content: 'Close "${widget.room.name}" for everyone here?',
       cancelText: 'Cancel',
-      confirmText: 'Delete',
+      confirmText: 'Close',
       isDestructive: true,
     );
 
@@ -296,7 +295,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       await chatRepo.deleteProximityRoom(widget.room.id);
       if (!mounted) return;
       ref.invalidate(proximityRoomsProvider);
-      _exitRoom('Proximity room deleted.', isSuccess: true);
+      _exitRoom('Room closed.', isSuccess: true);
     }
   }
 
@@ -358,7 +357,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
               style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
             ),
             Text(
-              'Proximity Chat Room',
+              'Chat Room',
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -465,7 +464,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Anyone within ${widget.room.radiusInMeters.round()}m can chat here in real time.\nBe the first to say hello.',
+                                    'Anyone within ${widget.room.radiusInMeters.round()}m can chat here.\nSay hello first.',
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.inter(
                                       color: AppTheme.textSecondary,
@@ -633,7 +632,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'This room is only active within ${widget.room.radiusInMeters.round()} meters. Move back within range to continue chatting.',
+              'Move back within ${widget.room.radiusInMeters.round()}m to keep chatting.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

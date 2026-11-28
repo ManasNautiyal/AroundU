@@ -714,7 +714,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
             ),
             const SizedBox(height: 8),
             Text(
-              'There are no active profiles within 500 meters at this moment. You can start a local chat room to connect with nearby people or scan again when moving.',
+              'Nobody is nearby right now. Start a room or scan again later.',
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 color: AppTheme.textSecondary,
@@ -782,7 +782,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     IconData iconData = Icons.location_off_rounded;
     String title = 'Location Error';
     String description =
-        "We couldn't find people nearby right now. Please make sure your location is turned on and try again.";
+        "Turn on location and try again.";
     String primaryBtnLabel = 'Retry';
     VoidCallback primaryBtnAction = () => _refreshDiscovery(currentUserId);
     Widget? secondaryBtn;
@@ -791,7 +791,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       iconData = Icons.security_rounded;
       title = 'Location Access Required';
       description =
-          'AroundU uses your approximate location (~150 m grid) to discover people within 500m of you.';
+          'Allow location access to see people around you.';
       primaryBtnLabel = 'Grant Permission';
       primaryBtnAction = () async {
         if (_isGrantingPermission) return;
@@ -862,7 +862,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       iconData = Icons.gps_off_rounded;
       title = 'Location Services Disabled';
       description =
-          'Your device GPS or location services are turned off. Please turn them on to start scanning.';
+          'Turn on location services to find people nearby.';
       primaryBtnLabel = 'Open Location Settings';
       primaryBtnAction = () async {
         if (_isGrantingPermission) return;

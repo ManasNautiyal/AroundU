@@ -859,8 +859,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         theme: theme,
         icon: Icons.chat_bubble_outline_rounded,
         title: 'No Primary Chats',
-        body:
-            'Conversations with your connections will appear here once you start chatting. Explore the Map or Likes tab to connect with people around you!',
+        body: 'Your chats will show up here.',
       );
     }
 
@@ -911,8 +910,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             ? 'No Chat Rooms in Range'
             : 'No Rooms Matching "$_searchQuery"',
         body: _searchQuery.isEmpty
-            ? 'There are no active proximity chat rooms within your range right now. Tap below to create one and start the conversation!'
-            : 'Try searching for something else or create a new room for people nearby.',
+            ? 'No rooms nearby right now. Start one below.'
+            : 'Try another search or start a new room.',
         actionButtonText: 'Create Room',
         onActionButtonPressed: () {
           showModalBottomSheet(
@@ -979,8 +978,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         theme: theme,
         icon: Icons.chat_bubble_outline_rounded,
         title: 'No Chats Yet',
-        body:
-            'Your conversations and nearby proximity rooms will appear here once you start chatting. Explore the Map tab to discover people around you!',
+        body: 'Your chats and nearby rooms will show up here.',
       );
     }
 
@@ -1277,8 +1275,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         theme: theme,
         icon: Icons.mark_chat_unread_outlined,
         title: 'No Received Requests',
-        body:
-            'You are all caught up! New intro message requests from nearby users will appear here.',
+        body: 'New message requests will show up here.',
       );
     }
 
@@ -1307,8 +1304,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         theme: theme,
         icon: Icons.outbox_rounded,
         title: 'No Sent Requests',
-        body:
-            'Intro requests you send to nearby people will be listed here until they respond.',
+        body: 'Requests you send will show up here.',
       );
     }
 
@@ -1393,8 +1389,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         theme: theme,
         icon: Icons.favorite_border_rounded,
         title: 'No Likes Yet',
-        body:
-            'Check out the radar and scan for nearby profiles. People who like you will appear here!',
+        body: 'People who like you will show up here.',
       );
     }
 
@@ -1423,8 +1418,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         theme: theme,
         icon: Icons.favorite_outline_rounded,
         title: 'No Sent Likes',
-        body:
-            'Likes you send to nearby people will be listed here. You can unlike them at any time.',
+        body: 'People you like will show up here.',
       );
     }
 
@@ -1565,18 +1559,20 @@ class MatchTile extends ConsumerWidget {
         : '';
 
     Widget buildTileContent(UserModel? user, {bool isFallback = false}) {
-      final isDeleted = !isFallback && (user == null || user.isAccountDeleted);
+      // Only treat the account as deleted when the backend explicitly flags it
+      // as deleted/scrubbed; missing/null lookups render a neutral placeholder.
+      final isDeleted = user != null && user.isAccountDeleted;
       final effectiveUser = user ??
           UserModel(
             uid: targetUserId,
-            name: isFallback ? 'Connection' : 'Deleted User',
-            bio: isFallback ? '' : 'This account has been deleted.',
+            name: isFallback ? 'Connection' : 'AroundU User',
+            bio: '',
             profilePictures: const [],
             isGhostMode: true,
             lastActive: DateTime.now(),
-            isDeleted: isDeleted,
+            isDeleted: false,
           );
-      final displayName = isDeleted ? 'Deleted User' : effectiveUser.name;
+      final displayName = isDeleted ? 'Deleted User' : effectiveUser.displayName;
       final avatarUrl = isDeleted ? '' : effectiveUser.profilePicture;
 
       return Container(

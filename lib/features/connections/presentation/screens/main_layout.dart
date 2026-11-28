@@ -865,7 +865,7 @@ class _SidebarUserProfileCardState
                         if (nextVal) {
                           AppFeedback.showInfo(
                             context,
-                            'Ghost Mode enabled. Your profile is hidden from nearby radars.',
+                            'Ghost Mode on. Your profile is hidden nearby.',
                           );
                         } else {
                           AppFeedback.showSuccess(

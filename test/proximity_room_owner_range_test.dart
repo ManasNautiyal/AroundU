@@ -160,6 +160,11 @@ void main() {
       );
 
       expect(find.text('Welcome to Study Zone'), findsOneWidget);
+      expect(
+        find.text('Anyone within 200m can chat here.\nSay hello first.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('in real time'), findsNothing);
 
       // Move owner ~1.1 km north (well past 200m radius + 150m jitter buffer).
       harness.posController.add(_pos(12.9816, 77.5946));
@@ -168,7 +173,7 @@ void main() {
       expect(harness.chatRepo.deletedRoomIds, equals(['room-1']));
       expect(find.text('Enter Room'), findsOneWidget);
       expect(
-        find.text('You moved out of range. "Study Zone" was deleted.'),
+        find.text('You left the area, so "Study Zone" closed.'),
         findsOneWidget,
       );
     },
@@ -191,7 +196,7 @@ void main() {
       expect(harness.chatRepo.deletedRoomIds, isEmpty);
       expect(find.text('Enter Room'), findsOneWidget);
       expect(
-        find.text('You moved out of this proximity room\'s range.'),
+        find.text('You moved out of range for this room.'),
         findsOneWidget,
       );
     },
@@ -214,7 +219,7 @@ void main() {
 
       expect(find.text('Enter Room'), findsOneWidget);
       expect(
-        find.text('"Study Zone" was closed because the owner moved out of range.'),
+        find.text('"Study Zone" closed because its owner left the area.'),
         findsOneWidget,
       );
     },

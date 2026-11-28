@@ -402,7 +402,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Please wait a moment while we set up your account. This can take a few seconds — please don\'t close or refresh.',
+                  'Setting up your account. Don\'t close this screen.',
                   style: GoogleFonts.inter(
                     color: AppTheme.textSecondary,
                     fontSize: 13.5,
@@ -533,7 +533,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'This is the first thing people in range will see when you cross paths.',
+            'This is the first thing people nearby see.',
             style: GoogleFonts.inter(
               color: AppTheme.textSecondary,
               fontSize: 14,

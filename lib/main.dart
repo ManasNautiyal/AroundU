@@ -22,6 +22,7 @@ import 'features/onboarding/presentation/controllers/onboarding_providers.dart';
 import 'features/auth/data/repositories/auth_repository.dart';
 import 'features/discovery/data/repositories/user_repository.dart';
 import 'features/discovery/presentation/controllers/discovery_providers.dart';
+import 'features/discovery/presentation/controllers/user_providers.dart';
 import 'features/chat/presentation/controllers/proximity_rooms_controller.dart';
 import 'features/admin/presentation/controllers/admin_controller.dart';
 
@@ -154,6 +155,7 @@ class _OnboardingRouterState extends ConsumerState<OnboardingRouter> {
     ref.invalidate(onboardingStepProvider);
     ref.invalidate(onboardingControllerProvider);
     ref.invalidate(currentUserModelProvider);
+    ref.invalidate(userProfileProvider);
     ref.invalidate(ghostModeControllerProvider);
     ref.invalidate(proximityRoomsProvider);
     ref.invalidate(isAdminProvider);
@@ -334,8 +336,8 @@ class AccountRestrictedScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = isBanned ? 'Account Suspended' : 'Account Deleted';
     final description = isBanned
-        ? 'Your AroundU account has been suspended due to a violation of our community guidelines.'
-        : 'This AroundU account has been deleted or deactivated and can no longer access discovery or chat.';
+        ? 'Your account has been suspended for violating community guidelines.'
+        : 'This account has been deleted or deactivated.';
 
     return Scaffold(
       backgroundColor: Colors.black,

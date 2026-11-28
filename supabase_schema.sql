@@ -2062,7 +2062,15 @@ AS $$
 DECLARE
   v_uid UUID := (select auth.uid());
 BEGIN
-  IF v_uid IS NULL OR (NOT public.is_active_user() AND NOT public.is_admin_user()) THEN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated.';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.users cu
+    WHERE cu.id = v_uid
+      AND (COALESCE(cu.is_banned, FALSE) = TRUE OR COALESCE(cu.is_deleted, FALSE) = TRUE)
+  ) AND NOT public.is_admin_user() THEN
     RETURN;
   END IF;
 
@@ -2093,7 +2101,7 @@ BEGIN
            OR (b.blocker_id = u.id AND b.blocked_id = v_uid)
       )
     )
-  LIMIT 200;
+  LIMIT 500;
 END;
 $$;
 

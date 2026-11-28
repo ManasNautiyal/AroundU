@@ -815,7 +815,7 @@ class _SettingsBody extends ConsumerWidget {
                     if (val) {
                       AppFeedback.showInfo(
                         parentContext,
-                        'Ghost Mode enabled. Your profile is hidden from nearby radars.',
+                        'Ghost Mode on. Your profile is hidden nearby.',
                       );
                     } else {
                       AppFeedback.showSuccess(
@@ -852,7 +852,7 @@ class _SettingsBody extends ConsumerWidget {
                 modalContext,
                 title: 'Browser Location Permissions',
                 message:
-                    'To manage location permissions on the web, click the tune/lock icon in your browser address bar and adjust Location permissions.',
+                    'Click the icon next to the address bar to allow Location.',
               );
             } else {
               await Geolocator.openLocationSettings();
@@ -868,7 +868,7 @@ class _SettingsBody extends ConsumerWidget {
                 modalContext,
                 title: 'Browser Notifications',
                 message:
-                    'To manage notifications on the web, click the tune/lock icon in your browser address bar and adjust Notification permissions.',
+                    'Click the icon next to the address bar to allow Notifications.',
               );
             } else {
               await Geolocator.openAppSettings();
@@ -1358,7 +1358,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
               ),
               _buildConsequenceRow(
                 Icons.chat_bubble_outline_rounded,
-                'All direct messages and proximity chat history',
+                'All your direct messages and room chats',
               ),
               const SizedBox(height: 8),
               Container(
@@ -1378,7 +1378,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Just need a break? You can turn on Ghost Mode in Settings to hide from nearby discovery without losing your chats.',
+                        'Taking a break? Turn on Ghost Mode in Settings to stay hidden without losing your chats.',
                         style: GoogleFonts.inter(
                           color: AppTheme.textSecondary,
                           fontSize: 12,

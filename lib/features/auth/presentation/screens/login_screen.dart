@@ -179,7 +179,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               });
               AppFeedback.showInfo(
                 context,
-                'Once you have clicked the verification link in your email, sign in to continue.',
+                'Tap the link in your email, then sign in.',
               );
             }
           }

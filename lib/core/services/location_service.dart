@@ -154,21 +154,21 @@ class LocationServiceDisabledException implements Exception {
   const LocationServiceDisabledException();
   @override
   String toString() =>
-      'Location is turned off on your device. Please turn it on to find people nearby.';
+      'Location is off. Turn it on to see people nearby.';
 }
 
 class LocationPermissionDeniedException implements Exception {
   const LocationPermissionDeniedException();
   @override
   String toString() =>
-      'Location permission was denied. Please allow location access to discover nearby profiles.';
+      'Location access was denied. Allow it to see people nearby.';
 }
 
 class LocationPermissionDeniedForeverException implements Exception {
   const LocationPermissionDeniedForeverException();
   @override
   String toString() =>
-      'Location permission is permanently denied. Please enable it in your device settings.';
+      'Location access is off. Enable it in Settings to see people nearby.';
 }
 
 @riverpod
@@ -273,7 +273,7 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
   if (retries >= maxRetries && currentPos == null) {
     appLog('LOCATION: All stream retries exhausted. Position updates stopped.');
     throw Exception(
-      'Unable to acquire GPS location. Please check your connection and tap Scan Again.',
+      'Couldn\'t get your location. Check your connection and tap Scan Again.',
     );
   }
 }

@@ -237,8 +237,8 @@ class _LocationPermissionScreenState
     _showPermissionStatusDialog(
       title: 'Location Services Disabled',
       message: kIsWeb
-          ? 'Location services are disabled in your browser. Please allow location access for AroundU in your browser settings, then tap Check Again.'
-          : 'Your device GPS / Location Services are turned off. Please turn on Location in your device settings to continue.',
+          ? 'Location is off in your browser. Allow it in site settings, then tap Check Again.'
+          : 'Location Services are turned off on your device. Turn them on to continue.',
       primaryLabel: kIsWeb ? 'Check Again' : 'Turn On Location',
       onPrimary: () async {
         if (kIsWeb) {
@@ -254,8 +254,8 @@ class _LocationPermissionScreenState
     _showPermissionStatusDialog(
       title: 'Permission Permanently Denied',
       message: kIsWeb
-          ? 'Location access was blocked in your browser. Click the lock/settings icon next to the URL in your browser address bar, set Location to "Allow", then tap Check Again.'
-          : 'Location permission has been permanently denied for AroundU. Please enable Location in App Settings to proceed.',
+          ? 'Location is blocked in your browser. Click the icon in your address bar to allow it, then tap Check Again.'
+          : 'Location access is off for AroundU. Allow Location in Settings to continue.',
       primaryLabel: kIsWeb ? 'Check Again' : 'Open App Settings',
       onPrimary: () async {
         if (kIsWeb) {
@@ -288,7 +288,7 @@ class _LocationPermissionScreenState
           ),
         ),
         content: Text(
-          'AroundU uses approximate location (~150 m grid) to calculate relative distances between you and other users. Please enable location services in your device settings.',
+          'AroundU needs your approximate location to show people nearby. Turn on Location in Settings.',
           style: GoogleFonts.inter(
             color: AppTheme.textSecondary,
             fontSize: 13.5,
@@ -423,7 +423,7 @@ class _LocationPermissionScreenState
               ),
               const SizedBox(height: 14),
               Text(
-                'AroundU uses your location to find people nearby and connect you with them. Your location is shared only approximately (within a 150-metre area). This also works in the background unless you turn on Ghost Mode.',
+                'AroundU uses your general location to help you meet people nearby. Your exact spot is never shown, and you can turn on Ghost Mode anytime.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                   color: AppTheme.textSecondary,
