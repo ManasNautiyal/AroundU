@@ -69,6 +69,7 @@ class ChatRepository {
     String? mediaUrl,
     int? durationSeconds,
     ReplyToModel? replyTo,
+    DateTime? ensureAfter,
   }) async {
     final sanitizedText =
         text.length > 2000 ? text.substring(0, 2000) : text;
@@ -88,7 +89,15 @@ class ChatRepository {
       if (!SupabaseConfig.isMissingRpcError(rpcErr)) rethrow;
     }
 
-    final nowIso = nowUtcIsoString();
+    var nowUtc = DateTime.now().toUtc();
+    if (ensureAfter != null) {
+      final minAllowed =
+          ensureAfter.toUtc().add(const Duration(milliseconds: 1));
+      if (nowUtc.isBefore(minAllowed)) {
+        nowUtc = minAllowed;
+      }
+    }
+    final nowIso = nowUtc.toIso8601String();
 
     // Fallback: Insert message + denormalize lastMessage preview onto match
     await _client.from('messages').insert({
@@ -355,20 +364,29 @@ class ChatRepository {
   }
 
   /// Fetches a page of older messages strictly before [before] using keyset pagination.
+  /// If [after] is provided, only returns messages strictly after [after].
   Future<List<MessageModel>> fetchOlderMessages({
     required String targetId,
     required DateTime before,
+    DateTime? after,
     int limit = 50,
     bool isProximityRoom = false,
   }) async {
     if (targetId.trim().isEmpty) return const [];
+    if (after != null && !before.isAfter(after)) {
+      return const [];
+    }
     final table = isProximityRoom ? 'proximity_room_messages' : 'messages';
     final fkColumn = isProximityRoom ? 'room_id' : 'match_id';
-    final rows = await _client
+    var query = _client
         .from(table)
         .select()
         .eq(fkColumn, targetId)
-        .lt('created_at', before.toUtc().toIso8601String())
+        .lt('created_at', before.toUtc().toIso8601String());
+    if (after != null) {
+      query = query.gt('created_at', after.toUtc().toIso8601String());
+    }
+    final rows = await query
         .order('created_at', ascending: false)
         .limit(limit);
     return rows
@@ -376,6 +394,7 @@ class ChatRepository {
               Map<String, dynamic>.from(r),
               r['id']?.toString() ?? '',
             ))
+        .where((m) => after == null || m.timestamp.isAfter(after))
         .toList();
   }
 

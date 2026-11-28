@@ -92,9 +92,14 @@ CREATE TABLE IF NOT EXISTS public.matches (
   user1_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   user2_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   last_message JSONB,
+  user1_deleted_at TIMESTAMPTZ,
+  user2_deleted_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   UNIQUE(user1_id, user2_id)
 );
+
+ALTER TABLE public.matches ADD COLUMN IF NOT EXISTS user1_deleted_at TIMESTAMPTZ;
+ALTER TABLE public.matches ADD COLUMN IF NOT EXISTS user2_deleted_at TIMESTAMPTZ;
 
 CREATE INDEX IF NOT EXISTS idx_matches_user2_id ON public.matches(user2_id);
 CREATE INDEX IF NOT EXISTS idx_matches_user1_created ON public.matches(user1_id, created_at DESC);
@@ -807,6 +812,9 @@ DECLARE
   v_u2 UUID;
   v_match_id UUID;
   v_intro TEXT;
+  v_msg_ts TIMESTAMPTZ;
+  v_u1_del TIMESTAMPTZ;
+  v_u2_del TIMESTAMPTZ;
 BEGIN
   IF v_uid IS NULL OR NOT private.is_active_user() THEN
     RAISE EXCEPTION 'Account is restricted or inactive.';
@@ -845,12 +853,19 @@ BEGIN
 
   v_intro := COALESCE(NULLIF(TRIM(req.intro_message), ''), 'Connected!');
 
-  SELECT id INTO v_match_id
+  SELECT id, user1_deleted_at, user2_deleted_at
+  INTO v_match_id, v_u1_del, v_u2_del
   FROM public.matches
   WHERE (user1_id = v_u1 AND user2_id = v_u2)
      OR (user1_id = v_u2 AND user2_id = v_u1)
   LIMIT 1
   FOR UPDATE;
+
+  v_msg_ts := GREATEST(
+    NOW(),
+    COALESCE(v_u1_del, '-infinity'::timestamptz) + INTERVAL '1 millisecond',
+    COALESCE(v_u2_del, '-infinity'::timestamptz) + INTERVAL '1 millisecond'
+  );
 
   PERFORM set_config('app.bypass_match_check', 'true', true);
 
@@ -862,11 +877,11 @@ BEGIN
       jsonb_build_object(
         'text', v_intro,
         'sender_id', req.sender_id,
-        'created_at', NOW(),
+        'created_at', v_msg_ts,
         'is_read', false,
         'type', 'text'
       ),
-      NOW()
+      v_msg_ts
     )
     ON CONFLICT (user1_id, user2_id) DO UPDATE SET
       last_message = EXCLUDED.last_message
@@ -876,7 +891,7 @@ BEGIN
     SET last_message = jsonb_build_object(
       'text', v_intro,
       'sender_id', req.sender_id,
-      'created_at', NOW(),
+      'created_at', v_msg_ts,
       'is_read', false,
       'type', 'text'
     )
@@ -893,7 +908,7 @@ BEGIN
     WHERE m.match_id = v_match_id
       AND m.sender_id = req.sender_id
       AND m.text = v_intro
-      AND m.created_at >= NOW() - INTERVAL '1 minute'
+      AND m.created_at >= v_msg_ts - INTERVAL '1 minute'
   ) THEN
     INSERT INTO public.messages (match_id, sender_id, text, type, is_read, created_at)
     VALUES (
@@ -902,7 +917,7 @@ BEGIN
       v_intro,
       'text',
       false,
-      NOW()
+      v_msg_ts
     );
   END IF;
 
@@ -1342,6 +1357,18 @@ BEGIN
      OR NEW.user2_id IS DISTINCT FROM OLD.user2_id
      OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
     RAISE EXCEPTION 'Immutable match fields cannot be changed.';
+  END IF;
+
+  IF current_setting('app.bypass_match_check', true) <> 'true'
+     AND NOT private.is_admin_user() THEN
+    IF NEW.user1_deleted_at IS DISTINCT FROM OLD.user1_deleted_at
+       AND v_uid IS DISTINCT FROM OLD.user1_id THEN
+      RAISE EXCEPTION 'Unauthorized: Only user1 can update user1_deleted_at.';
+    END IF;
+    IF NEW.user2_deleted_at IS DISTINCT FROM OLD.user2_deleted_at
+       AND v_uid IS DISTINCT FROM OLD.user2_id THEN
+      RAISE EXCEPTION 'Unauthorized: Only user2 can update user2_deleted_at.';
+    END IF;
   END IF;
 
   IF NEW.last_message IS DISTINCT FROM OLD.last_message THEN
@@ -2315,7 +2342,9 @@ DECLARE
   v_uid UUID := (select auth.uid());
   v_peer_id UUID;
   v_msg_id UUID;
-  v_now TIMESTAMPTZ := NOW();
+  v_u1_del TIMESTAMPTZ;
+  v_u2_del TIMESTAMPTZ;
+  v_now TIMESTAMPTZ;
   v_text TEXT := LEFT(COALESCE(p_text, ''), 2000);
   v_type TEXT := COALESCE(NULLIF(TRIM(p_type), ''), 'text');
 BEGIN
@@ -2333,8 +2362,11 @@ BEGIN
     END IF;
   END IF;
 
-  SELECT CASE WHEN m.user1_id = v_uid THEN m.user2_id ELSE m.user1_id END
-  INTO v_peer_id
+  SELECT
+    CASE WHEN m.user1_id = v_uid THEN m.user2_id ELSE m.user1_id END,
+    m.user1_deleted_at,
+    m.user2_deleted_at
+  INTO v_peer_id, v_u1_del, v_u2_del
   FROM public.matches m
   WHERE m.id = p_match_id
     AND (m.user1_id = v_uid OR m.user2_id = v_uid);
@@ -2350,6 +2382,12 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Cannot send messages to a blocked user.';
   END IF;
+
+  v_now := GREATEST(
+    NOW(),
+    COALESCE(v_u1_del, '-infinity'::timestamptz) + INTERVAL '1 millisecond',
+    COALESCE(v_u2_del, '-infinity'::timestamptz) + INTERVAL '1 millisecond'
+  );
 
   INSERT INTO public.messages (
     match_id, sender_id, text, type, media_url, duration_seconds,
@@ -2386,16 +2424,19 @@ SET search_path = public, auth, private
 AS $$
 DECLARE
   v_uid UUID := (select auth.uid());
+  v_deleted_at TIMESTAMPTZ;
 BEGIN
   IF v_uid IS NULL OR NOT private.is_active_user() THEN
     RETURN;
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM public.matches m
-    WHERE m.id = p_match_id
-      AND (m.user1_id = v_uid OR m.user2_id = v_uid)
-  ) THEN
+  SELECT CASE WHEN m.user1_id = v_uid THEN m.user1_deleted_at ELSE m.user2_deleted_at END
+  INTO v_deleted_at
+  FROM public.matches m
+  WHERE m.id = p_match_id
+    AND (m.user1_id = v_uid OR m.user2_id = v_uid);
+
+  IF NOT FOUND THEN
     RETURN;
   END IF;
 
@@ -2403,19 +2444,245 @@ BEGIN
   SET is_read = TRUE
   WHERE match_id = p_match_id
     AND sender_id <> v_uid
-    AND is_read = FALSE;
+    AND is_read = FALSE
+    AND (v_deleted_at IS NULL OR created_at > v_deleted_at);
 
   UPDATE public.matches
   SET last_message = jsonb_set(last_message, '{is_read}', 'true'::jsonb)
   WHERE id = p_match_id
     AND last_message IS NOT NULL
     AND (last_message->>'sender_id') IS DISTINCT FROM v_uid::text
-    AND COALESCE((last_message->>'is_read')::boolean, FALSE) = FALSE;
+    AND COALESCE((last_message->>'is_read')::boolean, FALSE) = FALSE
+    AND (
+      v_deleted_at IS NULL
+      OR COALESCE((last_message->>'created_at')::timestamptz, NOW()) > v_deleted_at
+    );
 END;
 $$;
 
 REVOKE ALL ON FUNCTION public.mark_match_messages_read(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.mark_match_messages_read(UUID) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.delete_chat_for_me(p_match_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth, private
+AS $$
+DECLARE
+  v_uid UUID := (select auth.uid());
+  m RECORD;
+  v_peer_id UUID;
+  v_peer_deleted BOOLEAN := FALSE;
+  v_latest_msg_at TIMESTAMPTZ;
+  v_cutoff TIMESTAMPTZ;
+  v_u1_del TIMESTAMPTZ;
+  v_u2_del TIMESTAMPTZ;
+  v_min_del TIMESTAMPTZ;
+  v_has_media BOOLEAN := FALSE;
+  v_has_newer BOOLEAN := FALSE;
+BEGIN
+  IF v_uid IS NULL OR NOT private.is_active_user() THEN
+    RAISE EXCEPTION 'Account is restricted or inactive.';
+  END IF;
+
+  SELECT * INTO m
+  FROM public.matches
+  WHERE id = p_match_id
+    AND (user1_id = v_uid OR user2_id = v_uid)
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object(
+      'action', 'not_found',
+      'purge_r2', FALSE,
+      'hard_deleted', FALSE
+    );
+  END IF;
+
+  v_peer_id := CASE WHEN m.user1_id = v_uid THEN m.user2_id ELSE m.user1_id END;
+
+  SELECT NOT EXISTS (
+    SELECT 1 FROM public.users u
+    WHERE u.id = v_peer_id
+      AND COALESCE(u.is_deleted, FALSE) = FALSE
+  ) INTO v_peer_deleted;
+
+  SELECT MAX(created_at) INTO v_latest_msg_at
+  FROM public.messages
+  WHERE match_id = p_match_id;
+
+  v_cutoff := GREATEST(
+    NOW(),
+    COALESCE(v_latest_msg_at, '-infinity'::timestamptz),
+    COALESCE((m.last_message->>'created_at')::timestamptz, '-infinity'::timestamptz)
+  );
+
+  IF m.user1_id = v_uid THEN
+    v_u1_del := v_cutoff;
+    v_u2_del := m.user2_deleted_at;
+  ELSE
+    v_u1_del := m.user1_deleted_at;
+    v_u2_del := v_cutoff;
+  END IF;
+
+  PERFORM set_config('app.bypass_match_check', 'true', true);
+
+  UPDATE public.matches
+  SET user1_deleted_at = v_u1_del,
+      user2_deleted_at = v_u2_del
+  WHERE id = p_match_id;
+
+  IF v_peer_deleted THEN
+    SELECT EXISTS (
+      SELECT 1 FROM public.messages
+      WHERE match_id = p_match_id
+        AND media_url IS NOT NULL
+        AND TRIM(media_url) <> ''
+    ) INTO v_has_media;
+
+    IF v_has_media THEN
+      UPDATE public.matches SET last_message = NULL WHERE id = p_match_id;
+      PERFORM set_config('app.bypass_match_check', '', true);
+      RETURN jsonb_build_object(
+        'action', 'deleted_for_self',
+        'deleted_at', v_cutoff,
+        'purge_r2', TRUE,
+        'hard_deleted', FALSE
+      );
+    ELSE
+      DELETE FROM public.messages WHERE match_id = p_match_id;
+      DELETE FROM public.matches WHERE id = p_match_id;
+      PERFORM set_config('app.bypass_match_check', '', true);
+      RETURN jsonb_build_object(
+        'action', 'hard_deleted',
+        'deleted_at', v_cutoff,
+        'purge_r2', FALSE,
+        'hard_deleted', TRUE
+      );
+    END IF;
+  END IF;
+
+  IF v_u1_del IS NOT NULL AND v_u2_del IS NOT NULL THEN
+    v_min_del := LEAST(v_u1_del, v_u2_del);
+
+    SELECT EXISTS (
+      SELECT 1 FROM public.messages
+      WHERE match_id = p_match_id
+        AND created_at <= v_min_del
+        AND media_url IS NOT NULL
+        AND TRIM(media_url) <> ''
+    ) INTO v_has_media;
+
+    SELECT EXISTS (
+      SELECT 1 FROM public.messages
+      WHERE match_id = p_match_id
+        AND created_at > v_min_del
+    ) INTO v_has_newer;
+
+    IF NOT v_has_media THEN
+      DELETE FROM public.messages
+      WHERE match_id = p_match_id
+        AND created_at <= v_min_del;
+
+      IF NOT v_has_newer THEN
+        UPDATE public.matches SET last_message = NULL WHERE id = p_match_id;
+      END IF;
+
+      PERFORM set_config('app.bypass_match_check', '', true);
+      RETURN jsonb_build_object(
+        'action', 'purged_both_sides',
+        'deleted_at', v_cutoff,
+        'purge_r2', FALSE,
+        'hard_deleted', FALSE
+      );
+    ELSE
+      PERFORM set_config('app.bypass_match_check', '', true);
+      RETURN jsonb_build_object(
+        'action', 'deleted_for_self',
+        'deleted_at', v_cutoff,
+        'purge_r2', TRUE,
+        'hard_deleted', FALSE
+      );
+    END IF;
+  END IF;
+
+  PERFORM set_config('app.bypass_match_check', '', true);
+  RETURN jsonb_build_object(
+    'action', 'hidden_for_self',
+    'deleted_at', v_cutoff,
+    'purge_r2', FALSE,
+    'hard_deleted', FALSE
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_chat_for_me(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.delete_chat_for_me(UUID) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.purge_deleted_chat_data(p_match_id UUID)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth, private
+AS $$
+DECLARE
+  v_uid UUID := (select auth.uid());
+  m RECORD;
+  v_peer_id UUID;
+  v_peer_deleted BOOLEAN := FALSE;
+  v_min_del TIMESTAMPTZ;
+  v_has_newer BOOLEAN := FALSE;
+BEGIN
+  IF v_uid IS NULL OR NOT private.is_active_user() THEN
+    RETURN;
+  END IF;
+
+  SELECT * INTO m
+  FROM public.matches
+  WHERE id = p_match_id
+    AND (user1_id = v_uid OR user2_id = v_uid)
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  v_peer_id := CASE WHEN m.user1_id = v_uid THEN m.user2_id ELSE m.user1_id END;
+  SELECT NOT EXISTS (
+    SELECT 1 FROM public.users u
+    WHERE u.id = v_peer_id
+      AND COALESCE(u.is_deleted, FALSE) = FALSE
+  ) INTO v_peer_deleted;
+
+  PERFORM set_config('app.bypass_match_check', 'true', true);
+
+  IF v_peer_deleted THEN
+    DELETE FROM public.messages WHERE match_id = p_match_id;
+    DELETE FROM public.matches WHERE id = p_match_id;
+  ELSIF m.user1_deleted_at IS NOT NULL AND m.user2_deleted_at IS NOT NULL THEN
+    v_min_del := LEAST(m.user1_deleted_at, m.user2_deleted_at);
+    DELETE FROM public.messages
+    WHERE match_id = p_match_id
+      AND created_at <= v_min_del;
+
+    SELECT EXISTS (
+      SELECT 1 FROM public.messages
+      WHERE match_id = p_match_id
+        AND created_at > v_min_del
+    ) INTO v_has_newer;
+
+    IF NOT v_has_newer AND COALESCE((m.last_message->>'created_at')::timestamptz, v_min_del) <= v_min_del THEN
+      UPDATE public.matches SET last_message = NULL WHERE id = p_match_id;
+    END IF;
+  END IF;
+
+  PERFORM set_config('app.bypass_match_check', '', true);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.purge_deleted_chat_data(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.purge_deleted_chat_data(UUID) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.toggle_message_reaction(
   p_message_id UUID,

@@ -20,6 +20,12 @@ class InteractionRepository {
   final _requestsChangedController = StreamController<void>.broadcast();
   final _likesChangedController = StreamController<void>.broadcast();
   final Map<String, Future<String>> _inFlightAccepts = {};
+  final Map<String, DateTime> _lastDeletedAtByMatch = {};
+
+  /// Returns the server (or fallback) deletion timestamp recorded during the
+  /// most recent [deleteChat] call for [matchId], if any.
+  DateTime? lastDeletedAtForMatch(String matchId) =>
+      _lastDeletedAtByMatch[matchId.trim()];
 
   InteractionRepository({
     SupabaseClient? client,
@@ -248,12 +254,29 @@ class InteractionRepository {
       sortComparator: compareMatches,
       maxItems: _kSnapshotMaxItems,
       fetchSnapshot: () async {
-        final rows = await _client
-            .from('matches')
-            .select('id, user1_id, user2_id, last_message, created_at')
-            .or('user1_id.eq.$safeCurrentId,user2_id.eq.$safeCurrentId')
-            .order('created_at', ascending: false)
-            .limit(_kSnapshotMaxItems);
+        List<dynamic> rows;
+        try {
+          rows = await _client
+              .from('matches')
+              .select(
+                'id, user1_id, user2_id, last_message, created_at, '
+                'user1_deleted_at, user2_deleted_at',
+              )
+              .or('user1_id.eq.$safeCurrentId,user2_id.eq.$safeCurrentId')
+              .order('created_at', ascending: false)
+              .limit(_kSnapshotMaxItems);
+        } on PostgrestException catch (e) {
+          if (e.code == '42703') {
+            rows = await _client
+                .from('matches')
+                .select('id, user1_id, user2_id, last_message, created_at')
+                .or('user1_id.eq.$safeCurrentId,user2_id.eq.$safeCurrentId')
+                .order('created_at', ascending: false)
+                .limit(_kSnapshotMaxItems);
+          } else {
+            rethrow;
+          }
+        }
         final list = rows
             .map((r) => matchFromRecord(Map<String, dynamic>.from(r)))
             .whereType<MatchModel>()
@@ -647,16 +670,92 @@ class InteractionRepository {
     _notifyRequestsChanged();
   }
 
-  /// Permanently deletes a 1-on-1 chat (cascading its messages) and performs
-  /// best-effort cleanup of uploaded Cloudflare R2 chat media for [matchId].
+  /// Deletes a 1-on-1 chat ONLY on the current user's side.
+  ///
+  /// Uses the server `delete_chat_for_me` RPC so the other participant keeps
+  /// their conversation and media untouched. R2 media and messages are only
+  /// purged when the peer account is already deleted or both users have deleted
+  /// the entire conversation.
   Future<void> deleteChat({required String matchId}) async {
     final safeMatchId = sanitizePostgrestId(matchId, label: 'matchId');
+
     try {
-      await _storageService.deleteMatchR2Media(safeMatchId);
-    } catch (e) {
-      appLog('[InteractionRepository] deleteMatchR2Media warning: $e');
+      final rpcRes = await _client.rpc(
+        'delete_chat_for_me',
+        params: {'p_match_id': safeMatchId},
+      );
+      DateTime? serverDeletedAt;
+      if (rpcRes is Map) {
+        serverDeletedAt = tryParseLocalDateTime(rpcRes['deleted_at']);
+      }
+      _lastDeletedAtByMatch[safeMatchId] =
+          serverDeletedAt ?? DateTime.now().toLocal();
+
+      if (rpcRes is Map && rpcRes['purge_r2'] == true) {
+        try {
+          await _storageService.deleteDeletedMatchR2Media(safeMatchId);
+        } catch (e) {
+          appLog('[InteractionRepository] deleteDeletedMatchR2Media warning: $e');
+        }
+        try {
+          await _client.rpc(
+            'purge_deleted_chat_data',
+            params: {'p_match_id': safeMatchId},
+          );
+        } catch (e) {
+          appLog('[InteractionRepository] purge_deleted_chat_data warning: $e');
+        }
+      }
+      _notifyMatchesChanged();
+      return;
+    } catch (rpcErr) {
+      if (!SupabaseConfig.isMissingRpcError(rpcErr)) {
+        rethrow;
+      }
     }
-    await _client.from('matches').delete().eq('id', safeMatchId);
+
+    // Legacy fallback when `delete_chat_for_me` RPC is not yet deployed:
+    // never delete an active peer's match row; only purge when the peer
+    // account is deleted.
+    _lastDeletedAtByMatch[safeMatchId] = DateTime.now().toLocal();
+    final currentUid = _client.auth.currentUser?.id ?? '';
+    bool peerDeleted = false;
+    try {
+      final matchRow = await _client
+          .from('matches')
+          .select('user1_id, user2_id')
+          .eq('id', safeMatchId)
+          .maybeSingle();
+      if (matchRow != null && currentUid.isNotEmpty) {
+        final u1 = matchRow['user1_id']?.toString() ?? '';
+        final u2 = matchRow['user2_id']?.toString() ?? '';
+        final peerId = u1 == currentUid ? u2 : u1;
+        if (peerId.isNotEmpty) {
+          final profiles = await _client.rpc(
+            'get_profiles_summary',
+            params: {
+              'p_user_ids': [peerId],
+            },
+          );
+          if (profiles is List) {
+            if (profiles.isEmpty) {
+              peerDeleted = true;
+            } else if (profiles.first is Map) {
+              peerDeleted = (profiles.first as Map)['is_deleted'] == true;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (peerDeleted) {
+      try {
+        await _storageService.deleteMatchR2Media(safeMatchId);
+      } catch (e) {
+        appLog('[InteractionRepository] deleteMatchR2Media warning: $e');
+      }
+      await _client.from('matches').delete().eq('id', safeMatchId);
+    }
     _notifyMatchesChanged();
   }
 
@@ -785,8 +884,12 @@ Stream<List<MatchModel>> matchesStream(
   required String currentUserId,
 }) {
   ref.keepAlive();
-  final repo = ref.watch(interactionRepositoryProvider);
-  return repo.getMatchesStream(currentUserId);
+  try {
+    final repo = ref.watch(interactionRepositoryProvider);
+    return repo.getMatchesStream(currentUserId);
+  } catch (_) {
+    return Stream.value(const <MatchModel>[]);
+  }
 }
 
 @riverpod

@@ -83,11 +83,13 @@ class QuotedMessageInputPreview extends StatelessWidget {
 class QuotedMessageBubbleCard extends StatelessWidget {
   final ReplyToModel replyTo;
   final bool isMe;
+  final VoidCallback? onTap;
 
   const QuotedMessageBubbleCard({
     super.key,
     required this.replyTo,
     required this.isMe,
+    this.onTap,
   });
 
   @override
@@ -111,7 +113,7 @@ class QuotedMessageBubbleCard extends StatelessWidget {
         ? theme.colorScheme.onPrimary.withValues(alpha: 0.85)
         : theme.colorScheme.onSurface.withValues(alpha: 0.8);
 
-    return Container(
+    final card = Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -139,6 +141,15 @@ class QuotedMessageBubbleCard extends StatelessWidget {
             style: GoogleFonts.inter(fontSize: 12.5, color: textColor, height: 1.2),
           ),
         ],
+      ),
+    );
+
+    if (onTap == null) return card;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: card,
       ),
     );
   }

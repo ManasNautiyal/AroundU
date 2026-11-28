@@ -16,13 +16,41 @@ class ChatHistoryPager extends ChangeNotifier {
   bool get isLoadingOlder => _isLoadingOlder;
   bool get hasMoreHistory => _hasMoreHistory;
 
-  List<MessageModel> mergeWithLive(List<MessageModel> liveMessages) {
-    return ChatRepository.mergePaginatedMessages(liveMessages, _olderMessages);
+  List<MessageModel> mergeWithLive(
+    List<MessageModel> liveMessages, {
+    DateTime? minAfter,
+  }) {
+    final visibleLive = minAfter == null
+        ? liveMessages
+        : liveMessages.where((m) => m.timestamp.isAfter(minAfter)).toList();
+    final visibleOlder = minAfter == null
+        ? _olderMessages
+        : _olderMessages.where((m) => m.timestamp.isAfter(minAfter)).toList();
+    return ChatRepository.mergePaginatedMessages(visibleLive, visibleOlder);
   }
 
-  bool canLoadMore(List<MessageModel> liveMessages) {
-    return _hasMoreHistory &&
-        (_olderMessages.isNotEmpty || liveMessages.length >= pageSize);
+  bool canLoadMore(
+    List<MessageModel> liveMessages, {
+    DateTime? minAfter,
+  }) {
+    if (!_hasMoreHistory) return false;
+    final visibleLiveCount = minAfter == null
+        ? liveMessages.length
+        : liveMessages.where((m) => m.timestamp.isAfter(minAfter)).length;
+    final visibleOlderCount = minAfter == null
+        ? _olderMessages.length
+        : _olderMessages.where((m) => m.timestamp.isAfter(minAfter)).length;
+    if (visibleOlderCount == 0 && visibleLiveCount < pageSize) {
+      return false;
+    }
+    return true;
+  }
+
+  void reset() {
+    _olderMessages.clear();
+    _hasMoreHistory = true;
+    _isLoadingOlder = false;
+    notifyListeners();
   }
 
   void attachScrollTrigger(
@@ -42,10 +70,13 @@ class ChatHistoryPager extends ChangeNotifier {
     required ChatRepository repository,
     required String targetId,
     required List<MessageModel> liveMessages,
+    DateTime? minAfter,
     bool isProximityRoom = false,
   }) async {
-    if (_isLoadingOlder || !canLoadMore(liveMessages)) return;
-    final combined = mergeWithLive(liveMessages);
+    if (_isLoadingOlder || !canLoadMore(liveMessages, minAfter: minAfter)) {
+      return;
+    }
+    final combined = mergeWithLive(liveMessages, minAfter: minAfter);
     if (combined.isEmpty) return;
 
     _isLoadingOlder = true;
@@ -55,6 +86,7 @@ class ChatHistoryPager extends ChangeNotifier {
       final fetched = await repository.fetchOlderMessages(
         targetId: targetId,
         before: oldestTimestamp,
+        after: minAfter,
         limit: pageSize,
         isProximityRoom: isProximityRoom,
       );
@@ -64,7 +96,8 @@ class ChatHistoryPager extends ChangeNotifier {
       if (fetched.isNotEmpty) {
         final existingIds = <String>{for (final m in combined) m.id};
         for (final msg in fetched) {
-          if (existingIds.add(msg.id)) {
+          if ((minAfter == null || msg.timestamp.isAfter(minAfter)) &&
+              existingIds.add(msg.id)) {
             _olderMessages.add(msg);
           }
         }

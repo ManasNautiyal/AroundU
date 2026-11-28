@@ -178,7 +178,7 @@ void main() {
 
       expect(find.text('Primary (2)'), findsOneWidget);
       expect(find.text('Aarav'), findsOneWidget);
-      expect(find.text('Hi Aarav!'), findsOneWidget);
+      expect(find.text('You: Hi Aarav!'), findsOneWidget);
       expect(find.text('Meera'), findsOneWidget);
     },
   );

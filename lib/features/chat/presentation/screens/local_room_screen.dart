@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +21,7 @@ import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../discovery/data/models/nearby_user.dart';
 import '../../../safety/data/repositories/block_service.dart';
+import '../widgets/chat_common_widgets.dart';
 import '../widgets/message_reaction_bar.dart';
 import '../widgets/quoted_message_preview.dart';
 import '../widgets/voice_note_widget.dart';
@@ -43,32 +46,42 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
   final _historyPager = ChatHistoryPager();
+  final Map<String, GlobalKey> _messageKeys = {};
   late final FocusNode _composerFocusNode;
   ReplyToModel? _replyTo;
   bool _isSending = false;
   bool _isUploadingImage = false;
   bool _isLeaving = false;
   bool _hasText = false;
+  bool _isScrolledUp = false;
+  String? _highlightedMessageId;
+  Timer? _highlightTimer;
 
   @override
   void initState() {
     super.initState();
     _composerFocusNode = FocusNode(
       onKeyEvent: (node, event) {
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.enter) {
-          if (HardwareKeyboard.instance.isShiftPressed) {
-            return KeyEventResult.ignored;
+        if (event is KeyDownEvent) {
+          if (event.logicalKey == LogicalKeyboardKey.escape &&
+              _replyTo != null) {
+            setState(() => _replyTo = null);
+            return KeyEventResult.handled;
+          } else if (event.logicalKey == LogicalKeyboardKey.enter) {
+            if (HardwareKeyboard.instance.isShiftPressed) {
+              return KeyEventResult.ignored;
+            }
+            if (_hasText) {
+              _sendMessage();
+            }
+            return KeyEventResult.handled;
           }
-          if (_hasText) {
-            _sendMessage();
-          }
-          return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
       },
     );
     _messageController.addListener(_onTextChanged);
+    _scrollController.addListener(_onScrollChanged);
     _historyPager.attachScrollTrigger(_scrollController, () {
       final live = ref
               .read(proximityRoomMessagesProvider(roomId: widget.room.id))
@@ -81,6 +94,14 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
         isProximityRoom: true,
       );
     });
+  }
+
+  void _onScrollChanged() {
+    if (!_scrollController.hasClients) return;
+    final scrolledUp = _scrollController.offset > 180;
+    if (scrolledUp != _isScrolledUp) {
+      setState(() => _isScrolledUp = scrolledUp);
+    }
   }
 
   void _onTextChanged() {
@@ -172,15 +193,18 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     MessageType type = MessageType.text,
     String? mediaUrl,
     int? durationSeconds,
+    String? overrideText,
   }) async {
     if (_isLeaving || _isSending) return;
-    final text = _messageController.text.trim();
+    final text = overrideText?.trim() ?? _messageController.text.trim();
     if (text.isEmpty && type == MessageType.text && mediaUrl == null) return;
 
-    _messageController.clear();
+    if (overrideText == null) {
+      _messageController.clear();
+    }
     final replyPayload = _replyTo;
     setState(() {
-      _hasText = false;
+      if (overrideText == null) _hasText = false;
       _replyTo = null;
       _isSending = true;
     });
@@ -195,7 +219,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
             senderId: currentUserId,
             text: type == MessageType.text
                 ? text
-                : (type == MessageType.image ? 'Photo' : 'Voice Note'),
+                : (type == MessageType.image
+                    ? (text.isNotEmpty ? text : 'Photo')
+                    : 'Voice Note'),
             type: type,
             mediaUrl: mediaUrl,
             durationSeconds: durationSeconds,
@@ -211,6 +237,16 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       }
     } catch (e) {
       if (mounted) {
+        if (overrideText == null && type == MessageType.text) {
+          _messageController.text = text;
+          _messageController.selection = TextSelection.fromPosition(
+            TextPosition(offset: text.length),
+          );
+          setState(() {
+            _hasText = true;
+            _replyTo ??= replyPayload;
+          });
+        }
         AppFeedback.showError(
           context,
           'Your message couldn\'t be sent. Please check your connection and try again.',
@@ -226,19 +262,33 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   Future<void> _pickAndSendImage() async {
     if (_isLeaving || _isUploadingImage || _isSending) return;
     try {
+      ImageSource? source = ImageSource.gallery;
+      if (!kIsWeb) {
+        source = await showChatImageSourceSheet(context);
+        if (!mounted || source == null) return;
+      }
+
       final picker = ImagePicker();
       final picked = await picker.pickImage(
-        source: ImageSource.gallery,
+        source: source,
         maxWidth: StorageService.chatImageMaxDim,
         maxHeight: StorageService.chatImageMaxDim,
         imageQuality: StorageService.uploadImageQuality,
       );
       if (!mounted || picked == null) return;
 
-      setState(() => _isUploadingImage = true);
-
       final bytes = await picked.readAsBytes();
+      if (!mounted) return;
       XFileCache.set(picked.path, bytes);
+
+      final preview = await showChatPhotoPreviewSheet(
+        context,
+        imageBytes: bytes,
+        recipientLabel: widget.room.name,
+      );
+      if (!mounted || preview == null || !preview.send) return;
+
+      setState(() => _isUploadingImage = true);
 
       final storage = ref.read(storageServiceProvider);
       final mediaUrl = await storage.uploadImage(
@@ -252,6 +302,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       await _sendMessage(
         type: MessageType.image,
         mediaUrl: mediaUrl,
+        overrideText: preview.caption.isEmpty ? 'Photo' : preview.caption,
       );
     } catch (e) {
       if (mounted) {
@@ -269,9 +320,65 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     }
   }
 
+  void _jumpToMessageById(
+    String targetId,
+    List<MessageModel> loadedMessages, {
+    required List<MessageModel> liveMessages,
+  }) {
+    final idx = loadedMessages.indexWhere((m) => m.id == targetId);
+    if (idx < 0) {
+      if (_historyPager.canLoadMore(liveMessages)) {
+        _historyPager.loadMore(
+          repository: ref.read(chatRepositoryProvider),
+          targetId: widget.room.id,
+          liveMessages: liveMessages,
+          isProximityRoom: true,
+        );
+        AppFeedback.showInfo(context, 'Loading earlier messages...');
+      }
+      return;
+    }
+
+    _highlightTimer?.cancel();
+    setState(() => _highlightedMessageId = targetId);
+    _highlightTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _highlightedMessageId = null);
+    });
+
+    final ctx = _messageKeys[targetId]?.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.45,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
+
+    if (_scrollController.hasClients && loadedMessages.length > 1) {
+      final maxExtent = _scrollController.position.maxScrollExtent;
+      final approxOffset = (idx / (loadedMessages.length - 1)) * maxExtent;
+      _scrollController.jumpTo(approxOffset.clamp(0.0, maxExtent));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final delayedCtx = _messageKeys[targetId]?.currentContext;
+        if (delayedCtx != null) {
+          Scrollable.ensureVisible(
+            delayedCtx,
+            alignment: 0.45,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      });
+    }
+  }
+
   @override
   void dispose() {
+    _highlightTimer?.cancel();
     _messageController.removeListener(_onTextChanged);
+    _scrollController.removeListener(_onScrollChanged);
     _composerFocusNode.dispose();
     _messageController.dispose();
     _scrollController.dispose();
@@ -502,81 +609,112 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                             final combined = _historyPager.mergeWithLive(roomMessages);
                             final showLoadMore =
                                 _historyPager.canLoadMore(rawRoomMessages);
-                            return ListView.builder(
-                              controller: _scrollController,
-                              reverse: true,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 16,
-                              ),
-                              itemCount:
-                                  combined.length + (showLoadMore ? 1 : 0),
-                              itemBuilder: (context, index) {
-                                if (showLoadMore && index == combined.length) {
-                                  return _historyPager.buildLoadMoreIndicator(
-                                    onPressed: () => _historyPager.loadMore(
-                                      repository:
-                                          ref.read(chatRepositoryProvider),
-                                      targetId: widget.room.id,
-                                      liveMessages: rawRoomMessages,
-                                      isProximityRoom: true,
-                                    ),
-                                  );
-                                }
-                                final message = combined[index];
-                                final currentUserId =
-                                    ref
-                                        .watch(authRepositoryProvider)
-                                        .currentUser
-                                        ?.uid ??
-                                    '';
-                                final isMe = message.senderId == currentUserId;
+                            return Stack(
+                              children: [
+                                ListView.builder(
+                                  controller: _scrollController,
+                                  reverse: true,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 16,
+                                  ),
+                                  itemCount:
+                                      combined.length + (showLoadMore ? 1 : 0),
+                                  itemBuilder: (context, index) {
+                                    if (showLoadMore && index == combined.length) {
+                                      return _historyPager.buildLoadMoreIndicator(
+                                        onPressed: () => _historyPager.loadMore(
+                                          repository:
+                                              ref.read(chatRepositoryProvider),
+                                          targetId: widget.room.id,
+                                          liveMessages: rawRoomMessages,
+                                          isProximityRoom: true,
+                                        ),
+                                      );
+                                    }
+                                    final message = combined[index];
+                                    final currentUserId =
+                                        ref
+                                            .watch(authRepositoryProvider)
+                                            .currentUser
+                                            ?.uid ??
+                                        '';
+                                    final isMe = message.senderId == currentUserId;
 
-                                final isConsecutive = index + 1 < combined.length &&
-                                    combined[index + 1].senderId ==
-                                        message.senderId &&
-                                    message.timestamp
-                                            .difference(
+                                    final isConsecutive = index + 1 < combined.length &&
+                                        combined[index + 1].senderId ==
+                                            message.senderId &&
+                                        message.timestamp
+                                                .difference(
+                                                  combined[index + 1].timestamp,
+                                                )
+                                                .inMinutes
+                                                .abs() <
+                                            2;
+
+                                    final isFirstOfDay =
+                                        index == combined.length - 1 ||
+                                            isDifferentLocalDay(
+                                              message.timestamp,
                                               combined[index + 1].timestamp,
-                                            )
-                                            .inMinutes
-                                            .abs() <
-                                        2;
+                                            );
 
-                                final isFirstOfDay =
-                                    index == combined.length - 1 ||
-                                        isDifferentLocalDay(
-                                          message.timestamp,
-                                          combined[index + 1].timestamp,
-                                        );
+                                    final messageWidget = _buildGroupMessageItem(
+                                      message,
+                                      isMe,
+                                      message.senderId,
+                                      theme,
+                                      isConsecutive: isConsecutive,
+                                      onTapQuote: message.replyTo != null
+                                          ? () => _jumpToMessageById(
+                                                message.replyTo!.messageId,
+                                                combined,
+                                                liveMessages: rawRoomMessages,
+                                              )
+                                          : null,
+                                    );
 
-                                final messageWidget = _buildGroupMessageItem(
-                                  message,
-                                  isMe,
-                                  message.senderId,
-                                  theme,
-                                  isConsecutive: isConsecutive,
-                                );
-
-                                if (isFirstOfDay) {
-                                  return Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _buildDateDivider(message.timestamp),
-                                      messageWidget,
-                                    ],
-                                  );
-                                }
-                                return messageWidget;
-                              },
+                                    if (isFirstOfDay) {
+                                      return Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          ChatDateDivider(timestamp: message.timestamp),
+                                          messageWidget,
+                                        ],
+                                      );
+                                    }
+                                    return messageWidget;
+                                  },
+                                ),
+                                if (_isScrolledUp)
+                                  Positioned(
+                                    right: 16,
+                                    bottom: 14,
+                                    child: ChatScrollToBottomButton(
+                                      onPressed: () {
+                                        if (_scrollController.hasClients) {
+                                          _scrollController.animateTo(
+                                            0.0,
+                                            duration: const Duration(milliseconds: 260),
+                                            curve: Curves.easeOutCubic,
+                                          );
+                                        }
+                                      },
+                                    ),
+                                  ),
+                              ],
                             );
                           },
                         );
                       },
                       loading: () =>
                           const Center(child: CircularProgressIndicator()),
-                      error: (err, _) =>
-                          Center(child: Text('We couldn\'t load messages right now. Please try again.')),
+                      error: (err, _) => ChatStreamErrorView(
+                        message: 'Couldn\'t load room messages right now.',
+                        onRetry: () => ref.invalidate(
+                          proximityRoomMessagesProvider(roomId: widget.room.id),
+                        ),
+                      ),
                     ),
             ),
 
@@ -644,117 +782,116 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     );
   }
 
-  Widget _buildDateDivider(DateTime timestamp) {
-    final text = formatLocalDateLabel(timestamp);
-
-    return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 14),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppTheme.darkGray,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.borderGray, width: 0.8),
-        ),
-        child: Text(
-          text,
-          style: GoogleFonts.inter(
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-            color: AppTheme.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildGroupMessageItem(
     MessageModel message,
     bool isMe,
     String senderId,
     ThemeData theme, {
     bool isConsecutive = false,
+    VoidCallback? onTapQuote,
   }) {
     return Consumer(
       builder: (context, ref, child) {
         final senderAsync = ref.watch(userProfileProvider(senderId));
         final sender = senderAsync.valueOrNull;
         final senderName = isMe ? 'You' : (sender?.name ?? 'Member');
+        final currentUserId =
+            ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
 
-        return Dismissible(
-          key: Key('preply_${message.id}'),
-          direction: DismissDirection.startToEnd,
-          confirmDismiss: (_) async {
-            HapticFeedback.lightImpact();
-            setState(() {
-              _replyTo = ReplyToModel(
-                messageId: message.id,
-                senderName: senderName,
-                text: message.text,
-              );
-            });
-            return false;
-          },
-          background: Container(
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.only(left: 16),
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppTheme.darkGray,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppTheme.borderGray, width: 0.8),
-              ),
-              child: const Icon(Icons.reply_rounded, color: Colors.white, size: 18),
-            ),
-          ),
-          child: GestureDetector(
-            onLongPress: () {
-              MessageReactionBar.show(
-                context: context,
-                message: message,
-                isMe: isMe,
-                onReactionSelected: (emoji) {
-                  final currentUserId =
-                      ref.read(authRepositoryProvider).currentUser?.uid ?? '';
-                  ref
-                      .read(chatRepositoryProvider)
-                      .toggleReaction(
-                        matchId: widget.room.id,
-                        messageId: message.id,
-                        userId: currentUserId,
-                        emoji: emoji,
-                        isProximityRoom: true,
-                      );
-                },
-                onReply: () {
-                  setState(() {
-                    _replyTo = ReplyToModel(
-                      messageId: message.id,
-                      senderName: senderName,
-                      text: message.text,
-                    );
-                  });
-                },
-                onDelete: () {
-                  ref
-                      .read(chatRepositoryProvider)
-                      .deleteMessage(
-                        matchId: widget.room.id,
-                        messageId: message.id,
-                        isProximityRoom: true,
-                        mediaUrl: message.mediaUrl,
-                      );
-                },
-              );
+        void openSheet() {
+          MessageReactionBar.show(
+            context: context,
+            message: message,
+            isMe: isMe,
+            currentUserId: currentUserId,
+            onReactionSelected: (emoji) {
+              ref.read(chatRepositoryProvider).toggleReaction(
+                    matchId: widget.room.id,
+                    messageId: message.id,
+                    userId: currentUserId,
+                    emoji: emoji,
+                    isProximityRoom: true,
+                  );
             },
-            child: _buildGroupMessageBubble(
-              message,
-              isMe,
-              senderId,
-              sender,
-              theme,
-              isConsecutive: isConsecutive,
+            onReply: () {
+              setState(() {
+                _replyTo = ReplyToModel(
+                  messageId: message.id,
+                  senderName: senderName,
+                  text: message.text,
+                );
+              });
+              _composerFocusNode.requestFocus();
+            },
+            onDelete: () {
+              ref.read(chatRepositoryProvider).deleteMessage(
+                    matchId: widget.room.id,
+                    messageId: message.id,
+                    isProximityRoom: true,
+                    mediaUrl: message.mediaUrl,
+                  );
+            },
+          );
+        }
+
+        return KeyedSubtree(
+          key: _messageKeys.putIfAbsent(message.id, () => GlobalKey()),
+          child: Dismissible(
+            key: Key('preply_${message.id}'),
+            direction: message.isDeleted
+                ? DismissDirection.none
+                : DismissDirection.startToEnd,
+            confirmDismiss: (_) async {
+              HapticFeedback.lightImpact();
+              setState(() {
+                _replyTo = ReplyToModel(
+                  messageId: message.id,
+                  senderName: senderName,
+                  text: message.text,
+                );
+              });
+              _composerFocusNode.requestFocus();
+              return false;
+            },
+            background: Container(
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.only(left: 16),
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppTheme.darkGray,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
+                ),
+                child: const Icon(Icons.reply_rounded, color: Colors.white, size: 18),
+              ),
+            ),
+            child: GestureDetector(
+              onLongPress: openSheet,
+              onSecondaryTapUp: (_) => openSheet(),
+              onDoubleTap: message.isDeleted
+                  ? null
+                  : () {
+                      HapticFeedback.lightImpact();
+                      ref.read(chatRepositoryProvider).toggleReaction(
+                            matchId: widget.room.id,
+                            messageId: message.id,
+                            userId: currentUserId,
+                            emoji: '❤️',
+                            isProximityRoom: true,
+                          );
+                    },
+              child: _buildGroupMessageBubble(
+                message,
+                isMe,
+                senderId,
+                sender,
+                theme,
+                isConsecutive: isConsecutive,
+                isHighlighted: _highlightedMessageId == message.id,
+                onTapQuote: onTapQuote,
+                onTapReaction: openSheet,
+              ),
             ),
           ),
         );
@@ -769,9 +906,16 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     UserModel? sender,
     ThemeData theme, {
     bool isConsecutive = false,
+    bool isHighlighted = false,
+    VoidCallback? onTapQuote,
+    VoidCallback? onTapReaction,
   }) {
     final bubbleColor = isMe ? Colors.white : AppTheme.darkGray;
     final textColor = isMe ? Colors.black : Colors.white;
+    final isJumbo = !message.isDeleted &&
+        message.type == MessageType.text &&
+        message.replyTo == null &&
+        isJumboEmojiMessage(message.text);
 
     final align = isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start;
     final margin = isMe
@@ -830,28 +974,40 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                             ),
                           ),
                         ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: message.isDeleted
-                              ? AppTheme.subtleGray
-                              : bubbleColor,
-                          borderRadius: BorderRadius.only(
-                            topLeft: const Radius.circular(AppTheme.radiusLg),
-                            topRight: const Radius.circular(AppTheme.radiusLg),
-                            bottomLeft: Radius.circular(isMe ? AppTheme.radiusLg : AppTheme.radiusXs),
-                            bottomRight: Radius.circular(isMe ? AppTheme.radiusXs : AppTheme.radiusLg),
-                          ),
-                          border: isMe
-                              ? null
-                              : Border.all(
-                                  color: AppTheme.borderGray,
-                                  width: 0.8,
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        padding: isJumbo
+                            ? const EdgeInsets.symmetric(horizontal: 6, vertical: 2)
+                            : const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                        decoration: isJumbo
+                            ? BoxDecoration(
+                                color: isHighlighted
+                                    ? Colors.amber.withValues(alpha: 0.16)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(14),
+                              )
+                            : BoxDecoration(
+                                color: message.isDeleted
+                                    ? AppTheme.subtleGray
+                                    : bubbleColor,
+                                borderRadius: BorderRadius.only(
+                                  topLeft: const Radius.circular(AppTheme.radiusLg),
+                                  topRight: const Radius.circular(AppTheme.radiusLg),
+                                  bottomLeft: Radius.circular(isMe ? AppTheme.radiusLg : AppTheme.radiusXs),
+                                  bottomRight: Radius.circular(isMe ? AppTheme.radiusXs : AppTheme.radiusLg),
                                 ),
-                        ),
+                                border: isHighlighted
+                                    ? Border.all(color: Colors.amberAccent, width: 1.8)
+                                    : isMe
+                                        ? null
+                                        : Border.all(
+                                            color: AppTheme.borderGray,
+                                            width: 0.8,
+                                          ),
+                              ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
@@ -860,6 +1016,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                               QuotedMessageBubbleCard(
                                 replyTo: message.replyTo!,
                                 isMe: isMe,
+                                onTap: onTapQuote,
                               ),
 
                             if (message.isDeleted)
@@ -873,30 +1030,52 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                               )
                             else if (message.type == MessageType.image &&
                                 message.mediaUrl != null)
-                              GestureDetector(
-                                onTap: () => showFullScreenPhotoViewer(
-                                  context,
-                                  [message.mediaUrl!],
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: SizedBox(
-                                    width: 200,
-                                    height: 200,
-                                    child: Image(
-                                      image: getUserImageProvider(
-                                        message.mediaUrl!,
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  GestureDetector(
+                                    onTap: () => showFullScreenPhotoViewer(
+                                      context,
+                                      [message.mediaUrl!],
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: SizedBox(
+                                        width: 200,
+                                        height: 200,
+                                        child: Image(
+                                          image: getUserImageProvider(
+                                            message.mediaUrl!,
+                                          ),
+                                          fit: BoxFit.cover,
+                                        ),
                                       ),
-                                      fit: BoxFit.cover,
                                     ),
                                   ),
-                                ),
+                                  if (message.text.trim().isNotEmpty &&
+                                      message.text != 'Photo') ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      message.text,
+                                      style: GoogleFonts.inter(
+                                        color: textColor,
+                                        fontSize: 14.5,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               )
                             else if (message.type == MessageType.voiceNote)
                               VoiceNoteBubblePlayer(
                                 audioUrl: message.mediaUrl,
                                 durationSeconds: message.durationSeconds ?? 5,
                                 isMe: isMe,
+                              )
+                            else if (isJumbo)
+                              Text(
+                                message.text.trim(),
+                                style: const TextStyle(fontSize: 32, height: 1.15),
                               )
                             else
                               Text(
@@ -932,7 +1111,10 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                 bottom: 14,
                 right: isMe ? null : -8,
                 left: isMe ? -8 : null,
-                child: MessageReactionDisplay(reactions: message.reactions),
+                child: MessageReactionDisplay(
+                  reactions: message.reactions,
+                  onTap: onTapReaction,
+                ),
               ),
           ],
         ),

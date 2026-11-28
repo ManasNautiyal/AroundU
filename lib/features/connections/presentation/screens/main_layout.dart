@@ -86,11 +86,19 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     final rawMatches = currentUser != null
         ? (ref.watch(matchesStreamProvider(currentUserId: currentUser.uid)).valueOrNull ?? [])
         : <MatchModel>[];
+    final hiddenChats = currentUser != null
+        ? ref.watch(hiddenChatsProvider(currentUser.uid))
+        : const <String, DateTime>{};
     final matches = currentUser != null
-        ? filterUnblockedMatches(rawMatches, currentUser.uid, blockedUsers)
+        ? filterVisibleInboxMatches(
+            rawMatches,
+            currentUser.uid,
+            blockedUsers,
+            hiddenChats: hiddenChats,
+          )
         : <MatchModel>[];
     final unreadChatsCount = currentUser != null
-        ? countUnreadPrimaryChats(matches, currentUser.uid)
+        ? countUnreadPrimaryChats(matches, currentUser.uid, hiddenChats: hiddenChats)
         : 0;
 
     final rawRequests = currentUser != null

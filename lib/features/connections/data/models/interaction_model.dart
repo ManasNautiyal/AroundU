@@ -47,6 +47,8 @@ class MatchModel {
   final List<String> userIds;
   final DateTime timestamp;
   final LastMessagePreview? lastMessage;
+  final DateTime? user1DeletedAt;
+  final DateTime? user2DeletedAt;
 
   MatchModel({
     required this.id,
@@ -55,6 +57,8 @@ class MatchModel {
     required this.userIds,
     required this.timestamp,
     this.lastMessage,
+    this.user1DeletedAt,
+    this.user2DeletedAt,
   });
 
   factory MatchModel.fromMap(Map<String, dynamic> map, String id) {
@@ -97,6 +101,12 @@ class MatchModel {
               Map<String, dynamic>.from(lastMsgData),
             )
           : null,
+      user1DeletedAt: tryParseLocalDateTime(
+        map['user1DeletedAt'] ?? map['user1_deleted_at'],
+      ),
+      user2DeletedAt: tryParseLocalDateTime(
+        map['user2DeletedAt'] ?? map['user2_deleted_at'],
+      ),
     );
   }
 
@@ -106,6 +116,10 @@ class MatchModel {
       'user2_id': user2Id,
       'created_at': timestamp.toUtc().toIso8601String(),
       if (lastMessage != null) 'last_message': lastMessage!.toMap(),
+      if (user1DeletedAt != null)
+        'user1_deleted_at': user1DeletedAt!.toUtc().toIso8601String(),
+      if (user2DeletedAt != null)
+        'user2_deleted_at': user2DeletedAt!.toUtc().toIso8601String(),
     };
   }
 
@@ -117,6 +131,43 @@ class MatchModel {
       (id) => id.isNotEmpty && id != currentUserId,
       orElse: () => user1Id == currentUserId ? user2Id : user1Id,
     );
+  }
+
+  /// Timestamp at which [currentUserId] deleted/cleared this chat on their
+  /// side, or `null` if they have not deleted it.
+  DateTime? deletedAtForUser(String currentUserId) {
+    if (currentUserId.isEmpty) return null;
+    if (user1Id == currentUserId) return user1DeletedAt;
+    if (user2Id == currentUserId) return user2DeletedAt;
+    return null;
+  }
+
+  /// Returns the later of the server [deletedAtForUser] and optional
+  /// [localDeletedAt] watermark for [currentUserId].
+  DateTime? effectiveDeletedAt(
+    String currentUserId, {
+    DateTime? localDeletedAt,
+  }) {
+    final serverTs = deletedAtForUser(currentUserId);
+    if (serverTs == null) return localDeletedAt;
+    if (localDeletedAt == null) return serverTs;
+    return serverTs.isAfter(localDeletedAt) ? serverTs : localDeletedAt;
+  }
+
+  /// Returns `true` when [currentUserId] deleted this chat on their side and
+  /// no newer message has been exchanged since deletion.
+  bool isDeletedForUser(
+    String currentUserId, {
+    DateTime? localDeletedAt,
+  }) {
+    final deletedAt = effectiveDeletedAt(
+      currentUserId,
+      localDeletedAt: localDeletedAt,
+    );
+    if (deletedAt == null) return false;
+    final lm = lastMessage;
+    if (lm == null) return true;
+    return !lm.timestamp.isAfter(deletedAt);
   }
 }
 

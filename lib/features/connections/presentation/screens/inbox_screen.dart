@@ -12,6 +12,7 @@ import '../../data/models/interaction_model.dart';
 import '../../data/models/message_request_model.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
 import '../../../chat/presentation/screens/local_room_screen.dart';
+import '../../../chat/presentation/widgets/chat_common_widgets.dart';
 import '../../data/repositories/interaction_repository.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../discovery/presentation/controllers/user_providers.dart';
@@ -70,11 +71,62 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   ProximityRoomModel? _selectedRoom;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  bool _showMobileSearch = false;
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Widget _buildSearchField(EdgeInsetsGeometry padding) {
+    return Padding(
+      padding: padding,
+      child: Container(
+        height: 38,
+        decoration: BoxDecoration(
+          color: AppTheme.darkGray,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          border: Border.all(color: AppTheme.borderGray, width: 0.8),
+        ),
+        child: TextField(
+          controller: _searchController,
+          onChanged: (val) =>
+              setState(() => _searchQuery = val.trim().toLowerCase()),
+          style: GoogleFonts.inter(fontSize: 13, color: Colors.white),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'Search chats & rooms...',
+            hintStyle: GoogleFonts.inter(
+              fontSize: 13,
+              color: AppTheme.textTertiary,
+            ),
+            prefixIcon: const Icon(
+              Icons.search_rounded,
+              size: 18,
+              color: AppTheme.textSecondary,
+            ),
+            suffixIcon: _searchQuery.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(
+                      Icons.clear_rounded,
+                      size: 16,
+                      color: AppTheme.textSecondary,
+                    ),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                    },
+                  )
+                : null,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          ),
+        ),
+      ),
+    );
   }
 
   /// Determines if a conversation has started (at least one message sent).
@@ -296,9 +348,17 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final blockedUsers = ref.watch(
       blockedUsersStreamProvider(currentUserId: currentUserId),
     ).valueOrNull ?? const [];
+    final hiddenChats = currentUserId.isEmpty
+        ? const <String, DateTime>{}
+        : ref.watch(hiddenChatsProvider(currentUserId));
 
     List<MatchModel> filterBlockedMatches(List<MatchModel> list) =>
-        filterUnblockedMatches(list, currentUserId, blockedUsers);
+        filterVisibleInboxMatches(
+          list,
+          currentUserId,
+          blockedUsers,
+          hiddenChats: hiddenChats,
+        );
 
     List<MessageRequestModel> filterBlockedRequests(
       List<MessageRequestModel> list,
@@ -330,8 +390,24 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         final seenRoomIds = currentUserId.isEmpty
             ? const <String>{}
             : ref.watch(seenRoomsProvider(currentUserId));
-        final hasUnreadPrimary =
-            countUnreadPrimaryChats(connections, currentUserId) > 0;
+        final hasUnreadPrimary = countUnreadPrimaryChats(
+              connections,
+              currentUserId,
+              hiddenChats: hiddenChats,
+            ) >
+            0;
+        if (_selectedMatchId != null &&
+            activeConnectionsAsync.hasValue &&
+            !connections.any((m) => m.id == _selectedMatchId)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() {
+                _selectedMatchId = null;
+                _selectedTargetUser = null;
+              });
+            }
+          });
+        }
         final hasIncomingRequests =
             countIncomingRequests(requests, currentUserId) > 0;
         final hasUnseenRooms = countUnseenRooms(
@@ -384,52 +460,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                         ),
                       ),
                       // Search bar
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                        child: Container(
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: AppTheme.darkGray,
-                            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                            border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                          ),
-                          child: TextField(
-                            controller: _searchController,
-                            onChanged: (val) =>
-                                setState(() => _searchQuery = val.trim().toLowerCase()),
-                            style: GoogleFonts.inter(fontSize: 13, color: Colors.white),
-                            decoration: InputDecoration(
-                              isDense: true,
-                              hintText: 'Search chats & rooms...',
-                              hintStyle: GoogleFonts.inter(
-                                fontSize: 13,
-                                color: AppTheme.textTertiary,
-                              ),
-                              prefixIcon: const Icon(
-                                Icons.search_rounded,
-                                size: 18,
-                                color: AppTheme.textSecondary,
-                              ),
-                              suffixIcon: _searchQuery.isNotEmpty
-                                  ? IconButton(
-                                      icon: const Icon(
-                                        Icons.clear_rounded,
-                                        size: 16,
-                                        color: AppTheme.textSecondary,
-                                      ),
-                                      onPressed: () {
-                                        _searchController.clear();
-                                        setState(() => _searchQuery = '');
-                                      },
-                                    )
-                                  : null,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                            ),
-                          ),
-                        ),
+                      _buildSearchField(
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                       ),
                       const SizedBox(height: 6),
                       // Segmented Tab Filter
@@ -459,8 +491,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                   theme,
                                   isDesktop: true,
                                 ),
-                                error: (err, _) => Center(
-                                  child: Text('We couldn\'t load your messages. Pull down to try again.'),
+                                error: (err, _) => ChatStreamErrorView(
+                                  message: 'Couldn\'t load your chats right now.',
+                                  onRetry: () => ref.invalidate(
+                                    matchesStreamProvider(currentUserId: currentUserId),
+                                  ),
                                 ),
                                 loading: () => const Center(child: CircularProgressIndicator()),
                               )
@@ -471,8 +506,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                   theme,
                                   isDesktop: true,
                                 ),
-                                error: (err, _) => Center(
-                                  child: Text('We couldn\'t load chat rooms. Pull down to try again.'),
+                                error: (err, _) => ChatStreamErrorView(
+                                  message: 'Couldn\'t load chat rooms right now.',
+                                  onRetry: () => ref.invalidate(proximityRoomsProvider),
                                 ),
                                 loading: () => const Center(child: CircularProgressIndicator()),
                               )
@@ -509,6 +545,21 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             ),
             actions: [
               IconButton(
+                icon: Icon(
+                  _showMobileSearch ? Icons.search_off_rounded : Icons.search_rounded,
+                ),
+                tooltip: _showMobileSearch ? 'Close search' : 'Search chats',
+                onPressed: () {
+                  setState(() {
+                    _showMobileSearch = !_showMobileSearch;
+                    if (!_showMobileSearch) {
+                      _searchController.clear();
+                      _searchQuery = '';
+                    }
+                  });
+                },
+              ),
+              IconButton(
                 icon: const Icon(Icons.add_circle_outline_rounded),
                 tooltip: 'Create Chat Room',
                 onPressed: () {
@@ -530,6 +581,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 constraints: const BoxConstraints(maxWidth: 860),
                 child: Column(
                   children: [
+                if (_showMobileSearch)
+                  _buildSearchField(
+                    const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                  ),
                 // Segmented subtabs
                 _buildChatsSegmentBar(
                   primaryCount: primaryChats.length,
@@ -555,8 +610,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             currentUserId,
                             theme,
                           ),
-                          error: (err, _) => Center(
-                            child: Text('We couldn\'t load your messages. Pull down to try again.'),
+                          error: (err, _) => ChatStreamErrorView(
+                            message: 'Couldn\'t load your chats right now.',
+                            onRetry: () => ref.invalidate(
+                              matchesStreamProvider(currentUserId: currentUserId),
+                            ),
                           ),
                           loading: () =>
                               const Center(child: CircularProgressIndicator()),
@@ -565,8 +623,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       ? proximityRoomsAsync.when(
                           data: (roomsList) =>
                               _buildProximityRoomsList(filterBlockedRooms(roomsList), theme),
-                          error: (err, _) => Center(
-                            child: Text('We couldn\'t load chat rooms. Pull down to try again.'),
+                          error: (err, _) => ChatStreamErrorView(
+                            message: 'Couldn\'t load chat rooms right now.',
+                            onRetry: () => ref.invalidate(proximityRoomsProvider),
                           ),
                           loading: () =>
                               const Center(child: CircularProgressIndicator()),
@@ -726,8 +785,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   activeConnectionsAsync.when(
                     data: (connections) =>
                         _buildMessagesList(filterBlockedMatches(connections), currentUserId, theme),
-                    error: (err, _) =>
-                        Center(child: Text('We couldn\'t load your messages. Pull down to try again.')),
+                    error: (err, _) => ChatStreamErrorView(
+                      message: 'Couldn\'t load your messages right now.',
+                      onRetry: () => ref.invalidate(
+                        matchesStreamProvider(currentUserId: currentUserId),
+                      ),
+                    ),
                     loading: () => const Center(child: CircularProgressIndicator()),
                   ),
 
@@ -1589,6 +1652,9 @@ class MatchTile extends ConsumerWidget {
           );
       final displayName = isDeleted ? 'Deleted User' : effectiveUser.displayName;
       final avatarUrl = isDeleted ? '' : effectiveUser.profilePicture;
+      final isOnline = !isDeleted &&
+          !effectiveUser.isGhostMode &&
+          DateTime.now().difference(effectiveUser.lastActive).inMinutes.abs() < 3;
 
       Future<bool> handleDeleteChat() async {
         final deleted = await confirmAndDeleteChat(
@@ -1596,6 +1662,8 @@ class MatchTile extends ConsumerWidget {
           ref,
           matchId: connection.id,
           peerLabel: displayName,
+          currentUserId: currentUserId,
+          isPeerDeleted: isDeleted,
         );
         if (deleted) {
           onDeleted?.call();
@@ -1662,10 +1730,32 @@ class MatchTile extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 8.0),
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: AppTheme.mediumGray,
-                      backgroundImage: getUserImageProvider(avatarUrl),
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        CircleAvatar(
+                          radius: 24,
+                          backgroundColor: AppTheme.mediumGray,
+                          backgroundImage: getUserImageProvider(avatarUrl),
+                        ),
+                        if (isOnline)
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: AppTheme.activeGreen,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppTheme.black,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -1717,13 +1807,24 @@ class MatchTile extends ConsumerWidget {
                               ],
                               Expanded(
                                 child: Text(
-                                  lastMsgText != null
-                                      ? (lastMsgType == 'image'
-                                              ? 'Photo'
-                                              : (lastMsgType == 'voiceNote'
-                                                  ? 'Voice Note'
-                                                  : lastMsgText))
-                                      : 'Start chatting...',
+                                  () {
+                                    final previewText = lastMsgText;
+                                    if (previewText == null) {
+                                      return 'Start chatting...';
+                                    }
+                                    final rawPreview = lastMsgType == 'image'
+                                        ? (previewText.trim().isNotEmpty &&
+                                                previewText != 'Photo'
+                                            ? 'Photo: $previewText'
+                                            : 'Photo')
+                                        : (lastMsgType == 'voiceNote' ||
+                                                lastMsgType == 'voice_note'
+                                            ? 'Voice Note'
+                                            : previewText);
+                                    return isOutgoing
+                                        ? 'You: $rawPreview'
+                                        : rawPreview;
+                                  }(),
                                   style: GoogleFonts.inter(
                                     color: hasUnread
                                         ? Colors.white

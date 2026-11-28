@@ -7,6 +7,8 @@ import '../../data/models/message_model.dart';
 class MessageReactionBar extends StatelessWidget {
   final MessageModel message;
   final bool isMe;
+  final String? currentUserId;
+  final bool canReply;
   final Function(String emoji) onReactionSelected;
   final VoidCallback onReply;
   final VoidCallback onDelete;
@@ -16,6 +18,8 @@ class MessageReactionBar extends StatelessWidget {
     super.key,
     required this.message,
     required this.isMe,
+    this.currentUserId,
+    this.canReply = true,
     required this.onReactionSelected,
     required this.onReply,
     required this.onDelete,
@@ -28,6 +32,8 @@ class MessageReactionBar extends StatelessWidget {
     required BuildContext context,
     required MessageModel message,
     required bool isMe,
+    String? currentUserId,
+    bool canReply = true,
     required Function(String emoji) onReactionSelected,
     required VoidCallback onReply,
     required VoidCallback onDelete,
@@ -39,6 +45,8 @@ class MessageReactionBar extends StatelessWidget {
       builder: (context) => MessageReactionBar(
         message: message,
         isMe: isMe,
+        currentUserId: currentUserId,
+        canReply: canReply,
         onReactionSelected: onReactionSelected,
         onReply: onReply,
         onDelete: onDelete,
@@ -58,7 +66,7 @@ class MessageReactionBar extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (defaultEmojis.isNotEmpty) ...[
+            if (defaultEmojis.isNotEmpty && !message.isDeleted) ...[
               // Emoji Reaction Bar Floating Pill
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -77,7 +85,10 @@ class MessageReactionBar extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: defaultEmojis.map((emoji) {
-                    final isSelected = message.reactions.containsValue(emoji);
+                    final uid = currentUserId?.trim() ?? '';
+                    final isSelected = uid.isNotEmpty
+                        ? message.reactions[uid] == emoji
+                        : message.reactions.containsValue(emoji);
                     return GestureDetector(
                       onTap: () {
                         HapticFeedback.lightImpact();
@@ -119,24 +130,29 @@ class MessageReactionBar extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.reply_rounded, color: Colors.white70),
-                    title: Text(
-                      'Reply',
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w500,
-                        fontSize: 15,
+              child: Material(
+                type: MaterialType.transparency,
+                borderRadius: BorderRadius.circular(20),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                  if (canReply && !message.isDeleted)
+                    ListTile(
+                      leading: const Icon(Icons.reply_rounded, color: Colors.white70),
+                      title: Text(
+                        'Reply',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w500,
+                          fontSize: 15,
+                        ),
                       ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        onReply();
+                      },
                     ),
-                    onTap: () {
-                      Navigator.pop(context);
-                      onReply();
-                    },
-                  ),
-                  if (!message.isDeleted)
+                  if (!message.isDeleted && message.text.trim().isNotEmpty)
                     ListTile(
                       leading: const Icon(Icons.copy_rounded, color: Colors.white70),
                       title: Text(
@@ -152,7 +168,7 @@ class MessageReactionBar extends StatelessWidget {
                         Navigator.pop(context);
                         AppFeedback.showInfo(
                           context,
-                          'Message copied to clipboard.',
+                          'Copied',
                         );
                       },
                     ),
@@ -196,7 +212,8 @@ class MessageReactionBar extends StatelessWidget {
                         onDelete();
                       },
                     ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -208,8 +225,13 @@ class MessageReactionBar extends StatelessWidget {
 
 class MessageReactionDisplay extends StatelessWidget {
   final Map<String, String> reactions;
+  final VoidCallback? onTap;
 
-  const MessageReactionDisplay({super.key, required this.reactions});
+  const MessageReactionDisplay({
+    super.key,
+    required this.reactions,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +243,7 @@ class MessageReactionDisplay extends StatelessWidget {
     // Aggregate unique emojis and count
     final uniqueEmojis = reactions.values.toSet().toList();
 
-    return Container(
+    final badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF263238) : Colors.white,
@@ -255,5 +277,8 @@ class MessageReactionDisplay extends StatelessWidget {
         ],
       ),
     );
+
+    if (onTap == null) return badge;
+    return GestureDetector(onTap: onTap, child: badge);
   }
 }

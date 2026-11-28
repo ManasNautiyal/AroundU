@@ -656,13 +656,14 @@ Deno.serve(async (req) => {
 
     if (action === 'delete_match_media') {
       const matchId = String(body.matchId ?? '').trim();
+      const deletedOnly = body.deletedOnly === true;
       if (!matchId || !UUID_REGEX.test(matchId)) {
         return jsonResponse(req, { error: 'Invalid matchId' }, 400);
       }
 
       const { data: matchRow, error: matchErr } = await supabase
         .from('matches')
-        .select('id, user1_id, user2_id')
+        .select('id, user1_id, user2_id, user1_deleted_at, user2_deleted_at')
         .eq('id', matchId)
         .maybeSingle();
 
@@ -677,12 +678,40 @@ Deno.serve(async (req) => {
         }
       }
 
-      const { data: msgRows } = await supabase
+      let cutoffIso: string | null = null;
+      if (deletedOnly) {
+        const peerId = matchRow.user1_id === callerUid
+          ? matchRow.user2_id
+          : matchRow.user1_id;
+        let peerDeleted = false;
+        if (serviceRoleKey) {
+          const adminClient = createClient(supabaseUrl, serviceRoleKey);
+          const { data: peerRow } = await adminClient
+            .from('users')
+            .select('is_deleted')
+            .eq('id', peerId)
+            .maybeSingle();
+          peerDeleted = !peerRow || peerRow.is_deleted === true;
+        }
+        if (!peerDeleted) {
+          const u1Del = matchRow.user1_deleted_at ? Date.parse(String(matchRow.user1_deleted_at)) : NaN;
+          const u2Del = matchRow.user2_deleted_at ? Date.parse(String(matchRow.user2_deleted_at)) : NaN;
+          if (!Number.isFinite(u1Del) || !Number.isFinite(u2Del)) {
+            return jsonResponse(req, { deleted: true, deletedCount: 0, skipped: 'peer_active' }, 200);
+          }
+          cutoffIso = new Date(Math.min(u1Del, u2Del)).toISOString();
+        }
+      }
+
+      let msgQuery = supabase
         .from('messages')
         .select('sender_id, media_url')
         .eq('match_id', matchId)
-        .not('media_url', 'is', null)
-        .limit(500);
+        .not('media_url', 'is', null);
+      if (cutoffIso) {
+        msgQuery = msgQuery.lte('created_at', cutoffIso);
+      }
+      const { data: msgRows } = await msgQuery.limit(500);
 
       const keysToDelete = collectChatKeysFromMessages(msgRows, publicDomain);
       const deletedCount = keysToDelete.length > 0

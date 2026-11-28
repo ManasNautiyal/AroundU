@@ -893,6 +893,7 @@ class StorageService {
     required String idKey,
     required String idValue,
     required String label,
+    Map<String, dynamic>? extraBody,
   }) async {
     final trimmed = idValue.trim();
     if (!_isR2PresignConfigured || trimmed.isEmpty) return;
@@ -900,6 +901,7 @@ class StorageService {
       await _callPresignService({
         'action': action,
         idKey: trimmed,
+        ...?extraBody,
       });
     } catch (e) {
       appLog('[StorageService] $label R2 cleanup skipped: $e');
@@ -920,6 +922,16 @@ class StorageService {
         idKey: 'matchId',
         idValue: matchId,
         label: 'Match',
+      );
+
+  /// Best-effort deletion of R2 media only for portions of [matchId] already
+  /// deleted on both sides (or when the peer account is deleted).
+  Future<void> deleteDeletedMatchR2Media(String matchId) => _deleteScopedR2Media(
+        action: 'delete_match_media',
+        idKey: 'matchId',
+        idValue: matchId,
+        label: 'Deleted match',
+        extraBody: const {'deletedOnly': true},
       );
 
   /// Best-effort purge of R2 media inside any match between [uidA] and [uidB]
