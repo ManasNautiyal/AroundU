@@ -8,7 +8,7 @@
 
 ## 1. Supabase Database Setup & Security Migrations
 
-Run **`supabase_schema.sql`** in **Supabase Dashboard -> SQL Editor** on a fresh project (or apply **`fix_schema_and_security.sql`** and **`supabase_scalability_and_cost_optimization.sql`** on an existing project).
+Run **`supabase_schema.sql`** in **Supabase Dashboard -> SQL Editor** for both fresh projects and upgrades to existing projects (it is fully idempotent). **`fix_schema_and_security.sql`** and **`supabase_scalability_and_cost_optimization.sql`** are kept synchronized for critical security helpers, while **`supabase_schema.sql`** remains the canonical full schema including `private.*` helpers, `consume_user_rate_limit`, chat soft-delete/purge RPCs, and retention tables.
 
 Verify after running:
 - All tables under `public` have RLS enabled (`ALTER TABLE ... ENABLE ROW LEVEL SECURITY`).

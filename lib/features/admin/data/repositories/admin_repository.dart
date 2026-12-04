@@ -2,12 +2,15 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
+import '../../../../core/services/storage_service.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
 
 final adminRepositoryProvider = Provider<AdminRepository>((ref) {
-  return AdminRepository();
+  return AdminRepository(
+    storageService: ref.watch(storageServiceProvider),
+  );
 });
 
 class AdminStats {
@@ -38,10 +41,14 @@ class AdminQuerySnapshot {
 
 class AdminRepository {
   final SupabaseClient _client;
+  final StorageService _storageService;
   final _adminChangedController = StreamController<void>.broadcast();
 
-  AdminRepository({SupabaseClient? client})
-      : _client = client ?? SupabaseConfig.client;
+  AdminRepository({
+    SupabaseClient? client,
+    StorageService? storageService,
+  })  : _client = client ?? SupabaseConfig.client,
+        _storageService = storageService ?? StorageService(client: client);
 
   void _notifyAdminChanged() {
     if (!_adminChangedController.isClosed) {
@@ -287,9 +294,19 @@ class AdminRepository {
     }
   }
 
-  /// Delete a reported proximity room.
+  /// Delete a reported proximity room (cleaning up room R2 media and audit logging).
   Future<void> deleteProximityRoom(String roomId) async {
-    await _client.from('proximity_rooms').delete().eq('id', roomId);
+    try {
+      await _storageService.deleteRoomR2Media(roomId);
+    } catch (_) {}
+
+    final handled = await _tryInvokeModeration({
+      'action': 'delete_proximity_room',
+      'roomId': roomId,
+    });
+    if (!handled) {
+      await _client.from('proximity_rooms').delete().eq('id', roomId);
+    }
     _notifyAdminChanged();
   }
 }

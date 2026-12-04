@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/input_sanitizer.dart';
@@ -161,16 +162,39 @@ Future<bool> showConnectionIntroSheet(
                                         '[ConnectionIntroSheet] sendConnectionRequest error: $e\n$st',
                                       );
                                       if (builderContext.mounted) {
-                                        final msg = e is Exception ||
-                                                e is ArgumentError
-                                            ? e
-                                                .toString()
-                                                .replaceFirst('Exception: ', '')
-                                                .replaceFirst(
-                                                  'ArgumentError: ',
-                                                  '',
-                                                )
-                                            : 'Couldn\'t send your request. Please try again.';
+                                        final String msg;
+                                        if (e is PostgrestException) {
+                                          final lower = e.message.toLowerCase();
+                                          if (lower.contains('declined')) {
+                                            msg = 'This connection request was already declined.';
+                                          } else if (lower.contains('already connected')) {
+                                            msg = 'You are already connected with this user.';
+                                          } else if (lower.contains('pending')) {
+                                            msg = 'You already have a pending request with this user.';
+                                          } else if (lower.contains('cannot send')) {
+                                            msg = 'Cannot send a connection request to this user.';
+                                          } else {
+                                            msg = 'Couldn\'t send your request right now. Please try again.';
+                                          }
+                                        } else if (e is ArgumentError) {
+                                          msg = 'Please enter a valid intro message.';
+                                        } else if (e is Exception) {
+                                          final raw = e
+                                              .toString()
+                                              .replaceFirst('Exception: ', '')
+                                              .trim();
+                                          final lower = raw.toLowerCase();
+                                          final looksInternal = lower.contains('socketexception') ||
+                                              lower.contains('clientexception') ||
+                                              lower.contains('sql') ||
+                                              lower.contains('relation ') ||
+                                              lower.contains('postgres');
+                                          msg = (!looksInternal && raw.isNotEmpty && raw.length <= 140)
+                                              ? raw
+                                              : 'Couldn\'t send your request. Please try again.';
+                                        } else {
+                                          msg = 'Couldn\'t send your request. Please try again.';
+                                        }
                                         setModalState(() {
                                           isSending = false;
                                           errorText = msg;

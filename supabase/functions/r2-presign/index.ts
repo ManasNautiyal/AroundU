@@ -521,24 +521,30 @@ Deno.serve(async (req) => {
         return jsonResponse(req, { error: 'Account is deleted' }, 403);
       }
 
-      // Per-user rate limit via service-role DB helper (fail-closed on unexpected DB errors)
+      // Per-user rate limit via service-role DB helper (fail-closed)
       const isUploadAction = action === 'upload' || action === 'upload_batch';
-      if (serviceRoleKey) {
-        const rateClient = createClient(supabaseUrl, serviceRoleKey);
-        const { data: withinLimit, error: rateErr } = await rateClient.rpc('consume_user_rate_limit', {
-          p_user_id: callerUid,
-          p_action: isUploadAction ? 'r2_upload' : 'r2_delete',
-          p_max_hits: isUploadAction ? 30 : 60,
-          p_window_seconds: 600,
-        });
-        if (rateErr) {
-          if (rateErr.code !== 'PGRST202') {
-            console.error('[r2-presign] consume_user_rate_limit error:', rateErr);
-            return jsonResponse(req, { error: 'Rate limit service unavailable' }, 503);
-          }
-        } else if (withinLimit === false) {
-          return jsonResponse(req, { error: 'Rate limit exceeded. Please try again shortly.' }, 429);
-        }
+      if (!serviceRoleKey) {
+        console.error('[r2-presign] SUPABASE_SERVICE_ROLE_KEY missing; failing closed.');
+        return jsonResponse(req, { error: 'Rate limit service unavailable' }, 503);
+      }
+      const hitCost =
+        action === 'upload_batch' && Array.isArray(body.items)
+          ? Math.min(Math.max(body.items.length, 1), MAX_BATCH_UPLOAD_ITEMS)
+          : 1;
+      const rateClient = createClient(supabaseUrl, serviceRoleKey);
+      const { data: withinLimit, error: rateErr } = await rateClient.rpc('consume_user_rate_limit', {
+        p_user_id: callerUid,
+        p_action: isUploadAction ? 'r2_upload' : 'r2_delete',
+        p_max_hits: isUploadAction ? 30 : 60,
+        p_window_seconds: 600,
+        p_hits: hitCost,
+      });
+      if (rateErr) {
+        console.error('[r2-presign] consume_user_rate_limit error:', rateErr);
+        return jsonResponse(req, { error: 'Rate limit service unavailable' }, 503);
+      }
+      if (withinLimit === false) {
+        return jsonResponse(req, { error: 'Rate limit exceeded. Please try again shortly.' }, 429);
       }
     }
 
@@ -671,28 +677,29 @@ Deno.serve(async (req) => {
         return jsonResponse(req, { deleted: true, deletedCount: 0 }, 200);
       }
 
+      let callerIsAdmin = false;
       if (matchRow.user1_id !== callerUid && matchRow.user2_id !== callerUid) {
         const { data: isAdmin } = await supabase.rpc('is_admin_user');
         if (isAdmin !== true) {
           return jsonResponse(req, { error: 'Forbidden' }, 403);
         }
+        callerIsAdmin = true;
       }
 
       let cutoffIso: string | null = null;
+      let callerOnly = !deletedOnly && !callerIsAdmin;
       if (deletedOnly) {
         const peerId = matchRow.user1_id === callerUid
           ? matchRow.user2_id
           : matchRow.user1_id;
         let peerDeleted = false;
-        if (serviceRoleKey) {
-          const adminClient = createClient(supabaseUrl, serviceRoleKey);
-          const { data: peerRow } = await adminClient
-            .from('users')
-            .select('is_deleted')
-            .eq('id', peerId)
-            .maybeSingle();
-          peerDeleted = !peerRow || peerRow.is_deleted === true;
-        }
+        const adminClient = createClient(supabaseUrl, serviceRoleKey);
+        const { data: peerRow } = await adminClient
+          .from('users')
+          .select('is_deleted')
+          .eq('id', peerId)
+          .maybeSingle();
+        peerDeleted = !peerRow || peerRow.is_deleted === true;
         if (!peerDeleted) {
           const u1Del = matchRow.user1_deleted_at ? Date.parse(String(matchRow.user1_deleted_at)) : NaN;
           const u2Del = matchRow.user2_deleted_at ? Date.parse(String(matchRow.user2_deleted_at)) : NaN;
@@ -708,10 +715,13 @@ Deno.serve(async (req) => {
         .select('sender_id, media_url')
         .eq('match_id', matchId)
         .not('media_url', 'is', null);
+      if (callerOnly) {
+        msgQuery = msgQuery.eq('sender_id', callerUid);
+      }
       if (cutoffIso) {
         msgQuery = msgQuery.lte('created_at', cutoffIso);
       }
-      const { data: msgRows } = await msgQuery.limit(500);
+      const { data: msgRows } = await msgQuery.limit(1000);
 
       const keysToDelete = collectChatKeysFromMessages(msgRows, publicDomain);
       const deletedCount = keysToDelete.length > 0

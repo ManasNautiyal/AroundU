@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- AroundU Complete Supabase Security, Advisor & Performance Fix Migration (Idempotent)
--- Run this script in your Supabase Dashboard -> SQL Editor -> New query -> Run
--- Synchronized with hardened RLS, triggers, rate limits & atomic RPCs.
+-- Canonical Schema: `supabase_schema.sql` (run `supabase_schema.sql` for full
+-- `private.*` schema, soft-delete chat RPCs & safety retention tables).
 -- ==============================================================================
 
 -- 1. Ensure PostGIS is enabled in extensions schema
@@ -161,20 +161,28 @@ SECURITY DEFINER
 SET search_path = public, auth
 AS $$
   SELECT (select auth.uid()) IS NOT NULL AND EXISTS (
-    SELECT 1 FROM public.users u
+    SELECT 1
+    FROM public.users u
+    JOIN auth.users au ON au.id = u.id
     WHERE u.id = (select auth.uid())
       AND COALESCE(u.is_banned, FALSE) = FALSE
       AND COALESCE(u.is_deleted, FALSE) = FALSE
+      AND au.email_confirmed_at IS NOT NULL
   );
 $$;
 
 REVOKE ALL ON FUNCTION public.is_active_user() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_active_user() TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.consume_rate_limit(
+DROP FUNCTION IF EXISTS public.consume_rate_limit(TEXT, INT, INT);
+DROP FUNCTION IF EXISTS public.consume_user_rate_limit(UUID, TEXT, INT, INT);
+DROP FUNCTION IF EXISTS public.consume_user_rate_limit(UUID, TEXT, INT, INT, INT);
+CREATE OR REPLACE FUNCTION public.consume_user_rate_limit(
+  p_user_id UUID,
   p_action TEXT,
   p_max_hits INT DEFAULT 30,
-  p_window_seconds INT DEFAULT 600
+  p_window_seconds INT DEFAULT 600,
+  p_hits INT DEFAULT 1
 )
 RETURNS boolean
 LANGUAGE plpgsql
@@ -182,8 +190,8 @@ SECURITY DEFINER
 SET search_path = public, auth
 AS $$
 DECLARE
-  v_uid UUID := (select auth.uid());
   v_action TEXT := LOWER(TRIM(COALESCE(p_action, '')));
+  v_hits INT := LEAST(GREATEST(COALESCE(p_hits, 1), 1), 10);
   v_max INT;
   v_win_secs INT;
   v_key TEXT;
@@ -191,22 +199,22 @@ DECLARE
   v_window INTERVAL;
   v_count INT;
 BEGIN
-  IF v_uid IS NULL OR v_action NOT IN ('r2_upload', 'r2_delete') THEN
+  IF p_user_id IS NULL OR v_action NOT IN ('r2_upload', 'r2_delete') THEN
     RETURN FALSE;
   END IF;
 
   v_max := CASE WHEN v_action = 'r2_upload' THEN LEAST(GREATEST(COALESCE(p_max_hits, 30), 1), 30)
                 ELSE LEAST(GREATEST(COALESCE(p_max_hits, 60), 1), 60) END;
   v_win_secs := LEAST(GREATEST(COALESCE(p_window_seconds, 600), 60), 3600);
-  v_key := 'u:' || v_uid::text || ':' || v_action;
+  v_key := 'u:' || p_user_id::text || ':' || v_action;
   v_window := make_interval(secs => v_win_secs);
 
   INSERT INTO public.security_rate_limits (rate_key, window_started, hit_count)
-  VALUES (v_key, v_now, 1)
+  VALUES (v_key, v_now, v_hits)
   ON CONFLICT (rate_key) DO UPDATE SET
     hit_count = CASE
-      WHEN public.security_rate_limits.window_started < (v_now - v_window) THEN 1
-      ELSE public.security_rate_limits.hit_count + 1
+      WHEN public.security_rate_limits.window_started < (v_now - v_window) THEN v_hits
+      ELSE public.security_rate_limits.hit_count + v_hits
     END,
     window_started = CASE
       WHEN public.security_rate_limits.window_started < (v_now - v_window) THEN v_now
@@ -218,8 +226,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.consume_rate_limit(TEXT, INT, INT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.consume_rate_limit(TEXT, INT, INT) TO authenticated;
+REVOKE ALL ON FUNCTION public.consume_user_rate_limit(UUID, TEXT, INT, INT, INT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consume_user_rate_limit(UUID, TEXT, INT, INT, INT) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.fuzz_geography_point(p_loc extensions.geography)
 RETURNS extensions.geography
@@ -287,7 +295,7 @@ BEGIN
     RETURN FALSE;
   END IF;
 
-  IF v_url ~* '^https://([a-z0-9-]+\.)?r2\.dev/[^?#]+' THEN
+  IF v_url ~* '^https://pub-3d6a6c8bdb6345febf47a6a91c927962\.r2\.dev/[^?#]+' THEN
     IF p_expected_folder IS NOT NULL AND p_owner_id IS NOT NULL THEN
       v_path := regexp_replace(v_url, '^https://[^/]+/', '');
       IF p_expected_folder = 'profile_or_post' THEN
@@ -299,7 +307,7 @@ BEGIN
     RETURN TRUE;
   END IF;
 
-  IF v_url ~* '^https://[a-z0-9-]+\.supabase\.co/storage/v1/object/(public|sign)/avatars/[^?#]+' THEN
+  IF v_url ~* '^https://lmbilqgougwqazkdsxaq\.supabase\.co/storage/v1/object/(public|sign)/avatars/[^?#]+' THEN
     IF p_expected_folder IS NOT NULL AND p_owner_id IS NOT NULL THEN
       v_path := regexp_replace(v_url, '^https://[^/]+/storage/v1/object/(public|sign)/avatars/', '');
       IF p_expected_folder = 'profile_or_post' THEN
@@ -1587,15 +1595,17 @@ CREATE POLICY "Users can update own profile" ON public.users
   WITH CHECK ((id = (select auth.uid()) AND public.is_active_user()) OR public.is_admin_user() = true);
 
 DROP POLICY IF EXISTS "Admins or owners can delete profile" ON public.users;
-CREATE POLICY "Admins or owners can delete profile" ON public.users
+DROP POLICY IF EXISTS "Admins only can delete profile" ON public.users;
+CREATE POLICY "Admins only can delete profile" ON public.users
   FOR DELETE TO authenticated
-  USING ((id = (select auth.uid()) AND public.is_active_user()) OR public.is_admin_user() = true);
+  USING (public.is_admin_user() = true);
 
 ALTER TABLE public.blocks ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Users can view and manage blocks" ON public.blocks;
 DROP POLICY IF EXISTS "Users can view blocks they are part of" ON public.blocks;
-CREATE POLICY "Users can view blocks they are part of" ON public.blocks
-  FOR SELECT TO authenticated USING ((blocker_id = (select auth.uid()) OR blocked_id = (select auth.uid())) AND public.is_active_user());
+DROP POLICY IF EXISTS "Users can view own created blocks" ON public.blocks;
+CREATE POLICY "Users can view own created blocks" ON public.blocks
+  FOR SELECT TO authenticated USING (blocker_id = (select auth.uid()) AND public.is_active_user());
 
 DROP POLICY IF EXISTS "Users can create blocks" ON public.blocks;
 CREATE POLICY "Users can create blocks" ON public.blocks
@@ -1795,9 +1805,9 @@ ALTER TABLE public.blocks REPLICA IDENTITY FULL;
 ALTER TABLE public.likes REPLICA IDENTITY FULL;
 ALTER TABLE public.connection_requests REPLICA IDENTITY FULL;
 ALTER TABLE public.matches REPLICA IDENTITY FULL;
-ALTER TABLE public.messages REPLICA IDENTITY FULL;
+ALTER TABLE public.messages REPLICA IDENTITY DEFAULT;
 ALTER TABLE public.proximity_rooms REPLICA IDENTITY DEFAULT;
-ALTER TABLE public.proximity_room_messages REPLICA IDENTITY FULL;
+ALTER TABLE public.proximity_room_messages REPLICA IDENTITY DEFAULT;
 ALTER TABLE public.reports REPLICA IDENTITY DEFAULT;
 
 DO $$

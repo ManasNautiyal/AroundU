@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../discovery/data/models/nearby_user.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
 import '../../../discovery/presentation/widgets/profile_detail_sheet.dart';
@@ -259,31 +258,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     } catch (e, stackTrace) {
       appLog('[EditProfile] Save error: $e\n$stackTrace');
       if (mounted) {
-        String errorMsg;
-        if (e is UserProfileValidationException) {
-          errorMsg = e.message;
-        } else if (e is StorageUploadException) {
-          errorMsg = e.message;
-        } else if (e is PostgrestException) {
-          errorMsg = e.message;
-        } else if (e is AuthApiException) {
-          errorMsg = e.message;
-        } else {
-          final raw = e.toString();
-          final match = RegExp(r'^\[.*?\]\s*(.+)').firstMatch(raw);
-          if (match != null && match.group(1)?.isNotEmpty == true) {
-            errorMsg = match.group(1)!.trim();
-          } else if (raw.startsWith('Exception:')) {
-            errorMsg = raw.replaceFirst('Exception:', '').trim();
-          } else {
-            errorMsg = raw;
-          }
-          if (errorMsg.isEmpty || errorMsg.contains('SocketException')) {
-            errorMsg =
-                'Could not save your changes. Please check your connection and try again.';
-          }
-        }
-        AppFeedback.showError(context, errorMsg);
+        AppFeedback.showError(context, UserRepository.friendlySaveErrorMessage(e));
       }
     } finally {
       if (mounted) {

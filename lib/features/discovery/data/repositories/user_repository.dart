@@ -43,6 +43,40 @@ class UserRepository {
     return null;
   }
 
+  /// Maps storage/PostgREST/auth errors from profile save flows without leaking
+  /// internal SQL or exception details to end users.
+  static String friendlySaveErrorMessage(Object error) {
+    if (error is UserProfileValidationException) {
+      return error.message;
+    }
+    if (error is StorageUploadException) {
+      return error.message;
+    }
+    if (error is PostgrestException) {
+      final lower = error.message.toLowerCase();
+      if (lower.contains('bio')) {
+        return 'Bio cannot exceed 150 characters.';
+      }
+      if (lower.contains('age')) {
+        return 'Please enter a valid age between $minAge and $maxAge.';
+      }
+      if (lower.contains('name')) {
+        return 'Please check your profile name and try again.';
+      }
+      if (lower.contains('photo') || lower.contains('url')) {
+        return 'One or more uploaded photos could not be verified. Please try again.';
+      }
+      if (lower.contains('interest')) {
+        return 'Interests exceed allowed limits. Please shorten or remove tags.';
+      }
+      return 'Could not save your profile right now. Please try again.';
+    }
+    if (error is AuthApiException) {
+      return 'Authentication session expired. Please sign in again.';
+    }
+    return 'Could not save your changes. Please check your connection and try again.';
+  }
+
   final SupabaseClient _client;
   final StorageService _storageService;
 
@@ -408,6 +442,7 @@ class UserRepository {
   Future<void> updateGhostMode(String uid, bool isGhostMode) async {
     await _client.from('users').update({
       'is_ghost_mode': isGhostMode,
+      if (isGhostMode) 'location': null,
       'last_active': nowUtcIsoString(),
     }).eq('id', uid);
   }

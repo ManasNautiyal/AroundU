@@ -339,11 +339,6 @@ class AuthRepository {
       }
     }
 
-    if (target == 'google') {
-      final iss = user.userMetadata?['iss']?.toString().toLowerCase() ?? '';
-      if (iss.contains('google')) return true;
-    }
-
     return false;
   }
 
@@ -376,7 +371,8 @@ class AuthRepository {
       throw AuthException(_getFriendlyErrorMessage(e.message));
     } catch (e) {
       if (e is AuthException) rethrow;
-      throw AuthException('Verification failed: $e');
+      appLog('[AuthRepository] reauthenticateWithPassword error: $e');
+      throw AuthException('Verification failed. Please try again.');
     }
   }
 
@@ -691,7 +687,8 @@ class AuthRepository {
       throw AuthException(_getFriendlyErrorMessage(e.message));
     } catch (e) {
       if (e is AuthException) rethrow;
-      throw AuthException('Google sign-in could not be completed: $e');
+      appLog('[AuthRepository] Google sign-in error: $e');
+      throw AuthException('Google sign-in could not be completed. Please try again.');
     }
   }
 
@@ -760,7 +757,8 @@ class AuthRepository {
       throw AuthException(_getFriendlyErrorMessage(e.message));
     } catch (e) {
       if (e is AuthException) rethrow;
-      throw AuthException('Apple sign-in could not be completed: $e');
+      appLog('[AuthRepository] Apple sign-in error: $e');
+      throw AuthException('Apple sign-in could not be completed. Please try again.');
     }
   }
 

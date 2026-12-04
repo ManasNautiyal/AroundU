@@ -51,8 +51,8 @@ class BlockService {
         return;
       } catch (rpcErr) {
         if (!SupabaseConfig.isMissingRpcError(rpcErr)) {
-          appLog('[BlockService] block_user_safe RPC warning: $rpcErr');
-          return;
+          appLog('[BlockService] block_user_safe RPC error: $rpcErr');
+          rethrow;
         }
       }
 
@@ -82,6 +82,7 @@ class BlockService {
       _notifyBlocksChanged();
     } catch (e) {
       appLog('[BlockService] blockUser error: $e');
+      rethrow;
     }
   }
 
@@ -102,26 +103,10 @@ class BlockService {
     }
   }
 
-  List<String> _extractMutualBlockedIds(
-    List<dynamic> rows,
-    String blockerId,
-  ) {
-    final Set<String> blockedIds = {};
-    for (final row in rows) {
-      if (row is! Map) continue;
-      final bId = row['blocker_id']?.toString() ?? '';
-      final blId = row['blocked_id']?.toString() ?? '';
-      if (bId == blockerId && blId.isNotEmpty) {
-        blockedIds.add(blId);
-      } else if (blId == blockerId && bId.isNotEmpty) {
-        blockedIds.add(bId);
-      }
-    }
-    return blockedIds.toList();
-  }
-
-  /// Streams the list of user IDs that the current user has blocked or has been blocked by.
-  Stream<List<String>> getBlockedUsersStream(String blockerId) {
+  Stream<List<String>> _streamBlockedBy(
+    String blockerId, {
+    required String channelPrefix,
+  }) {
     if (blockerId.trim().isEmpty) {
       return Stream.value(const []);
     }
@@ -129,7 +114,7 @@ class BlockService {
 
     return scopedRealtimeListStream<String>(
       client: _client,
-      channelName: 'scoped-blocks-$safeBlockerId',
+      channelName: '$channelPrefix-$safeBlockerId',
       changeListeners: [
         RealtimeFilterSpec(
           table: 'blocks',
@@ -137,45 +122,6 @@ class BlockService {
             type: PostgresChangeFilterType.eq,
             column: 'blocker_id',
             value: safeBlockerId,
-          ),
-        ),
-        RealtimeFilterSpec(
-          table: 'blocks',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'blocked_id',
-            value: safeBlockerId,
-          ),
-        ),
-      ],
-      localChangeTrigger: _blocksChangedController.stream,
-      fetchSnapshot: () async {
-        final rows = await _client
-            .from('blocks')
-            .select('blocker_id, blocked_id')
-            .or('blocker_id.eq.$safeBlockerId,blocked_id.eq.$safeBlockerId')
-            .limit(500);
-        return _extractMutualBlockedIds(rows, safeBlockerId);
-      },
-    );
-  }
-
-  /// Streams the list of user IDs explicitly blocked by this blocker.
-  Stream<List<String>> getExplicitlyBlockedByMeStream(String blockerId) {
-    if (blockerId.trim().isEmpty) {
-      return Stream.value(const []);
-    }
-
-    return scopedRealtimeListStream<String>(
-      client: _client,
-      channelName: 'scoped-blocked-by-$blockerId',
-      changeListeners: [
-        RealtimeFilterSpec(
-          table: 'blocks',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'blocker_id',
-            value: blockerId,
           ),
         ),
       ],
@@ -184,7 +130,7 @@ class BlockService {
         final rows = await _client
             .from('blocks')
             .select('blocked_id')
-            .eq('blocker_id', blockerId)
+            .eq('blocker_id', safeBlockerId)
             .limit(500);
         return rows
             .map((r) => r['blocked_id']?.toString() ?? '')
@@ -193,6 +139,16 @@ class BlockService {
       },
     );
   }
+
+  /// Streams the list of user IDs blocked by the current user (`blocker_id = blockerId`).
+  ///
+  /// Does not subscribe to `blocked_id` because RLS prevents exposing who blocked whom.
+  Stream<List<String>> getBlockedUsersStream(String blockerId) =>
+      _streamBlockedBy(blockerId, channelPrefix: 'scoped-blocks');
+
+  /// Streams the list of user IDs explicitly blocked by this blocker.
+  Stream<List<String>> getExplicitlyBlockedByMeStream(String blockerId) =>
+      _streamBlockedBy(blockerId, channelPrefix: 'scoped-blocked-by');
 }
 
 @riverpod

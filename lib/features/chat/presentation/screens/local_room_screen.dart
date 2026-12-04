@@ -10,6 +10,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../../core/services/storage_service.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:uuid/uuid.dart';
 import '../../data/models/message_model.dart';
 import '../../data/models/proximity_room_model.dart';
 import '../../data/repositories/chat_repository.dart';
@@ -291,10 +292,11 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       setState(() => _isUploadingImage = true);
 
       final storage = ref.read(storageServiceProvider);
+      final rawName = picked.name.trim().isEmpty ? 'image.jpg' : picked.name.trim();
       final mediaUrl = await storage.uploadImage(
         filePath: picked.path,
         fileBytes: bytes,
-        fileName: picked.name,
+        fileName: '${const Uuid().v4()}_$rawName',
         folder: 'chats',
         target: StorageTarget.cloudflareR2,
       );

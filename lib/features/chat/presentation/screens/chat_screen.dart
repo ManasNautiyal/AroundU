@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../../core/services/storage_service.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -557,10 +558,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       setState(() => _isUploadingImage = true);
 
       final storage = ref.read(storageServiceProvider);
+      final rawName = picked.name.trim().isEmpty ? 'image.jpg' : picked.name.trim();
       final mediaUrl = await storage.uploadImage(
         filePath: picked.path,
         fileBytes: bytes,
-        fileName: picked.name,
+        fileName: '${const Uuid().v4()}_$rawName',
         folder: 'chats',
         target: StorageTarget.cloudflareR2,
       );

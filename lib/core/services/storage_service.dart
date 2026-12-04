@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 import '../config/supabase_config.dart';
 import '../utils/input_sanitizer.dart';
 import '../widgets/image_helper.dart';
@@ -81,6 +82,7 @@ class StorageService {
   );
   static const String _immutableCacheControl = '31536000';
   static const int maxR2UploadBytes = 10 * 1024 * 1024; // 10 MB
+  static const Uuid _uuid = Uuid();
 
   /// Recommended client compression bounds to keep storage and CDN egress lean.
   static const double profileImageMaxDim = 960;
@@ -119,7 +121,7 @@ class StorageService {
         .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_')
         .replaceAll(RegExp(r'\.{2,}'), '.');
     if (sanitized.isEmpty || sanitized == '.') {
-      return '${DateTime.now().millisecondsSinceEpoch}_image.jpg';
+      return '${_uuid.v4()}_image.jpg';
     }
     return sanitized;
   }
@@ -244,13 +246,12 @@ class StorageService {
           'Direct file path access is unsupported on Web. Pass fileBytes.',
         );
       }
-      rawFileName =
-          fileName ?? '${DateTime.now().millisecondsSinceEpoch}_image.jpg';
+      rawFileName = fileName ?? '${_uuid.v4()}_image.jpg';
     } else {
       if (fileBytes != null) {
         bytes = fileBytes;
         rawFileName = fileName ??
-            '${DateTime.now().millisecondsSinceEpoch}_${cleanPath.split(RegExp(r'[/\\]')).last}';
+            '${_uuid.v4()}_${cleanPath.split(RegExp(r'[/\\]')).last}';
         final lowerPath = cleanPath.toLowerCase();
         if (lowerPath.endsWith('.png')) {
           detectedContentType = 'image/png';
@@ -270,7 +271,7 @@ class StorageService {
         }
         bytes = await file.readAsBytes();
         rawFileName = fileName ??
-            '${DateTime.now().millisecondsSinceEpoch}_${file.path.split(Platform.pathSeparator).last}';
+            '${_uuid.v4()}_${file.path.split(Platform.pathSeparator).last}';
 
         final lowerPath = file.path.toLowerCase();
         if (lowerPath.endsWith('.png')) {
@@ -411,8 +412,6 @@ class StorageService {
     String? profilePicture,
     List<String> posts = const [],
   }) async {
-    final ts = DateTime.now().millisecondsSinceEpoch;
-
     Future<({String? resolvedUrl, _PreparedUpload? upload})> prepareSlot(
       String path,
       String slot,
@@ -424,7 +423,7 @@ class StorageService {
         filePath: path,
         fileBytes: cached,
         folder: folder,
-        fileName: '${uid}_${slot}_$ts$ext',
+        fileName: '${uid}_${slot}_${_uuid.v4()}$ext',
       );
     }
 
@@ -617,12 +616,21 @@ class StorageService {
     Map<String, dynamic> body,
   ) async {
     if (_r2PresignEndpoint.isNotEmpty) {
+      final endpointUri = Uri.tryParse(_r2PresignEndpoint);
+      final host = endpointUri?.host.toLowerCase() ?? '';
+      final isLocalHost = host == 'localhost' || host == '127.0.0.1';
+      if (endpointUri == null ||
+          host.isEmpty ||
+          (endpointUri.scheme.toLowerCase() != 'https' && !isLocalHost)) {
+        appLog('[StorageService] Unsafe R2 presign endpoint scheme rejected.');
+        return null;
+      }
       String? token;
       try {
         token = _client.auth.currentSession?.accessToken;
       } catch (_) {}
       final res = await _httpClient.post(
-        Uri.parse(_r2PresignEndpoint),
+        endpointUri,
         headers: {
           'content-type': 'application/json',
           if (token != null && token.isNotEmpty) 'authorization': 'Bearer $token',
@@ -798,8 +806,16 @@ class StorageService {
     required Uint8List bytes,
     required String contentType,
   }) async {
+    final parsedUpload = Uri.tryParse(uploadUrl);
+    if (parsedUpload == null ||
+        parsedUpload.scheme.toLowerCase() != 'https' ||
+        !parsedUpload.host.toLowerCase().endsWith('.r2.cloudflarestorage.com')) {
+      appLog('[StorageService] Rejected unexpected presigned upload URL host.');
+      return false;
+    }
+
     final putResponse = await _httpClient.put(
-      Uri.parse(uploadUrl),
+      parsedUpload,
       headers: {
         'content-type': contentType,
         'cache-control': 'public, max-age=$_immutableCacheControl, immutable',

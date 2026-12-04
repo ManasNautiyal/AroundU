@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../config/supabase_config.dart';
 
 /// Logs diagnostic messages strictly in debug builds so release builds do not
 /// leak error details, user identifiers, or internal state to device logs.
@@ -34,6 +35,8 @@ const String _configuredR2PublicDomain = String.fromEnvironment(
   defaultValue: '',
 );
 
+const String _defaultR2PublicDomain = 'pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev';
+
 /// Registers a trusted Cloudflare R2 public CDN host learned at runtime from
 /// authenticated `r2-presign` responses so image widgets can validate it safely.
 void registerTrustedMediaHost(String rawHostOrUrl) {
@@ -55,6 +58,7 @@ bool isSafeNetworkMediaUrl(
   String? url, {
   bool allowOAuthAvatar = true,
   String? expectedR2Domain,
+  String? expectedSupabaseDomain,
 }) {
   final clean = (url ?? '').trim();
   if (clean.isEmpty) return true;
@@ -80,18 +84,21 @@ bool isSafeNetworkMediaUrl(
     if (host == normalizeDomain(expectedR2Domain)) return true;
   }
 
-  if (_configuredR2PublicDomain.trim().isNotEmpty &&
-      host == normalizeDomain(_configuredR2PublicDomain)) {
+  final effectiveR2Domain = _configuredR2PublicDomain.trim().isNotEmpty
+      ? _configuredR2PublicDomain
+      : _defaultR2PublicDomain;
+  if (host == normalizeDomain(effectiveR2Domain)) {
     return true;
   }
 
   if (_runtimeTrustedMediaHosts.contains(host)) return true;
 
-  if (host.endsWith('.r2.dev')) {
-    return true;
-  }
-
-  if (host.endsWith('.supabase.co') &&
+  final configuredSupabaseHost = (expectedSupabaseDomain != null &&
+          expectedSupabaseDomain.trim().isNotEmpty)
+      ? normalizeDomain(expectedSupabaseDomain)
+      : (Uri.tryParse(SupabaseConfig.supabaseUrl)?.host.toLowerCase() ?? '');
+  if (configuredSupabaseHost.isNotEmpty &&
+      host == configuredSupabaseHost &&
       (uri.path.contains('/storage/v1/object/public/avatars/') ||
           uri.path.contains('/storage/v1/object/sign/avatars/'))) {
     return true;
@@ -101,7 +108,8 @@ bool isSafeNetworkMediaUrl(
       (host == 'lh3.googleusercontent.com' ||
           host.endsWith('.googleusercontent.com') ||
           host.endsWith('.ggpht.com') ||
-          host.endsWith('appleid.apple.com'))) {
+          host == 'appleid.apple.com' ||
+          host.endsWith('.appleid.apple.com'))) {
     return true;
   }
 

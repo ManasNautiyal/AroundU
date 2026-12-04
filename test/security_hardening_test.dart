@@ -69,9 +69,28 @@ void main() {
       );
       expect(
         isSafeNetworkMediaUrl(
-          'https://abc.supabase.co/storage/v1/object/public/avatars/profiles/u1/pfp.jpg',
+          'https://lmbilqgougwqazkdsxaq.supabase.co/storage/v1/object/public/avatars/profiles/u1/pfp.jpg',
         ),
         isTrue,
+      );
+      expect(
+        isSafeNetworkMediaUrl(
+          'https://evil-project.supabase.co/storage/v1/object/public/avatars/profiles/u1/pfp.jpg',
+        ),
+        isFalse,
+      );
+      expect(
+        isSafeNetworkMediaUrl(
+          'https://evil-bucket.r2.dev/profiles/u1/pfp.jpg',
+        ),
+        isFalse,
+      );
+      expect(
+        isSafeNetworkMediaUrl(
+          'https://evilappleid.apple.com/avatar.png',
+          allowOAuthAvatar: true,
+        ),
+        isFalse,
       );
       expect(
         isSafeNetworkMediaUrl(
@@ -190,7 +209,7 @@ void main() {
         uid: 'u-1',
         name: 'Alice',
         bio: 'Hi there',
-        profilePicture: 'https://pub-abc.r2.dev/profiles/u-1/pfp.jpg',
+        profilePicture: 'https://pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev/profiles/u-1/pfp.jpg',
         location: {'latitude': rawLat, 'longitude': rawLng},
         age: 24,
       );
@@ -429,6 +448,97 @@ void main() {
         throwsException,
       );
       expect(tableUpdates, equals(0));
+    });
+
+    test('AuthRepository.hasOAuthProvider ignores user-editable userMetadata.iss spoofing', () {
+      final spoofedEmailUser = User(
+        id: 'u-spoof',
+        appMetadata: const {'provider': 'email', 'providers': ['email']},
+        userMetadata: const {'iss': 'https://accounts.google.com'},
+        aud: 'authenticated',
+        createdAt: '2026-01-01T00:00:00Z',
+      );
+      expect(AuthRepository.hasOAuthProvider(spoofedEmailUser, 'google'), isFalse);
+      expect(spoofedEmailUser.isOAuthUser, isFalse);
+    });
+
+    test('UserRepository.updateGhostMode clears stored location when Ghost Mode is enabled', () async {
+      final payloads = <Map<String, dynamic>>[];
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, body) async {
+          if (req.method == 'PATCH' && req.url.path.endsWith('/rest/v1/users')) {
+            payloads.add(jsonDecode(body) as Map<String, dynamic>);
+          }
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }),
+      );
+
+      final repo = UserRepository(client: client);
+      await repo.updateGhostMode('u-1', true);
+      expect(payloads, hasLength(1));
+      expect(payloads.first['is_ghost_mode'], isTrue);
+      expect(payloads.first.containsKey('location'), isTrue);
+      expect(payloads.first['location'], isNull);
+
+      await repo.updateGhostMode('u-1', false);
+      expect(payloads, hasLength(2));
+      expect(payloads[1]['is_ghost_mode'], isFalse);
+      expect(payloads[1].containsKey('location'), isFalse);
+    });
+
+    test('AdminRepository.deleteProximityRoom purges R2 media and logs moderation action', () async {
+      final actions = <String>[];
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, body) async {
+          if (req.url.path.endsWith('/functions/v1/r2-presign')) {
+            final parsed = jsonDecode(body) as Map<String, dynamic>;
+            actions.add('r2:${parsed['action']}');
+            return http.Response(jsonEncode({'deleted': true}), 200);
+          }
+          if (req.url.path.endsWith('/functions/v1/admin-moderation')) {
+            final parsed = jsonDecode(body) as Map<String, dynamic>;
+            actions.add('mod:${parsed['action']}');
+            return http.Response(jsonEncode({'success': true}), 200);
+          }
+          return http.Response('[]', 200);
+        }),
+      );
+
+      final storage = StorageService(client: client);
+      addTearDown(storage.dispose);
+      final adminRepo = AdminRepository(client: client, storageService: storage);
+      await adminRepo.deleteProximityRoom('room-99');
+      expect(actions, equals(['r2:delete_room_media', 'mod:delete_proximity_room']));
+    });
+
+    test('BlockService.blockUser rethrows unexpected block_user_safe RPC failures', () async {
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, _) async {
+          if (req.url.path.endsWith('/rest/v1/rpc/block_user_safe')) {
+            return http.Response(
+              jsonEncode({'message': 'Internal database failure', 'code': 'XX000'}),
+              500,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }),
+      );
+
+      final blockService = BlockService(client: client);
+      await expectLater(
+        blockService.blockUser(blockerId: 'u-1', blockedId: 'u-2'),
+        throwsException,
+      );
     });
   });
 }

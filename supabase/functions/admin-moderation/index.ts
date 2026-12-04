@@ -117,20 +117,28 @@ Deno.serve(async (req) => {
         return jsonResponse(req, { error: 'Admins cannot ban themselves' }, 400);
       }
 
+      const { data: existingRow, error: fetchErr } = await adminClient
+        .from('users')
+        .select('name, email, is_deleted, is_admin, is_banned')
+        .eq('id', targetUserId)
+        .maybeSingle();
+      if (fetchErr || !existingRow) {
+        return jsonResponse(req, { error: 'Target user not found' }, 404);
+      }
+      if (existingRow.is_admin === true) {
+        return jsonResponse(req, { error: 'Cannot alter ban status of another admin' }, 403);
+      }
+
       const updatePayload: Record<string, unknown> = {
         is_banned: isBanned,
         is_ghost_mode: isBanned,
+        ...(isBanned ? { location: null } : {}),
         updated_at: new Date().toISOString(),
       };
 
       // Repair accounts that were previously flagged is_deleted=true by older
       // ban logic while never reactivating genuinely scrubbed accounts.
       if (!isBanned) {
-        const { data: existingRow } = await adminClient
-          .from('users')
-          .select('name, email, is_deleted')
-          .eq('id', targetUserId)
-          .maybeSingle();
         const existingEmail = String(existingRow?.email ?? '').toLowerCase();
         const existingName = String(existingRow?.name ?? '');
         if (
@@ -142,15 +150,8 @@ Deno.serve(async (req) => {
         }
       }
 
-      const { error: dbErr } = await adminClient
-        .from('users')
-        .update(updatePayload)
-        .eq('id', targetUserId);
-      if (dbErr) {
-        return jsonResponse(req, { error: 'Database update failed' }, 500);
-      }
-
-      // Ban/unban at Supabase Auth level and revoke refresh sessions when banning
+      // Ban/unban at Supabase Auth level first so DB/Auth do not diverge silently.
+      const prevBanDuration = existingRow.is_banned === true ? '876000h' : 'none';
       const { error: authBanErr } = await adminClient.auth.admin.updateUserById(targetUserId, {
         ban_duration: isBanned ? '876000h' : 'none',
       });
@@ -158,6 +159,21 @@ Deno.serve(async (req) => {
         console.error('[admin-moderation] Auth ban update failed:', authBanErr);
         return jsonResponse(req, { error: 'Auth ban update failed' }, 500);
       }
+
+      const { error: dbErr } = await adminClient
+        .from('users')
+        .update(updatePayload)
+        .eq('id', targetUserId);
+      if (dbErr) {
+        // Compensate Auth ban change so Auth and DB stay consistent.
+        try {
+          await adminClient.auth.admin.updateUserById(targetUserId, {
+            ban_duration: prevBanDuration,
+          });
+        } catch (_) {}
+        return jsonResponse(req, { error: 'Database update failed' }, 500);
+      }
+
       if (isBanned) {
         try {
           await adminClient.auth.admin.signOut(targetUserId, 'global');
@@ -173,7 +189,8 @@ Deno.serve(async (req) => {
         details: { is_banned: isBanned },
       });
       if (auditErr) {
-        console.error('[admin-moderation] Audit log insert warning:', auditErr);
+        console.error('[admin-moderation] Audit log insert error:', auditErr);
+        return jsonResponse(req, { error: 'Moderation audit logging failed' }, 500);
       }
 
       return jsonResponse(req, { success: true, isBanned }, 200);
@@ -184,6 +201,13 @@ Deno.serve(async (req) => {
       const isVerified = body.isVerified === true;
       if (!UUID_REGEX.test(targetUserId)) {
         return jsonResponse(req, { error: 'Invalid targetUserId' }, 400);
+      }
+
+      const { error: authVerifyErr } = await adminClient.auth.admin.updateUserById(targetUserId, {
+        email_confirm: isVerified,
+      });
+      if (authVerifyErr) {
+        console.error('[admin-moderation] Auth email_confirm update warning:', authVerifyErr);
       }
 
       const { error: dbErr } = await adminClient
@@ -197,12 +221,16 @@ Deno.serve(async (req) => {
         return jsonResponse(req, { error: 'Database update failed' }, 500);
       }
 
-      await adminClient.from('admin_audit_logs').insert({
+      const { error: auditErr } = await adminClient.from('admin_audit_logs').insert({
         admin_id: adminId,
         action: isVerified ? 'verify_user' : 'unverify_user',
         target_user_id: targetUserId,
         details: { is_email_verified: isVerified },
       });
+      if (auditErr) {
+        console.error('[admin-moderation] Audit log insert error:', auditErr);
+        return jsonResponse(req, { error: 'Moderation audit logging failed' }, 500);
+      }
 
       return jsonResponse(req, { success: true, isVerified }, 200);
     }
@@ -225,14 +253,46 @@ Deno.serve(async (req) => {
         return jsonResponse(req, { error: 'Database update failed' }, 500);
       }
 
-      await adminClient.from('admin_audit_logs').insert({
+      const { error: auditErr } = await adminClient.from('admin_audit_logs').insert({
         admin_id: adminId,
         action: 'update_report_status',
         target_id: reportId,
         details: { status },
       });
+      if (auditErr) {
+        console.error('[admin-moderation] Audit log insert error:', auditErr);
+        return jsonResponse(req, { error: 'Moderation audit logging failed' }, 500);
+      }
 
       return jsonResponse(req, { success: true, status }, 200);
+    }
+
+    if (action === 'delete_proximity_room') {
+      const roomId = String(body.roomId ?? '').trim();
+      if (!UUID_REGEX.test(roomId)) {
+        return jsonResponse(req, { error: 'Invalid roomId' }, 400);
+      }
+
+      const { error: delErr } = await adminClient
+        .from('proximity_rooms')
+        .delete()
+        .eq('id', roomId);
+      if (delErr) {
+        return jsonResponse(req, { error: 'Database delete failed' }, 500);
+      }
+
+      const { error: auditErr } = await adminClient.from('admin_audit_logs').insert({
+        admin_id: adminId,
+        action: 'delete_proximity_room',
+        target_id: roomId,
+        details: { room_id: roomId },
+      });
+      if (auditErr) {
+        console.error('[admin-moderation] Audit log insert error:', auditErr);
+        return jsonResponse(req, { error: 'Moderation audit logging failed' }, 500);
+      }
+
+      return jsonResponse(req, { success: true, roomId }, 200);
     }
 
     return jsonResponse(req, { error: 'Unsupported moderation action' }, 400);
