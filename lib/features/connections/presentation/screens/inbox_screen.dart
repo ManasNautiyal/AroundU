@@ -408,6 +408,16 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             }
           });
         }
+        if (_selectedRoom != null &&
+            blockedUsers.contains(_selectedRoom!.creatorId)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() {
+                _selectedRoom = null;
+              });
+            }
+          });
+        }
         final hasIncomingRequests =
             countIncomingRequests(requests, currentUserId) > 0;
         final hasUnseenRooms = countUnseenRooms(
@@ -1505,6 +1515,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       itemBuilder: (context, index) {
         final like = likes[index];
         return SentLikeTile(
+          key: ValueKey('sent_like_${like.id}'),
           like: like,
           currentUserId: currentUserId,
           theme: theme,

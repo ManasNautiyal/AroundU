@@ -18,6 +18,7 @@ import '../../../connections/presentation/controllers/chat_indicators_provider.d
 import '../../../discovery/data/models/nearby_user.dart';
 import '../../../discovery/presentation/controllers/user_providers.dart';
 import '../../../discovery/presentation/widgets/profile_detail_sheet.dart';
+import '../../../safety/data/repositories/block_service.dart';
 import '../../../safety/presentation/widgets/user_moderation_dialogs.dart';
 import '../../data/models/message_model.dart';
 import '../../data/repositories/chat_repository.dart';
@@ -109,6 +110,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   String? _highlightedMessageId;
   String? _hoveredMessageId;
   DateTime? _latestEffectiveDeletedAt;
+  bool _isClosing = false;
 
   Timer? _typingTimer;
   Timer? _typingDebounce;
@@ -253,14 +255,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     super.dispose();
   }
 
-  Future<void> _dissolveMatchBestEffort() async {
-    try {
-      await ref
-          .read(interactionRepositoryProvider)
-          .deleteChat(matchId: widget.matchId);
-    } catch (_) {}
-  }
-
   Future<void> _deleteChat() async {
     final targetUser = _effectiveTargetUser();
     final isPeerDeleted = targetUser.isAccountDeleted;
@@ -284,7 +278,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _closeChat() {
-    if (!mounted) return;
+    if (!mounted || _isClosing) return;
+    _isClosing = true;
     if (widget.isEmbedded) {
       widget.onClose?.call();
     } else {
@@ -298,6 +293,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ? ref.watch(userProfileProvider(widget.targetUser.uid))
         : ref.read(userProfileProvider(widget.targetUser.uid));
     return asyncVal.valueOrNull ?? widget.targetUser;
+  }
+
+  bool _isTargetBlocked({bool watch = false}) {
+    final currentUserId =
+        ref.read(authRepositoryProvider).currentUser?.uid ?? '';
+    final targetId = _effectiveTargetUser(watch: watch).uid;
+    if (currentUserId.isEmpty || targetId.isEmpty) return false;
+    final blockedUsers = (watch
+            ? ref.watch(blockedUsersStreamProvider(currentUserId: currentUserId))
+            : ref.read(blockedUsersStreamProvider(currentUserId: currentUserId)))
+        .valueOrNull;
+    return blockedUsers?.contains(targetId) ?? false;
   }
 
   Future<void> _blockUser() async {
@@ -314,7 +321,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       targetName: targetUser.displayName,
       content:
           'They won\'t be able to message or find you. You can unblock them anytime in Settings.',
-      onBeforeComplete: _dissolveMatchBestEffort,
     );
     if (blocked && mounted) {
       _closeChat();
@@ -335,7 +341,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       targetName: targetUser.displayName,
       reportSource: 'chat report: ${widget.matchId}',
       blockAfterReport: true,
-      onAfterReportAndBlock: _dissolveMatchBestEffort,
     );
     if (reported && mounted) {
       _closeChat();
@@ -399,6 +404,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     int? durationSeconds,
     String? overrideText,
   }) {
+    if (_isTargetBlocked()) return;
     final text = overrideText?.trim() ?? _messageController.text.trim();
     if (text.isEmpty && type == MessageType.text && mediaUrl == null) return;
 
@@ -465,6 +471,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ref.read(interactionRepositoryProvider).notifyMatchesChanged();
       } catch (_) {}
     } catch (e) {
+      if (e.toString().toLowerCase().contains('blocked')) {
+        try {
+          ref.read(interactionRepositoryProvider).notifyInteractionsChanged();
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() {
         pending.isFailed = true;
@@ -724,6 +735,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _latestEffectiveDeletedAt = effectiveDeletedAt;
 
     final targetUser = _effectiveTargetUser(watch: true);
+    final isTargetBlocked = _isTargetBlocked(watch: true);
+    if (isTargetBlocked && !_isClosing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _closeChat();
+      });
+    }
     final isTargetTyping =
         typingStatusAsync.valueOrNull?[targetUser.uid] ?? false;
 
@@ -1110,7 +1127,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   ),
 
                 // Text Input field
-                _buildInputArea(theme),
+                _buildInputArea(theme, isTargetBlocked: isTargetBlocked),
               ],
             ),
           ),
@@ -1683,7 +1700,42 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
-  Widget _buildInputArea(ThemeData theme) {
+  Widget _buildInputArea(ThemeData theme, {bool isTargetBlocked = false}) {
+    if (isTargetBlocked) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        decoration: const BoxDecoration(
+          color: AppTheme.darkGray,
+          border: Border(top: BorderSide(color: AppTheme.borderGray, width: 0.5)),
+        ),
+        child: SafeArea(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.block_rounded,
+                size: 16,
+                color: AppTheme.textSecondary,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'You blocked this user. Unblock them in Settings to continue chatting.',
+                  style: GoogleFonts.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     if (_effectiveTargetUser(watch: true).isAccountDeleted) {
       return Container(
         width: double.infinity,

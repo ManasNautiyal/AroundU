@@ -4,6 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
+import '../../../connections/data/repositories/interaction_repository.dart';
+import '../../../discovery/data/repositories/discovery_repository.dart';
 import '../../../discovery/presentation/controllers/user_providers.dart';
 import '../../data/repositories/block_service.dart';
 
@@ -14,7 +17,9 @@ class BlockedUsersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUserId =
         ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
-    final blockService = ref.watch(blockServiceProvider);
+    final blockedIdsAsync = ref.watch(
+      blockedUsersStreamProvider(currentUserId: currentUserId),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -23,15 +28,18 @@ class BlockedUsersScreen extends ConsumerWidget {
           style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 18),
         ),
       ),
-      body: StreamBuilder<List<String>>(
-        stream: blockService.getExplicitlyBlockedByMeStream(currentUserId),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          final blockedIds = snapshot.data ?? [];
-
+      body: blockedIdsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => Center(
+          child: Text(
+            'Could not load blocked users right now.',
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              color: AppTheme.textSecondary,
+            ),
+          ),
+        ),
+        data: (blockedIds) {
           if (blockedIds.isEmpty) {
             return Center(
               child: Column(
@@ -82,6 +90,7 @@ class BlockedUsersScreen extends ConsumerWidget {
                 itemBuilder: (context, index) {
                   final blockedId = blockedIds[index];
                   return _BlockedUserTile(
+                    key: ValueKey('blocked_user_$blockedId'),
                     blockedId: blockedId,
                     currentUserId: currentUserId,
                   );
@@ -95,18 +104,99 @@ class BlockedUsersScreen extends ConsumerWidget {
   }
 }
 
-class _BlockedUserTile extends ConsumerWidget {
+class _BlockedUserTile extends ConsumerStatefulWidget {
   final String blockedId;
   final String currentUserId;
 
   const _BlockedUserTile({
+    super.key,
     required this.blockedId,
     required this.currentUserId,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final userAsync = ref.watch(userProfileProvider(blockedId));
+  ConsumerState<_BlockedUserTile> createState() => _BlockedUserTileState();
+}
+
+class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
+  bool _isUnblocking = false;
+
+  Future<void> _confirmAndUnblock(String displayName) async {
+    if (_isUnblocking) return;
+    final confirmed = await AppDialogs.showConfirmDialog(
+      context: context,
+      title: 'Unblock $displayName?',
+      content:
+          'They\'ll be able to see you nearby and interact with you again.',
+      cancelText: 'Cancel',
+      confirmText: 'Unblock',
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isUnblocking = true);
+    try {
+      await ref.read(blockServiceProvider).unblockUser(
+            blockerId: widget.currentUserId,
+            blockedId: widget.blockedId,
+          );
+      ref.invalidate(userProfileProvider(widget.blockedId));
+      try {
+        ref.read(interactionRepositoryProvider).notifyInteractionsChanged();
+      } catch (_) {}
+      ref.invalidate(
+        rawNearbyUsersProvider(currentUserId: widget.currentUserId),
+      );
+      ref.invalidate(proximityRoomsProvider);
+
+      if (mounted) {
+        AppFeedback.showInfo(context, '$displayName has been unblocked.');
+      }
+    } catch (_) {
+      if (mounted) {
+        AppFeedback.showError(
+          context,
+          'Could not unblock $displayName right now. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isUnblocking = false);
+      }
+    }
+  }
+
+  Widget _buildUnblockButton(String displayName) {
+    return OutlinedButton(
+      style: AppButtons.secondary(
+        borderRadius: 12,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        fontSize: 12,
+      ),
+      onPressed: _isUnblocking ? null : () => _confirmAndUnblock(displayName),
+      child: _isUnblocking
+          ? const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : Text(
+              'Unblock',
+              style: GoogleFonts.inter(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final userAsync = ref.watch(userProfileProvider(widget.blockedId));
 
     return userAsync.when(
       data: (user) {
@@ -129,41 +219,7 @@ class _BlockedUserTile extends ConsumerWidget {
               color: Colors.white,
             ),
           ),
-          trailing: OutlinedButton(
-            style: AppButtons.secondary(
-              borderRadius: 12,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              fontSize: 12,
-            ),
-            onPressed: () async {
-              final confirmed = await AppDialogs.showConfirmDialog(
-                context: context,
-                title: 'Unblock $name?',
-                content:
-                    'They\'ll be able to see you nearby and send requests again.',
-                cancelText: 'Cancel',
-                confirmText: 'Unblock',
-              );
-
-              if (confirmed == true && context.mounted) {
-                await ref.read(blockServiceProvider).unblockUser(
-                      blockerId: currentUserId,
-                      blockedId: blockedId,
-                    );
-                if (context.mounted) {
-                  AppFeedback.showInfo(context, '$name has been unblocked.');
-                }
-              }
-            },
-            child: Text(
-              'Unblock',
-              style: GoogleFonts.inter(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-                fontSize: 12,
-              ),
-            ),
-          ),
+          trailing: _buildUnblockButton(name),
         );
       },
       loading: () => ListTile(
@@ -185,16 +241,20 @@ class _BlockedUserTile extends ConsumerWidget {
         ),
       ),
       error: (error, stack) => ListTile(
-        title: Text('User ($blockedId)', style: GoogleFonts.inter(color: Colors.white)),
-        trailing: OutlinedButton(
-          onPressed: () async {
-            await ref.read(blockServiceProvider).unblockUser(
-                  blockerId: currentUserId,
-                  blockedId: blockedId,
-                );
-          },
-          child: const Text('Unblock'),
+        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+        leading: const CircleAvatar(
+          radius: 22,
+          backgroundColor: AppTheme.darkGray,
+          child: Icon(Icons.person_outline_rounded, color: AppTheme.textTertiary),
         ),
+        title: Text(
+          'Blocked User',
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+        trailing: _buildUnblockButton('Blocked User'),
       ),
     );
   }

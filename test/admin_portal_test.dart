@@ -275,6 +275,48 @@ void main() {
         'reel report | Promotional spam links',
       );
     });
+
+    test(
+        'streamReports excludes dismissed reports in query and fallback filter',
+        () async {
+      String? requestedStatusFilter;
+      final client = _createClient(_MockHttpClient((req, _) async {
+        if (req.url.path.endsWith('/rest/v1/reports')) {
+          requestedStatusFilter = req.url.queryParameters['status'];
+          return _jsonResponse([
+            {
+              'id': 'rep-keep',
+              'reporter_id': 'u-r1',
+              'reported_user_id': 'u-t1',
+              'reason': 'Harassment or bullying',
+              'details': 'profile report | Repeated harassment',
+              'status': 'pending',
+              'created_at': '2026-12-10T10:00:00Z',
+            },
+            {
+              'id': 'rep-dismissed',
+              'reporter_id': 'u-r2',
+              'reported_user_id': 'u-t2',
+              'reason': 'Other',
+              'details': 'reel report | Already dismissed',
+              'status': 'dismissed',
+              'created_at': '2026-12-09T10:00:00Z',
+            },
+          ]);
+        }
+        if (req.url.path.endsWith('/rest/v1/users')) {
+          return _jsonResponse([]);
+        }
+        return _jsonResponse([]);
+      }));
+
+      final repo = AdminRepository(client: client);
+      final snapshot = await repo.streamReports().first;
+
+      expect(requestedStatusFilter, 'neq.dismissed');
+      expect(snapshot.docs, hasLength(1));
+      expect(snapshot.docs.first.id, 'rep-keep');
+    });
   });
 
   group('AdminPortalScreen UI', () {
@@ -374,11 +416,20 @@ void main() {
           const AdminDocSnapshot('rep-101', {
             'id': 'rep-101',
             'reporter_id': 'u-reporter',
-            'reported_user_id': 'u-dismissed',
+            'reported_user_id': 'u-resolved',
             'reason': 'Other',
             'details': 'reel report',
-            'status': 'dismissed',
+            'status': 'resolved',
             'created_at': '2026-12-09T10:30:00Z',
+          }),
+          const AdminDocSnapshot('rep-102', {
+            'id': 'rep-102',
+            'reporter_id': 'u-reporter',
+            'reported_user_id': 'u-dismissed',
+            'reason': 'Inappropriate behavior',
+            'details': 'profile report | Hidden dismissed report',
+            'status': 'dismissed',
+            'created_at': '2026-12-08T10:30:00Z',
           }),
         ];
 
@@ -401,12 +452,14 @@ void main() {
           find.text('No additional explanation provided by the reporter.'),
           findsOneWidget,
         );
+        expect(find.text('Hidden dismissed report'), findsNothing);
+        expect(find.textContaining('Dismissed ('), findsNothing);
 
         // Verify user names & emails are displayed on report cards
         expect(find.text('Jordan Violator'), findsOneWidget);
         expect(find.text('Casey Reporter'), findsOneWidget);
 
-        // Filter to Pending hides dismissed report
+        // Filter to Pending hides resolved report
         await tester.tap(find.text('Pending (1)'));
         await tester.pumpAndSettle();
         expect(find.text('Harassment or bullying'), findsOneWidget);
@@ -476,6 +529,21 @@ void main() {
 
         await tester.pumpWidget(buildTestPortal(repo: repo, reports: reports));
         await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('Admin'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('ADMIN'),
+          ),
+          findsNothing,
+        );
 
         await tester.tap(find.text('Reports'));
         await tester.pumpAndSettle();
@@ -605,6 +673,21 @@ void main() {
         await tester.pumpWidget(buildTestPortal(repo: repo, reports: reports));
         await tester.pumpAndSettle();
 
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('Admin'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('ADMIN'),
+          ),
+          findsNothing,
+        );
+
         await tester.tap(find.text('Reports'));
         await tester.pumpAndSettle();
 
@@ -618,6 +701,116 @@ void main() {
         expect(find.text('Remove Verification'), findsOneWidget);
         expect(find.text('UNDERCOVER'), findsOneWidget);
         expect(find.text('GHOST MODE'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Dismissing a report removes it immediately from the Reports section',
+      (tester) async {
+        tester.view.physicalSize = const Size(900, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final client = _createClient(
+          _MockHttpClient((_, _) async => _jsonResponse([])),
+        );
+        final repo = _FakeAdminRepository(client: client);
+
+        final reports = [
+          const AdminDocSnapshot('rep-dismiss-1', {
+            'id': 'rep-dismiss-1',
+            'reporter_id': 'u-r1',
+            'reported_user_id': 'u-t1',
+            'reason': 'Spam or scam',
+            'details': 'profile report | Suspicious promo spam',
+            'status': 'pending',
+            'created_at': '2026-12-10T11:00:00Z',
+            'reported_user': {
+              'id': 'u-t1',
+              'name': 'Spam Account',
+              'email': 'spam@example.com',
+              'age': 26,
+              'gender': 'male',
+            },
+            'reporter_user': {
+              'id': 'u-r1',
+              'name': 'Reporter One',
+              'email': 'r1@example.com',
+              'age': 24,
+              'gender': 'female',
+            },
+          }),
+          const AdminDocSnapshot('rep-keep-2', {
+            'id': 'rep-keep-2',
+            'reporter_id': 'u-r2',
+            'reported_user_id': 'u-t2',
+            'reason': 'Harassment or bullying',
+            'details': 'chat report: match-1 | Abusive chat messages',
+            'status': 'pending',
+            'created_at': '2026-12-10T10:00:00Z',
+            'reported_user': {
+              'id': 'u-t2',
+              'name': 'Second Target',
+              'email': 'second@example.com',
+              'age': 28,
+              'gender': 'female',
+            },
+            'reporter_user': {
+              'id': 'u-r2',
+              'name': 'Reporter Two',
+              'email': 'r2@example.com',
+              'age': 25,
+              'gender': 'male',
+            },
+          }),
+        ];
+
+        await tester.pumpWidget(buildTestPortal(repo: repo, reports: reports));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('Admin'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('ADMIN'),
+          ),
+          findsNothing,
+        );
+
+        await tester.tap(find.text('Reports'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Suspicious promo spam'), findsOneWidget);
+        expect(find.text('Abusive chat messages'), findsOneWidget);
+        expect(find.text('All (2)'), findsOneWidget);
+        expect(find.text('Pending (2)'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Dismiss').first);
+        await tester.pumpAndSettle();
+
+        expect(repo.reportStatusCalls, [
+          (reportId: 'rep-dismiss-1', status: 'dismissed'),
+        ]);
+        expect(find.text('Suspicious promo spam'), findsNothing);
+        expect(find.text('Abusive chat messages'), findsOneWidget);
+        expect(find.text('All (1)'), findsOneWidget);
+        expect(find.text('Pending (1)'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Dismiss'));
+        await tester.pumpAndSettle();
+
+        expect(repo.reportStatusCalls, [
+          (reportId: 'rep-dismiss-1', status: 'dismissed'),
+          (reportId: 'rep-keep-2', status: 'dismissed'),
+        ]);
+        expect(find.text('Abusive chat messages'), findsNothing);
+        expect(find.text('All clear!'), findsOneWidget);
       },
     );
   });

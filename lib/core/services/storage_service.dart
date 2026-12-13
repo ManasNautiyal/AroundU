@@ -101,6 +101,8 @@ class StorageService {
         _httpClient = httpClient ?? http.Client(),
         _ownsHttpClient = httpClient == null;
 
+  SupabaseClient? get overrideClient => _overrideClient;
+
   SupabaseClient get _client => _overrideClient ?? SupabaseConfig.client;
 
   bool get _isR2PresignConfigured =>

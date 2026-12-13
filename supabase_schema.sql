@@ -1076,7 +1076,6 @@ BEGIN
     WHERE (b.blocker_id = v_uid AND b.blocked_id = req.sender_id)
        OR (b.blocker_id = req.sender_id AND b.blocked_id = v_uid)
   ) THEN
-    DELETE FROM public.connection_requests WHERE id = p_request_id;
     RAISE EXCEPTION 'Cannot connect with blocked user.';
   END IF;
 
@@ -1189,18 +1188,6 @@ BEGIN
   INSERT INTO public.blocks (blocker_id, blocked_id, created_at)
   VALUES (v_uid, p_blocked_id, NOW())
   ON CONFLICT (blocker_id, blocked_id) DO NOTHING;
-
-  DELETE FROM public.matches
-  WHERE (user1_id = v_uid AND user2_id = p_blocked_id)
-     OR (user1_id = p_blocked_id AND user2_id = v_uid);
-
-  DELETE FROM public.connection_requests
-  WHERE (sender_id = v_uid AND receiver_id = p_blocked_id)
-     OR (sender_id = p_blocked_id AND receiver_id = v_uid);
-
-  DELETE FROM public.likes
-  WHERE (sender_id = v_uid AND receiver_id = p_blocked_id)
-     OR (sender_id = p_blocked_id AND receiver_id = v_uid);
 END;
 $$;
 
@@ -2062,7 +2049,15 @@ DROP POLICY IF EXISTS "Users can manage their likes" ON public.likes;
 DROP POLICY IF EXISTS "Users can view likes they sent or received" ON public.likes;
 CREATE POLICY "Users can view likes they sent or received" ON public.likes
   FOR SELECT TO authenticated
-  USING ((sender_id = (select auth.uid()) OR receiver_id = (select auth.uid())) AND private.is_active_user());
+  USING (
+    (sender_id = (select auth.uid()) OR receiver_id = (select auth.uid()))
+    AND private.is_active_user()
+    AND NOT EXISTS (
+      SELECT 1 FROM public.blocks b
+      WHERE (b.blocker_id = sender_id AND b.blocked_id = receiver_id)
+         OR (b.blocker_id = receiver_id AND b.blocked_id = sender_id)
+    )
+  );
 
 DROP POLICY IF EXISTS "Users can insert likes" ON public.likes;
 CREATE POLICY "Users can insert likes" ON public.likes
@@ -2086,14 +2081,30 @@ CREATE POLICY "Users can insert likes" ON public.likes
 DROP POLICY IF EXISTS "Users can delete likes" ON public.likes;
 CREATE POLICY "Users can delete likes" ON public.likes
   FOR DELETE TO authenticated
-  USING (sender_id = (select auth.uid()) AND private.is_active_user());
+  USING (
+    sender_id = (select auth.uid())
+    AND private.is_active_user()
+    AND NOT EXISTS (
+      SELECT 1 FROM public.blocks b
+      WHERE (b.blocker_id = sender_id AND b.blocked_id = receiver_id)
+         OR (b.blocker_id = receiver_id AND b.blocked_id = sender_id)
+    )
+  );
 
 -- 4. Connection Requests Policies
 DROP POLICY IF EXISTS "Users can manage connection requests" ON public.connection_requests;
 DROP POLICY IF EXISTS "Users can view requests they sent or received" ON public.connection_requests;
 CREATE POLICY "Users can view requests they sent or received" ON public.connection_requests
   FOR SELECT TO authenticated
-  USING ((sender_id = (select auth.uid()) OR receiver_id = (select auth.uid())) AND private.is_active_user());
+  USING (
+    (sender_id = (select auth.uid()) OR receiver_id = (select auth.uid()))
+    AND private.is_active_user()
+    AND NOT EXISTS (
+      SELECT 1 FROM public.blocks b
+      WHERE (b.blocker_id = sender_id AND b.blocked_id = receiver_id)
+         OR (b.blocker_id = receiver_id AND b.blocked_id = sender_id)
+    )
+  );
 
 DROP POLICY IF EXISTS "Users can insert connection requests" ON public.connection_requests;
 CREATE POLICY "Users can insert connection requests" ON public.connection_requests
@@ -2127,9 +2138,20 @@ CREATE POLICY "Users can update connection requests" ON public.connection_reques
     (sender_id = (select auth.uid()) OR receiver_id = (select auth.uid()))
     AND COALESCE(status, 'pending') = 'pending'
     AND private.is_active_user()
+    AND NOT EXISTS (
+      SELECT 1 FROM public.blocks b
+      WHERE (b.blocker_id = sender_id AND b.blocked_id = receiver_id)
+         OR (b.blocker_id = receiver_id AND b.blocked_id = sender_id)
+    )
   )
   WITH CHECK (
-    private.is_active_user() AND (
+    private.is_active_user()
+    AND NOT EXISTS (
+      SELECT 1 FROM public.blocks b
+      WHERE (b.blocker_id = sender_id AND b.blocked_id = receiver_id)
+         OR (b.blocker_id = receiver_id AND b.blocked_id = sender_id)
+    )
+    AND (
       (receiver_id = (select auth.uid()) AND status IN ('pending', 'rejected'))
       OR (sender_id = (select auth.uid()) AND status = 'pending')
     )
@@ -2138,7 +2160,15 @@ CREATE POLICY "Users can update connection requests" ON public.connection_reques
 DROP POLICY IF EXISTS "Users can delete connection requests" ON public.connection_requests;
 CREATE POLICY "Users can delete connection requests" ON public.connection_requests
   FOR DELETE TO authenticated
-  USING ((sender_id = (select auth.uid()) OR receiver_id = (select auth.uid())) AND private.is_active_user());
+  USING (
+    (sender_id = (select auth.uid()) OR receiver_id = (select auth.uid()))
+    AND private.is_active_user()
+    AND NOT EXISTS (
+      SELECT 1 FROM public.blocks b
+      WHERE (b.blocker_id = sender_id AND b.blocked_id = receiver_id)
+         OR (b.blocker_id = receiver_id AND b.blocked_id = sender_id)
+    )
+  );
 
 -- 5. Matches Policies (Created solely by SECURITY DEFINER RPCs)
 DROP POLICY IF EXISTS "Participants can manage matches" ON public.matches;
@@ -2147,8 +2177,16 @@ DROP POLICY IF EXISTS "Participants can view their matches" ON public.matches;
 CREATE POLICY "Participants can view their matches" ON public.matches
   FOR SELECT TO authenticated
   USING (
-    ((user1_id = (select auth.uid()) OR user2_id = (select auth.uid())) AND private.is_active_user())
-    OR private.is_admin_user() = true
+    private.is_admin_user() = true
+    OR (
+      (user1_id = (select auth.uid()) OR user2_id = (select auth.uid()))
+      AND private.is_active_user()
+      AND NOT EXISTS (
+        SELECT 1 FROM public.blocks b
+        WHERE (b.blocker_id = user1_id AND b.blocked_id = user2_id)
+           OR (b.blocker_id = user2_id AND b.blocked_id = user1_id)
+      )
+    )
   );
 
 DROP POLICY IF EXISTS "Participants can create matches" ON public.matches;
@@ -2160,13 +2198,37 @@ CREATE POLICY "Matches created only by server RPCs" ON public.matches
 DROP POLICY IF EXISTS "Participants can update matches" ON public.matches;
 CREATE POLICY "Participants can update matches" ON public.matches
   FOR UPDATE TO authenticated
-  USING ((user1_id = (select auth.uid()) OR user2_id = (select auth.uid())) AND private.is_active_user())
-  WITH CHECK ((user1_id = (select auth.uid()) OR user2_id = (select auth.uid())) AND private.is_active_user());
+  USING (
+    (user1_id = (select auth.uid()) OR user2_id = (select auth.uid()))
+    AND private.is_active_user()
+    AND NOT EXISTS (
+      SELECT 1 FROM public.blocks b
+      WHERE (b.blocker_id = user1_id AND b.blocked_id = user2_id)
+         OR (b.blocker_id = user2_id AND b.blocked_id = user1_id)
+    )
+  )
+  WITH CHECK (
+    (user1_id = (select auth.uid()) OR user2_id = (select auth.uid()))
+    AND private.is_active_user()
+    AND NOT EXISTS (
+      SELECT 1 FROM public.blocks b
+      WHERE (b.blocker_id = user1_id AND b.blocked_id = user2_id)
+         OR (b.blocker_id = user2_id AND b.blocked_id = user1_id)
+    )
+  );
 
 DROP POLICY IF EXISTS "Participants can delete matches" ON public.matches;
 CREATE POLICY "Participants can delete matches" ON public.matches
   FOR DELETE TO authenticated
-  USING ((user1_id = (select auth.uid()) OR user2_id = (select auth.uid())) AND private.is_active_user());
+  USING (
+    (user1_id = (select auth.uid()) OR user2_id = (select auth.uid()))
+    AND private.is_active_user()
+    AND NOT EXISTS (
+      SELECT 1 FROM public.blocks b
+      WHERE (b.blocker_id = user1_id AND b.blocked_id = user2_id)
+         OR (b.blocker_id = user2_id AND b.blocked_id = user1_id)
+    )
+  );
 
 -- 6. Messages Policies
 DROP POLICY IF EXISTS "Participants can view messages" ON public.messages;
@@ -2182,6 +2244,11 @@ CREATE POLICY "Match participants can view messages" ON public.messages
           (m.user1_id = (select auth.uid()) AND (m.user1_deleted_at IS NULL OR messages.created_at > m.user1_deleted_at))
           OR
           (m.user2_id = (select auth.uid()) AND (m.user2_deleted_at IS NULL OR messages.created_at > m.user2_deleted_at))
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM public.blocks b
+          WHERE (b.blocker_id = m.user1_id AND b.blocked_id = m.user2_id)
+             OR (b.blocker_id = m.user2_id AND b.blocked_id = m.user1_id)
         )
     )
   );
@@ -2239,7 +2306,20 @@ CREATE POLICY "Match participants can update messages" ON public.messages
 DROP POLICY IF EXISTS "Senders can delete messages" ON public.messages;
 CREATE POLICY "Senders can delete messages" ON public.messages
   FOR DELETE TO authenticated
-  USING (sender_id = (select auth.uid()) AND private.is_active_user());
+  USING (
+    sender_id = (select auth.uid())
+    AND private.is_active_user()
+    AND EXISTS (
+      SELECT 1 FROM public.matches m
+      WHERE m.id = match_id
+        AND (m.user1_id = (select auth.uid()) OR m.user2_id = (select auth.uid()))
+        AND NOT EXISTS (
+          SELECT 1 FROM public.blocks b
+          WHERE (b.blocker_id = m.user1_id AND b.blocked_id = m.user2_id)
+             OR (b.blocker_id = m.user2_id AND b.blocked_id = m.user1_id)
+        )
+    )
+  );
 
 -- 7. Proximity Public Rooms Policies
 DROP POLICY IF EXISTS "Creators manage proximity rooms" ON public.proximity_rooms;
@@ -3035,6 +3115,18 @@ BEGIN
       AND COALESCE(u.is_deleted, FALSE) = FALSE
   ) INTO v_peer_deleted;
 
+  IF NOT v_peer_deleted AND EXISTS (
+    SELECT 1 FROM public.blocks b
+    WHERE (b.blocker_id = v_uid AND b.blocked_id = v_peer_id)
+       OR (b.blocker_id = v_peer_id AND b.blocked_id = v_uid)
+  ) THEN
+    RETURN jsonb_build_object(
+      'action', 'not_found',
+      'purge_r2', FALSE,
+      'hard_deleted', FALSE
+    );
+  END IF;
+
   SELECT MAX(created_at) INTO v_latest_msg_at
   FROM public.messages
   WHERE match_id = p_match_id;
@@ -3181,6 +3273,18 @@ BEGIN
     WHERE u.id = v_peer_id
       AND COALESCE(u.is_deleted, FALSE) = FALSE
   ) INTO v_peer_deleted;
+
+  IF NOT v_peer_deleted AND EXISTS (
+    SELECT 1 FROM public.blocks b
+    WHERE (b.blocker_id = v_uid AND b.blocked_id = v_peer_id)
+       OR (b.blocker_id = v_peer_id AND b.blocked_id = v_uid)
+  ) THEN
+    RETURN jsonb_build_object(
+      'action', 'not_found',
+      'purge_r2', FALSE,
+      'hard_deleted', FALSE
+    );
+  END IF;
 
   PERFORM set_config('app.bypass_match_check', 'true', true);
 

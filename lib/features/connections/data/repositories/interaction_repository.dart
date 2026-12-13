@@ -6,6 +6,7 @@ import '../../../../core/services/storage_service.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
+import '../../../safety/data/repositories/block_service.dart';
 import '../models/interaction_model.dart';
 import '../models/message_request_model.dart';
 
@@ -30,7 +31,8 @@ class InteractionRepository {
   InteractionRepository({
     SupabaseClient? client,
     StorageService? storageService,
-  })  : _client = client ?? SupabaseConfig.client,
+  })  : _client =
+            client ?? storageService?.overrideClient ?? SupabaseConfig.client,
         _storageService = storageService ?? StorageService(client: client);
 
   void _notifyMatchesChanged() {
@@ -47,6 +49,14 @@ class InteractionRepository {
 
   void _notifyLikesChanged() {
     if (!_likesChangedController.isClosed) _likesChangedController.add(null);
+  }
+
+  /// Refreshes all interaction streams (matches, connection requests, and likes),
+  /// e.g. after blocking or unblocking a user so RLS-filtered rows sync immediately.
+  void notifyInteractionsChanged() {
+    _notifyMatchesChanged();
+    _notifyRequestsChanged();
+    _notifyLikesChanged();
   }
 
   /// Sends a Like. Returns true if a mutual match occurred.
@@ -873,9 +883,17 @@ class InteractionRepository {
 
 @riverpod
 InteractionRepository interactionRepository(InteractionRepositoryRef ref) {
-  return InteractionRepository(
+  final repo = InteractionRepository(
     storageService: ref.watch(storageServiceProvider),
   );
+  try {
+    final blockSub = ref
+        .watch(blockServiceProvider)
+        .onBlocksChanged
+        .listen((_) => repo.notifyInteractionsChanged());
+    ref.onDispose(blockSub.cancel);
+  } catch (_) {}
+  return repo;
 }
 
 @riverpod

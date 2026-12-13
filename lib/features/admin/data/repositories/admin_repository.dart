@@ -522,13 +522,18 @@ class AdminRepository {
       changeListeners: const [RealtimeFilterSpec(table: 'reports')],
       localChangeTrigger: _adminChangedController.stream,
       fetchSnapshot: () async {
-        final rows = await _client
+        final rawRows = await _client
             .from('reports')
             .select(
               'id, reporter_id, reported_user_id, reason, details, status, created_at',
             )
+            .neq('status', 'dismissed')
             .order('created_at', ascending: false)
             .limit(limit);
+        final rows = rawRows.where((row) {
+          final status = row['status']?.toString().trim().toLowerCase() ?? '';
+          return status != 'dismissed';
+        }).toList();
 
         final reportMaps =
             rows.map((r) => Map<String, dynamic>.from(r)).toList();

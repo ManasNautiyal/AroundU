@@ -50,6 +50,10 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   String? _lastMatchUserId;
   Set<String> _knownMatchIds = {};
   bool _isFirstMatchesLoad = true;
+  DateTime _sessionStartedAt = DateTime.now();
+  Set<String> _knownBlockedIds = {};
+  bool _hasLoadedBlockedIds = false;
+  final Map<String, DateTime> _suppressedOverlayUntilByUserId = {};
 
   final List<Widget> _baseTabs = const [
     RadarScreen(),
@@ -65,6 +69,10 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
       _lastMatchUserId = currentUser?.uid;
       _knownMatchIds = {};
       _isFirstMatchesLoad = true;
+      _sessionStartedAt = DateTime.now();
+      _knownBlockedIds = {};
+      _hasLoadedBlockedIds = false;
+      _suppressedOverlayUntilByUserId.clear();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           ref.read(mainNavTabProvider.notifier).setTab(0);
@@ -78,9 +86,14 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isDesktop = screenWidth >= 768;
 
-    final blockedUsers = currentUser != null
-        ? (ref.watch(blockedUsersStreamProvider(currentUserId: currentUser.uid)).valueOrNull ?? [])
-        : <String>[];
+    final blockedUsersAsync = currentUser != null
+        ? ref.watch(blockedUsersStreamProvider(currentUserId: currentUser.uid))
+        : const AsyncValue<List<String>>.data(<String>[]);
+    final blockedUsers = blockedUsersAsync.valueOrNull ?? <String>[];
+    if (currentUser != null && !_hasLoadedBlockedIds && blockedUsersAsync.hasValue) {
+      _knownBlockedIds = blockedUsers.toSet();
+      _hasLoadedBlockedIds = true;
+    }
 
     // Unread Primary chats, incoming requests, and unseen newly-created rooms
     final rawMatches = currentUser != null
@@ -128,11 +141,36 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     final totalChatBadgeCount =
         unreadChatsCount + pendingCount + unseenRoomsCount;
 
+    // Track unblocked peer IDs so restored pre-existing matches do not re-trigger MatchOverlay
+    if (currentUser != null) {
+      ref.listen<AsyncValue<List<String>>>(
+        blockedUsersStreamProvider(currentUserId: currentUser.uid),
+        (previous, next) {
+          if (!next.hasValue) return;
+          final currentSet = (next.valueOrNull ?? const <String>[]).toSet();
+          if (!_hasLoadedBlockedIds) {
+            _knownBlockedIds = currentSet;
+            _hasLoadedBlockedIds = true;
+            return;
+          }
+          final now = DateTime.now();
+          for (final prevBlocked in _knownBlockedIds) {
+            if (!currentSet.contains(prevBlocked)) {
+              _suppressedOverlayUntilByUserId[prevBlocked] =
+                  now.add(const Duration(seconds: 30));
+            }
+          }
+          _knownBlockedIds = currentSet;
+        },
+      );
+    }
+
     // Listen for incoming mutual matches
     if (currentUser != null) {
       ref.listen<AsyncValue<List<MatchModel>>>(
         matchesStreamProvider(currentUserId: currentUser.uid),
         (previous, next) {
+          if (!next.hasValue) return;
           final currentBlocked = ref
                   .read(blockedUsersStreamProvider(currentUserId: currentUser.uid))
                   .valueOrNull ??
@@ -145,12 +183,23 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
             _knownMatchIds = incomingMatches.map((e) => e.id).toSet();
             _isFirstMatchesLoad = false;
           } else {
+            final now = DateTime.now();
+            _suppressedOverlayUntilByUserId.removeWhere((_, until) => until.isBefore(now));
             final newMatches = incomingMatches
                 .where((m) => !_knownMatchIds.contains(m.id))
                 .toList();
             for (final m in newMatches) {
               _knownMatchIds.add(m.id);
-              _handleNewMatch(m, currentUser.uid);
+              final otherId = m.otherUserId(currentUser.uid);
+              final suppressedUntil = _suppressedOverlayUntilByUserId[otherId];
+              final isRecentlyUnblocked =
+                  suppressedUntil != null && suppressedUntil.isAfter(now);
+              final isPreExistingMatch = m.timestamp.isBefore(
+                _sessionStartedAt.subtract(const Duration(minutes: 5)),
+              );
+              if (!isRecentlyUnblocked && !isPreExistingMatch) {
+                _handleNewMatch(m, currentUser.uid);
+              }
             }
           }
         },

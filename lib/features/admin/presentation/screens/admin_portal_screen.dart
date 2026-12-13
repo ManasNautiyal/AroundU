@@ -25,6 +25,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   final TextEditingController _userSearchController = TextEditingController();
   String _userSearchQuery = '';
   String _reportStatusFilter = 'all';
+  final Set<String> _dismissedReportIds = <String>{};
 
   @override
   void initState() {
@@ -134,24 +135,6 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
                       letterSpacing: -0.3,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                  decoration: BoxDecoration(
-                    color: AppTheme.darkGray,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                  ),
-                  child: Text(
-                    'ADMIN',
-                    style: GoogleFonts.inter(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
                     ),
                   ),
                 ),
@@ -313,7 +296,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 const SizedBox(height: 12),
                 Text(
                   '• Bans and verifications apply immediately.\n'
-                  '• Mark resolved or invalid reports as "Dismissed".\n'
+                  '• Resolve actionable reports or dismiss invalid ones to clear the queue.\n'
                   '• Remove chat rooms that violate community guidelines.\n'
                   '• Desktop view shows side-by-side moderation tools.',
                   style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.6, fontSize: 13),
@@ -687,7 +670,13 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
 
     return reportsAsync.when(
       data: (snapshot) {
-        final allDocs = snapshot.docs;
+        final allDocs = snapshot.docs
+            .where(
+              (d) =>
+                  !_dismissedReportIds.contains(d.id) &&
+                  _reportBucket(d.data()['status']) != 'dismissed',
+            )
+            .toList();
         if (allDocs.isEmpty) {
           return Center(
             child: Column(
@@ -726,9 +715,6 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         final resolvedCount = allDocs
             .where((d) => _reportBucket(d.data()['status']) == 'resolved')
             .length;
-        final dismissedCount = allDocs
-            .where((d) => _reportBucket(d.data()['status']) == 'dismissed')
-            .length;
 
         final filteredDocs = _reportStatusFilter == 'all'
             ? allDocs
@@ -746,7 +732,6 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               totalCount: allDocs.length,
               pendingCount: pendingCount,
               resolvedCount: resolvedCount,
-              dismissedCount: dismissedCount,
             ),
             Expanded(
               child: filteredDocs.isEmpty
@@ -797,13 +782,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     required int totalCount,
     required int pendingCount,
     required int resolvedCount,
-    required int dismissedCount,
   }) {
     final filters = [
       (key: 'all', label: 'All ($totalCount)'),
       (key: 'pending', label: 'Pending ($pendingCount)'),
       (key: 'resolved', label: 'Resolved ($resolvedCount)'),
-      (key: 'dismissed', label: 'Dismissed ($dismissedCount)'),
     ];
 
     return SingleChildScrollView(
@@ -1336,6 +1319,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     final repo = ref.read(adminRepositoryProvider);
     try {
       await repo.updateReportStatus(reportId, status);
+      if (status == 'dismissed' && mounted) {
+        setState(() => _dismissedReportIds.add(reportId));
+      }
       ref.invalidate(adminStatsProvider);
       if (mounted) {
         AppFeedback.showSuccess(context, successMessage);
