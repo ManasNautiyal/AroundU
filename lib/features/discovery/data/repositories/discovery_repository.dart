@@ -27,7 +27,6 @@ class GeoPointCompat {
 
 class DiscoveryRepository {
   final SupabaseClient _client;
-  final Map<String, DateTime> _lastActiveWrittenAt = {};
 
   DiscoveryRepository({SupabaseClient? client})
       : _client = client ?? SupabaseConfig.client;
@@ -66,31 +65,14 @@ class DiscoveryRepository {
         'location': pointWkt,
         'last_active': now.toUtc().toIso8601String(),
       }).eq('id', uid);
-      _lastActiveWrittenAt[uid] = now;
     } catch (e) {
       appLog('[DiscoveryRepository] Could not update location: $e');
     }
   }
 
-  static const Duration _lastActiveMinInterval = Duration(seconds: 60);
-
-  /// Updates the user's lastActive timestamp (throttled to avoid redundant
-  /// writes during sign-in + observer startup + app resume bursts).
-  Future<void> updateLastActive(String uid) async {
-    final now = DateTime.now();
-    final lastWrite = _lastActiveWrittenAt[uid];
-    if (lastWrite != null && now.difference(lastWrite) < _lastActiveMinInterval) {
-      return;
-    }
-    try {
-      await _client.from('users').update({
-        'last_active': now.toUtc().toIso8601String(),
-      }).eq('id', uid);
-      _lastActiveWrittenAt[uid] = now;
-    } catch (e) {
-      appLog('[DiscoveryRepository] Could not update last_active: $e');
-    }
-  }
+  /// No-op: active/online presence tracking is disabled to avoid redundant
+  /// database writes and keep the UI theme consistent.
+  Future<void> updateLastActive(String uid) async {}
 
   /// Streams nearby users using PostGIS RPC `get_nearby_users` with
   /// lifecycle-aware foreground polling (pauses in background) instead of a

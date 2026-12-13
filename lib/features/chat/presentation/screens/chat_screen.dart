@@ -730,9 +730,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final isDeleted = targetUser.isAccountDeleted;
     final displayName = isDeleted ? 'Deleted User' : targetUser.displayName;
     final avatarUrl = isDeleted ? '' : targetUser.profilePicture;
-    final isOnline = !isDeleted &&
-        !targetUser.isGhostMode &&
-        DateTime.now().difference(targetUser.lastActive).inMinutes.abs() < 3;
 
     return Scaffold(
       appBar: AppBar(
@@ -760,38 +757,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             },
             child: Row(
               children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppTheme.borderGray, width: 1.5),
-                      ),
-                      child: CircleAvatar(
-                        radius: 18,
-                        backgroundColor: AppTheme.mediumGray,
-                        backgroundImage: getUserImageProvider(avatarUrl),
-                      ),
-                    ),
-                    if (isOnline)
-                      Positioned(
-                        right: -1,
-                        bottom: -1,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: AppTheme.activeGreen,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppTheme.black,
-                              width: 1.6,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppTheme.borderGray, width: 1.5),
+                  ),
+                  child: CircleAvatar(
+                    radius: 18,
+                    backgroundColor: AppTheme.mediumGray,
+                    backgroundImage: getUserImageProvider(avatarUrl),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -822,16 +797,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: AppTheme.activeGreen,
-                          ),
-                        )
-                      else if (isOnline)
-                        Text(
-                          'Active now',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: AppTheme.activeGreen,
+                            color: Colors.white.withValues(alpha: 0.78),
                           ),
                         ),
                     ],
@@ -1682,9 +1648,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                 : Icons.done_all_rounded,
                             size: isPending ? 12.5 : 14,
                             color: !isPending && message.isRead
-                                ? AppTheme.activeGreen
+                                ? Colors.white
                                 : theme.colorScheme.onSurfaceVariant.withValues(
-                                    alpha: 0.6,
+                                    alpha: 0.5,
                                   ),
                           ),
                         ],

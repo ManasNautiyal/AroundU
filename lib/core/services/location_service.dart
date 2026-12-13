@@ -130,7 +130,7 @@ class LocationService {
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationText:
               "AroundU is running in the background to discover nearby connections.",
-          notificationTitle: "AroundU active nearby",
+          notificationTitle: "AroundU nearby",
           enableWakeLock: false, // Save battery by allowing deep sleep
         ),
       );

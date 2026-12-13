@@ -296,7 +296,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                             _SidebarNavTile(
                               icon: Icons.admin_panel_settings_outlined,
                               activeIcon: Icons.admin_panel_settings_rounded,
-                              label: 'Admin Portal',
+                              label: 'Admin',
                               index: 4,
                               isSelected: activeIndex == 4,
                               isCompact: isCompact,
@@ -750,21 +750,20 @@ class _SidebarUserProfileCardState
                   ),
           ),
         ),
-        Positioned(
-          bottom: 0,
-          right: 0,
-          child: Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              color: isGhostMode
-                  ? AppTheme.warningAmber
-                  : AppTheme.activeGreen,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppTheme.offBlack, width: 1.8),
+        if (isGhostMode)
+          Positioned(
+            bottom: 0,
+            right: 0,
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: AppTheme.warningAmber,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppTheme.offBlack, width: 1.8),
+              ),
             ),
           ),
-        ),
       ],
     );
 
@@ -772,7 +771,7 @@ class _SidebarUserProfileCardState
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 16),
         child: Tooltip(
-          message: '$displayName (${isGhostMode ? 'Ghost' : 'Visible'})',
+          message: '$displayName (${isGhostMode ? 'Undercover' : 'Visible'})',
           waitDuration: const Duration(milliseconds: 300),
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
@@ -828,7 +827,7 @@ class _SidebarUserProfileCardState
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        isGhostMode ? 'Ghost Mode' : 'Visible',
+                        isGhostMode ? 'Undercover' : 'Visible',
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           fontWeight: FontWeight.w400,
@@ -873,12 +872,12 @@ class _SidebarUserProfileCardState
                         if (nextVal) {
                           AppFeedback.showInfo(
                             context,
-                            'Ghost Mode on. Your profile is hidden nearby.',
+                            'Undercover on. Your profile is hidden nearby.',
                           );
                         } else {
                           AppFeedback.showSuccess(
                             context,
-                            'Ghost Mode disabled. Your profile is now visible nearby.',
+                            'Undercover off. Your profile is now visible nearby.',
                           );
                         }
                       } else if (val == 'logout') {
@@ -937,19 +936,19 @@ class _SidebarUserProfileCardState
                                   : Icons.visibility_off_rounded,
                               size: 18,
                               color: isGhostMode
-                                  ? const Color(0xFF00E676)
-                                  : const Color(0xFFFFB300),
+                                  ? Colors.white
+                                  : AppTheme.warningAmber,
                             ),
                             const SizedBox(width: 10),
                             Text(
                               isGhostMode
                                   ? 'Turn Visible'
-                                  : 'Enable Ghost Mode',
+                                  : 'Go Undercover',
                               style: GoogleFonts.inter(
                                 fontSize: 13,
                                 color: isGhostMode
-                                    ? const Color(0xFF00E676)
-                                    : const Color(0xFFFFB300),
+                                    ? Colors.white
+                                    : AppTheme.warningAmber,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),

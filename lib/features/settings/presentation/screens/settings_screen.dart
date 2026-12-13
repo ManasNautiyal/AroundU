@@ -549,7 +549,7 @@ class SettingsScreen extends ConsumerWidget {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Tooltip(
-                              message: 'Configure privacy, ghost mode, and account',
+                              message: 'Configure privacy, Go Undercover, and account',
                               child: OutlinedButton.icon(
                                 style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
                                 onPressed: () => _showSettings(context, ref),
@@ -761,7 +761,7 @@ class _SettingsBody extends ConsumerWidget {
                     Row(
                       children: [
                         Text(
-                          'Ghost Mode',
+                          'Go Undercover',
                           style: GoogleFonts.inter(
                             fontWeight: FontWeight.w600,
                             color: Colors.white,
@@ -777,8 +777,14 @@ class _SettingsBody extends ConsumerWidget {
                           decoration: BoxDecoration(
                             color: isGhostMode
                                 ? AppTheme.warningAmber.withValues(alpha: 0.12)
-                                : AppTheme.activeGreen.withValues(alpha: 0.12),
+                                : Colors.white.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(4),
+                            border: isGhostMode
+                                ? null
+                                : Border.all(
+                                    color: AppTheme.borderGray,
+                                    width: 0.6,
+                                  ),
                           ),
                           child: Text(
                             isGhostMode ? 'Hidden' : 'Visible',
@@ -787,7 +793,7 @@ class _SettingsBody extends ConsumerWidget {
                               fontWeight: FontWeight.w600,
                               color: isGhostMode
                                   ? AppTheme.warningAmber
-                                  : AppTheme.activeGreen,
+                                  : AppTheme.textSecondary,
                             ),
                           ),
                         ),
@@ -815,12 +821,12 @@ class _SettingsBody extends ConsumerWidget {
                     if (val) {
                       AppFeedback.showInfo(
                         parentContext,
-                        'Ghost Mode on. Your profile is hidden nearby.',
+                        'Undercover on. Your profile is hidden nearby.',
                       );
                     } else {
                       AppFeedback.showSuccess(
                         parentContext,
-                        'Ghost Mode disabled. Your profile is now visible nearby.',
+                        'Undercover off. Your profile is now visible nearby.',
                       );
                     }
                   },
@@ -889,7 +895,7 @@ class _SettingsBody extends ConsumerWidget {
         if (isAdmin)
           _SettingsMenuItem(
             icon: Icons.admin_panel_settings_outlined,
-            label: 'Admin Portal',
+            label: 'Admin',
             onTap: () {
               Navigator.of(modalContext).push(
                 MaterialPageRoute(
@@ -1378,7 +1384,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Taking a break? Turn on Ghost Mode in Settings to stay hidden without losing your chats.',
+                        'Taking a break? Turn on Go Undercover in Settings to stay hidden without losing your chats.',
                         style: GoogleFonts.inter(
                           color: AppTheme.textSecondary,
                           fontSize: 12,

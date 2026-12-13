@@ -70,21 +70,18 @@ final locationTrackerProvider = Provider<void>((ref) {
       // High-efficiency location throttling to prevent unnecessary Supabase writes.
       // Since coordinates are fuzzed to a ~150m grid anyway, micro-movements (< 100m)
       // do not change the discovery geohash cell.
-      // - Skip write if user moved < 100m, unless 10 minutes (600s) have passed for heartbeat.
+      // - Skip write if user moved < 100m (no periodic active-status heartbeats).
       // - Debounce moving updates to at most once every 3 minutes (180s) unless moved > 300m.
       final isSubstantialMove = distance >= 100;
       final isSignificantTransit = distance >= 300;
-      final isHeartbeatDue = secondsSinceLastWrite >= 600;
 
-      if (!isHeartbeatDue) {
-        if (!isSubstantialMove) {
-          // Micro-movement within current fuzzed grid cell — skip write
-          return;
-        }
-        if (secondsSinceLastWrite < 180 && !isSignificantTransit) {
-          // Debounce transit: wait at least 3 minutes between writes unless moved > 300m
-          return;
-        }
+      if (!isSubstantialMove) {
+        // Micro-movement within current fuzzed grid cell — skip write
+        return;
+      }
+      if (secondsSinceLastWrite < 180 && !isSignificantTransit) {
+        // Debounce transit: wait at least 3 minutes between writes unless moved > 300m
+        return;
       }
       appLog(
         'LOCATION_TRACKER: Moved ${distance.toStringAsFixed(1)}m (${secondsSinceLastWrite}s), writing throttled location to Supabase',
@@ -233,29 +230,19 @@ final interactionObserverProvider = Provider.family<void, String>((ref, uid) {
   });
 });
 
-/// Global provider for tracking app lifecycle state to update lastActive
+/// Global provider for observing app resume transitions and location permissions.
 final lifecycleObserverProvider = Provider.family<void, String>((ref, uid) {
-  final repository = ref.read(discoveryRepositoryProvider);
-
-  // Update immediately when first starting tracking
-  repository.updateLastActive(uid);
-
-  // OPT-C: Throttle resume invalidations to avoid redundant Firestore re-queries
-  // when the app is quickly backgrounded/foregrounded (e.g., switching apps briefly).
+  // Throttle resume permission checks to avoid redundant OS queries
+  // when the app is quickly backgrounded/foregrounded.
   DateTime? lastResumeTime;
 
-  // Create a listener that updates lastActive and checks permission transitions
-  // without wiping already-active GPS streams back to AsyncLoading.
   final listener = AppLifecycleListener(
     onResume: () async {
       final now = DateTime.now();
-      // Skip if we already handled a resume in the last 30 seconds
       if (lastResumeTime != null && now.difference(lastResumeTime!).inSeconds < 30) {
         return;
       }
       lastResumeTime = now;
-
-      repository.updateLastActive(uid);
 
       try {
         final locService = ref.read(locationServiceProvider);

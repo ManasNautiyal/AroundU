@@ -597,8 +597,9 @@ void main() {
       // Old message prior to u-self's deletion watermark must remain hidden
       expect(find.text('Message before deletion'), findsNothing);
       expect(find.text('Visible message after deletion'), findsOneWidget);
-      // Typing indicator shows both header and typing bubble
+      // Typing indicator shows both header and typing bubble, with no Active now presence status
       expect(find.text('typing...'), findsOneWidget);
+      expect(find.text('Active now'), findsNothing);
       expect(find.byType(ChatTypingBubble), findsOneWidget);
 
       // Sending when first send fails keeps optimistic bubble with retry CTA
@@ -667,6 +668,54 @@ void main() {
       );
       expect((heartContainer.decoration as BoxDecoration).color, isNot(Colors.transparent));
       expect((fireContainer.decoration as BoxDecoration).color, equals(Colors.transparent));
+    });
+
+    testWidgets('ChatScreen omits Active now text and green active indicators even when peer lastActive is recent', (tester) async {
+      final client = _createClient(_MockHttpClient((_, _) async => _jsonResponse([])));
+      final chatRepo = _FakeControllableChatRepository(
+        client: client,
+        storageService: _RecordingStorageService(client: client),
+      );
+      final recentPeer = peerUser.copyWith(
+        isGhostMode: false,
+        lastActive: DateTime.now(),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(_FakeAuthRepository(selfUser)),
+            chatRepositoryProvider.overrideWithValue(chatRepo),
+            userProfileProvider('u-peer').overrideWith((_) async => recentPeer),
+            matchesStreamProvider(currentUserId: 'u-self')
+                .overrideWith((_) => Stream.value(const [])),
+            messagesStreamProvider(matchId: 'match-no-active')
+                .overrideWith((_) => Stream.value(const [])),
+            typingStatusStreamProvider(matchId: 'match-no-active')
+                .overrideWith((_) => Stream.value(const <String, bool>{})),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: ChatScreen(
+              matchId: 'match-no-active',
+              targetUser: recentPeer,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Meera'), findsOneWidget);
+      expect(find.text('Active now'), findsNothing);
+      final activeGreenContainers = tester.widgetList<Container>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color == AppTheme.activeGreen,
+        ),
+      );
+      expect(activeGreenContainers, isEmpty);
     });
   });
 }

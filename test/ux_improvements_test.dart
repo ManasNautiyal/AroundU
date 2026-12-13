@@ -337,9 +337,9 @@ void main() {
   );
 
   testWidgets(
-    'RadarScreen surfaces Ghost Mode banner with Go Visible and switches tab via Browse Rooms on empty state',
+    'RadarScreen surfaces minimal inline Undercover pill with Go Visible and switches tab via Browse Rooms on empty state',
     (tester) async {
-      tester.view.physicalSize = const Size(430, 900);
+      tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
@@ -380,7 +380,8 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Ghost Mode On · You\'re hidden'), findsOneWidget);
+      expect(find.text('Undercover'), findsOneWidget);
+      expect(find.text('Ghost Mode On · You\'re hidden'), findsNothing);
       expect(find.text('Go Visible'), findsOneWidget);
       expect(find.text('Browse Rooms (1)'), findsOneWidget);
 
@@ -392,7 +393,7 @@ void main() {
       await tester.pump();
       expect(container.read(ghostModeControllerProvider), isFalse);
       expect(
-        find.text('Ghost Mode disabled. You are now visible nearby.'),
+        find.text('Undercover off. You are now visible nearby.'),
         findsOneWidget,
       );
     },

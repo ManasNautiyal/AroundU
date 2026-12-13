@@ -175,15 +175,6 @@ class AuthRepository {
         password: password,
       );
 
-      final user = response.user;
-      if (user != null) {
-        try {
-          await _client.from('users').update({
-            'last_active': nowUtcIsoString(),
-          }).eq('id', user.id);
-        } catch (_) {}
-      }
-
       return response;
     } on AuthApiException catch (e) {
       final lower = e.message.toLowerCase();

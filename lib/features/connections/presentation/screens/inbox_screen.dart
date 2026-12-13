@@ -1197,20 +1197,21 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     const SizedBox(height: 3),
                     Row(
                       children: [
-                        Container(
-                          height: 6,
-                          width: 6,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppTheme.activeGreen,
-                          ),
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 12.5,
+                          color: AppTheme.textTertiary,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Proximity Room',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            color: AppTheme.textSecondary,
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            'Proximity Room',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: AppTheme.textSecondary,
+                            ),
                           ),
                         ),
                       ],
@@ -1652,9 +1653,6 @@ class MatchTile extends ConsumerWidget {
           );
       final displayName = isDeleted ? 'Deleted User' : effectiveUser.displayName;
       final avatarUrl = isDeleted ? '' : effectiveUser.profilePicture;
-      final isOnline = !isDeleted &&
-          !effectiveUser.isGhostMode &&
-          DateTime.now().difference(effectiveUser.lastActive).inMinutes.abs() < 3;
 
       Future<bool> handleDeleteChat() async {
         final deleted = await confirmAndDeleteChat(
@@ -1730,32 +1728,10 @@ class MatchTile extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 8.0),
                 child: Row(
                   children: [
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        CircleAvatar(
-                          radius: 24,
-                          backgroundColor: AppTheme.mediumGray,
-                          backgroundImage: getUserImageProvider(avatarUrl),
-                        ),
-                        if (isOnline)
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: Container(
-                              width: 12,
-                              height: 12,
-                              decoration: BoxDecoration(
-                                color: AppTheme.activeGreen,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: AppTheme.black,
-                                  width: 2,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: AppTheme.mediumGray,
+                      backgroundImage: getUserImageProvider(avatarUrl),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -1800,7 +1776,7 @@ class MatchTile extends ConsumerWidget {
                                   Icons.done_all_rounded,
                                   size: 15,
                                   color: lastMsgIsRead
-                                      ? AppTheme.activeGreen
+                                      ? Colors.white
                                       : AppTheme.textTertiary,
                                 ),
                                 const SizedBox(width: 4),
@@ -1843,7 +1819,7 @@ class MatchTile extends ConsumerWidget {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: AppTheme.activeGreen,
+                                    color: Colors.white,
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(

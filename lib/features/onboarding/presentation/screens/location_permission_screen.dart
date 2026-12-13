@@ -423,7 +423,7 @@ class _LocationPermissionScreenState
               ),
               const SizedBox(height: 14),
               Text(
-                'AroundU uses your general location to help you meet people nearby. Your exact spot is never shown, and you can turn on Ghost Mode anytime.',
+                'AroundU uses your general location to help you meet people nearby. Your exact spot is never shown, and you can turn on Go Undercover anytime.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                   color: AppTheme.textSecondary,

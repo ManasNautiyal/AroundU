@@ -338,13 +338,17 @@ void main() {
   });
 
   group('AuthRepository signIn RPC optimization', () {
-    test('happy-path password login avoids preflight get_auth_provider_for_email RPC', () async {
+    test('happy-path password login avoids preflight get_auth_provider_for_email RPC and last_active writes', () async {
       int providerRpcCount = 0;
+      int userPatchCount = 0;
       final client = SupabaseClient(
         'https://example.supabase.co',
         'test-anon-key',
         authOptions: const AuthClientOptions(autoRefreshToken: false),
         httpClient: _MockHttpClient((req, _) async {
+          if (req.method == 'PATCH' && req.url.path.endsWith('/rest/v1/users')) {
+            userPatchCount++;
+          }
           if (req.url.path.endsWith('/rest/v1/rpc/get_auth_provider_for_email')) {
             providerRpcCount++;
             return http.Response(
@@ -387,6 +391,7 @@ void main() {
       final res = await repo.signIn('alice@gmail.com', 'ValidPass123');
       expect(res.user?.id, equals('u-1'));
       expect(providerRpcCount, equals(0));
+      expect(userPatchCount, equals(0));
     });
 
     test('failed password login checks get_auth_provider_for_email and surfaces Google conflict hint', () async {
@@ -570,9 +575,9 @@ void main() {
       expect(restHits, contains('POST:/rest/v1/messages'));
     });
 
-    test('sendLike uses send_like_and_check_match RPC and DiscoveryRepository deduplicates last_active writes', () async {
+    test('sendLike uses send_like_and_check_match RPC and DiscoveryRepository.updateLastActive makes zero DB writes', () async {
       int likeRpcCalls = 0;
-      int userLastActiveUpdates = 0;
+      int userUpdates = 0;
 
       final client = SupabaseClient(
         'https://example.supabase.co',
@@ -584,7 +589,7 @@ void main() {
             return http.Response('true', 200, headers: {'content-type': 'application/json'});
           }
           if (req.method == 'PATCH' && req.url.path.endsWith('/rest/v1/users')) {
-            userLastActiveUpdates++;
+            userUpdates++;
             return http.Response('[]', 200, headers: {'content-type': 'application/json'});
           }
           return http.Response('[]', 200, headers: {'content-type': 'application/json'});
@@ -602,10 +607,12 @@ void main() {
       final discoveryRepo = DiscoveryRepository(client: client);
       await discoveryRepo.updateLastActive('u-1');
       await discoveryRepo.updateLastActive('u-1');
+      expect(userUpdates, equals(0));
+
       await discoveryRepo.updateUserLocation(uid: 'u-1', latitude: 12.97, longitude: 77.59);
       await discoveryRepo.updateLastActive('u-1');
-      // 1st updateLastActive writes once; 2nd is throttled; updateUserLocation writes location+last_active; 3rd is throttled.
-      expect(userLastActiveUpdates, equals(2));
+      // Only updateUserLocation performs a DB write; updateLastActive is a zero-write no-op.
+      expect(userUpdates, equals(1));
     });
   });
 }

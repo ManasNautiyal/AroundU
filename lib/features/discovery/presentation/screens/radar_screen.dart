@@ -348,7 +348,110 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                           letterSpacing: -0.3,
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
+                      if (isGhostMode)
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: Tooltip(
+                              message:
+                                  'Undercover is on. Tap Go Visible to appear nearby.',
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.offBlack.withValues(alpha: 0.88),
+                                  borderRadius:
+                                      BorderRadius.circular(AppTheme.radiusFull),
+                                  border: Border.all(
+                                    color: AppTheme.warningAmber
+                                        .withValues(alpha: 0.45),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.visibility_off_rounded,
+                                        color: AppTheme.warningAmber,
+                                        size: 12.5,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        'Undercover',
+                                        maxLines: 1,
+                                        style: GoogleFonts.inter(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Container(
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                        ),
+                                        width: 1,
+                                        height: 10,
+                                        color: AppTheme.borderLight,
+                                      ),
+                                      MouseRegion(
+                                        cursor: SystemMouseCursors.click,
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: () async {
+                                            try {
+                                              await ref
+                                                  .read(
+                                                    ghostModeControllerProvider
+                                                        .notifier,
+                                                  )
+                                                  .setGhostMode(false);
+                                              if (context.mounted) {
+                                                AppFeedback.showSuccess(
+                                                  context,
+                                                  'Undercover off. You are now visible nearby.',
+                                                );
+                                              }
+                                            } catch (_) {
+                                              if (context.mounted) {
+                                                AppFeedback.showError(
+                                                  context,
+                                                  'Could not update visibility right now.',
+                                                );
+                                              }
+                                            }
+                                          },
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 1,
+                                            ),
+                                            child: Text(
+                                              'Go Visible',
+                                              style: GoogleFonts.inter(
+                                                color: AppTheme.warningAmber,
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        const Spacer(),
+                      const SizedBox(width: 8),
                       // Proximity room shortcut
                       Tooltip(
                         message: 'Create Chat Room',
@@ -387,90 +490,6 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                       ),
                     ],
                   ),
-                  if (isGhostMode) ...[
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.offBlack.withValues(alpha: 0.88),
-                          borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                          border: Border.all(
-                            color: AppTheme.warningAmber.withValues(alpha: 0.45),
-                            width: 0.8,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.visibility_off_rounded,
-                              color: AppTheme.warningAmber,
-                              size: 14,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                'Ghost Mode On · You\'re hidden',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
-                                  color: Colors.white,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            MouseRegion(
-                              cursor: SystemMouseCursors.click,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () async {
-                                  try {
-                                    await ref
-                                        .read(ghostModeControllerProvider.notifier)
-                                        .setGhostMode(false);
-                                    if (context.mounted) {
-                                      AppFeedback.showSuccess(
-                                        context,
-                                        'Ghost Mode disabled. You are now visible nearby.',
-                                      );
-                                    }
-                                  } catch (_) {
-                                    if (context.mounted) {
-                                      AppFeedback.showError(
-                                        context,
-                                        'Could not update visibility right now.',
-                                      );
-                                    }
-                                  }
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  child: Text(
-                                    'Go Visible',
-                                    style: GoogleFonts.inter(
-                                      color: AppTheme.warningAmber,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -663,7 +682,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           ),
           const SizedBox(height: 4),
           Text(
-            'Finding active people in your vicinity',
+            'Finding people in your vicinity',
             style: GoogleFonts.inter(
               color: AppTheme.textSecondary,
               fontSize: 13,
