@@ -255,7 +255,7 @@ class AroundULoadingView extends StatelessWidget {
   }
 }
 
-/// Clean, expressive empty state card powered by [FCard] and [FButton].
+/// Clean, expressive empty state without a surrounding card box.
 class AroundUEmptyState extends StatelessWidget {
   final IconData icon;
   final Color? iconColor;
@@ -281,57 +281,55 @@ class AroundUEmptyState extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
-            child: FCard(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 60,
-                      height: 60,
-                      decoration: BoxDecoration(
-                        color: AppTheme.darkGray,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: (iconColor ?? AppTheme.borderLight)
-                              .withValues(alpha: 0.45),
-                          width: 0.9,
-                        ),
-                      ),
-                      child: Icon(
-                        icon,
-                        size: 26,
-                        color: iconColor ?? AppTheme.textSecondary,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: AppTheme.darkGray,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: (iconColor ?? AppTheme.borderLight)
+                            .withValues(alpha: 0.45),
+                        width: 0.9,
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: AppTheme.inter(
-                        color: AppTheme.textPrimary,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
-                      ),
+                    child: Icon(
+                      icon,
+                      size: 26,
+                      color: iconColor ?? AppTheme.textSecondary,
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      description,
-                      textAlign: TextAlign.center,
-                      style: AppTheme.inter(
-                        color: AppTheme.textSecondary,
-                        fontSize: 13.5,
-                        height: 1.5,
-                      ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: AppTheme.inter(
+                      color: AppTheme.textPrimary,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
                     ),
-                    if (action != null) ...[
-                      const SizedBox(height: 20),
-                      action!,
-                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    description,
+                    textAlign: TextAlign.center,
+                    style: AppTheme.inter(
+                      color: AppTheme.textSecondary,
+                      fontSize: 13.5,
+                      height: 1.5,
+                    ),
+                  ),
+                  if (action != null) ...[
+                    const SizedBox(height: 20),
+                    action!,
                   ],
-                ),
+                ],
               ),
             ),
           ),

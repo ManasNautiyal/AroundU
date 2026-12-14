@@ -340,59 +340,57 @@ class AccountRestrictedScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 24.0),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: FCard(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppTheme.errorRed.withValues(alpha: 0.12),
-                          border: Border.all(
-                            color: AppTheme.errorRed.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Icon(
-                          isBanned
-                              ? FLucideIcons.gavel
-                              : FLucideIcons.userX,
-                          color: AppTheme.errorRed,
-                          size: 36,
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppTheme.errorRed.withValues(alpha: 0.12),
+                        border: Border.all(
+                          color: AppTheme.errorRed.withValues(alpha: 0.35),
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      Text(
-                        title,
-                        style: AppTheme.inter(
-                          color: AppTheme.textPrimary,
-                          fontSize: 21,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.4,
-                        ),
-                        textAlign: TextAlign.center,
+                      child: Icon(
+                        isBanned
+                            ? FLucideIcons.gavel
+                            : FLucideIcons.userX,
+                        color: AppTheme.errorRed,
+                        size: 36,
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        description,
-                        style: AppTheme.inter(
-                          color: AppTheme.textSecondary,
-                          fontSize: 13.5,
-                          height: 1.5,
-                        ),
-                        textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      title,
+                      style: AppTheme.inter(
+                        color: AppTheme.textPrimary,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
                       ),
-                      const SizedBox(height: 26),
-                      FButton(
-                        onPress: () async {
-                          await SupabaseConfig.client.auth.signOut();
-                        },
-                        child: const Text('Sign Out'),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      description,
+                      style: AppTheme.inter(
+                        color: AppTheme.textSecondary,
+                        fontSize: 13.5,
+                        height: 1.5,
                       ),
-                    ],
-                  ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 26),
+                    FButton(
+                      onPress: () async {
+                        await SupabaseConfig.client.auth.signOut();
+                      },
+                      child: const Text('Sign Out'),
+                    ),
+                  ],
                 ),
               ),
             ),

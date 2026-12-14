@@ -343,65 +343,63 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
-          child: FCard(
-            child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppTheme.darkGray,
-                      border: Border.all(
-                        color: AppTheme.borderGray,
-                        width: 0.9,
-                      ),
-                    ),
-                    child: const Center(
-                      child: FCircularProgress(size: .lg),
+          child: Padding(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppTheme.darkGray,
+                    border: Border.all(
+                      color: AppTheme.borderGray,
+                      width: 0.9,
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  Text(
-                    'Creating your profile…',
+                  child: const Center(
+                    child: FCircularProgress(size: .lg),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  'Creating your profile…',
+                  style: AppTheme.inter(
+                    color: AppTheme.textPrimary,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 10),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(
+                    statusText,
+                    key: ValueKey<String>(statusText),
                     style: AppTheme.inter(
                       color: AppTheme.textPrimary,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 10),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: Text(
-                      statusText,
-                      key: ValueKey<String>(statusText),
-                      style: AppTheme.inter(
-                        color: AppTheme.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  "Setting up your account. Don't close this screen.",
+                  style: AppTheme.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13.5,
+                    height: 1.5,
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    "Setting up your account. Don't close this screen.",
-                    style: AppTheme.inter(
-                      color: AppTheme.textSecondary,
-                      fontSize: 13.5,
-                      height: 1.5,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
           ),
         ),

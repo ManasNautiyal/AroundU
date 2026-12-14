@@ -747,99 +747,97 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
         padding: const EdgeInsets.symmetric(horizontal: 28),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
-          child: FCard(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppTheme.darkGray,
-                      border: Border.all(color: AppTheme.borderGray, width: 0.9),
-                    ),
-                    child: const Icon(
-                      FLucideIcons.radar,
-                      size: 28,
-                      color: AppTheme.textSecondary,
-                    ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppTheme.darkGray,
+                    border: Border.all(color: AppTheme.borderGray, width: 0.9),
                   ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'No one in range right now',
-                    style: AppTheme.inter(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
-                    ),
-                    textAlign: TextAlign.center,
+                  child: const Icon(
+                    FLucideIcons.radar,
+                    size: 28,
+                    color: AppTheme.textSecondary,
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Nobody is nearby right now. Start a room or scan again later.',
-                    textAlign: TextAlign.center,
-                    style: AppTheme.inter(
-                      color: AppTheme.textSecondary,
-                      fontSize: 13.5,
-                      height: 1.5,
-                    ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'No one in range right now',
+                  style: AppTheme.inter(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
                   ),
-                  const SizedBox(height: 22),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Nobody is nearby right now. Start a room or scan again later.',
+                  textAlign: TextAlign.center,
+                  style: AppTheme.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13.5,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    AroundUPressScale(
+                      enableHaptics: true,
+                      child: FButton(
+                        variant: .primary,
+                        mainAxisSize: .min,
+                        prefix: const Icon(FLucideIcons.plus, size: 16),
+                        onPress: () {
+                          showAroundUModalSheet(
+                            context: context,
+                            maxWidth: 480,
+                            builder: (context) => const CreateRoomSheet(),
+                          );
+                        },
+                        child: const Text('Create Room'),
+                      ),
+                    ),
+                    if (nearbyRooms.isNotEmpty)
                       AroundUPressScale(
                         enableHaptics: true,
                         child: FButton(
-                          variant: .primary,
+                          variant: .outline,
                           mainAxisSize: .min,
-                          prefix: const Icon(FLucideIcons.plus, size: 16),
-                          onPress: () {
-                            showAroundUModalSheet(
-                              context: context,
-                              maxWidth: 480,
-                              builder: (context) => const CreateRoomSheet(),
-                            );
-                          },
-                          child: const Text('Create Room'),
-                        ),
-                      ),
-                      if (nearbyRooms.isNotEmpty)
-                        AroundUPressScale(
-                          enableHaptics: true,
-                          child: FButton(
-                            variant: .outline,
-                            mainAxisSize: .min,
-                            prefix: const Icon(
-                              FLucideIcons.messagesSquare,
-                              size: 16,
-                            ),
-                            onPress: () {
-                              ref.read(mainNavTabProvider.notifier).setTab(1);
-                            },
-                            child: Text('Browse Rooms (${nearbyRooms.length})'),
+                          prefix: const Icon(
+                            FLucideIcons.messagesSquare,
+                            size: 16,
                           ),
-                        ),
-                      AroundUPressScale(
-                        enableHaptics: true,
-                        child: FButton(
-                          variant: .secondary,
-                          mainAxisSize: .min,
-                          prefix: const Icon(FLucideIcons.refreshCw, size: 16),
-                          onPress: () => _refreshDiscovery(currentUserId),
-                          child: const Text('Scan Again'),
+                          onPress: () {
+                            ref.read(mainNavTabProvider.notifier).setTab(1);
+                          },
+                          child: Text('Browse Rooms (${nearbyRooms.length})'),
                         ),
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                    AroundUPressScale(
+                      enableHaptics: true,
+                      child: FButton(
+                        variant: .secondary,
+                        mainAxisSize: .min,
+                        prefix: const Icon(FLucideIcons.refreshCw, size: 16),
+                        onPress: () => _refreshDiscovery(currentUserId),
+                        child: const Text('Scan Again'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
@@ -965,71 +963,69 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
         constraints: const BoxConstraints(maxWidth: 400),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: FCard(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: AppTheme.darkGray,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppTheme.borderGray,
-                          width: 0.9,
-                        ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: AppTheme.darkGray,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppTheme.borderGray,
+                        width: 0.9,
                       ),
-                      child: Icon(iconData, size: 28, color: Colors.white),
+                    ),
+                    child: Icon(iconData, size: 28, color: Colors.white),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: AppTheme.inter(
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    fontSize: 18,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  description,
+                  textAlign: TextAlign.center,
+                  style: AppTheme.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                AroundUPressScale(
+                  enableHaptics: true,
+                  child: FButton(
+                    variant: .primary,
+                    onPress: _isGrantingPermission ? null : primaryBtnAction,
+                    prefix: _isGrantingPermission
+                        ? const FCircularProgress(size: .sm)
+                        : null,
+                    child: Text(
+                      _isGrantingPermission
+                          ? 'Checking...'
+                          : primaryBtnLabel,
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: AppTheme.inter(
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      fontSize: 18,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
+                ),
+                if (secondaryBtn != null) ...[
                   const SizedBox(height: 8),
-                  Text(
-                    description,
-                    textAlign: TextAlign.center,
-                    style: AppTheme.inter(
-                      color: AppTheme.textSecondary,
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  AroundUPressScale(
-                    enableHaptics: true,
-                    child: FButton(
-                      variant: .primary,
-                      onPress: _isGrantingPermission ? null : primaryBtnAction,
-                      prefix: _isGrantingPermission
-                          ? const FCircularProgress(size: .sm)
-                          : null,
-                      child: Text(
-                        _isGrantingPermission
-                            ? 'Checking...'
-                            : primaryBtnLabel,
-                      ),
-                    ),
-                  ),
-                  if (secondaryBtn != null) ...[
-                    const SizedBox(height: 8),
-                    secondaryBtn,
-                  ],
+                  secondaryBtn,
                 ],
-              ),
+              ],
             ),
           ),
         ),

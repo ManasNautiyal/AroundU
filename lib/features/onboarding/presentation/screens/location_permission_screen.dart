@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/input_sanitizer.dart';
-import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../discovery/data/repositories/discovery_repository.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
@@ -347,14 +346,6 @@ class _LocationPermissionScreenState
                               ),
                             ),
                             const SizedBox(height: 28),
-                            Center(
-                              child: AroundUStatusPill(
-                                icon: FLucideIcons.shieldCheck,
-                                label: 'Approximate proximity only',
-                                accentColor: AppTheme.activeGreen,
-                              ),
-                            ),
-                            const SizedBox(height: 18),
                             Text(
                               'Enable Location',
                               textAlign: TextAlign.center,
@@ -367,7 +358,7 @@ class _LocationPermissionScreenState
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'AroundU uses your general location to help you meet people nearby. Your exact spot is never shown, and you can turn on Go Undercover anytime.',
+                              'We use your general location to help you meet people nearby. Your exact spot is never shown, and you can turn on Undercover mode anytime.',
                               textAlign: TextAlign.center,
                               style: AppTheme.inter(
                                 color: AppTheme.textSecondary,
