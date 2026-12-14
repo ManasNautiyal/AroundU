@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:forui/forui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/widgets/image_helper.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../discovery/data/models/nearby_user.dart';
 import '../../../discovery/presentation/widgets/profile_detail_sheet.dart';
 import '../../data/models/interaction_model.dart';
@@ -60,7 +60,8 @@ class InboxScreen extends ConsumerStatefulWidget {
   ConsumerState<InboxScreen> createState() => _InboxScreenState();
 }
 
-class _InboxScreenState extends ConsumerState<InboxScreen> {
+class _InboxScreenState extends ConsumerState<InboxScreen>
+    with SingleTickerProviderStateMixin {
   bool _showReceivedLikes = true;
   bool _showReceivedRequests = true;
   int _chatsSubTab = 0; // 0: Primary (1-on-1), 1: Chatrooms, 2: Requests
@@ -70,11 +71,16 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   UserModel? _selectedTargetUser;
   ProximityRoomModel? _selectedRoom;
   final TextEditingController _searchController = TextEditingController();
+  late final FTabController _inboxTabController = FTabController(
+    length: 2,
+    vsync: this,
+  );
   String _searchQuery = '';
   bool _showMobileSearch = false;
 
   @override
   void dispose() {
+    _inboxTabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -82,49 +88,35 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   Widget _buildSearchField(EdgeInsetsGeometry padding) {
     return Padding(
       padding: padding,
-      child: Container(
-        height: 38,
-        decoration: BoxDecoration(
-          color: AppTheme.darkGray,
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          border: Border.all(color: AppTheme.borderGray, width: 0.8),
-        ),
-        child: TextField(
+      child: FTextField(
+        control: .managed(
           controller: _searchController,
-          onChanged: (val) =>
-              setState(() => _searchQuery = val.trim().toLowerCase()),
-          style: GoogleFonts.inter(fontSize: 13, color: Colors.white),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: 'Search chats & rooms...',
-            hintStyle: GoogleFonts.inter(
-              fontSize: 13,
-              color: AppTheme.textTertiary,
-            ),
-            prefixIcon: const Icon(
-              Icons.search_rounded,
-              size: 18,
-              color: AppTheme.textSecondary,
-            ),
-            suffixIcon: _searchQuery.isNotEmpty
-                ? IconButton(
-                    icon: const Icon(
-                      Icons.clear_rounded,
-                      size: 16,
-                      color: AppTheme.textSecondary,
-                    ),
-                    onPressed: () {
-                      _searchController.clear();
-                      setState(() => _searchQuery = '');
-                    },
-                  )
-                : null,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: 8),
-          ),
+          onChange: (val) =>
+              setState(() => _searchQuery = val.text.trim().toLowerCase()),
         ),
+        hint: 'Search chats & rooms...',
+        prefixBuilder: (ctx, style, variants) => FTextField.prefixIconBuilder(
+          ctx,
+          style,
+          variants,
+          const Icon(FLucideIcons.search, size: 16),
+        ),
+        suffixBuilder: _searchQuery.isNotEmpty
+            ? (_, _, _) => FButton.icon(
+                variant: .ghost,
+                size: .xs,
+                semanticsLabel: 'Clear search',
+                onPress: () {
+                  _searchController.clear();
+                  setState(() => _searchQuery = '');
+                },
+                child: const Icon(
+                  FLucideIcons.x,
+                  size: 14,
+                  color: AppTheme.textSecondary,
+                ),
+              )
+            : null,
       ),
     );
   }
@@ -147,7 +139,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       }
     });
 
-    DefaultTabController.maybeOf(context)?.animateTo(0);
+    if (widget.selectedTabOverride == null) {
+      _inboxTabController.animateTo(0);
+    }
 
     if (!isDesktop && matchId.isNotEmpty) {
       Navigator.push(
@@ -170,22 +164,22 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     bool showRedIndicator = false,
     Key? indicatorKey,
   }) {
-    return GestureDetector(
+    return AroundUPressScale(
+      pressedScale: 0.97,
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
       child: Stack(
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
           AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
+            duration: const Duration(milliseconds: 160),
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 6),
             decoration: BoxDecoration(
               color: isSelected ? AppTheme.darkGray : Colors.transparent,
               borderRadius: BorderRadius.circular(AppTheme.radiusSm - 2),
               border: isSelected
-                  ? Border.all(color: AppTheme.borderGray, width: 0.8)
+                  ? Border.all(color: AppTheme.borderGray, width: 0.9)
                   : null,
             ),
             child: Row(
@@ -203,7 +197,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   child: Text(
                     label,
                     maxLines: 1,
-                    style: GoogleFonts.inter(
+                    style: AppTheme.inter(
                       fontSize: 12,
                       fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                       color: isSelected ? Colors.white : AppTheme.textSecondary,
@@ -376,8 +370,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     List<ProximityRoomModel> filterBlockedRooms(List<ProximityRoomModel> list) =>
         filterUnblockedRooms(list, blockedUsers);
 
-    final decoration = BoxDecoration(color: theme.scaffoldBackgroundColor);
-
     // If split navigation overrides the view, render only the specific tab list
     if (widget.selectedTabOverride != null) {
       if (widget.selectedTabOverride == 0) {
@@ -429,232 +421,287 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         final isDesktop = MediaQuery.sizeOf(context).width >= 768;
 
         if (isDesktop) {
-          return Scaffold(
-            backgroundColor: AppTheme.black,
-            body: Row(
-              children: [
-                // ── Left Conversation List Pane (width: 360) ──
-                SizedBox(
-                  width: 360,
-                  child: Column(
-                    children: [
-                      // Pane Header
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                        child: Row(
-                          children: [
-                            Text(
-                              'Chats',
-                              style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 20,
-                                color: Colors.white,
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                            const Spacer(),
-                            IconButton(
-                              icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
-                              tooltip: 'Create Chat Room',
-                              color: AppTheme.textSecondary,
-                              onPressed: () {
-                                showModalBottomSheet(
-                                  context: context,
-                                  isScrollControlled: true,
-                                  backgroundColor: Colors.transparent,
-                                  builder: (context) => const CreateRoomSheet(),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      // Search bar
-                      _buildSearchField(
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      ),
-                      const SizedBox(height: 6),
-                      // Segmented Tab Filter
-                      _buildChatsSegmentBar(
-                        primaryCount: primaryChats.length,
-                        roomsCount: proximityRooms.length,
-                        requestsCount: requests.length,
-                        hasUnreadPrimary: hasUnreadPrimary,
-                        hasUnseenRooms: hasUnseenRooms,
-                        hasIncomingRequests: hasIncomingRequests,
-                        proximityRooms: proximityRooms,
-                        currentUserId: currentUserId,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 4.0,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Divider(color: AppTheme.borderGray, height: 1, thickness: 0.8),
-                      // List of Conversations
-                      Expanded(
-                        child: _chatsSubTab == 0
-                            ? activeConnectionsAsync.when(
-                                data: (connectionsList) => _buildPrimaryMessagesList(
-                                  filterBlockedMatches(connectionsList),
-                                  currentUserId,
-                                  theme,
-                                  isDesktop: true,
+          return AppTheme.ensureForuiTheme(
+            context,
+            FScaffold(
+              scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+              childPad: false,
+              child: Row(
+                children: [
+                  // ── Left Conversation List Pane (width: 360) ──
+                  SizedBox(
+                    width: 360,
+                    child: Column(
+                      children: [
+                        // Pane Header
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                          child: Row(
+                            children: [
+                              Text(
+                                'Chats',
+                                style: AppTheme.inter(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 20,
+                                  color: Colors.white,
+                                  letterSpacing: -0.3,
                                 ),
-                                error: (err, _) => ChatStreamErrorView(
-                                  message: 'Couldn\'t load your chats right now.',
-                                  onRetry: () => ref.invalidate(
-                                    matchesStreamProvider(currentUserId: currentUserId),
+                              ),
+                              const Spacer(),
+                              Tooltip(
+                                message: 'Create Chat Room',
+                                child: AroundUPressScale(
+                                  enableHaptics: true,
+                                  child: FButton.icon(
+                                    variant: .secondary,
+                                    size: .sm,
+                                    onPress: () {
+                                      showAroundUModalSheet(
+                                        context: context,
+                                        maxWidth: 480,
+                                        builder: (context) =>
+                                            const CreateRoomSheet(),
+                                      );
+                                    },
+                                    child: const Icon(
+                                      FLucideIcons.plus,
+                                      size: 16,
+                                    ),
                                   ),
                                 ),
-                                loading: () => const Center(child: CircularProgressIndicator()),
-                              )
-                            : _chatsSubTab == 1
-                            ? proximityRoomsAsync.when(
-                                data: (roomsList) => _buildProximityRoomsList(
-                                  filterBlockedRooms(roomsList),
-                                  theme,
-                                  isDesktop: true,
-                                ),
-                                error: (err, _) => ChatStreamErrorView(
-                                  message: 'Couldn\'t load chat rooms right now.',
-                                  onRetry: () => ref.invalidate(proximityRoomsProvider),
-                                ),
-                                loading: () => const Center(child: CircularProgressIndicator()),
-                              )
-                            : pendingRequestsAsync.when(
-                                data: (requestsList) => _buildRequestsList(
-                                  filterBlockedRequests(requestsList),
-                                  currentUserId,
-                                  theme,
-                                ),
-                                error: (err, _) => _buildRequestsList(const [], currentUserId, theme),
-                                loading: () => const Center(child: CircularProgressIndicator()),
                               ),
-                      ),
-                    ],
+                            ],
+                          ),
+                        ),
+                        // Search bar
+                        _buildSearchField(
+                          const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        // Segmented Tab Filter
+                        _buildChatsSegmentBar(
+                          primaryCount: primaryChats.length,
+                          roomsCount: proximityRooms.length,
+                          requestsCount: requests.length,
+                          hasUnreadPrimary: hasUnreadPrimary,
+                          hasUnseenRooms: hasUnseenRooms,
+                          hasIncomingRequests: hasIncomingRequests,
+                          proximityRooms: proximityRooms,
+                          currentUserId: currentUserId,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16.0,
+                            vertical: 4.0,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Divider(
+                          color: AppTheme.borderGray,
+                          height: 1,
+                          thickness: 0.8,
+                        ),
+                        // List of Conversations
+                        Expanded(
+                          child: _chatsSubTab == 0
+                              ? activeConnectionsAsync.when(
+                                  data: (connectionsList) =>
+                                      _buildPrimaryMessagesList(
+                                        filterBlockedMatches(connectionsList),
+                                        currentUserId,
+                                        theme,
+                                        isDesktop: true,
+                                      ),
+                                  error: (err, _) => ChatStreamErrorView(
+                                    message:
+                                        'Couldn\'t load your chats right now.',
+                                    onRetry: () => ref.invalidate(
+                                      matchesStreamProvider(
+                                        currentUserId: currentUserId,
+                                      ),
+                                    ),
+                                  ),
+                                  loading: () => const AroundULoadingView(),
+                                )
+                              : _chatsSubTab == 1
+                              ? proximityRoomsAsync.when(
+                                  data: (roomsList) => _buildProximityRoomsList(
+                                    filterBlockedRooms(roomsList),
+                                    theme,
+                                    isDesktop: true,
+                                  ),
+                                  error: (err, _) => ChatStreamErrorView(
+                                    message:
+                                        'Couldn\'t load chat rooms right now.',
+                                    onRetry: () =>
+                                        ref.invalidate(proximityRoomsProvider),
+                                  ),
+                                  loading: () => const AroundULoadingView(),
+                                )
+                              : pendingRequestsAsync.when(
+                                  data: (requestsList) => _buildRequestsList(
+                                    filterBlockedRequests(requestsList),
+                                    currentUserId,
+                                    theme,
+                                  ),
+                                  error: (err, _) => _buildRequestsList(
+                                    const [],
+                                    currentUserId,
+                                    theme,
+                                  ),
+                                  loading: () => const AroundULoadingView(),
+                                ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                // ── Vertical Divider ──
-                VerticalDivider(color: AppTheme.borderGray, width: 1, thickness: 0.8),
-                // ── Right Main Chat Pane ──
-                Expanded(
-                  child: _buildDesktopDetailPane(theme),
-                ),
-              ],
+                  // ── Vertical Divider ──
+                  const VerticalDivider(
+                    color: AppTheme.borderGray,
+                    width: 1,
+                    thickness: 0.8,
+                  ),
+                  // ── Right Main Chat Pane ──
+                  Expanded(
+                    child: _buildDesktopDetailPane(theme),
+                  ),
+                ],
+              ),
             ),
           );
         }
 
         // Mobile / Small Window Layout
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(
-              'Chats',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 20),
-            ),
-            actions: [
-              IconButton(
-                icon: Icon(
-                  _showMobileSearch ? Icons.search_off_rounded : Icons.search_rounded,
+        return AppTheme.ensureForuiTheme(
+          context,
+          FScaffold(
+            scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+            childPad: false,
+            header: FHeader(
+              title: Text(
+                'Chats',
+                style: AppTheme.inter(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
+                  color: Colors.white,
                 ),
-                tooltip: _showMobileSearch ? 'Close search' : 'Search chats',
-                onPressed: () {
-                  setState(() {
-                    _showMobileSearch = !_showMobileSearch;
-                    if (!_showMobileSearch) {
-                      _searchController.clear();
-                      _searchQuery = '';
-                    }
-                  });
-                },
               ),
-              IconButton(
-                icon: const Icon(Icons.add_circle_outline_rounded),
-                tooltip: 'Create Chat Room',
-                onPressed: () {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (context) => const CreateRoomSheet(),
-                  );
-                },
-              ),
-              const SizedBox(width: 4),
-            ],
-          ),
-          body: Container(
-            decoration: decoration,
+              suffixes: [
+                Tooltip(
+                  message: _showMobileSearch ? 'Close search' : 'Search chats',
+                  child: FHeaderAction(
+                    icon: Icon(
+                      _showMobileSearch
+                          ? FLucideIcons.searchX
+                          : FLucideIcons.search,
+                    ),
+                    onPress: () {
+                      setState(() {
+                        _showMobileSearch = !_showMobileSearch;
+                        if (!_showMobileSearch) {
+                          _searchController.clear();
+                          _searchQuery = '';
+                        }
+                      });
+                    },
+                  ),
+                ),
+                Tooltip(
+                  message: 'Create Chat Room',
+                  child: FHeaderAction(
+                    icon: const Icon(FLucideIcons.plus),
+                    onPress: () {
+                      showAroundUModalSheet(
+                        context: context,
+                        maxWidth: 480,
+                        builder: (context) => const CreateRoomSheet(),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 860),
                 child: Column(
                   children: [
-                if (_showMobileSearch)
-                  _buildSearchField(
-                    const EdgeInsets.fromLTRB(16, 4, 16, 6),
-                  ),
-                // Segmented subtabs
-                _buildChatsSegmentBar(
-                  primaryCount: primaryChats.length,
-                  roomsCount: proximityRooms.length,
-                  requestsCount: requests.length,
-                  hasUnreadPrimary: hasUnreadPrimary,
-                  hasUnseenRooms: hasUnseenRooms,
-                  hasIncomingRequests: hasIncomingRequests,
-                  proximityRooms: proximityRooms,
-                  currentUserId: currentUserId,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 8.0,
-                  ),
-                ),
+                    if (_showMobileSearch)
+                      _buildSearchField(
+                        const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                      ),
+                    // Segmented subtabs
+                    _buildChatsSegmentBar(
+                      primaryCount: primaryChats.length,
+                      roomsCount: proximityRooms.length,
+                      requestsCount: requests.length,
+                      hasUnreadPrimary: hasUnreadPrimary,
+                      hasUnseenRooms: hasUnseenRooms,
+                      hasIncomingRequests: hasIncomingRequests,
+                      proximityRooms: proximityRooms,
+                      currentUserId: currentUserId,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16.0,
+                        vertical: 8.0,
+                      ),
+                    ),
 
-                // Tab Content
-                Expanded(
-                  child: _chatsSubTab == 0
-                      ? activeConnectionsAsync.when(
-                          data: (connectionsList) => _buildPrimaryMessagesList(
-                            filterBlockedMatches(connectionsList),
-                            currentUserId,
-                            theme,
-                          ),
-                          error: (err, _) => ChatStreamErrorView(
-                            message: 'Couldn\'t load your chats right now.',
-                            onRetry: () => ref.invalidate(
-                              matchesStreamProvider(currentUserId: currentUserId),
+                    // Tab Content
+                    Expanded(
+                      child: _chatsSubTab == 0
+                          ? activeConnectionsAsync.when(
+                              data: (connectionsList) =>
+                                  _buildPrimaryMessagesList(
+                                    filterBlockedMatches(connectionsList),
+                                    currentUserId,
+                                    theme,
+                                  ),
+                              error: (err, _) => ChatStreamErrorView(
+                                message:
+                                    'Couldn\'t load your chats right now.',
+                                onRetry: () => ref.invalidate(
+                                  matchesStreamProvider(
+                                    currentUserId: currentUserId,
+                                  ),
+                                ),
+                              ),
+                              loading: () => const AroundULoadingView(),
+                            )
+                          : _chatsSubTab == 1
+                          ? proximityRoomsAsync.when(
+                              data: (roomsList) => _buildProximityRoomsList(
+                                filterBlockedRooms(roomsList),
+                                theme,
+                              ),
+                              error: (err, _) => ChatStreamErrorView(
+                                message:
+                                    'Couldn\'t load chat rooms right now.',
+                                onRetry: () =>
+                                    ref.invalidate(proximityRoomsProvider),
+                              ),
+                              loading: () => const AroundULoadingView(),
+                            )
+                          : pendingRequestsAsync.when(
+                              data: (requestsList) => _buildRequestsList(
+                                filterBlockedRequests(requestsList),
+                                currentUserId,
+                                theme,
+                              ),
+                              error: (err, _) => _buildRequestsList(
+                                const [],
+                                currentUserId,
+                                theme,
+                              ),
+                              loading: () => const AroundULoadingView(),
                             ),
-                          ),
-                          loading: () =>
-                              const Center(child: CircularProgressIndicator()),
-                        )
-                      : _chatsSubTab == 1
-                      ? proximityRoomsAsync.when(
-                          data: (roomsList) =>
-                              _buildProximityRoomsList(filterBlockedRooms(roomsList), theme),
-                          error: (err, _) => ChatStreamErrorView(
-                            message: 'Couldn\'t load chat rooms right now.',
-                            onRetry: () => ref.invalidate(proximityRoomsProvider),
-                          ),
-                          loading: () =>
-                              const Center(child: CircularProgressIndicator()),
-                        )
-                      : pendingRequestsAsync.when(
-                          data: (requestsList) =>
-                              _buildRequestsList(filterBlockedRequests(requestsList), currentUserId, theme),
-                          error: (err, _) =>
-                              _buildRequestsList(const [], currentUserId, theme),
-                          loading: () =>
-                              const Center(child: CircularProgressIndicator()),
-                        ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
+        );
       } else {
         final receivedLikesAsync = ref.watch(
           receivedLikesStreamProvider(currentUserId: currentUserId),
@@ -663,155 +710,177 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           sentLikesStreamProvider(currentUserId: currentUserId),
         );
 
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(
-              'Likes',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 20),
+        return AppTheme.ensureForuiTheme(
+          context,
+          FScaffold(
+            scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+            childPad: false,
+            header: FHeader(
+              title: Text(
+                'Likes',
+                style: AppTheme.inter(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
+                  color: Colors.white,
+                ),
+              ),
             ),
-          ),
-          body: Container(
-            decoration: decoration,
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 860),
                 child: Column(
                   children: [
-                // Segmented filter
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 8.0,
-                  ),
-                  child: Container(
-                    height: 36,
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: AppTheme.offBlack,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                      border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _buildSegmentButton(
-                            label: 'Received (${filterBlockedLikes(receivedLikesAsync.valueOrNull ?? []).length})',
-                            isSelected: _showReceivedLikes,
-                            onTap: () => setState(() => _showReceivedLikes = true),
+                    // Segmented filter
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16.0,
+                        vertical: 8.0,
+                      ),
+                      child: Container(
+                        height: 36,
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: AppTheme.offBlack,
+                          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                          border: Border.all(
+                            color: AppTheme.borderGray,
+                            width: 0.8,
                           ),
                         ),
-                        Expanded(
-                          child: _buildSegmentButton(
-                            label: 'Sent (${filterBlockedLikes(sentLikesAsync.valueOrNull ?? []).length})',
-                            isSelected: !_showReceivedLikes,
-                            onTap: () => setState(() => _showReceivedLikes = false),
-                          ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _buildSegmentButton(
+                                label:
+                                    'Received (${filterBlockedLikes(receivedLikesAsync.valueOrNull ?? []).length})',
+                                isSelected: _showReceivedLikes,
+                                onTap: () =>
+                                    setState(() => _showReceivedLikes = true),
+                              ),
+                            ),
+                            Expanded(
+                              child: _buildSegmentButton(
+                                label:
+                                    'Sent (${filterBlockedLikes(sentLikesAsync.valueOrNull ?? []).length})',
+                                isSelected: !_showReceivedLikes,
+                                onTap: () =>
+                                    setState(() => _showReceivedLikes = false),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
 
-                // Tab Content
-                Expanded(
-                  child: _showReceivedLikes
-                      ? receivedLikesAsync.when(
-                          data: (likes) => _buildReceivedLikesList(
-                            filterBlockedLikes(likes),
-                            currentUserId,
-                            theme,
-                          ),
-                          error: (err, _) =>
-                              Center(child: Text('We couldn\'t load your likes. Pull down to try again.')),
-                          loading: () =>
-                              const Center(child: CircularProgressIndicator()),
-                        )
-                      : sentLikesAsync.when(
-                          data: (likes) =>
-                              _buildSentLikesList(filterBlockedLikes(likes), currentUserId, theme),
-                          error: (err, _) => Center(
-                            child: Text('We couldn\'t load your sent likes. Pull down to try again.'),
-                          ),
-                          loading: () =>
-                              const Center(child: CircularProgressIndicator()),
-                        ),
+                    // Tab Content
+                    Expanded(
+                      child: _showReceivedLikes
+                          ? receivedLikesAsync.when(
+                              data: (likes) => _buildReceivedLikesList(
+                                filterBlockedLikes(likes),
+                                currentUserId,
+                                theme,
+                              ),
+                              error: (err, _) => const Center(
+                                child: Text(
+                                  'We couldn\'t load your likes. Pull down to try again.',
+                                ),
+                              ),
+                              loading: () => const AroundULoadingView(),
+                            )
+                          : sentLikesAsync.when(
+                              data: (likes) => _buildSentLikesList(
+                                filterBlockedLikes(likes),
+                                currentUserId,
+                                theme,
+                              ),
+                              error: (err, _) => const Center(
+                                child: Text(
+                                  'We couldn\'t load your sent likes. Pull down to try again.',
+                                ),
+                              ),
+                              loading: () => const AroundULoadingView(),
+                            ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
+        );
       }
     }
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
+    return AppTheme.ensureForuiTheme(
+      context,
+      FScaffold(
+        scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+        childPad: false,
+        header: FHeader(
           title: Text(
             'Inbox',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 20),
-          ),
-          bottom: TabBar(
-            labelColor: theme.colorScheme.primary,
-            unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-            labelStyle: GoogleFonts.inter(
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
+            style: AppTheme.inter(
+              fontWeight: FontWeight.w700,
+              fontSize: 20,
+              color: Colors.white,
             ),
-            unselectedLabelStyle: GoogleFonts.inter(
-              fontWeight: FontWeight.w500,
-              fontSize: 14,
-            ),
-            indicatorColor: theme.colorScheme.primary,
-            tabs: [
-              Tab(
-                text: activeConnectionsAsync.when(
-                  data: (list) =>
-                      'Messages (${filterBlockedMatches(list).where(_hasChatStarted).length})',
-                  error: (err, stack) => 'Messages (0)',
-                  loading: () => 'Messages (...)',
-                ),
-              ),
-              Tab(
-                text: pendingRequestsAsync.when(
-                  data: (list) => 'Requests (${filterBlockedRequests(list).length})',
-                  error: (err, stack) => 'Requests (0)',
-                  loading: () => 'Requests (...)',
-                ),
-              ),
-            ],
           ),
         ),
-        body: Container(
-          decoration: decoration,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 860),
-              child: TabBarView(
-                children: [
-                  // Messages Tab: List of active connections
-                  activeConnectionsAsync.when(
-                    data: (connections) =>
-                        _buildMessagesList(filterBlockedMatches(connections), currentUserId, theme),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860),
+            child: FTabs(
+              expands: true,
+              control: .managed(controller: _inboxTabController),
+              children: [
+                FTabEntry(
+                  label: Text(
+                    activeConnectionsAsync.when(
+                      data: (list) =>
+                          'Messages (${filterBlockedMatches(list).where(_hasChatStarted).length})',
+                      error: (err, stack) => 'Messages (0)',
+                      loading: () => 'Messages (...)',
+                    ),
+                  ),
+                  child: activeConnectionsAsync.when(
+                    data: (connections) => _buildMessagesList(
+                      filterBlockedMatches(connections),
+                      currentUserId,
+                      theme,
+                    ),
                     error: (err, _) => ChatStreamErrorView(
                       message: 'Couldn\'t load your messages right now.',
                       onRetry: () => ref.invalidate(
                         matchesStreamProvider(currentUserId: currentUserId),
                       ),
                     ),
-                    loading: () => const Center(child: CircularProgressIndicator()),
+                    loading: () => const AroundULoadingView(),
                   ),
-
-                  // Requests Tab: List of pending message requests
-                  pendingRequestsAsync.when(
-                    data: (requests) => _buildRequestsList(filterBlockedRequests(requests), currentUserId, theme),
-                    error: (err, _) => _buildRequestsList(const [], currentUserId, theme),
-                    loading: () => const Center(child: CircularProgressIndicator()),
+                ),
+                FTabEntry(
+                  label: Text(
+                    pendingRequestsAsync.when(
+                      data: (list) =>
+                          'Requests (${filterBlockedRequests(list).length})',
+                      error: (err, stack) => 'Requests (0)',
+                      loading: () => 'Requests (...)',
+                    ),
                   ),
-                ],
-              ),
+                  child: pendingRequestsAsync.when(
+                    data: (requests) => _buildRequestsList(
+                      filterBlockedRequests(requests),
+                      currentUserId,
+                      theme,
+                    ),
+                    error: (err, _) => _buildRequestsList(
+                      const [],
+                      currentUserId,
+                      theme,
+                    ),
+                    loading: () => const AroundULoadingView(),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -848,54 +917,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       );
     }
 
-    return Container(
+    return const ColoredBox(
       color: AppTheme.black,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(40),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppTheme.darkGray,
-                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                ),
-                child: const Icon(
-                  Icons.chat_bubble_outline_rounded,
-                  size: 28,
-                  color: AppTheme.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'Your Conversations',
-                style: GoogleFonts.inter(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                  letterSpacing: -0.2,
-                ),
-              ),
-              const SizedBox(height: 8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 340),
-                child: Text(
-                  'Select a conversation on the left to start chatting.',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
-                    color: AppTheme.textSecondary,
-                    fontSize: 13,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+      child: AroundUEmptyState(
+        icon: FLucideIcons.messageSquare,
+        title: 'Your Conversations',
+        description: 'Select a conversation on the left to start chatting.',
       ),
     );
   }
@@ -925,14 +952,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       if (_searchQuery.isNotEmpty) {
         return _buildEmptyState(
           theme: theme,
-          icon: Icons.search_off_rounded,
+          icon: FLucideIcons.searchX,
           title: 'No Matching Chats',
           body: 'No conversations found matching "$_searchQuery".',
         );
       }
       return _buildEmptyState(
         theme: theme,
-        icon: Icons.chat_bubble_outline_rounded,
+        icon: FLucideIcons.messageSquare,
         title: 'No Primary Chats',
         body: 'Your chats will show up here.',
       );
@@ -990,7 +1017,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     if (filtered.isEmpty) {
       return _buildEmptyState(
         theme: theme,
-        icon: Icons.forum_rounded,
+        icon: FLucideIcons.messagesSquare,
         title: _searchQuery.isEmpty
             ? 'No Chat Rooms in Range'
             : 'No Rooms Matching "$_searchQuery"',
@@ -999,10 +1026,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             : 'Try another search or start a new room.',
         actionButtonText: 'Create Room',
         onActionButtonPressed: () {
-          showModalBottomSheet(
+          showAroundUModalSheet(
             context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
+            maxWidth: 480,
             builder: (context) => const CreateRoomSheet(),
           );
         },
@@ -1061,7 +1087,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     if (startedConnections.isEmpty && proximityRooms.isEmpty) {
       return _buildEmptyState(
         theme: theme,
-        icon: Icons.chat_bubble_outline_rounded,
+        icon: FLucideIcons.messageSquare,
         title: 'No Chats Yet',
         body: 'Your chats and nearby rooms will show up here.',
       );
@@ -1116,40 +1142,41 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final isNewRoom = room.creatorId != currentUserId &&
         (_highlightedNewRoomIds.contains(room.id) ||
             !seenRoomIds.contains(room.id));
-    return Container(
-      decoration: BoxDecoration(
-        color: isSelected ? AppTheme.darkGray : Colors.transparent,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: isSelected ? Border.all(color: AppTheme.borderGray, width: 0.8) : null,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+    return AroundUPressScale(
+      enableHaptics: true,
+      pressedScale: 0.985,
+      onTap: () {
+        setState(() {
+          _highlightedNewRoomIds.remove(room.id);
+        });
+        if (currentUserId.isNotEmpty) {
+          unawaited(
+            ref
+                .read(seenRoomsProvider(currentUserId).notifier)
+                .markRoomsSeen([room.id]),
+          );
+        }
+        if (onTap != null) {
+          onTap();
+        } else {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => LocalRoomScreen(room: room),
+            ),
+          );
+        }
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: isSelected ? AppTheme.darkGray : Colors.transparent,
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          onTap: () {
-            setState(() {
-              _highlightedNewRoomIds.remove(room.id);
-            });
-            if (currentUserId.isNotEmpty) {
-              unawaited(
-                ref
-                    .read(seenRoomsProvider(currentUserId).notifier)
-                    .markRoomsSeen([room.id]),
-              );
-            }
-            if (onTap != null) {
-              onTap();
-            } else {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => LocalRoomScreen(room: room),
-                ),
-              );
-            }
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 8.0),
+          border: isSelected
+              ? Border.all(color: AppTheme.borderGray, width: 0.9)
+              : null,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 8.0),
           child: Row(
             children: [
               Stack(
@@ -1161,12 +1188,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     decoration: BoxDecoration(
                       color: AppTheme.darkGray,
                       borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                      border: Border.all(color: AppTheme.borderGray, width: 0.8),
+                      border: Border.all(color: AppTheme.borderGray, width: 0.9),
                     ),
                     child: const Icon(
-                      Icons.storefront_rounded,
+                      FLucideIcons.store,
                       color: Colors.white70,
-                      size: 22,
+                      size: 20,
                     ),
                   ),
                   if (isNewRoom)
@@ -1196,7 +1223,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   children: [
                     Text(
                       room.name,
-                      style: GoogleFonts.inter(
+                      style: AppTheme.inter(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w600,
                         color: Colors.white,
@@ -1208,8 +1235,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     Row(
                       children: [
                         const Icon(
-                          Icons.location_on_outlined,
-                          size: 12.5,
+                          FLucideIcons.mapPin,
+                          size: 12,
                           color: AppTheme.textTertiary,
                         ),
                         const SizedBox(width: 4),
@@ -1218,7 +1245,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             'Proximity Room',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
+                            style: AppTheme.inter(
                               fontSize: 12,
                               color: AppTheme.textSecondary,
                             ),
@@ -1230,27 +1257,20 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 ),
               ),
               // Trailing Proximity Badge
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.darkGray,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                ),
+              FBadge(
+                variant: .secondary,
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(
-                      Icons.near_me_rounded,
-                      size: 11,
+                      FLucideIcons.navigation,
+                      size: 10.5,
                       color: AppTheme.textSecondary,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       'Nearby',
-                      style: GoogleFonts.inter(
+                      style: AppTheme.inter(
                         color: AppTheme.textSecondary,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -1260,38 +1280,41 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 ),
               ),
               if (room.creatorId == currentUserId) ...[
-                const SizedBox(width: 4),
-                IconButton(
-                  icon: const Icon(
-                    Icons.delete_outline_rounded,
-                    size: 20,
-                    color: Colors.redAccent,
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: 'Delete Room',
+                  child: FButton.icon(
+                    variant: .ghost,
+                    size: .sm,
+                    onPress: () async {
+                      final confirm = await AppDialogs.showConfirmDialog(
+                        context: context,
+                        title: 'Delete Chat Zone?',
+                        content: 'Are you sure you want to delete "${room.name}"?',
+                        cancelText: 'Cancel',
+                        confirmText: 'Delete',
+                        isDestructive: true,
+                      );
+                      if (confirm == true) {
+                        await ref
+                            .read(chatRepositoryProvider)
+                            .deleteProximityRoom(room.id);
+                        ref.invalidate(proximityRoomsProvider);
+                      }
+                    },
+                    child: const Icon(
+                      FLucideIcons.trash2,
+                      size: 17,
+                      color: Colors.redAccent,
+                    ),
                   ),
-                  tooltip: 'Delete Room',
-                  onPressed: () async {
-                    final confirm = await AppDialogs.showConfirmDialog(
-                      context: context,
-                      title: 'Delete Chat Zone?',
-                      content: 'Are you sure you want to delete "${room.name}"?',
-                      cancelText: 'Cancel',
-                      confirmText: 'Delete',
-                      isDestructive: true,
-                    );
-                    if (confirm == true) {
-                      await ref
-                          .read(chatRepositoryProvider)
-                          .deleteProximityRoom(room.id);
-                      ref.invalidate(proximityRoomsProvider);
-                    }
-                  },
                 ),
               ],
             ],
           ),
         ),
       ),
-    ),
-  );
+    );
   }
 
   Widget _buildRequestsList(
@@ -1359,7 +1382,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     if (requests.isEmpty) {
       return _buildEmptyState(
         theme: theme,
-        icon: Icons.mark_chat_unread_outlined,
+        icon: FLucideIcons.mail,
         title: 'No Received Requests',
         body: 'New message requests will show up here.',
       );
@@ -1388,7 +1411,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     if (requests.isEmpty) {
       return _buildEmptyState(
         theme: theme,
-        icon: Icons.outbox_rounded,
+        icon: FLucideIcons.send,
         title: 'No Sent Requests',
         body: 'Requests you send will show up here.',
       );
@@ -1418,50 +1441,22 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     String? actionButtonText,
     VoidCallback? onActionButtonPressed,
   }) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: const BoxDecoration(
-                color: AppTheme.darkGray,
-                shape: BoxShape.circle,
+    return AroundUEmptyState(
+      icon: icon,
+      title: title,
+      description: body,
+      action: actionButtonText != null && onActionButtonPressed != null
+          ? AroundUPressScale(
+              enableHaptics: true,
+              child: FButton(
+                variant: .primary,
+                mainAxisSize: .min,
+                prefix: const Icon(FLucideIcons.plus, size: 16),
+                onPress: onActionButtonPressed,
+                child: Text(actionButtonText),
               ),
-              child: Icon(icon, size: 44, color: AppTheme.textTertiary),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              title,
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-                fontSize: 17,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                color: AppTheme.textSecondary,
-                fontSize: 13,
-                height: 1.5,
-              ),
-            ),
-            if (actionButtonText != null && onActionButtonPressed != null) ...[
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: onActionButtonPressed,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: Text(actionButtonText),
-              ),
-            ],
-          ],
-        ),
-      ),
+            )
+          : null,
     );
   }
 
@@ -1473,7 +1468,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     if (likes.isEmpty) {
       return _buildEmptyState(
         theme: theme,
-        icon: Icons.favorite_border_rounded,
+        icon: FLucideIcons.heart,
         title: 'No Likes Yet',
         body: 'People who like you will show up here.',
       );
@@ -1503,7 +1498,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     if (likes.isEmpty) {
       return _buildEmptyState(
         theme: theme,
-        icon: Icons.favorite_outline_rounded,
+        icon: FLucideIcons.heart,
         title: 'No Sent Likes',
         body: 'People you like will show up here.',
       );
@@ -1694,14 +1689,14 @@ class MatchTile extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(
-                Icons.delete_outline_rounded,
+                FLucideIcons.trash2,
                 color: AppTheme.heartRed,
-                size: 20,
+                size: 18,
               ),
               const SizedBox(width: 6),
               Text(
                 'Delete',
-                style: GoogleFonts.inter(
+                style: AppTheme.inter(
                   color: AppTheme.heartRed,
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
@@ -1711,191 +1706,192 @@ class MatchTile extends ConsumerWidget {
           ),
         ),
         confirmDismiss: (_) => handleDeleteChat(),
-        child: Container(
-          decoration: BoxDecoration(
-            color: isSelected ? AppTheme.darkGray : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            border: isSelected ? Border.all(color: AppTheme.borderGray, width: 0.8) : null,
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
+        child: AroundUPressScale(
+          enableHaptics: true,
+          pressedScale: 0.985,
+          onTap: () {
+            if (onTap != null) {
+              onTap!(effectiveUser);
+            } else {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) =>
+                      ChatScreen(matchId: connection.id, targetUser: effectiveUser),
+                ),
+              );
+            }
+          },
+          onLongPress: handleDeleteChat,
+          child: Container(
+            decoration: BoxDecoration(
+              color: isSelected ? AppTheme.darkGray : Colors.transparent,
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              onTap: () {
-                if (onTap != null) {
-                  onTap!(effectiveUser);
-                } else {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          ChatScreen(matchId: connection.id, targetUser: effectiveUser),
-                    ),
-                  );
-                }
-              },
-              onLongPress: handleDeleteChat,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 8.0),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: AppTheme.mediumGray,
-                      backgroundImage: getUserImageProvider(avatarUrl),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  displayName,
-                                  style: GoogleFonts.inter(
-                                    fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w500,
-                                    fontSize: 14.5,
-                                    color: isDeleted ? AppTheme.textSecondary : Colors.white,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+              border: isSelected
+                  ? Border.all(color: AppTheme.borderGray, width: 0.9)
+                  : null,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: 10.0,
+                horizontal: 8.0,
+              ),
+              child: Row(
+                children: [
+                  AroundUAvatar(
+                    imageUrl: avatarUrl,
+                    size: 48,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                displayName,
+                                style: AppTheme.inter(
+                                  fontWeight: hasUnread
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  fontSize: 14.5,
+                                  color: isDeleted
+                                      ? AppTheme.textSecondary
+                                      : Colors.white,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              if (formattedTime.isNotEmpty)
-                                Text(
-                                  formattedTime,
-                                  style: GoogleFonts.inter(
-                                    color: hasUnread
-                                        ? Colors.white
-                                        : AppTheme.textSecondary,
-                                    fontWeight: hasUnread
-                                        ? FontWeight.w600
-                                        : FontWeight.w400,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Row(
-                            children: [
-                              if (isOutgoing) ...[
-                                Icon(
-                                  Icons.done_all_rounded,
-                                  size: 15,
-                                  color: lastMsgIsRead
-                                      ? Colors.white
-                                      : AppTheme.textTertiary,
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  () {
-                                    final previewText = lastMsgText;
-                                    if (previewText == null) {
-                                      return 'Start chatting...';
-                                    }
-                                    final rawPreview = lastMsgType == 'image'
-                                        ? (previewText.trim().isNotEmpty &&
-                                                previewText != 'Photo'
-                                            ? 'Photo: $previewText'
-                                            : 'Photo')
-                                        : (lastMsgType == 'voiceNote' ||
-                                                lastMsgType == 'voice_note'
-                                            ? 'Voice Note'
-                                            : previewText);
-                                    return isOutgoing
-                                        ? 'You: $rawPreview'
-                                        : rawPreview;
-                                  }(),
-                                  style: GoogleFonts.inter(
-                                    color: hasUnread
-                                        ? Colors.white
-                                        : AppTheme.textSecondary,
-                                    fontWeight: hasUnread
-                                        ? FontWeight.w500
-                                        : FontWeight.w400,
-                                    fontSize: 13,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (hasUnread) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    'NEW',
-                                    style: GoogleFonts.inter(
-                                      color: Colors.black,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.5,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    PopupMenuButton<String>(
-                      tooltip: 'Chat options',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                      icon: const Icon(
-                        Icons.more_vert_rounded,
-                        size: 18,
-                        color: AppTheme.textTertiary,
-                      ),
-                      color: AppTheme.darkGray,
-                      surfaceTintColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-                      ),
-                      onSelected: (val) {
-                        if (val == 'delete_chat') {
-                          handleDeleteChat();
-                        }
-                      },
-                      itemBuilder: (ctx) => [
-                        PopupMenuItem<String>(
-                          value: 'delete_chat',
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.delete_outline_rounded,
-                                color: AppTheme.heartRed,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 8),
+                            ),
+                            if (formattedTime.isNotEmpty)
                               Text(
-                                'Delete Chat',
-                                style: GoogleFonts.inter(
-                                  color: AppTheme.heartRed,
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w500,
+                                formattedTime,
+                                style: AppTheme.inter(
+                                  color: hasUnread
+                                      ? Colors.white
+                                      : AppTheme.textSecondary,
+                                  fontWeight: hasUnread
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  fontSize: 11,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            if (isOutgoing) ...[
+                              Icon(
+                                FLucideIcons.checkCheck,
+                                size: 14,
+                                color: lastMsgIsRead
+                                    ? Colors.white
+                                    : AppTheme.textTertiary,
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Expanded(
+                              child: Text(
+                                () {
+                                  final previewText = lastMsgText;
+                                  if (previewText == null) {
+                                    return 'Start chatting...';
+                                  }
+                                  final rawPreview = lastMsgType == 'image'
+                                      ? (previewText.trim().isNotEmpty &&
+                                              previewText != 'Photo'
+                                          ? 'Photo: $previewText'
+                                          : 'Photo')
+                                      : (lastMsgType == 'voiceNote' ||
+                                              lastMsgType == 'voice_note'
+                                          ? 'Voice Note'
+                                          : previewText);
+                                  return isOutgoing
+                                      ? 'You: $rawPreview'
+                                      : rawPreview;
+                                }(),
+                                style: AppTheme.inter(
+                                  color: hasUnread
+                                      ? Colors.white
+                                      : AppTheme.textSecondary,
+                                  fontWeight: hasUnread
+                                      ? FontWeight.w500
+                                      : FontWeight.w400,
+                                  fontSize: 13,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (hasUnread) ...[
+                              const SizedBox(width: 8),
+                              FBadge(
+                                variant: .primary,
+                                child: Text(
+                                  'NEW',
+                                  style: AppTheme.inter(
+                                    color: Colors.black,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.5,
+                                  ),
                                 ),
                               ),
                             ],
-                          ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 4),
+                  FPopoverMenu.tiles(
+                    menuAnchor: Alignment.topRight,
+                    childAnchor: Alignment.bottomRight,
+                    menuBuilder: (menuCtx, controller, _) => [
+                      FTileGroup(
+                        children: [
+                          FTile(
+                            variant: .destructive,
+                            prefix: const Icon(
+                              FLucideIcons.trash2,
+                              color: AppTheme.heartRed,
+                              size: 16,
+                            ),
+                            title: Text(
+                              'Delete Chat',
+                              style: AppTheme.inter(
+                                color: AppTheme.heartRed,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            onPress: () {
+                              controller.hide();
+                              handleDeleteChat();
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                    builder: (btnCtx, controller, _) => Tooltip(
+                      message: 'Chat options',
+                      child: FButton.icon(
+                        variant: .ghost,
+                        size: .xs,
+                        onPress: controller.toggle,
+                        child: const Icon(
+                          FLucideIcons.ellipsisVertical,
+                          size: 17,
+                          color: AppTheme.textTertiary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1903,51 +1899,54 @@ class MatchTile extends ConsumerWidget {
       );
     }
 
-    return userAsync.when(
-      data: (user) => buildTileContent(user),
-      loading: () => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12.0),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: theme.colorScheme.onSurface.withValues(
-                alpha: isDark ? 0.1 : 0.05,
+    return AppTheme.ensureForuiTheme(
+      context,
+      userAsync.when(
+        data: (user) => buildTileContent(user),
+        loading: () => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12.0),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: theme.colorScheme.onSurface.withValues(
+                  alpha: isDark ? 0.1 : 0.05,
+                ),
               ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    height: 16,
-                    width: 100,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.onSurface.withValues(
-                        alpha: isDark ? 0.1 : 0.05,
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      height: 16,
+                      width: 100,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: isDark ? 0.1 : 0.05,
+                        ),
+                        borderRadius: BorderRadius.circular(4),
                       ),
-                      borderRadius: BorderRadius.circular(4),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    height: 12,
-                    width: 60,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.onSurface.withValues(
-                        alpha: isDark ? 0.1 : 0.05,
+                    const SizedBox(height: 8),
+                    Container(
+                      height: 12,
+                      width: 60,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: isDark ? 0.1 : 0.05,
+                        ),
+                        borderRadius: BorderRadius.circular(4),
                       ),
-                      borderRadius: BorderRadius.circular(4),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
+        error: (err, _) => buildTileContent(null, isFallback: true),
       ),
-      error: (err, _) => buildTileContent(null, isFallback: true),
     );
   }
 }
@@ -2098,166 +2097,157 @@ class _MessageRequestTileState extends ConsumerState<MessageRequestTile> {
 
     final userAsync = ref.watch(userProfileProvider(otherUserId));
 
-    return userAsync.when(
+    return AppTheme.ensureForuiTheme(
+      context,
+      userAsync.when(
       data: (user) {
         if (user == null) {
           return const SizedBox.shrink();
         }
         final avatarUrl = user.profilePicture;
-        final content = Material(
-          color: Colors.transparent,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Details Row
-                Row(
-                  children: [
-                    GestureDetector(
-                      onTap: () => onShowProfile(context, user),
-                      child: CircleAvatar(
-                        radius: 24,
-                        backgroundImage: getUserImageProvider(avatarUrl),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: GestureDetector(
+        final content = Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6.0),
+          child: FCard(
+            child: Padding(
+              padding: const EdgeInsets.all(14.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Details Row
+                  Row(
+                    children: [
+                      AroundUAvatar(
+                        imageUrl: avatarUrl,
+                        size: 46,
                         onTap: () => onShowProfile(context, user),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              user.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              isOutgoing
-                                  ? 'Sent text request (Pending response)'
-                                  : 'Sent you a message request',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: subTextColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                // Intro Message Box
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.darkGray,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                    border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                  ),
-                  child: Text(
-                    request.introMessage,
-                    style: GoogleFonts.inter(
-                      fontSize: 13.5,
-                      height: 1.45,
-                      color: AppTheme.textSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                // Action Buttons
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (isOutgoing) ...[
-                      // Cancel Sent Request Button
-                      SizedBox(
-                        height: 44,
-                        child: OutlinedButton.icon(
-                          style: AppButtons.secondary(borderRadius: 14, fontSize: 13),
-                          onPressed: _isProcessing
-                              ? null
-                              : () => _handleRemoveRequest(
-                                    user: user,
-                                    currentUserId: currentUserId,
-                                    isOutgoing: true,
-                                  ),
-                          icon: const Icon(Icons.close, size: 16),
-                          label: Text(
-                            'Cancel Request',
-                            style: GoogleFonts.inter(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ] else ...[
-                      // Decline Button
-                      SizedBox(
-                        height: 44,
-                        child: OutlinedButton.icon(
-                          style: AppButtons.secondary(borderRadius: 14, fontSize: 13),
-                          onPressed: _isProcessing
-                              ? null
-                              : () => _handleRemoveRequest(
-                                    user: user,
-                                    currentUserId: currentUserId,
-                                    isOutgoing: false,
-                                  ),
-                          icon: const Icon(Icons.close, size: 16),
-                          label: Text(
-                            'Decline',
-                            style: GoogleFonts.inter(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
                       ),
                       const SizedBox(width: 12),
-                      // Accept Button
-                      SizedBox(
-                        height: 44,
-                        child: FilledButton.icon(
-                          style: AppButtons.primary(borderRadius: 14, fontSize: 13),
-                          onPressed: _isProcessing
-                              ? null
-                              : () => _handleAcceptRequest(
-                                    user: user,
-                                    currentUserId: currentUserId,
-                                    openChatOnFallback: true,
-                                  ),
-                          icon: _isProcessing
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.black,
-                                  ),
-                                )
-                              : const Icon(Icons.check, size: 16),
-                          label: Text(
-                            _isProcessing ? 'Accepting...' : 'Accept',
-                            style: GoogleFonts.inter(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => onShowProfile(context, user),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTheme.inter(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              Text(
+                                isOutgoing
+                                    ? 'Sent text request (Pending response)'
+                                    : 'Sent you a message request',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTheme.inter(
+                                  fontSize: 12.5,
+                                  color: subTextColor,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ],
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 12),
+                  // Intro Message Box
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.darkGray,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                      border: Border.all(
+                        color: AppTheme.borderGray,
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Text(
+                      request.introMessage,
+                      style: AppTheme.inter(
+                        fontSize: 13.5,
+                        height: 1.45,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Action Buttons
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (isOutgoing) ...[
+                        AroundUPressScale(
+                          enableHaptics: true,
+                          child: FButton(
+                            variant: .outline,
+                            size: .sm,
+                            mainAxisSize: .min,
+                            prefix: const Icon(FLucideIcons.x, size: 15),
+                            onPress: _isProcessing
+                                ? null
+                                : () => _handleRemoveRequest(
+                                    user: user,
+                                    currentUserId: currentUserId,
+                                    isOutgoing: true,
+                                  ),
+                            child: const Text('Cancel Request'),
+                          ),
+                        ),
+                      ] else ...[
+                        AroundUPressScale(
+                          enableHaptics: true,
+                          child: FButton(
+                            variant: .outline,
+                            size: .sm,
+                            mainAxisSize: .min,
+                            prefix: const Icon(FLucideIcons.x, size: 15),
+                            onPress: _isProcessing
+                                ? null
+                                : () => _handleRemoveRequest(
+                                    user: user,
+                                    currentUserId: currentUserId,
+                                    isOutgoing: false,
+                                  ),
+                            child: const Text('Decline'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        AroundUPressScale(
+                          enableHaptics: true,
+                          child: FButton(
+                            variant: .primary,
+                            size: .sm,
+                            mainAxisSize: .min,
+                            prefix: _isProcessing
+                                ? const FCircularProgress(size: .sm)
+                                : const Icon(FLucideIcons.check, size: 15),
+                            onPress: _isProcessing
+                                ? null
+                                : () => _handleAcceptRequest(
+                                    user: user,
+                                    currentUserId: currentUserId,
+                                    openChatOnFallback: true,
+                                  ),
+                            child: Text(
+                              _isProcessing ? 'Accepting...' : 'Accept',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -2391,6 +2381,7 @@ class _MessageRequestTileState extends ConsumerState<MessageRequestTile> {
         ),
       ),
       error: (err, _) => const SizedBox.shrink(),
+      ),
     );
   }
 }
@@ -2436,7 +2427,9 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
         sentLikesAsync.valueOrNull?.any((l) => l.receiverId == widget.like.senderId) ??
         false;
 
-    return senderAsync.when(
+    return AppTheme.ensureForuiTheme(
+      context,
+      senderAsync.when(
       data: (sender) {
         if (sender == null || sender.isAccountRestricted) {
           return const SizedBox.shrink();
@@ -2451,12 +2444,10 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
               padding: const EdgeInsets.symmetric(vertical: 12.0),
               child: Row(
                 children: [
-                  GestureDetector(
+                  AroundUAvatar(
+                    imageUrl: avatarUrl,
+                    size: 46,
                     onTap: () => widget.onShowProfile(context, sender),
-                    child: CircleAvatar(
-                      radius: 24,
-                      backgroundImage: getUserImageProvider(avatarUrl),
-                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -2469,15 +2460,18 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                             sender.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: widget.theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
+                            style: AppTheme.inter(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
                             ),
                           ),
                           Text(
                             'Liked your profile',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: widget.theme.textTheme.bodySmall?.copyWith(
+                            style: AppTheme.inter(
+                              fontSize: 12.5,
                               color: subTextColor,
                             ),
                           ),
@@ -2487,16 +2481,23 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                   ),
                   const SizedBox(width: 8),
                   if (!hasLikedBack)
-                    SizedBox(
-                      height: 44,
-                      child: FilledButton.icon(
-                        style: AppButtons.primary(borderRadius: 14, fontSize: 13),
-                        onPressed: _isLiking
+                    AroundUPressScale(
+                      enableHaptics: true,
+                      child: FButton(
+                        variant: .primary,
+                        size: .sm,
+                        mainAxisSize: .min,
+                        prefix: _isLiking
+                            ? const FCircularProgress(size: .sm)
+                            : const Icon(Icons.favorite_rounded, size: 14),
+                        onPress: _isLiking
                             ? null
                             : () async {
                                 setState(() => _isLiking = true);
                                 try {
-                                  final repo = ref.read(interactionRepositoryProvider);
+                                  final repo = ref.read(
+                                    interactionRepositoryProvider,
+                                  );
                                   final mutual = await repo.sendLike(
                                     currentUserId: widget.currentUserId,
                                     targetUserId: sender.uid,
@@ -2515,7 +2516,9 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                                     }
                                   }
                                 } catch (e, st) {
-                                  appLog('[ReceivedLikeTile] sendLike error: $e\n$st');
+                                  appLog(
+                                    '[ReceivedLikeTile] sendLike error: $e\n$st',
+                                  );
                                   if (context.mounted) {
                                     AppFeedback.showError(
                                       context,
@@ -2528,43 +2531,34 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                                   }
                                 }
                               },
-                        icon: _isLiking
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.black,
-                                ),
-                              )
-                            : const Icon(Icons.favorite_rounded, size: 14),
-                        label: Text(
-                          _isLiking ? 'Liking...' : 'Like Back',
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        child: Text(_isLiking ? 'Liking...' : 'Like Back'),
                       ),
                     )
                   else
-                    SizedBox(
-                      height: 44,
-                      child: FilledButton.icon(
-                        style: AppButtons.primary(
-                          borderRadius: 14,
-                          fontSize: 13,
+                    AroundUPressScale(
+                      enableHaptics: true,
+                      child: FButton(
+                        variant: .primary,
+                        size: .sm,
+                        mainAxisSize: .min,
+                        prefix: const Icon(
+                          FLucideIcons.messageCircle,
+                          size: 14,
                         ),
-                        onPressed: () async {
+                        onPress: () async {
                           // Look up the actual match UUID from the stream
                           final matchesAsync = ref.read(
-                            matchesStreamProvider(currentUserId: widget.currentUserId),
+                            matchesStreamProvider(
+                              currentUserId: widget.currentUserId,
+                            ),
                           );
                           final matches = matchesAsync.valueOrNull ?? [];
                           final match = matches.cast<MatchModel?>().firstWhere(
                             (m) =>
-                                (m?.user1Id == sender.uid || m?.user2Id == sender.uid) &&
-                                (m?.user1Id == widget.currentUserId || m?.user2Id == widget.currentUserId),
+                                (m?.user1Id == sender.uid ||
+                                    m?.user2Id == sender.uid) &&
+                                (m?.user1Id == widget.currentUserId ||
+                                    m?.user2Id == widget.currentUserId),
                             orElse: () => null,
                           );
                           if (match != null && context.mounted) {
@@ -2579,29 +2573,23 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                             );
                           }
                         },
-                        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 14),
-                        label: Text(
-                          'Chat',
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        child: const Text('Chat'),
                       ),
                     ),
                 ],
               ),
             ),
-            Divider(
-              color: widget.theme.colorScheme.outline,
+            const Divider(
+              color: AppTheme.borderGray,
               height: 1,
-              thickness: 1.0,
+              thickness: 0.8,
             ),
           ],
         );
       },
       loading: () => const SizedBox(height: 56),
       error: (e, s) => const SizedBox.shrink(),
+      ),
     );
   }
 }
@@ -2637,7 +2625,9 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
     );
     final matches = matchesAsync.valueOrNull ?? const <MatchModel>[];
 
-    return receiverAsync.when(
+    return AppTheme.ensureForuiTheme(
+      context,
+      receiverAsync.when(
       data: (receiver) {
         if (receiver == null || receiver.isAccountRestricted) {
           return const SizedBox.shrink();
@@ -2661,12 +2651,10 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
               padding: const EdgeInsets.symmetric(vertical: 12.0),
               child: Row(
                 children: [
-                  GestureDetector(
+                  AroundUAvatar(
+                    imageUrl: avatarUrl,
+                    size: 46,
                     onTap: () => widget.onShowProfile(context, receiver),
-                    child: CircleAvatar(
-                      radius: 24,
-                      backgroundImage: getUserImageProvider(avatarUrl),
-                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -2679,15 +2667,18 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
                             receiver.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: widget.theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
+                            style: AppTheme.inter(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
                             ),
                           ),
                           Text(
                             'You liked their profile',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: widget.theme.textTheme.bodySmall?.copyWith(
+                            style: AppTheme.inter(
+                              fontSize: 12.5,
                               color: subTextColor,
                             ),
                           ),
@@ -2697,14 +2688,17 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
                   ),
                   const SizedBox(width: 8),
                   if (matchedRecord != null) ...[
-                    SizedBox(
-                      height: 44,
-                      child: FilledButton.icon(
-                        style: AppButtons.primary(
-                          borderRadius: 14,
-                          fontSize: 13,
+                    AroundUPressScale(
+                      enableHaptics: true,
+                      child: FButton(
+                        variant: .primary,
+                        size: .sm,
+                        mainAxisSize: .min,
+                        prefix: const Icon(
+                          FLucideIcons.messageCircle,
+                          size: 14,
                         ),
-                        onPressed: () {
+                        onPress: () {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
@@ -2715,67 +2709,23 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
                             ),
                           );
                         },
-                        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 14),
-                        label: Text(
-                          'Chat',
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        child: const Text('Chat'),
                       ),
                     ),
                     const SizedBox(width: 6),
-                    IconButton(
-                      tooltip: 'Unlike ${receiver.name}',
-                      onPressed: _isUnliking
-                          ? null
-                          : () async {
-                              setState(() => _isUnliking = true);
-                              try {
-                                final repo = ref.read(interactionRepositoryProvider);
-                                await repo.unlikeUser(
-                                  currentUserId: widget.currentUserId,
-                                  targetUserId: receiver.uid,
-                                );
-                                if (context.mounted) {
-                                  AppFeedback.showInfo(
-                                    context,
-                                    'Unliked ${receiver.name}.',
-                                  );
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  AppFeedback.showError(
-                                    context,
-                                    'Couldn\'t unlike ${receiver.name}. Please try again.',
-                                  );
-                                }
-                              } finally {
-                                if (mounted) {
-                                  setState(() => _isUnliking = false);
-                                }
-                              }
-                            },
-                      icon: _isUnliking
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.close_rounded, size: 18),
-                    ),
-                  ] else
-                    SizedBox(
-                      height: 44,
-                      child: OutlinedButton.icon(
-                        style: AppButtons.secondary(borderRadius: 14, fontSize: 13),
-                        onPressed: _isUnliking
+                    Tooltip(
+                      message: 'Unlike ${receiver.name}',
+                      child: FButton.icon(
+                        variant: .ghost,
+                        size: .sm,
+                        onPress: _isUnliking
                             ? null
                             : () async {
                                 setState(() => _isUnliking = true);
                                 try {
-                                  final repo = ref.read(interactionRepositoryProvider);
+                                  final repo = ref.read(
+                                    interactionRepositoryProvider,
+                                  );
                                   await repo.unlikeUser(
                                     currentUserId: widget.currentUserId,
                                     targetUserId: receiver.uid,
@@ -2799,35 +2749,69 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
                                   }
                                 }
                               },
-                        icon: _isUnliking
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.close_rounded, size: 14),
-                        label: Text(
-                          _isUnliking ? 'Unliking...' : 'Unlike',
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        child: _isUnliking
+                            ? const FCircularProgress(size: .sm)
+                            : const Icon(FLucideIcons.x, size: 17),
+                      ),
+                    ),
+                  ] else
+                    AroundUPressScale(
+                      enableHaptics: true,
+                      child: FButton(
+                        variant: .outline,
+                        size: .sm,
+                        mainAxisSize: .min,
+                        prefix: _isUnliking
+                            ? const FCircularProgress(size: .sm)
+                            : const Icon(FLucideIcons.x, size: 14),
+                        onPress: _isUnliking
+                            ? null
+                            : () async {
+                                setState(() => _isUnliking = true);
+                                try {
+                                  final repo = ref.read(
+                                    interactionRepositoryProvider,
+                                  );
+                                  await repo.unlikeUser(
+                                    currentUserId: widget.currentUserId,
+                                    targetUserId: receiver.uid,
+                                  );
+                                  if (context.mounted) {
+                                    AppFeedback.showInfo(
+                                      context,
+                                      'Unliked ${receiver.name}.',
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    AppFeedback.showError(
+                                      context,
+                                      'Couldn\'t unlike ${receiver.name}. Please try again.',
+                                    );
+                                  }
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _isUnliking = false);
+                                  }
+                                }
+                              },
+                        child: Text(_isUnliking ? 'Unliking...' : 'Unlike'),
                       ),
                     ),
                 ],
               ),
             ),
-            Divider(
-              color: widget.theme.colorScheme.outline,
+            const Divider(
+              color: AppTheme.borderGray,
               height: 1,
-              thickness: 1.0,
+              thickness: 0.8,
             ),
           ],
         );
       },
       loading: () => const SizedBox(height: 56),
       error: (e, s) => const SizedBox.shrink(),
+      ),
     );
   }
 }

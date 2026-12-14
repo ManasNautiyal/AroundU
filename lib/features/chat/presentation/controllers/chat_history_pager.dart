@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../data/models/message_model.dart';
@@ -118,21 +118,21 @@ class ChatHistoryPager extends ChangeNotifier {
             ? const SizedBox(
                 width: 20,
                 height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white70,
-                ),
+                child: FCircularProgress(),
               )
-            : TextButton.icon(
-                onPressed: onPressed,
-                icon: const Icon(
-                  Icons.history_rounded,
-                  size: 16,
+            : FButton(
+                variant: .ghost,
+                size: .sm,
+                mainAxisSize: .min,
+                onPress: onPressed,
+                prefix: const Icon(
+                  FLucideIcons.history,
+                  size: 15,
                   color: AppTheme.textSecondary,
                 ),
-                label: Text(
+                child: Text(
                   'Load earlier messages',
-                  style: GoogleFonts.inter(
+                  style: AppTheme.inter(
                     fontSize: 12.5,
                     color: AppTheme.textSecondary,
                     fontWeight: FontWeight.w500,

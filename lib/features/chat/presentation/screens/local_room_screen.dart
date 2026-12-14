@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:forui/forui.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../../core/services/storage_service.dart';
 import 'package:image_picker/image_picker.dart';
@@ -139,17 +140,26 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
 
   void _exitRoom(String feedbackMessage, {bool isSuccess = false}) {
     if (!mounted) return;
-    if (isSuccess) {
-      AppFeedback.showSuccess(context, feedbackMessage);
-    } else {
-      AppFeedback.showInfo(context, feedbackMessage);
-    }
     if (widget.isEmbedded) {
       widget.onClose?.call();
-    } else {
-      final navigator = Navigator.of(context);
-      if (navigator.canPop()) {
-        navigator.pop();
+      if (isSuccess) {
+        AppFeedback.showSuccess(context, feedbackMessage);
+      } else {
+        AppFeedback.showInfo(context, feedbackMessage);
+      }
+      return;
+    }
+
+    final navigator = Navigator.of(context);
+    final targetContext = navigator.context;
+    if (navigator.canPop()) {
+      navigator.pop();
+    }
+    if (targetContext.mounted) {
+      if (isSuccess) {
+        AppFeedback.showSuccess(targetContext, feedbackMessage);
+      } else {
+        AppFeedback.showInfo(targetContext, feedbackMessage);
       }
     }
   }
@@ -445,342 +455,345 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       proximityRoomMessagesProvider(roomId: widget.room.id),
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: !widget.isEmbedded,
-        leading: widget.isEmbedded && widget.onClose != null
-            ? IconButton(
-                icon: const Icon(Icons.close_rounded, size: 20),
-                tooltip: 'Close room',
-                onPressed: widget.onClose,
+    return AppTheme.ensureForuiTheme(
+      context,
+      FScaffold(
+        scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+        childPad: false,
+        header: FHeader.nested(
+          titleAlignment: Alignment.centerLeft,
+          prefixes: [
+            if (widget.isEmbedded && widget.onClose != null)
+              Tooltip(
+                message: 'Close room',
+                child: FHeaderAction.x(onPress: widget.onClose),
               )
-            : null,
-        titleSpacing: widget.isEmbedded ? (widget.onClose != null ? 0 : 16) : 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.room.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
-            ),
-            Text(
-              'Chat Room',
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                color: theme.colorScheme.onSurfaceVariant,
+            else if (!widget.isEmbedded)
+              FHeaderAction.back(onPress: () => Navigator.maybePop(context)),
+          ],
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.room.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.inter(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                  color: Colors.white,
+                ),
               ),
-            ),
+              Text(
+                'Chat Room',
+                style: AppTheme.inter(
+                  fontSize: 12,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          suffixes: [
+            if (isCreator)
+              Tooltip(
+                message: 'Delete Room',
+                child: FHeaderAction(
+                  icon: const Icon(
+                    FLucideIcons.trash2,
+                    color: AppTheme.heartRed,
+                  ),
+                  onPress: _confirmDeleteRoom,
+                ),
+              ),
           ],
         ),
-        actions: [
-          if (isCreator)
-            IconButton(
-              icon: const Icon(
-                Icons.delete_outline_rounded,
-                color: AppTheme.heartRed,
-              ),
-              tooltip: 'Delete Room',
-              onPressed: _confirmDeleteRoom,
-            ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Container(
-        decoration: BoxDecoration(color: theme.scaffoldBackgroundColor),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 860),
             child: Column(
               children: [
                 AnimatedContainer(
-              duration: const Duration(milliseconds: 350),
-              height: isInRoom ? 0 : 70,
-              curve: Curves.easeInOut,
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.07)
-                  : Colors.black.withValues(alpha: 0.05),
-              child: isInRoom
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'You left the ${widget.room.name} zone.',
-                              style: GoogleFonts.inter(
+                  duration: const Duration(milliseconds: 350),
+                  height: isInRoom ? 0 : 70,
+                  curve: Curves.easeInOut,
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.07)
+                      : Colors.black.withValues(alpha: 0.05),
+                  child: isInRoom
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                          child: Row(
+                            children: [
+                              Icon(
+                                FLucideIcons.triangleAlert,
+                                size: 18,
                                 color: theme.colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w500,
                               ),
-                            ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'You left the ${widget.room.name} zone.',
+                                  style: AppTheme.inter(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-            ),
+                        ),
+                ),
 
-            Expanded(
-              child: !isInRoom
-                  ? _buildLeftZoneState(theme)
-                  : messagesAsync.when(
-                      data: (rawRoomMessages) {
-                        final blockedUsers = ref
-                                .watch(
-                                  blockedUsersStreamProvider(
-                                    currentUserId: currentUserId,
+                Expanded(
+                  child: !isInRoom
+                      ? _buildLeftZoneState(theme)
+                      : messagesAsync.when(
+                          data: (rawRoomMessages) {
+                            final blockedUsers = ref
+                                    .watch(
+                                      blockedUsersStreamProvider(
+                                        currentUserId: currentUserId,
+                                      ),
+                                    )
+                                    .valueOrNull ??
+                                const <String>[];
+                            final roomMessages = blockedUsers.isEmpty
+                                ? rawRoomMessages
+                                : rawRoomMessages
+                                    .where(
+                                      (m) => !blockedUsers.contains(m.senderId),
+                                    )
+                                    .toList();
+                            if (roomMessages.isEmpty) {
+                              return Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24.0,
                                   ),
-                                )
-                                .valueOrNull ??
-                            const <String>[];
-                        final roomMessages = blockedUsers.isEmpty
-                            ? rawRoomMessages
-                            : rawRoomMessages
-                                .where((m) => !blockedUsers.contains(m.senderId))
-                                .toList();
-                        if (roomMessages.isEmpty) {
-                          return Center(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(18),
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.darkGray,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                                    ),
-                                    child: const Icon(Icons.forum_outlined, size: 36, color: Colors.white70),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  Text(
-                                    'Welcome to ${widget.room.name}',
-                                    textAlign: TextAlign.center,
-                                    style: GoogleFonts.inter(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 17,
-                                      color: Colors.white,
-                                      letterSpacing: -0.2,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'Anyone within ${widget.room.radiusInMeters.round()}m can chat here.\nSay hello first.',
-                                    textAlign: TextAlign.center,
-                                    style: GoogleFonts.inter(
-                                      color: AppTheme.textSecondary,
-                                      fontSize: 13,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  MouseRegion(
-                                    cursor: SystemMouseCursors.click,
-                                    child: ActionChip(
-                                      label: Text(
-                                        'Hey everyone!',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 12.5,
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w500,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 68,
+                                        height: 68,
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.darkGray,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: AppTheme.borderGray,
+                                            width: 0.9,
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          FLucideIcons.messagesSquare,
+                                          size: 30,
+                                          color: Colors.white70,
                                         ),
                                       ),
-                                      backgroundColor: AppTheme.darkGray,
-                                      side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-                                      onPressed: () {
-                                        _messageController.text = 'Hey everyone!';
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }
-                        return ListenableBuilder(
-                          listenable: _historyPager,
-                          builder: (context, _) {
-                            final combined = _historyPager.mergeWithLive(roomMessages);
-                            final showLoadMore =
-                                _historyPager.canLoadMore(rawRoomMessages);
-                            return Stack(
-                              children: [
-                                ListView.builder(
-                                  controller: _scrollController,
-                                  reverse: true,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 16,
-                                  ),
-                                  itemCount:
-                                      combined.length + (showLoadMore ? 1 : 0),
-                                  itemBuilder: (context, index) {
-                                    if (showLoadMore && index == combined.length) {
-                                      return _historyPager.buildLoadMoreIndicator(
-                                        onPressed: () => _historyPager.loadMore(
-                                          repository:
-                                              ref.read(chatRepositoryProvider),
-                                          targetId: widget.room.id,
-                                          liveMessages: rawRoomMessages,
-                                          isProximityRoom: true,
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        'Welcome to ${widget.room.name}',
+                                        textAlign: TextAlign.center,
+                                        style: AppTheme.inter(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 17,
+                                          color: Colors.white,
+                                          letterSpacing: -0.2,
                                         ),
-                                      );
-                                    }
-                                    final message = combined[index];
-                                    final currentUserId =
-                                        ref
-                                            .watch(authRepositoryProvider)
-                                            .currentUser
-                                            ?.uid ??
-                                        '';
-                                    final isMe = message.senderId == currentUserId;
-
-                                    final isConsecutive = index + 1 < combined.length &&
-                                        combined[index + 1].senderId ==
-                                            message.senderId &&
-                                        message.timestamp
-                                                .difference(
-                                                  combined[index + 1].timestamp,
-                                                )
-                                                .inMinutes
-                                                .abs() <
-                                            2;
-
-                                    final isFirstOfDay =
-                                        index == combined.length - 1 ||
-                                            isDifferentLocalDay(
-                                              message.timestamp,
-                                              combined[index + 1].timestamp,
-                                            );
-
-                                    final messageWidget = _buildGroupMessageItem(
-                                      message,
-                                      isMe,
-                                      message.senderId,
-                                      theme,
-                                      isConsecutive: isConsecutive,
-                                      onTapQuote: message.replyTo != null
-                                          ? () => _jumpToMessageById(
-                                                message.replyTo!.messageId,
-                                                combined,
-                                                liveMessages: rawRoomMessages,
-                                              )
-                                          : null,
-                                    );
-
-                                    if (isFirstOfDay) {
-                                      return Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          ChatDateDivider(timestamp: message.timestamp),
-                                          messageWidget,
-                                        ],
-                                      );
-                                    }
-                                    return messageWidget;
-                                  },
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Anyone within ${widget.room.radiusInMeters.round()}m can chat here.\nSay hello first.',
+                                        textAlign: TextAlign.center,
+                                        style: AppTheme.inter(
+                                          color: AppTheme.textSecondary,
+                                          fontSize: 13,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+                                      AroundUPressScale(
+                                        enableHaptics: true,
+                                        child: FButton(
+                                          variant: .outline,
+                                          size: .sm,
+                                          mainAxisSize: .min,
+                                          onPress: () {
+                                            _messageController.text =
+                                                'Hey everyone!';
+                                          },
+                                          child: Text(
+                                            'Hey everyone!',
+                                            style: AppTheme.inter(
+                                              fontSize: 12.5,
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                if (_isScrolledUp)
-                                  Positioned(
-                                    right: 16,
-                                    bottom: 14,
-                                    child: ChatScrollToBottomButton(
-                                      onPressed: () {
-                                        if (_scrollController.hasClients) {
-                                          _scrollController.animateTo(
-                                            0.0,
-                                            duration: const Duration(milliseconds: 260),
-                                            curve: Curves.easeOutCubic,
+                              );
+                            }
+                            return ListenableBuilder(
+                              listenable: _historyPager,
+                              builder: (context, _) {
+                                final combined = _historyPager.mergeWithLive(
+                                  roomMessages,
+                                );
+                                final showLoadMore =
+                                    _historyPager.canLoadMore(rawRoomMessages);
+                                return Stack(
+                                  children: [
+                                    ListView.builder(
+                                      controller: _scrollController,
+                                      reverse: true,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 16,
+                                      ),
+                                      itemCount:
+                                          combined.length + (showLoadMore ? 1 : 0),
+                                      itemBuilder: (context, index) {
+                                        if (showLoadMore &&
+                                            index == combined.length) {
+                                          return _historyPager
+                                              .buildLoadMoreIndicator(
+                                            onPressed: () =>
+                                                _historyPager.loadMore(
+                                              repository: ref.read(
+                                                chatRepositoryProvider,
+                                              ),
+                                              targetId: widget.room.id,
+                                              liveMessages: rawRoomMessages,
+                                              isProximityRoom: true,
+                                            ),
                                           );
                                         }
+                                        final message = combined[index];
+                                        final currentUserId =
+                                            ref
+                                                .watch(authRepositoryProvider)
+                                                .currentUser
+                                                ?.uid ??
+                                            '';
+                                        final isMe =
+                                            message.senderId == currentUserId;
+
+                                        final isConsecutive =
+                                            index + 1 < combined.length &&
+                                                combined[index + 1].senderId ==
+                                                    message.senderId &&
+                                                message.timestamp
+                                                        .difference(
+                                                          combined[index + 1]
+                                                              .timestamp,
+                                                        )
+                                                        .inMinutes
+                                                        .abs() <
+                                                    2;
+
+                                        final isFirstOfDay =
+                                            index == combined.length - 1 ||
+                                                isDifferentLocalDay(
+                                                  message.timestamp,
+                                                  combined[index + 1].timestamp,
+                                                );
+
+                                        final messageWidget =
+                                            _buildGroupMessageItem(
+                                          message,
+                                          isMe,
+                                          message.senderId,
+                                          theme,
+                                          isConsecutive: isConsecutive,
+                                          onTapQuote: message.replyTo != null
+                                              ? () => _jumpToMessageById(
+                                                    message.replyTo!.messageId,
+                                                    combined,
+                                                    liveMessages: rawRoomMessages,
+                                                  )
+                                              : null,
+                                        );
+
+                                        if (isFirstOfDay) {
+                                          return Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              ChatDateDivider(
+                                                timestamp: message.timestamp,
+                                              ),
+                                              messageWidget,
+                                            ],
+                                          );
+                                        }
+                                        return messageWidget;
                                       },
                                     ),
-                                  ),
-                              ],
+                                    if (_isScrolledUp)
+                                      Positioned(
+                                        right: 16,
+                                        bottom: 14,
+                                        child: ChatScrollToBottomButton(
+                                          onPressed: () {
+                                            if (_scrollController.hasClients) {
+                                              _scrollController.animateTo(
+                                                0.0,
+                                                duration: const Duration(
+                                                  milliseconds: 260,
+                                                ),
+                                                curve: Curves.easeOutCubic,
+                                              );
+                                            }
+                                          },
+                                        ),
+                                      ),
+                                  ],
+                                );
+                              },
                             );
                           },
-                        );
-                      },
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
-                      error: (err, _) => ChatStreamErrorView(
-                        message: 'Couldn\'t load room messages right now.',
-                        onRetry: () => ref.invalidate(
-                          proximityRoomMessagesProvider(roomId: widget.room.id),
+                          loading: () => const AroundULoadingView(),
+                          error: (err, _) => ChatStreamErrorView(
+                            message: 'Couldn\'t load room messages right now.',
+                            onRetry: () => ref.invalidate(
+                              proximityRoomMessagesProvider(
+                                roomId: widget.room.id,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                ),
+
+                if (_replyTo != null)
+                  QuotedMessageInputPreview(
+                    replyTo: _replyTo!,
+                    onCancel: () {
+                      setState(() {
+                        _replyTo = null;
+                      });
+                    },
+                  ),
+
+                if (isInRoom) _buildInputArea(theme),
+              ],
             ),
-
-            if (_replyTo != null)
-              QuotedMessageInputPreview(
-                replyTo: _replyTo!,
-                onCancel: () {
-                  setState(() {
-                    _replyTo = null;
-                  });
-                },
-              ),
-
-            if (isInRoom) _buildInputArea(theme),
-          ],
+          ),
         ),
       ),
-    ),
-  ),
-);
-}
+    );
+  }
 
   Widget _buildLeftZoneState(ThemeData theme) {
-    final isDark = theme.brightness == Brightness.dark;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.07)
-                    : Colors.black.withValues(alpha: 0.05),
-              ),
-              child: Icon(
-                Icons.location_off_rounded,
-                size: 64,
-                color: theme.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.5,
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Out of Range',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Move back within ${widget.room.radiusInMeters.round()}m to keep chatting.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return AroundUEmptyState(
+      icon: FLucideIcons.mapPinOff,
+      title: 'Out of Range',
+      description:
+          'Move back within ${widget.room.radiusInMeters.round()}m to keep chatting.',
     );
   }
 
@@ -865,7 +878,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                   shape: BoxShape.circle,
                   border: Border.all(color: AppTheme.borderGray, width: 0.8),
                 ),
-                child: const Icon(Icons.reply_rounded, color: Colors.white, size: 18),
+                child: const Icon(FLucideIcons.reply, color: Colors.white, size: 16),
               ),
             ),
             child: GestureDetector(
@@ -948,9 +961,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
               children: [
                 if (!isMe) ...[
                   if (!isConsecutive)
-                    CircleAvatar(
-                      radius: 16,
-                      backgroundImage: getUserImageProvider(avatarUrl),
+                    AroundUAvatar(
+                      imageUrl: avatarUrl,
+                      size: 32,
                     )
                   else
                     const SizedBox(width: 32),
@@ -1024,11 +1037,10 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                             if (message.isDeleted)
                               Text(
                                 'This message was deleted',
-                                style: GoogleFonts.inter(
+                                style: AppTheme.inter(
                                   color: textColor.withValues(alpha: 0.6),
-                                  fontStyle: FontStyle.italic,
                                   fontSize: 13.5,
-                                ),
+                                ).copyWith(fontStyle: FontStyle.italic),
                               )
                             else if (message.type == MessageType.image &&
                                 message.mediaUrl != null)
@@ -1059,7 +1071,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                     const SizedBox(height: 6),
                                     Text(
                                       message.text,
-                                      style: GoogleFonts.inter(
+                                      style: AppTheme.inter(
                                         color: textColor,
                                         fontSize: 14.5,
                                         height: 1.35,
@@ -1082,7 +1094,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                             else
                               Text(
                                 message.text,
-                                style: GoogleFonts.inter(
+                                style: AppTheme.inter(
                                   color: textColor,
                                   fontSize: 15,
                                   height: 1.35,
@@ -1137,35 +1149,27 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             // Media Attachment Button
-            Container(
-              margin: const EdgeInsets.only(bottom: 2),
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppTheme.darkGray,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppTheme.borderGray, width: 0.8),
-              ),
-              child: IconButton(
-                icon: _isUploadingImage
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(
-                        Icons.add_photo_alternate_outlined,
-                        color: AppTheme.textSecondary,
-                        size: 20,
-                      ),
-                onPressed: (_isUploadingImage || _isSending || _isLeaving)
-                    ? null
-                    : _pickAndSendImage,
-                tooltip: 'Attach photo',
-                padding: EdgeInsets.zero,
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Tooltip(
+                message: 'Attach photo',
+                child: AroundUPressScale(
+                  enableHaptics: true,
+                  child: FButton.icon(
+                    variant: .secondary,
+                    size: .md,
+                    onPress: (_isUploadingImage || _isSending || _isLeaving)
+                        ? null
+                        : _pickAndSendImage,
+                    child: _isUploadingImage
+                        ? const FCircularProgress(size: .sm)
+                        : const Icon(
+                            FLucideIcons.imagePlus,
+                            color: AppTheme.textSecondary,
+                            size: 18,
+                          ),
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -1177,7 +1181,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                 decoration: BoxDecoration(
                   color: AppTheme.darkGray,
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
+                  border: Border.all(color: AppTheme.borderGray, width: 0.9),
                 ),
                 padding: const EdgeInsets.only(
                   left: 16,
@@ -1195,14 +1199,14 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                         textCapitalization: TextCapitalization.sentences,
                         maxLines: 5,
                         minLines: 1,
-                        style: GoogleFonts.inter(
+                        style: AppTheme.inter(
                           color: Colors.white,
                           fontSize: 14,
                           height: 1.4,
                         ),
                         decoration: InputDecoration(
                           hintText: 'Share something with the room...',
-                          hintStyle: GoogleFonts.inter(
+                          hintStyle: AppTheme.inter(
                             color: AppTheme.textTertiary,
                             fontSize: 14,
                           ),
@@ -1224,38 +1228,42 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                     // Circular Send Button
                     Padding(
                       padding: const EdgeInsets.only(bottom: 5),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: _hasText
-                              ? Colors.white
-                              : Colors.white.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          onPressed: _hasText && !_isSending && !_isLeaving
-                              ? () => _sendMessage()
-                              : null,
-                          tooltip: _hasText ? 'Send' : null,
-                          padding: EdgeInsets.zero,
-                          icon: _isSending
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.black,
+                      child: AroundUPressScale(
+                        enableHaptics: true,
+                        onTap: _hasText && !_isSending && !_isLeaving
+                            ? () => _sendMessage()
+                            : null,
+                        child: Tooltip(
+                          message: _hasText ? 'Send' : '',
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: _hasText
+                                  ? Colors.white
+                                  : Colors.white.withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: _isSending
+                                ? const Center(
+                                    child: SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.black,
+                                      ),
+                                    ),
+                                  )
+                                : Icon(
+                                    FLucideIcons.arrowUp,
+                                    color: _hasText
+                                        ? Colors.black
+                                        : AppTheme.textTertiary,
+                                    size: 17,
                                   ),
-                                )
-                              : Icon(
-                                  Icons.arrow_upward_rounded,
-                                  color: _hasText
-                                      ? Colors.black
-                                      : AppTheme.textTertiary,
-                                  size: 18,
-                                ),
+                          ),
                         ),
                       ),
                     ),

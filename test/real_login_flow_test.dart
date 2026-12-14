@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -265,8 +266,8 @@ void main() {
         find.byKey(const ValueKey('signin_password')),
         'Password123',
       );
-      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign In'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign In'));
+      await tester.tap(find.widgetWithText(FButton, 'Sign In'));
 
       for (int i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -328,8 +329,8 @@ void main() {
         find.byKey(const ValueKey('signin_password')),
         'Password123',
       );
-      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign In'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign In'));
+      await tester.tap(find.widgetWithText(FButton, 'Sign In'));
 
       for (int i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -390,8 +391,8 @@ void main() {
         find.byKey(const ValueKey('signin_password')),
         'Password123',
       );
-      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign In'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign In'));
+      await tester.tap(find.widgetWithText(FButton, 'Sign In'));
 
       for (int i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -441,8 +442,8 @@ void main() {
         find.byKey(const ValueKey('signin_password')),
         'Password123',
       );
-      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign In'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign In'));
+      await tester.tap(find.widgetWithText(FButton, 'Sign In'));
 
       for (int i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -537,8 +538,8 @@ void main() {
         find.byKey(const ValueKey('signin_password')),
         'Password123',
       );
-      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign In'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign In'));
+      await tester.tap(find.widgetWithText(FButton, 'Sign In'));
 
       for (int i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -638,8 +639,8 @@ void main() {
         find.byKey(const ValueKey('signin_password')),
         'Password123',
       );
-      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign In'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign In'));
+      await tester.tap(find.widgetWithText(FButton, 'Sign In'));
 
       for (int i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -674,7 +675,7 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(home: LoadingScreen()),
       );
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(FCircularProgress), findsOneWidget);
       expect(find.text('Loading AroundU...'), findsOneWidget);
     },
   );

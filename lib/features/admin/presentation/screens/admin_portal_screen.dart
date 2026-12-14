@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:forui/forui.dart';
 import '../../../../core/utils/date_time_utils.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/image_helper.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 import '../../data/repositories/admin_repository.dart';
 import '../controllers/admin_controller.dart';
 import '../widgets/admin_user_profile_sheet.dart';
@@ -21,7 +21,7 @@ class AdminPortalScreen extends ConsumerStatefulWidget {
 
 class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+  late FTabController _tabController;
   final TextEditingController _userSearchController = TextEditingController();
   String _userSearchQuery = '';
   String _reportStatusFilter = 'all';
@@ -30,7 +30,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = FTabController(length: 4, vsync: this);
   }
 
   @override
@@ -44,157 +44,162 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   Widget build(BuildContext context) {
     final isAdminAsync = ref.watch(isAdminProvider);
 
-    return isAdminAsync.when(
-      data: (isAdmin) {
-        if (!isAdmin) {
-          return Scaffold(
-            backgroundColor: AppTheme.black,
-            appBar: AppBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              leading: const BackButton(color: Colors.white),
-            ),
-            body: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(22),
-                      decoration: BoxDecoration(
-                        color: AppTheme.darkGray,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppTheme.heartRed.withValues(alpha: 0.4),
-                          width: 1,
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.shield_outlined,
-                        size: 52,
-                        color: AppTheme.heartRed,
+    return AppTheme.ensureForuiTheme(
+      context,
+      isAdminAsync.when(
+        data: (isAdmin) {
+          if (!isAdmin) {
+            return FScaffold(
+              scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+              childPad: false,
+              header: FHeader.nested(
+                prefixes: [
+                  FHeaderAction.back(onPress: () => Navigator.maybePop(context)),
+                ],
+                title: const SizedBox.shrink(),
+              ),
+              child: const AroundUEmptyState(
+                icon: FLucideIcons.shieldAlert,
+                iconColor: AppTheme.heartRed,
+                title: 'Access Denied',
+                description:
+                    'This management console is restricted to verified platform administrators only.',
+              ),
+            );
+          }
+
+          return FScaffold(
+            scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+            childPad: false,
+            header: FHeader.nested(
+              key: const ValueKey('admin_portal_header'),
+              titleAlignment: Alignment.centerLeft,
+              prefixes: [
+                FHeaderAction.back(onPress: () => Navigator.maybePop(context)),
+              ],
+              title: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: AppTheme.darkGray,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: AppTheme.borderGray,
+                        width: 0.8,
                       ),
                     ),
-                    const SizedBox(height: 22),
-                    Text(
-                      'Access Denied',
-                      style: GoogleFonts.inter(
-                        fontSize: 22,
+                    child: const Icon(
+                      FLucideIcons.shieldCheck,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      'Admin',
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.inter(
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
+                        letterSpacing: -0.3,
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'This management console is restricted to verified platform administrators only.',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
-                        color: AppTheme.textSecondary,
-                        fontSize: 14,
-                        height: 1.5,
+                  ),
+                ],
+              ),
+              suffixes: [
+                Tooltip(
+                  message: 'Refresh Stats',
+                  child: FHeaderAction(
+                    icon: const Icon(
+                      FLucideIcons.refreshCw,
+                      color: AppTheme.textSecondary,
+                    ),
+                    onPress: () {
+                      ref.invalidate(adminStatsProvider);
+                      ref.invalidate(adminReportsStreamProvider);
+                      ref.invalidate(adminUsersStreamProvider);
+                      ref.invalidate(adminProximityRoomsStreamProvider);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1200),
+                child: FTabs(
+                  expands: true,
+                  scrollable: MediaQuery.sizeOf(context).width < 560,
+                  control: .managed(controller: _tabController),
+                  children: [
+                    FTabEntry(
+                      label: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 6,
+                        children: [
+                          Icon(FLucideIcons.layoutDashboard, size: 15),
+                          Text('Overview'),
+                        ],
                       ),
+                      child: _buildOverviewTab(),
+                    ),
+                    FTabEntry(
+                      label: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 6,
+                        children: [
+                          Icon(FLucideIcons.users, size: 15),
+                          Text('Users'),
+                        ],
+                      ),
+                      child: _buildUsersTab(),
+                    ),
+                    FTabEntry(
+                      label: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 6,
+                        children: [
+                          Icon(FLucideIcons.shield, size: 15),
+                          Text('Reports'),
+                        ],
+                      ),
+                      child: _buildReportsTab(),
+                    ),
+                    FTabEntry(
+                      label: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 6,
+                        children: [
+                          Icon(FLucideIcons.messagesSquare, size: 15),
+                          Text('Rooms'),
+                        ],
+                      ),
+                      child: _buildProximityRoomsTab(),
                     ),
                   ],
                 ),
               ),
             ),
           );
-        }
-
-        return Scaffold(
-          backgroundColor: AppTheme.black,
-          appBar: AppBar(
-            backgroundColor: AppTheme.offBlack,
-            elevation: 0,
-            shape: const Border(
-              bottom: BorderSide(color: AppTheme.borderGray, width: 0.8),
-            ),
-            title: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(
-                    color: AppTheme.darkGray,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                  ),
-                  child: const Icon(
-                    Icons.admin_panel_settings_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    'Admin',
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
-                tooltip: 'Refresh Stats',
-                onPressed: () {
-                  ref.invalidate(adminStatsProvider);
-                  ref.invalidate(adminReportsStreamProvider);
-                  ref.invalidate(adminUsersStreamProvider);
-                  ref.invalidate(adminProximityRoomsStreamProvider);
-                },
-              ),
-              const SizedBox(width: 8),
-            ],
-            bottom: TabBar(
-              controller: _tabController,
-              indicatorColor: Colors.white,
-              indicatorWeight: 2,
-              labelColor: Colors.white,
-              unselectedLabelColor: AppTheme.textSecondary,
-              labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
-              unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 13),
-              tabs: const [
-                Tab(icon: Icon(Icons.dashboard_outlined, size: 20), text: 'Overview'),
-                Tab(icon: Icon(Icons.people_outline_rounded, size: 20), text: 'Users'),
-                Tab(icon: Icon(Icons.shield_outlined, size: 20), text: 'Reports'),
-                Tab(icon: Icon(Icons.forum_outlined, size: 20), text: 'Rooms'),
-              ],
-            ),
-          ),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1200),
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildOverviewTab(),
-                  _buildUsersTab(),
-                  _buildReportsTab(),
-                  _buildProximityRoomsTab(),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-      loading: () => const Scaffold(
-        backgroundColor: AppTheme.black,
-        body: Center(child: CircularProgressIndicator(color: Colors.white)),
-      ),
-      error: (err, _) => Scaffold(
-        backgroundColor: AppTheme.black,
-        body: Center(
-          child: Text(
-            'Error validating admin rights: $err',
-            style: GoogleFonts.inter(color: AppTheme.heartRed),
+        },
+        loading: () => FScaffold(
+          scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+          childPad: false,
+          child: const AroundULoadingView(),
+        ),
+        error: (err, _) => FScaffold(
+          scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+          childPad: false,
+          child: AroundUEmptyState(
+            icon: FLucideIcons.circleAlert,
+            iconColor: AppTheme.heartRed,
+            title: 'Admin Validation Error',
+            description: 'Error validating admin rights: $err',
           ),
         ),
       ),
@@ -212,12 +217,19 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         children: [
           Text(
             'Platform Metrics',
-            style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+            style: AppTheme.inter(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
             'Overview of platform accounts, reports, and proximity rooms.',
-            style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 14),
+            style: AppTheme.inter(
+              color: AppTheme.textSecondary,
+              fontSize: 14,
+            ),
           ),
           const SizedBox(height: 24),
           statsAsync.when(
@@ -225,83 +237,92 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               return LayoutBuilder(
                 builder: (context, constraints) {
                   final isWide = constraints.maxWidth > 760;
-                  return GridView.count(
-                    crossAxisCount: isWide ? 4 : 2,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
+                  return GridView(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    childAspectRatio: isWide ? 1.25 : 1.2,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: isWide ? 4 : 2,
+                      crossAxisSpacing: 16,
+                      mainAxisSpacing: 16,
+                      mainAxisExtent: 140,
+                    ),
                     children: [
                       _buildMetricCard(
                         title: 'Total Users',
                         value: stats.totalUsers.toString(),
-                        icon: Icons.people_outline_rounded,
+                        icon: FLucideIcons.users,
                       ),
                       _buildMetricCard(
                         title: 'Pending Reports',
                         value: stats.totalReports.toString(),
-                        icon: Icons.shield_outlined,
+                        icon: FLucideIcons.shieldAlert,
                         isAlert: stats.totalReports > 0,
                       ),
                       _buildMetricCard(
                         title: 'Proximity Rooms',
                         value: stats.activeProximityRooms.toString(),
-                        icon: Icons.forum_outlined,
+                        icon: FLucideIcons.messagesSquare,
                       ),
                       _buildMetricCard(
                         title: 'Total Matches',
                         value: stats.totalMatches.toString(),
-                        icon: Icons.favorite_outline_rounded,
+                        icon: FLucideIcons.heart,
                       ),
                     ],
                   );
                 },
               );
             },
-            loading: () => const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32.0),
-                child: CircularProgressIndicator(color: Colors.white),
-              ),
+            loading: () => const Padding(
+              padding: EdgeInsets.all(32.0),
+              child: AroundULoadingView(),
             ),
-            error: (err, _) => Text(
-              'Error loading stats: $err',
-              style: GoogleFonts.inter(color: AppTheme.heartRed),
+            error: (err, _) => FAlert(
+              variant: .destructive,
+              title: Text('Error loading stats: $err'),
             ),
           ),
-          const SizedBox(height: 32),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppTheme.darkGray,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.borderGray, width: 0.8),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.info_outline_rounded, color: Colors.white, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Admin Guidance & Guidelines',
-                        style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white, fontSize: 16),
+          const SizedBox(height: 28),
+          FCard(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        FLucideIcons.info,
+                        color: Colors.white,
+                        size: 18,
                       ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Admin Guidance & Guidelines',
+                          style: AppTheme.inter(
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '• Bans and verifications apply immediately.\n'
+                    '• Resolve actionable reports or dismiss invalid ones to clear the queue.\n'
+                    '• Remove chat rooms that violate community guidelines.\n'
+                    '• Desktop view shows side-by-side moderation tools.',
+                    style: AppTheme.inter(
+                      color: AppTheme.textSecondary,
+                      height: 1.6,
+                      fontSize: 13,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  '• Bans and verifications apply immediately.\n'
-                  '• Resolve actionable reports or dismiss invalid ones to clear the queue.\n'
-                  '• Remove chat rooms that violate community guidelines.\n'
-                  '• Desktop view shows side-by-side moderation tools.',
-                  style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.6, fontSize: 13),
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -318,13 +339,13 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppTheme.darkGray,
-        borderRadius: BorderRadius.circular(16),
+        color: AppTheme.offBlack,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(
           color: isAlert
-              ? AppTheme.heartRed.withValues(alpha: 0.4)
+              ? AppTheme.heartRed.withValues(alpha: 0.45)
               : AppTheme.borderGray,
-          width: 0.8,
+          width: 0.9,
         ),
       ),
       child: Column(
@@ -340,7 +361,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
+                  style: AppTheme.inter(
                     color: AppTheme.textSecondary,
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
@@ -349,7 +370,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
                   color: isAlert
                       ? AppTheme.heartRed.withValues(alpha: 0.15)
@@ -359,14 +380,14 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 child: Icon(
                   icon,
                   color: isAlert ? AppTheme.heartRed : Colors.white,
-                  size: 18,
+                  size: 16,
                 ),
               ),
             ],
           ),
           Text(
             value,
-            style: GoogleFonts.inter(
+            style: AppTheme.inter(
               fontSize: 28,
               fontWeight: FontWeight.w800,
               color: Colors.white,
@@ -387,45 +408,41 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         // Search Header
         Padding(
           padding: const EdgeInsets.all(16.0),
-          child: TextField(
-            controller: _userSearchController,
-            style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-            decoration: InputDecoration(
-              hintText: 'Search users by name, email, or UID...',
-              hintStyle: GoogleFonts.inter(color: AppTheme.textTertiary, fontSize: 14),
-              prefixIcon: const Icon(Icons.search_rounded, color: AppTheme.textSecondary, size: 20),
-              suffixIcon: _userSearchQuery.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear_rounded, color: AppTheme.textSecondary, size: 18),
-                      onPressed: () {
-                        setState(() {
-                          _userSearchController.clear();
-                          _userSearchQuery = '';
-                        });
-                      },
-                    )
-                  : null,
-              filled: true,
-              fillColor: AppTheme.darkGray,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Colors.white, width: 1.0),
-              ),
+          child: FTextField(
+            control: .managed(
+              controller: _userSearchController,
+              onChange: (val) {
+                setState(() {
+                  _userSearchQuery = val.text.trim().toLowerCase();
+                });
+              },
             ),
-            onChanged: (val) {
-              setState(() {
-                _userSearchQuery = val.trim().toLowerCase();
-              });
-            },
+            hint: 'Search users by name, email, or UID...',
+            prefixBuilder: (ctx, style, variants) =>
+                FTextField.prefixIconBuilder(
+              ctx,
+              style,
+              variants,
+              const Icon(FLucideIcons.search, size: 17),
+            ),
+            suffixBuilder: _userSearchQuery.isNotEmpty
+                ? (_, _, _) => FButton.icon(
+                    variant: .ghost,
+                    size: .xs,
+                    semanticsLabel: 'Clear search',
+                    onPress: () {
+                      setState(() {
+                        _userSearchController.clear();
+                        _userSearchQuery = '';
+                      });
+                    },
+                    child: const Icon(
+                      FLucideIcons.x,
+                      color: AppTheme.textSecondary,
+                      size: 15,
+                    ),
+                  )
+                : null,
           ),
         ),
         Expanded(
@@ -435,7 +452,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               if (_userSearchQuery.isNotEmpty) {
                 docs = docs.where((d) {
                   final data = d.data();
-                  final name = (data['name'] ?? data['displayName'] ?? '').toString().toLowerCase();
+                  final name = (data['name'] ?? data['displayName'] ?? '')
+                      .toString()
+                      .toLowerCase();
                   final email = (data['email'] ?? '').toString().toLowerCase();
                   final uid = d.id.toLowerCase();
                   return name.contains(_userSearchQuery) ||
@@ -445,16 +464,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               }
 
               if (docs.isEmpty) {
-                return Center(
-                  child: Text(
-                    'No users found matching query.',
-                    style: GoogleFonts.inter(color: AppTheme.textSecondary),
-                  ),
+                return const AroundUEmptyState(
+                  icon: FLucideIcons.searchX,
+                  title: 'No Users Found',
+                  description: 'No users found matching query.',
                 );
               }
 
               return ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 itemCount: docs.length,
                 separatorBuilder: (_, index) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
@@ -469,194 +490,228 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   final isBanned = profile.isBanned;
                   final isDeleted = profile.isDeleted;
                   final isVerified = profile.isEmailVerified;
-                  final photoUrl = profile.profilePicture.isNotEmpty
-                      ? profile.profilePicture
-                      : null;
 
-                  return Material(
-                    color: AppTheme.darkGray,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(
-                        color: isBanned
-                            ? AppTheme.heartRed.withValues(alpha: 0.5)
-                            : AppTheme.borderGray,
-                        width: 0.8,
-                      ),
+                  return AroundUPressScale(
+                    enableHaptics: true,
+                    pressedScale: 0.99,
+                    onTap: () => showAdminUserProfileSheet(
+                      context,
+                      userId: uid,
+                      initialProfile: profile,
                     ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => showAdminUserProfileSheet(
-                        context,
-                        userId: uid,
-                        initialProfile: profile,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
                       ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
+                      decoration: BoxDecoration(
+                        color: AppTheme.offBlack,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                        border: Border.all(
+                          color: isBanned
+                              ? AppTheme.heartRed.withValues(alpha: 0.5)
+                              : AppTheme.borderGray,
+                          width: 0.9,
                         ),
-                        leading: CircleAvatar(
-                          radius: 22,
-                          backgroundColor: AppTheme.mediumGray,
-                          backgroundImage: photoUrl != null
-                              ? getUserImageProvider(photoUrl)
-                              : null,
-                          child: photoUrl == null
-                              ? const Icon(
-                                  Icons.person,
-                                  color: AppTheme.textSecondary,
-                                  size: 20,
-                                )
-                              : null,
-                        ),
-                        title: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                name,
-                                style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (isVerified) ...[
-                              const SizedBox(width: 6),
-                              const Icon(
-                                Icons.verified,
-                                color: Colors.white,
-                                size: 16,
-                              ),
-                            ],
-                            if (isBanned) ...[
-                              const SizedBox(width: 8),
-                              _buildInlineBadge('BANNED', AppTheme.heartRed),
-                            ] else if (isDeleted) ...[
-                              const SizedBox(width: 8),
-                              _buildInlineBadge(
-                                'DELETED',
-                                AppTheme.textSecondary,
-                              ),
-                            ],
-                          ],
-                        ),
-                        subtitle: Text(
-                          '$email • UID: ${_shortId(uid)}',
-                          style: GoogleFonts.inter(
-                            color: AppTheme.textSecondary,
-                            fontSize: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          AroundUAvatar(
+                            imageUrl: profile.profilePicture,
+                            size: 44,
                           ),
-                        ),
-                        trailing: PopupMenuButton<String>(
-                          icon: const Icon(
-                            Icons.more_vert,
-                            color: AppTheme.textSecondary,
-                          ),
-                          color: AppTheme.darkGray,
-                          surfaceTintColor: Colors.transparent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: const BorderSide(
-                              color: AppTheme.borderGray,
-                              width: 0.8,
-                            ),
-                          ),
-                          onSelected: (action) async {
-                            if (action == 'view_profile') {
-                              showAdminUserProfileSheet(
-                                context,
-                                userId: uid,
-                                initialProfile: profile,
-                              );
-                              return;
-                            }
-                            final repo = ref.read(adminRepositoryProvider);
-                            try {
-                              if (action == 'toggle_ban') {
-                                await repo.setBanStatus(uid, !isBanned);
-                                ref.invalidate(adminStatsProvider);
-                                if (context.mounted) {
-                                  AppFeedback.showSuccess(
-                                    context,
-                                    isBanned ? 'User unbanned' : 'User banned',
-                                  );
-                                }
-                              } else if (action == 'toggle_verify') {
-                                await repo.setVerificationStatus(
-                                  uid,
-                                  !isVerified,
-                                );
-                                if (context.mounted) {
-                                  AppFeedback.showSuccess(
-                                    context,
-                                    isVerified
-                                        ? 'Verification removed'
-                                        : 'User verified',
-                                  );
-                                }
-                              }
-                            } catch (e) {
-                              if (context.mounted) {
-                                AppFeedback.showError(
-                                  context,
-                                  'Action failed: $e',
-                                );
-                              }
-                            }
-                          },
-                          itemBuilder: (context) => [
-                            PopupMenuItem(
-                              value: 'view_profile',
-                              child: Text(
-                                'View Profile',
-                                style: GoogleFonts.inter(
-                                  color: Colors.white,
-                                  fontSize: 13.5,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        name,
+                                        style: AppTheme.inter(
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white,
+                                          fontSize: 15,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (isBanned) ...[
+                                      const SizedBox(width: 8),
+                                      _buildInlineBadge(
+                                        'BANNED',
+                                        AppTheme.heartRed,
+                                      ),
+                                    ] else if (isDeleted) ...[
+                                      const SizedBox(width: 8),
+                                      _buildInlineBadge(
+                                        'DELETED',
+                                        AppTheme.textSecondary,
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'toggle_verify',
-                              child: Text(
-                                isVerified
-                                    ? 'Remove Verification'
-                                    : 'Mark Verified',
-                                style: GoogleFonts.inter(
-                                  color: Colors.white,
-                                  fontSize: 13.5,
-                                ),
-                              ),
-                            ),
-                            if (!isDeleted || isBanned)
-                              PopupMenuItem(
-                                value: 'toggle_ban',
-                                child: Text(
-                                  isBanned ? 'Unban User' : 'Ban User',
-                                  style: GoogleFonts.inter(
-                                    color: isBanned
-                                        ? Colors.white
-                                        : AppTheme.heartRed,
-                                    fontSize: 13.5,
+                                const SizedBox(height: 2),
+                                Text(
+                                  '$email • UID: ${_shortId(uid)}',
+                                  style: AppTheme.inter(
+                                    color: AppTheme.textSecondary,
+                                    fontSize: 12,
                                   ),
                                 ),
+                              ],
+                            ),
+                          ),
+                          FPopoverMenu.tiles(
+                            menuAnchor: Alignment.topRight,
+                            childAnchor: Alignment.bottomRight,
+                            menuBuilder: (menuCtx, controller, _) => [
+                              FTileGroup(
+                                children: [
+                                  FTile(
+                                    prefix: const Icon(
+                                      FLucideIcons.userRound,
+                                      size: 16,
+                                      color: Colors.white,
+                                    ),
+                                    title: Text(
+                                      'View Profile',
+                                      style: AppTheme.inter(
+                                        color: Colors.white,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                    onPress: () {
+                                      controller.hide();
+                                      showAdminUserProfileSheet(
+                                        context,
+                                        userId: uid,
+                                        initialProfile: profile,
+                                      );
+                                    },
+                                  ),
+                                  FTile(
+                                    prefix: const Icon(
+                                      FLucideIcons.check,
+                                      size: 16,
+                                      color: Colors.white,
+                                    ),
+                                    title: Text(
+                                      isVerified
+                                          ? 'Remove Verification'
+                                          : 'Mark Verified',
+                                      style: AppTheme.inter(
+                                        color: Colors.white,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                    onPress: () async {
+                                      controller.hide();
+                                      final repo = ref.read(
+                                        adminRepositoryProvider,
+                                      );
+                                      try {
+                                        await repo.setVerificationStatus(
+                                          uid,
+                                          !isVerified,
+                                        );
+                                        if (context.mounted) {
+                                          AppFeedback.showSuccess(
+                                            context,
+                                            isVerified
+                                                ? 'Verification removed'
+                                                : 'User verified',
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (context.mounted) {
+                                          AppFeedback.showError(
+                                            context,
+                                            'Action failed: $e',
+                                          );
+                                        }
+                                      }
+                                    },
+                                  ),
+                                  if (!isDeleted || isBanned)
+                                    FTile(
+                                      variant: isBanned
+                                          ? .primary
+                                          : .destructive,
+                                      prefix: Icon(
+                                        FLucideIcons.ban,
+                                        size: 16,
+                                        color: isBanned
+                                            ? Colors.white
+                                            : AppTheme.heartRed,
+                                      ),
+                                      title: Text(
+                                        isBanned ? 'Unban User' : 'Ban User',
+                                        style: AppTheme.inter(
+                                          color: isBanned
+                                              ? Colors.white
+                                              : AppTheme.heartRed,
+                                          fontSize: 13.5,
+                                        ),
+                                      ),
+                                      onPress: () async {
+                                        controller.hide();
+                                        final repo = ref.read(
+                                          adminRepositoryProvider,
+                                        );
+                                        try {
+                                          await repo.setBanStatus(
+                                            uid,
+                                            !isBanned,
+                                          );
+                                          ref.invalidate(adminStatsProvider);
+                                          if (context.mounted) {
+                                            AppFeedback.showSuccess(
+                                              context,
+                                              isBanned
+                                                  ? 'User unbanned'
+                                                  : 'User banned',
+                                            );
+                                          }
+                                        } catch (e) {
+                                          if (context.mounted) {
+                                            AppFeedback.showError(
+                                              context,
+                                              'Action failed: $e',
+                                            );
+                                          }
+                                        }
+                                      },
+                                    ),
+                                ],
                               ),
-                          ],
-                        ),
+                            ],
+                            builder: (btnCtx, controller, _) => FButton.icon(
+                              variant: .ghost,
+                              size: .sm,
+                              onPress: controller.toggle,
+                              child: const Icon(
+                                FLucideIcons.ellipsisVertical,
+                                color: AppTheme.textSecondary,
+                                size: 17,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   );
                 },
               );
             },
-            loading: () => const Center(child: CircularProgressIndicator(color: Colors.white)),
-            error: (err, _) => Center(
-              child: Text(
-                'Error loading users: $err',
-                style: GoogleFonts.inter(color: AppTheme.heartRed),
-              ),
+            loading: () => const AroundULoadingView(),
+            error: (err, _) => AroundUEmptyState(
+              icon: FLucideIcons.circleAlert,
+              iconColor: AppTheme.heartRed,
+              title: 'Failed to Load Users',
+              description: 'Error loading users: $err',
             ),
           ),
         ),
@@ -678,34 +733,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             )
             .toList();
         if (allDocs.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.check_circle_outline_rounded,
-                  size: 52,
-                  color: Colors.white,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'All clear!',
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'There are no reports pending review.',
-                  style: GoogleFonts.inter(
-                    color: AppTheme.textSecondary,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
+          return const AroundUEmptyState(
+            icon: FLucideIcons.circleCheck,
+            title: 'All clear!',
+            description: 'There are no reports pending review.',
           );
         }
 
@@ -740,7 +771,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         padding: const EdgeInsets.all(24),
                         child: Text(
                           'No $_reportStatusFilter reports found.',
-                          style: GoogleFonts.inter(
+                          style: AppTheme.inter(
                             color: AppTheme.textSecondary,
                             fontSize: 14,
                           ),
@@ -760,13 +791,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           ],
         );
       },
-      loading: () =>
-          const Center(child: CircularProgressIndicator(color: Colors.white)),
-      error: (err, _) => Center(
-        child: Text(
-          'Error loading reports: $err',
-          style: GoogleFonts.inter(color: AppTheme.heartRed),
-        ),
+      loading: () => const AroundULoadingView(),
+      error: (err, _) => AroundUEmptyState(
+        icon: FLucideIcons.circleAlert,
+        iconColor: AppTheme.heartRed,
+        title: 'Failed to Load Reports',
+        description: 'Error loading reports: $err',
       ),
     );
   }
@@ -797,26 +827,36 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           final isSelected = _reportStatusFilter == item.key;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(item.label),
-              selected: isSelected,
-              showCheckmark: false,
-              selectedColor: Colors.white,
-              backgroundColor: AppTheme.darkGray,
-              side: BorderSide(
-                color: isSelected ? Colors.white : AppTheme.borderGray,
-                width: 0.8,
-              ),
-              labelStyle: GoogleFonts.inter(
-                color: isSelected ? AppTheme.black : AppTheme.textSecondary,
-                fontSize: 12.5,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              ),
-              onSelected: (_) {
+            child: AroundUPressScale(
+              enableHaptics: true,
+              onTap: () {
                 setState(() {
                   _reportStatusFilter = item.key;
                 });
               },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: isSelected ? Colors.white : AppTheme.darkGray,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                  border: Border.all(
+                    color: isSelected ? Colors.white : AppTheme.borderGray,
+                    width: 0.8,
+                  ),
+                ),
+                child: Text(
+                  item.label,
+                  style: AppTheme.inter(
+                    color: isSelected ? AppTheme.black : AppTheme.textSecondary,
+                    fontSize: 12.5,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
             ),
           );
         }).toList(),
@@ -873,13 +913,13 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppTheme.darkGray,
-        borderRadius: BorderRadius.circular(14),
+        color: AppTheme.offBlack,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(
           color: status == 'pending'
-              ? AppTheme.heartRed.withValues(alpha: 0.4)
+              ? AppTheme.heartRed.withValues(alpha: 0.45)
               : AppTheme.borderGray,
-          width: 0.8,
+          width: 0.9,
         ),
       ),
       child: Column(
@@ -921,7 +961,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                           const SizedBox(width: 4),
                           Text(
                             'Via ${parsed.sourceLabel}',
-                            style: GoogleFonts.inter(
+                            style: AppTheme.inter(
                               color: AppTheme.textSecondary,
                               fontSize: 10.5,
                               fontWeight: FontWeight.w600,
@@ -936,7 +976,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               if (time != null)
                 Text(
                   formatLocalDateTime(time),
-                  style: GoogleFonts.inter(
+                  style: AppTheme.inter(
                     color: AppTheme.textTertiary,
                     fontSize: 11,
                   ),
@@ -946,7 +986,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           const SizedBox(height: 14),
           Text(
             'REASON',
-            style: GoogleFonts.inter(
+            style: AppTheme.inter(
               color: AppTheme.textTertiary,
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
@@ -956,7 +996,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           const SizedBox(height: 4),
           Text(
             parsed.reason,
-            style: GoogleFonts.inter(
+            style: AppTheme.inter(
               color: Colors.white,
               fontWeight: FontWeight.w700,
               fontSize: 15,
@@ -967,7 +1007,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppTheme.offBlack,
+              color: AppTheme.darkGray,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: AppTheme.borderGray, width: 0.8),
             ),
@@ -976,7 +1016,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               children: [
                 Text(
                   'EXPLANATION / DETAILS',
-                  style: GoogleFonts.inter(
+                  style: AppTheme.inter(
                     color: AppTheme.textTertiary,
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
@@ -987,7 +1027,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 if (parsed.hasExplanation)
                   SelectableText(
                     parsed.explanation,
-                    style: GoogleFonts.inter(
+                    style: AppTheme.inter(
                       color: AppTheme.textPrimary,
                       fontSize: 13.5,
                       height: 1.45,
@@ -996,18 +1036,17 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 else
                   Text(
                     'No additional explanation provided by the reporter.',
-                    style: GoogleFonts.inter(
+                    style: AppTheme.inter(
                       color: AppTheme.textTertiary,
                       fontSize: 12.5,
-                      fontStyle: FontStyle.italic,
-                    ),
+                    ).copyWith(fontStyle: FontStyle.italic),
                   ),
                 if (parsed.matchId != null) ...[
                   const SizedBox(height: 8),
                   Row(
                     children: [
                       const Icon(
-                        Icons.chat_bubble_outline_rounded,
+                        FLucideIcons.messageSquare,
                         size: 13,
                         color: AppTheme.textTertiary,
                       ),
@@ -1015,35 +1054,33 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       Expanded(
                         child: SelectableText(
                           'Chat Match ID: ${parsed.matchId}',
-                          style: GoogleFonts.inter(
+                          style: AppTheme.inter(
                             color: AppTheme.textSecondary,
                             fontSize: 11.5,
                           ),
                         ),
                       ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 26,
-                          minHeight: 26,
+                      Tooltip(
+                        message: 'Copy Match ID',
+                        child: FButton.icon(
+                          variant: .ghost,
+                          size: .xs,
+                          onPress: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: parsed.matchId!),
+                            );
+                            if (!mounted) return;
+                            AppFeedback.showInfo(
+                              context,
+                              'Match ID copied to clipboard',
+                            );
+                          },
+                          child: const Icon(
+                            FLucideIcons.copy,
+                            size: 14,
+                            color: AppTheme.textSecondary,
+                          ),
                         ),
-                        tooltip: 'Copy Match ID',
-                        icon: const Icon(
-                          Icons.copy_rounded,
-                          size: 14,
-                          color: AppTheme.textSecondary,
-                        ),
-                        onPressed: () async {
-                          await Clipboard.setData(
-                            ClipboardData(text: parsed.matchId!),
-                          );
-                          if (!mounted) return;
-                          AppFeedback.showInfo(
-                            context,
-                            'Match ID copied to clipboard',
-                          );
-                        },
                       ),
                     ],
                   ),
@@ -1094,9 +1131,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               runSpacing: 8,
               children: [
                 if (status == 'pending')
-                  TextButton(
-                    style: AppButtons.ghost(borderRadius: 10),
-                    onPressed: () => _handleUpdateReportStatus(
+                  FButton(
+                    variant: .ghost,
+                    size: .sm,
+                    mainAxisSize: .min,
+                    onPress: () => _handleUpdateReportStatus(
                       reportId,
                       'reviewed',
                       'Report marked as reviewed',
@@ -1104,9 +1143,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                     child: const Text('Mark Reviewed'),
                   ),
                 if (isActionable)
-                  OutlinedButton(
-                    style: AppButtons.secondary(borderRadius: 10),
-                    onPressed: () => _handleUpdateReportStatus(
+                  FButton(
+                    variant: .outline,
+                    size: .sm,
+                    mainAxisSize: .min,
+                    onPress: () => _handleUpdateReportStatus(
                       reportId,
                       'dismissed',
                       'Report dismissed',
@@ -1114,9 +1155,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                     child: const Text('Dismiss'),
                   ),
                 if (canResolveAlreadyBanned)
-                  FilledButton(
-                    style: AppButtons.primary(borderRadius: 10),
-                    onPressed: () => _handleUpdateReportStatus(
+                  FButton(
+                    variant: .primary,
+                    size: .sm,
+                    mainAxisSize: .min,
+                    onPress: () => _handleUpdateReportStatus(
                       reportId,
                       'resolved_banned',
                       'Report resolved (user already banned)',
@@ -1124,9 +1167,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                     child: const Text('Mark Resolved'),
                   )
                 else if (canBanReportedUser)
-                  FilledButton(
-                    style: AppButtons.destructive(borderRadius: 10),
-                    onPressed: () => _confirmAndBanReportedUser(
+                  FButton(
+                    variant: .destructive,
+                    size: .sm,
+                    mainAxisSize: .min,
+                    onPress: () => _confirmAndBanReportedUser(
                       reportId: reportId,
                       reportedId: reportedId,
                       targetName: reportedUser?.displayName ?? 'this user',
@@ -1151,10 +1196,6 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         uid.isNotEmpty && uid != 'Unknown' && uid != 'Anonymous';
     final displayName = profile?.displayName ??
         (canOpenProfile ? 'User ${_shortId(uid)}' : uid);
-    final photoUrl =
-        profile != null && profile.profilePicture.isNotEmpty
-            ? profile.profilePicture
-            : null;
     final accentColor =
         isReportedRole ? AppTheme.heartRed : AppTheme.infoBlue;
 
@@ -1164,148 +1205,124 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       if (canOpenProfile) 'UID: ${_shortId(uid)}',
     ];
 
-    return Material(
-      color: AppTheme.offBlack,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(
-          color: isReportedRole && (profile?.isBanned == true)
-              ? AppTheme.heartRed.withValues(alpha: 0.4)
-              : AppTheme.borderGray,
-          width: 0.8,
+    return AroundUPressScale(
+      enableHaptics: canOpenProfile,
+      pressedScale: 0.985,
+      onTap: canOpenProfile
+          ? () => showAdminUserProfileSheet(
+                context,
+                userId: uid,
+                initialProfile: profile,
+                roleLabel: roleLabel,
+                isReportedRole: isReportedRole,
+              )
+          : null,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: AppTheme.darkGray,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isReportedRole && (profile?.isBanned == true)
+                ? AppTheme.heartRed.withValues(alpha: 0.4)
+                : AppTheme.borderGray,
+            width: 0.8,
+          ),
         ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: canOpenProfile
-            ? () => showAdminUserProfileSheet(
-                  context,
-                  userId: uid,
-                  initialProfile: profile,
-                  roleLabel: roleLabel,
-                  isReportedRole: isReportedRole,
-                )
-            : null,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: AppTheme.mediumGray,
-                backgroundImage:
-                    photoUrl != null ? getUserImageProvider(photoUrl) : null,
-                child: photoUrl == null
-                    ? const Icon(
-                        Icons.person_outline_rounded,
-                        color: AppTheme.textSecondary,
-                        size: 18,
-                      )
-                    : null,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          roleLabel.toUpperCase(),
-                          style: GoogleFonts.inter(
-                            color: accentColor,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        if (profile?.isBanned == true)
-                          _buildInlineBadge('BANNED', AppTheme.heartRed)
-                        else if (profile?.isDeleted == true)
-                          _buildInlineBadge('DELETED', AppTheme.textSecondary),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13.5,
-                            ),
-                          ),
-                        ),
-                        if (profile?.isEmailVerified == true) ...[
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.verified,
-                            color: Colors.white,
-                            size: 13.5,
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (subtitleParts.isNotEmpty) ...[
-                      const SizedBox(height: 2),
+        child: Row(
+          children: [
+            AroundUAvatar(
+              imageUrl: profile?.profilePicture ?? '',
+              size: 40,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
                       Text(
-                        subtitleParts.join(' • '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          color: AppTheme.textSecondary,
-                          fontSize: 11,
+                        roleLabel.toUpperCase(),
+                        style: AppTheme.inter(
+                          color: accentColor,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
                         ),
                       ),
+                      if (profile?.isBanned == true)
+                        _buildInlineBadge('BANNED', AppTheme.heartRed)
+                      else if (profile?.isDeleted == true)
+                        _buildInlineBadge('DELETED', AppTheme.textSecondary),
                     ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.inter(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  if (subtitleParts.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitleParts.join(' • '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.inter(
+                        color: AppTheme.textSecondary,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (canOpenProfile) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.offBlack,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppTheme.borderGray,
+                    width: 0.8,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Profile',
+                      style: AppTheme.inter(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(
+                      FLucideIcons.chevronRight,
+                      color: AppTheme.textSecondary,
+                      size: 14,
+                    ),
                   ],
                 ),
               ),
-              if (canOpenProfile) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.darkGray,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: AppTheme.borderGray,
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Profile',
-                        style: GoogleFonts.inter(
-                          color: Colors.white,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        color: AppTheme.textSecondary,
-                        size: 15,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -1381,12 +1398,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   IconData _sourceIcon(String sourceLabel) {
     switch (sourceLabel) {
       case 'Chat':
-        return Icons.chat_bubble_outline_rounded;
+        return FLucideIcons.messageSquare;
       case 'Discovery Reel':
-        return Icons.explore_outlined;
+        return FLucideIcons.compass;
       case 'Profile':
       default:
-        return Icons.person_outline_rounded;
+        return FLucideIcons.userRound;
     }
   }
 
@@ -1403,7 +1420,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       ),
       child: Text(
         label,
-        style: GoogleFonts.inter(
+        style: AppTheme.inter(
           color: color,
           fontSize: 10,
           fontWeight: FontWeight.w700,
@@ -1425,11 +1442,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       data: (snapshot) {
         final docs = snapshot.docs;
         if (docs.isEmpty) {
-          return Center(
-            child: Text(
-              'No proximity rooms.',
-              style: GoogleFonts.inter(color: AppTheme.textSecondary),
-            ),
+          return const AroundUEmptyState(
+            icon: FLucideIcons.messagesSquare,
+            title: 'No Proximity Rooms',
+            description: 'No proximity rooms.',
           );
         }
 
@@ -1443,7 +1459,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             final roomId = doc.id;
             final name = data['name'] ?? data['title'] ?? 'Unnamed Room';
             final creatorId =
-                (data['creator_id'] ?? data['creatorId'] ?? 'Unknown').toString();
+                (data['creator_id'] ?? data['creatorId'] ?? 'Unknown')
+                    .toString();
             final creatorMap = data['creator_user'];
             final creatorUser = creatorMap is Map
                 ? AdminUserProfile.fromMap(
@@ -1454,108 +1471,125 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             final canOpenCreator =
                 creatorId.isNotEmpty && creatorId != 'Unknown';
 
-            return Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppTheme.darkGray,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.borderGray, width: 0.8),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(8),
+            return FCard(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        FLucideIcons.messagesSquare,
+                        color: Colors.white,
+                        size: 19,
+                      ),
                     ),
-                    child: const Icon(Icons.forum_outlined, color: Colors.white, size: 20),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 14.5),
-                        ),
-                        const SizedBox(height: 2),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(6),
-                          onTap: canOpenCreator
-                              ? () => showAdminUserProfileSheet(
-                                    context,
-                                    userId: creatorId,
-                                    initialProfile: creatorUser,
-                                    roleLabel: 'Room Creator',
-                                  )
-                              : null,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  creatorUser != null
-                                      ? 'Creator: ${creatorUser.displayName} (${_shortId(creatorId)})'
-                                      : 'Creator: $creatorId',
-                                  style: GoogleFonts.inter(
-                                    color: canOpenCreator
-                                        ? AppTheme.infoBlue
-                                        : AppTheme.textSecondary,
-                                    fontSize: 12,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (canOpenCreator) ...[
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.open_in_new_rounded,
-                                  size: 12,
-                                  color: AppTheme.infoBlue,
-                                ),
-                              ],
-                            ],
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            style: AppTheme.inter(
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                              fontSize: 14.5,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 2),
+                          AroundUPressScale(
+                            enableHaptics: canOpenCreator,
+                            onTap: canOpenCreator
+                                ? () => showAdminUserProfileSheet(
+                                      context,
+                                      userId: creatorId,
+                                      initialProfile: creatorUser,
+                                      roleLabel: 'Room Creator',
+                                    )
+                                : null,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    creatorUser != null
+                                        ? 'Creator: ${creatorUser.displayName} (${_shortId(creatorId)})'
+                                        : 'Creator: $creatorId',
+                                    style: AppTheme.inter(
+                                      color: canOpenCreator
+                                          ? AppTheme.infoBlue
+                                          : AppTheme.textSecondary,
+                                      fontSize: 12,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (canOpenCreator) ...[
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    FLucideIcons.externalLink,
+                                    size: 12,
+                                    color: AppTheme.infoBlue,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded, color: AppTheme.heartRed),
-                    tooltip: 'Delete Room',
-                    onPressed: () async {
-                      final confirmed = await AppDialogs.showConfirmDialog(
-                        context: context,
-                        title: 'Delete Room?',
-                        content: 'Are you sure you want to permanently delete "$name"?',
-                        confirmText: 'Delete',
-                        isDestructive: true,
-                      );
+                    Tooltip(
+                      message: 'Delete Room',
+                      child: FButton.icon(
+                        variant: .ghost,
+                        size: .sm,
+                        onPress: () async {
+                          final confirmed = await AppDialogs.showConfirmDialog(
+                            context: context,
+                            title: 'Delete Room?',
+                            content:
+                                'Are you sure you want to permanently delete "$name"?',
+                            confirmText: 'Delete',
+                            isDestructive: true,
+                          );
 
-                      if (confirmed == true) {
-                        final repo = ref.read(adminRepositoryProvider);
-                        await repo.deleteProximityRoom(roomId);
-                        ref.invalidate(adminStatsProvider);
-                        if (context.mounted) {
-                          AppFeedback.showSuccess(context, 'Room deleted successfully.');
-                        }
-                      }
-                    },
-                  ),
-                ],
+                          if (confirmed == true) {
+                            final repo = ref.read(adminRepositoryProvider);
+                            await repo.deleteProximityRoom(roomId);
+                            ref.invalidate(adminStatsProvider);
+                            if (context.mounted) {
+                              AppFeedback.showSuccess(
+                                context,
+                                'Room deleted successfully.',
+                              );
+                            }
+                          }
+                        },
+                        child: const Icon(
+                          FLucideIcons.trash2,
+                          color: AppTheme.heartRed,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             );
           },
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator(color: Colors.white)),
-      error: (err, _) => Center(
-        child: Text(
-          'Error loading rooms: $err',
-          style: GoogleFonts.inter(color: AppTheme.heartRed),
-        ),
+      loading: () => const AroundULoadingView(),
+      error: (err, _) => AroundUEmptyState(
+        icon: FLucideIcons.circleAlert,
+        iconColor: AppTheme.heartRed,
+        title: 'Failed to Load Rooms',
+        description: 'Error loading rooms: $err',
       ),
     );
   }

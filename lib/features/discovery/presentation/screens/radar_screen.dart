@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/services/location_service.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
@@ -205,17 +206,19 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final currentUserId =
         ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
 
     if (currentUserId.isEmpty) {
-      return Scaffold(
-        backgroundColor: Colors.black,
-        body: Center(
-          child: Text(
-            'Please sign in to discover people nearby.',
-            style: GoogleFonts.inter(color: AppTheme.textSecondary),
+      return AppTheme.ensureForuiTheme(
+        context,
+        FScaffold(
+          scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+          childPad: false,
+          child: const AroundUEmptyState(
+            icon: FLucideIcons.radar,
+            title: 'Discover Nearby',
+            description: 'Please sign in to discover people nearby.',
           ),
         ),
       );
@@ -311,7 +314,6 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
             }
             return _buildLocationErrorWidget(
               err,
-              theme,
               currentUserId,
             );
           },
@@ -341,11 +343,11 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                       const SizedBox(width: 1),
                       Text(
                         'Discover',
-                        style: GoogleFonts.inter(
+                        style: AppTheme.inter(
                           color: Colors.white,
-                          fontSize: 18,
+                          fontSize: 19,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: -0.3,
+                          letterSpacing: -0.4,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -358,17 +360,17 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                   'Undercover is on. Tap Go Visible to appear nearby.',
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
+                                  horizontal: 10,
+                                  vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.offBlack.withValues(alpha: 0.88),
+                                  color: AppTheme.offBlack.withValues(alpha: 0.9),
                                   borderRadius:
                                       BorderRadius.circular(AppTheme.radiusFull),
                                   border: Border.all(
                                     color: AppTheme.warningAmber
-                                        .withValues(alpha: 0.45),
-                                    width: 0.8,
+                                        .withValues(alpha: 0.48),
+                                    width: 0.9,
                                   ),
                                 ),
                                 child: FittedBox(
@@ -378,15 +380,15 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       const Icon(
-                                        Icons.visibility_off_rounded,
+                                        FLucideIcons.eyeOff,
                                         color: AppTheme.warningAmber,
-                                        size: 12.5,
+                                        size: 13,
                                       ),
                                       const SizedBox(width: 5),
                                       Text(
                                         'Undercover',
                                         maxLines: 1,
-                                        style: GoogleFonts.inter(
+                                        style: AppTheme.inter(
                                           color: Colors.white,
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
@@ -394,50 +396,47 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                       ),
                                       Container(
                                         margin: const EdgeInsets.symmetric(
-                                          horizontal: 6,
+                                          horizontal: 7,
                                         ),
                                         width: 1,
-                                        height: 10,
+                                        height: 11,
                                         color: AppTheme.borderLight,
                                       ),
-                                      MouseRegion(
-                                        cursor: SystemMouseCursors.click,
-                                        child: GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: () async {
-                                            try {
-                                              await ref
-                                                  .read(
-                                                    ghostModeControllerProvider
-                                                        .notifier,
-                                                  )
-                                                  .setGhostMode(false);
-                                              if (context.mounted) {
-                                                AppFeedback.showSuccess(
-                                                  context,
-                                                  'Undercover off. You are now visible nearby.',
-                                                );
-                                              }
-                                            } catch (_) {
-                                              if (context.mounted) {
-                                                AppFeedback.showError(
-                                                  context,
-                                                  'Could not update visibility right now.',
-                                                );
-                                              }
+                                      AroundUPressScale(
+                                        enableHaptics: true,
+                                        onTap: () async {
+                                          try {
+                                            await ref
+                                                .read(
+                                                  ghostModeControllerProvider
+                                                      .notifier,
+                                                )
+                                                .setGhostMode(false);
+                                            if (context.mounted) {
+                                              AppFeedback.showSuccess(
+                                                context,
+                                                'Undercover off. You are now visible nearby.',
+                                              );
                                             }
-                                          },
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 1,
-                                            ),
-                                            child: Text(
-                                              'Go Visible',
-                                              style: GoogleFonts.inter(
-                                                color: AppTheme.warningAmber,
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                              ),
+                                          } catch (_) {
+                                            if (context.mounted) {
+                                              AppFeedback.showError(
+                                                context,
+                                                'Could not update visibility right now.',
+                                              );
+                                            }
+                                          }
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 1,
+                                          ),
+                                          child: Text(
+                                            'Go Visible',
+                                            style: AppTheme.inter(
+                                              color: AppTheme.warningAmber,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
                                             ),
                                           ),
                                         ),
@@ -455,35 +454,22 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                       // Proximity room shortcut
                       Tooltip(
                         message: 'Create Chat Room',
-                        child: Material(
-                          color: Colors.transparent,
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: () {
-                              showModalBottomSheet(
+                        child: AroundUPressScale(
+                          enableHaptics: true,
+                          child: FButton.icon(
+                            variant: .secondary,
+                            size: .sm,
+                            onPress: () {
+                              showAroundUModalSheet(
                                 context: context,
-                                isScrollControlled: true,
-                                backgroundColor: Colors.transparent,
+                                maxWidth: 480,
                                 builder: (context) => const CreateRoomSheet(),
                               );
                             },
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppTheme.offBlack.withValues(alpha: 0.75),
-                                border: Border.all(
-                                  color: AppTheme.borderGray,
-                                  width: 0.8,
-                                ),
-                              ),
-                              child: const Icon(
-                                Icons.add_rounded,
-                                color: Colors.white,
-                                size: 19,
-                              ),
+                            child: const Icon(
+                              FLucideIcons.plus,
+                              color: Colors.white,
+                              size: 17,
                             ),
                           ),
                         ),
@@ -509,131 +495,143 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     final hasNextProfile = totalUsers > 1 && currentIndex < totalUsers - 1;
 
     if (isDesktop) {
-      return Scaffold(
-        backgroundColor: Colors.black,
-        body: Focus(
-          autofocus: true,
-          onKeyEvent: (node, event) {
-            if (!(ModalRoute.of(context)?.isCurrent ?? false)) {
-              return KeyEventResult.ignored;
-            }
-            final focusScope = FocusManager.instance.primaryFocus;
-            if (focusScope?.context?.widget is EditableText) {
-              return KeyEventResult.ignored;
-            }
-            if (event is KeyDownEvent) {
-              if (event.logicalKey == LogicalKeyboardKey.arrowDown ||
-                  event.logicalKey == LogicalKeyboardKey.pageDown ||
-                  event.logicalKey == LogicalKeyboardKey.keyS ||
-                  event.logicalKey == LogicalKeyboardKey.keyJ) {
-                if (_verticalPageController.hasClients && hasNextProfile) {
-                  _verticalPageController.nextPage(
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeInOut,
-                  );
-                  return KeyEventResult.handled;
-                }
-              } else if (event.logicalKey == LogicalKeyboardKey.arrowUp ||
-                  event.logicalKey == LogicalKeyboardKey.pageUp ||
-                  event.logicalKey == LogicalKeyboardKey.keyW ||
-                  event.logicalKey == LogicalKeyboardKey.keyK) {
-                if (_verticalPageController.hasClients && hasPreviousProfile) {
-                  _verticalPageController.previousPage(
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeInOut,
-                  );
-                  return KeyEventResult.handled;
+      return AppTheme.ensureForuiTheme(
+        context,
+        FScaffold(
+          scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+          childPad: false,
+          child: Focus(
+            autofocus: true,
+            onKeyEvent: (node, event) {
+              if (!(ModalRoute.of(context)?.isCurrent ?? false)) {
+                return KeyEventResult.ignored;
+              }
+              final focusScope = FocusManager.instance.primaryFocus;
+              if (focusScope?.context?.widget is EditableText) {
+                return KeyEventResult.ignored;
+              }
+              if (event is KeyDownEvent) {
+                if (event.logicalKey == LogicalKeyboardKey.arrowDown ||
+                    event.logicalKey == LogicalKeyboardKey.pageDown ||
+                    event.logicalKey == LogicalKeyboardKey.keyS ||
+                    event.logicalKey == LogicalKeyboardKey.keyJ) {
+                  if (_verticalPageController.hasClients && hasNextProfile) {
+                    _verticalPageController.nextPage(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeInOut,
+                    );
+                    return KeyEventResult.handled;
+                  }
+                } else if (event.logicalKey == LogicalKeyboardKey.arrowUp ||
+                    event.logicalKey == LogicalKeyboardKey.pageUp ||
+                    event.logicalKey == LogicalKeyboardKey.keyW ||
+                    event.logicalKey == LogicalKeyboardKey.keyK) {
+                  if (_verticalPageController.hasClients && hasPreviousProfile) {
+                    _verticalPageController.previousPage(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeInOut,
+                    );
+                    return KeyEventResult.handled;
+                  }
                 }
               }
-            }
-            return KeyEventResult.ignored;
-          },
-          child: Center(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Balancer for true center when controls are visible
-                if (hasPreviousProfile || hasNextProfile)
-                  const SizedBox(width: 72),
-                // Centered Discovery Reel Stage
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: 440,
-                    maxHeight: min(screenSize.height - 36, 840),
-                  ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppTheme.black,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusXl),
-                      border: Border.all(
-                        color: AppTheme.borderGray,
-                        width: 0.8,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.5),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
+              return KeyEventResult.ignored;
+            },
+            child: Center(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Balancer for true center when controls are visible
+                  if (hasPreviousProfile || hasNextProfile)
+                    const SizedBox(width: 72),
+                  // Centered Discovery Reel Stage
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: 440,
+                      maxHeight: min(screenSize.height - 36, 840),
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppTheme.black,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+                        border: Border.all(
+                          color: AppTheme.borderGray,
+                          width: 0.9,
                         ),
-                      ],
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: stackContent,
-                  ),
-                ),
-                if (hasPreviousProfile || hasNextProfile) ...[
-                  const SizedBox(width: 20),
-                  // Desktop Up/Down Navigation Controls
-                  SizedBox(
-                    width: 56,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (hasPreviousProfile)
-                          IconButton.filled(
-                            onPressed: () {
-                              if (_verticalPageController.hasClients) {
-                                _verticalPageController.previousPage(
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeInOut,
-                                );
-                              }
-                            },
-                            icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 28),
-                            style: IconButton.styleFrom(
-                              backgroundColor: AppTheme.darkGray,
-                              foregroundColor: Colors.white,
-                              side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-                              padding: const EdgeInsets.all(12),
-                            ),
-                            tooltip: 'Previous Profile',
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            blurRadius: 20,
+                            offset: const Offset(0, 6),
                           ),
-                        if (hasPreviousProfile && hasNextProfile)
-                          const SizedBox(height: 14),
-                        if (hasNextProfile)
-                          IconButton.filled(
-                            onPressed: () {
-                              if (_verticalPageController.hasClients) {
-                                _verticalPageController.nextPage(
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeInOut,
-                                );
-                              }
-                            },
-                            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 28),
-                            style: IconButton.styleFrom(
-                              backgroundColor: AppTheme.darkGray,
-                              foregroundColor: Colors.white,
-                              side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-                              padding: const EdgeInsets.all(12),
-                            ),
-                            tooltip: 'Next Profile',
-                          ),
-                      ],
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: stackContent,
                     ),
                   ),
+                  if (hasPreviousProfile || hasNextProfile) ...[
+                    const SizedBox(width: 20),
+                    // Desktop Up/Down Navigation Controls
+                    SizedBox(
+                      width: 56,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (hasPreviousProfile)
+                            Tooltip(
+                              message: 'Previous Profile',
+                              child: AroundUPressScale(
+                                enableHaptics: true,
+                                child: FButton.icon(
+                                  variant: .secondary,
+                                  size: .lg,
+                                  onPress: () {
+                                    if (_verticalPageController.hasClients) {
+                                      _verticalPageController.previousPage(
+                                        duration: const Duration(milliseconds: 300),
+                                        curve: Curves.easeInOut,
+                                      );
+                                    }
+                                  },
+                                  child: const Icon(
+                                    FLucideIcons.chevronUp,
+                                    size: 22,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (hasPreviousProfile && hasNextProfile)
+                            const SizedBox(height: 14),
+                          if (hasNextProfile)
+                            Tooltip(
+                              message: 'Next Profile',
+                              child: AroundUPressScale(
+                                enableHaptics: true,
+                                child: FButton.icon(
+                                  variant: .secondary,
+                                  size: .lg,
+                                  onPress: () {
+                                    if (_verticalPageController.hasClients) {
+                                      _verticalPageController.nextPage(
+                                        duration: const Duration(milliseconds: 300),
+                                        curve: Curves.easeInOut,
+                                      );
+                                    }
+                                  },
+                                  child: const Icon(
+                                    FLucideIcons.chevronDown,
+                                    size: 22,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -641,9 +639,13 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     }
 
     // ── Mobile Phone App Experience ──────────────────────────────────────────
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: stackContent,
+    return AppTheme.ensureForuiTheme(
+      context,
+      FScaffold(
+        scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+        childPad: false,
+        child: stackContent,
+      ),
     );
   }
 
@@ -656,34 +658,73 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppTheme.darkGray,
-              border: Border.all(color: AppTheme.borderGray, width: 0.8),
-            ),
-            child: const CircularProgressIndicator(
-              strokeWidth: 2.2,
-              color: Colors.white,
+          SizedBox(
+            width: 112,
+            height: 112,
+            child: AnimatedBuilder(
+              animation: _pulseController,
+              builder: (context, child) {
+                final t = _pulseController.value;
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Opacity(
+                      opacity: (1.0 - t).clamp(0.0, 1.0) * 0.45,
+                      child: Transform.scale(
+                        scale: 0.55 + t * 0.6,
+                        child: Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.5),
+                              width: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    child!,
+                  ],
+                );
+              },
+              child: Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppTheme.offBlack,
+                  border: Border.all(color: AppTheme.borderGray, width: 1.0),
+                ),
+                child: const Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    FCircularProgress(size: .lg),
+                    Icon(
+                      FLucideIcons.radar,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
           Text(
             'Scanning for people nearby',
-            style: GoogleFonts.inter(
+            style: AppTheme.inter(
               color: Colors.white,
-              fontSize: 14.5,
+              fontSize: 15,
               fontWeight: FontWeight.w600,
-              letterSpacing: -0.1,
+              letterSpacing: -0.2,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             'Finding people in your vicinity',
-            style: GoogleFonts.inter(
+            style: AppTheme.inter(
               color: AppTheme.textSecondary,
               fontSize: 13,
             ),
@@ -703,81 +744,104 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 36),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppTheme.darkGray,
-                border: Border.all(color: AppTheme.borderGray, width: 0.8),
-              ),
-              child: const Icon(
-                Icons.radar_rounded,
-                size: 36,
-                color: AppTheme.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'No one in range right now',
-              style: GoogleFonts.inter(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.3,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Nobody is nearby right now. Start a room or scan again later.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                color: AppTheme.textSecondary,
-                fontSize: 13.5,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                FilledButton.icon(
-                  style: AppButtons.primary(borderRadius: AppTheme.radiusMd),
-                  onPressed: () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (context) => const CreateRoomSheet(),
-                    );
-                  },
-                  icon: const Icon(Icons.add_rounded, size: 17),
-                  label: const Text('Create Room'),
-                ),
-                if (nearbyRooms.isNotEmpty)
-                  OutlinedButton.icon(
-                    style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
-                    onPressed: () {
-                      ref.read(mainNavTabProvider.notifier).setTab(1);
-                    },
-                    icon: const Icon(Icons.forum_outlined, size: 17),
-                    label: Text('Browse Rooms (${nearbyRooms.length})'),
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: FCard(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppTheme.darkGray,
+                      border: Border.all(color: AppTheme.borderGray, width: 0.9),
+                    ),
+                    child: const Icon(
+                      FLucideIcons.radar,
+                      size: 28,
+                      color: AppTheme.textSecondary,
+                    ),
                   ),
-                OutlinedButton.icon(
-                  style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
-                  onPressed: () => _refreshDiscovery(currentUserId),
-                  icon: const Icon(Icons.refresh_rounded, size: 17),
-                  label: const Text('Scan Again'),
-                ),
-              ],
+                  const SizedBox(height: 18),
+                  Text(
+                    'No one in range right now',
+                    style: AppTheme.inter(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Nobody is nearby right now. Start a room or scan again later.',
+                    textAlign: TextAlign.center,
+                    style: AppTheme.inter(
+                      color: AppTheme.textSecondary,
+                      fontSize: 13.5,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      AroundUPressScale(
+                        enableHaptics: true,
+                        child: FButton(
+                          variant: .primary,
+                          mainAxisSize: .min,
+                          prefix: const Icon(FLucideIcons.plus, size: 16),
+                          onPress: () {
+                            showAroundUModalSheet(
+                              context: context,
+                              maxWidth: 480,
+                              builder: (context) => const CreateRoomSheet(),
+                            );
+                          },
+                          child: const Text('Create Room'),
+                        ),
+                      ),
+                      if (nearbyRooms.isNotEmpty)
+                        AroundUPressScale(
+                          enableHaptics: true,
+                          child: FButton(
+                            variant: .outline,
+                            mainAxisSize: .min,
+                            prefix: const Icon(
+                              FLucideIcons.messagesSquare,
+                              size: 16,
+                            ),
+                            onPress: () {
+                              ref.read(mainNavTabProvider.notifier).setTab(1);
+                            },
+                            child: Text('Browse Rooms (${nearbyRooms.length})'),
+                          ),
+                        ),
+                      AroundUPressScale(
+                        enableHaptics: true,
+                        child: FButton(
+                          variant: .secondary,
+                          mainAxisSize: .min,
+                          prefix: const Icon(FLucideIcons.refreshCw, size: 16),
+                          onPress: () => _refreshDiscovery(currentUserId),
+                          child: const Text('Scan Again'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -789,7 +853,6 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
   Widget _buildLocationErrorWidget(
     dynamic err,
-    ThemeData theme,
     String currentUserId,
   ) {
     final errStr = err.toString();
@@ -798,19 +861,17 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     final isServiceDisabled =
         errStr.contains('disabled') || errStr.contains('Disabled');
 
-    IconData iconData = Icons.location_off_rounded;
+    IconData iconData = FLucideIcons.mapPinOff;
     String title = 'Location Error';
-    String description =
-        "Turn on location and try again.";
+    String description = 'Turn on location and try again.';
     String primaryBtnLabel = 'Retry';
     VoidCallback primaryBtnAction = () => _refreshDiscovery(currentUserId);
     Widget? secondaryBtn;
 
     if (isPermissionDenied) {
-      iconData = Icons.security_rounded;
+      iconData = FLucideIcons.shieldAlert;
       title = 'Location Access Required';
-      description =
-          'Allow location access to see people around you.';
+      description = 'Allow location access to see people around you.';
       primaryBtnLabel = 'Grant Permission';
       primaryBtnAction = () async {
         if (_isGrantingPermission) return;
@@ -862,8 +923,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           }
         }
       };
-      secondaryBtn = TextButton(
-        onPressed: () async {
+      secondaryBtn = FButton(
+        variant: .ghost,
+        onPress: () async {
           await Geolocator.openAppSettings();
           if (mounted) {
             await _refreshDiscovery(currentUserId);
@@ -871,17 +933,16 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
         },
         child: Text(
           'Open App Settings',
-          style: GoogleFonts.inter(
+          style: AppTheme.inter(
             color: AppTheme.textSecondary,
             fontWeight: FontWeight.w500,
           ),
         ),
       );
     } else if (isServiceDisabled) {
-      iconData = Icons.gps_off_rounded;
+      iconData = FLucideIcons.locateOff;
       title = 'Location Services Disabled';
-      description =
-          'Turn on location services to find people nearby.';
+      description = 'Turn on location services to find people nearby.';
       primaryBtnLabel = 'Open Location Settings';
       primaryBtnAction = () async {
         if (_isGrantingPermission) return;
@@ -900,68 +961,77 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     }
 
     return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 20),
-        padding: const EdgeInsets.all(28),
-        decoration: AppDecorations.card(borderRadius: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: AppTheme.subtleGray,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(iconData, size: 36, color: Colors.white),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-                fontSize: 18,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              description,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                color: AppTheme.textSecondary,
-                fontSize: 13,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 24),
-            FilledButton(
-              style: AppButtons.primary(borderRadius: 16),
-              onPressed: _isGrantingPermission ? null : primaryBtnAction,
-              child: _isGrantingPermission
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.black,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: FCard(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: AppTheme.darkGray,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppTheme.borderGray,
+                          width: 0.9,
+                        ),
                       ),
-                    )
-                  : Text(
-                      primaryBtnLabel,
-                      style: GoogleFonts.inter(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
+                      child: Icon(iconData, size: 28, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: AppTheme.inter(
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      fontSize: 18,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    description,
+                    textAlign: TextAlign.center,
+                    style: AppTheme.inter(
+                      color: AppTheme.textSecondary,
+                      fontSize: 13,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  AroundUPressScale(
+                    enableHaptics: true,
+                    child: FButton(
+                      variant: .primary,
+                      onPress: _isGrantingPermission ? null : primaryBtnAction,
+                      prefix: _isGrantingPermission
+                          ? const FCircularProgress(size: .sm)
+                          : null,
+                      child: Text(
+                        _isGrantingPermission
+                            ? 'Checking...'
+                            : primaryBtnLabel,
                       ),
                     ),
+                  ),
+                  if (secondaryBtn != null) ...[
+                    const SizedBox(height: 8),
+                    secondaryBtn,
+                  ],
+                ],
+              ),
             ),
-            if (secondaryBtn != null) ...[
-              const SizedBox(height: 8),
-              secondaryBtn,
-            ],
-          ],
+          ),
         ),
       ),
     );

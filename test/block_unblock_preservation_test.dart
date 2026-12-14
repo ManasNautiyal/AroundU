@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -424,7 +425,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.tap(find.byIcon(FLucideIcons.ellipsisVertical));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Block User'));
       await tester.pumpAndSettle();
@@ -627,7 +628,12 @@ void main() {
       await tester.tap(find.text('Unblock'));
       await tester.pumpAndSettle();
       expect(find.text('Unblock Meera?'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Unblock'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(FDialog),
+          matching: find.widgetWithText(FButton, 'Unblock'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(
@@ -665,7 +671,12 @@ void main() {
 
       await tester.tap(find.text('Unblock'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Unblock'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(FDialog),
+          matching: find.widgetWithText(FButton, 'Unblock'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(workingBlocks.unblockCalls, equals([(blockerId: selfId, blockedId: peerId)]));

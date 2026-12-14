@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -436,7 +437,7 @@ void main() {
 
       expect(find.text('Deleted User'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.tap(find.byIcon(FLucideIcons.ellipsisVertical));
       await tester.pumpAndSettle();
       expect(find.text('Delete Chat'), findsOneWidget);
 

@@ -1,9 +1,10 @@
 import 'dart:typed_data';
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:forui/forui.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/date_time_utils.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 
 /// Date separator pill shared by 1-on-1 chats and proximity rooms.
 class ChatDateDivider extends StatelessWidget {
@@ -15,20 +16,17 @@ class ChatDateDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = formatLocalDateLabel(timestamp);
     return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 14),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppTheme.darkGray,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.borderGray, width: 0.8),
-        ),
-        child: Text(
-          text,
-          style: GoogleFonts.inter(
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-            color: AppTheme.textSecondary,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: FBadge(
+          variant: .secondary,
+          child: Text(
+            text,
+            style: AppTheme.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: AppTheme.textSecondary,
+            ),
           ),
         ),
       ),
@@ -49,53 +47,56 @@ class ChatScrollToBottomButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppTheme.darkGray,
-      elevation: 6,
-      shadowColor: Colors.black.withValues(alpha: 0.45),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: AppTheme.borderLight, width: 0.9),
-      ),
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(24),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: unseenCount > 0 ? 12 : 9,
-            vertical: 9,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.keyboard_arrow_down_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
-              if (unseenCount > 0) ...[
-                const SizedBox(width: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 1.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    unseenCount > 99 ? '99+' : '$unseenCount',
-                    style: GoogleFonts.inter(
-                      color: Colors.black,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                    ),
+    return AroundUPressScale(
+      enableHaptics: true,
+      onTap: onPressed,
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: unseenCount > 0 ? 12 : 10,
+          vertical: 9,
+        ),
+        decoration: BoxDecoration(
+          color: AppTheme.offBlack,
+          borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+          border: Border.all(color: AppTheme.borderLight, width: 0.9),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.5),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              FLucideIcons.chevronDown,
+              color: Colors.white,
+              size: 18,
+            ),
+            if (unseenCount > 0) ...[
+              const SizedBox(width: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 1.5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  unseenCount > 99 ? '99+' : '$unseenCount',
+                  style: AppTheme.inter(
+                    color: Colors.black,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-              ],
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -115,35 +116,18 @@ class ChatStreamErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.wifi_off_rounded,
-              size: 32,
-              color: AppTheme.textTertiary,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                color: AppTheme.textSecondary,
-                fontSize: 13.5,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 14),
-            OutlinedButton.icon(
-              style: AppButtons.secondary(borderRadius: 12, fontSize: 13),
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded, size: 16),
-              label: const Text('Try Again'),
-            ),
-          ],
+    return AroundUEmptyState(
+      icon: FLucideIcons.wifiOff,
+      title: 'Connection interrupted',
+      description: message,
+      action: AroundUPressScale(
+        enableHaptics: true,
+        child: FButton(
+          variant: .outline,
+          mainAxisSize: .min,
+          prefix: const Icon(FLucideIcons.refreshCw, size: 15),
+          onPress: onRetry,
+          child: const Text('Try Again'),
         ),
       ),
     );
@@ -302,47 +286,63 @@ Widget buildChatMessageTextWidget({
 
 /// Lets the user pick an image source (`Gallery` or `Camera`).
 Future<ImageSource?> showChatImageSourceSheet(BuildContext context) {
-  return showModalBottomSheet<ImageSource>(
+  return showAroundUModalSheet<ImageSource>(
     context: context,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => Container(
-      decoration: AppDecorations.bottomSheet(),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppDecorations.dragHandle(),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined, color: Colors.white),
-              title: Text(
-                'Photo Library',
-                style: GoogleFonts.inter(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 15,
+    maxWidth: 420,
+    builder: (ctx) {
+      final isNarrow = MediaQuery.sizeOf(ctx).width < 720;
+      return Material(
+        color: AppTheme.offBlack,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isNarrow) AppDecorations.dragHandle(),
+                FTileGroup(
+                  children: [
+                    FTile(
+                      prefix: const Icon(
+                        FLucideIcons.image,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                      title: Text(
+                        'Photo Library',
+                        style: AppTheme.inter(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
+                      ),
+                      onPress: () => Navigator.pop(ctx, ImageSource.gallery),
+                    ),
+                    FTile(
+                      prefix: const Icon(
+                        FLucideIcons.camera,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                      title: Text(
+                        'Take Photo',
+                        style: AppTheme.inter(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
+                      ),
+                      onPress: () => Navigator.pop(ctx, ImageSource.camera),
+                    ),
+                  ],
                 ),
-              ),
-              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+              ],
             ),
-            const Divider(color: AppTheme.borderGray, height: 1),
-            ListTile(
-              leading: const Icon(Icons.camera_alt_outlined, color: Colors.white),
-              title: Text(
-                'Take Photo',
-                style: GoogleFonts.inter(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 15,
-                ),
-              ),
-              onTap: () => Navigator.pop(ctx, ImageSource.camera),
-            ),
-          ],
+          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }
 
@@ -353,118 +353,102 @@ Future<({bool send, String caption})?> showChatPhotoPreviewSheet(
   String? recipientLabel,
 }) async {
   final captionController = TextEditingController();
-  final result = await showModalBottomSheet<({bool send, String caption})>(
+  final result = await showAroundUModalSheet<({bool send, String caption})>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(ctx).viewInsets.bottom,
-      ),
-      child: Container(
-        decoration: AppDecorations.bottomSheet(),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppDecorations.dragHandle(),
-                Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Colors.white70),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                    Expanded(
-                      child: Text(
-                        recipientLabel != null && recipientLabel.isNotEmpty
-                            ? 'Send to $recipientLabel'
-                            : 'Send Photo',
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
+    maxWidth: 500,
+    builder: (ctx) {
+      final isNarrow = MediaQuery.sizeOf(ctx).width < 720;
+      return Material(
+        color: AppTheme.offBlack,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(ctx).bottom,
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (isNarrow) AppDecorations.dragHandle(),
+                  Row(
+                    children: [
+                      FButton.icon(
+                        variant: .ghost,
+                        size: .sm,
+                        semanticsLabel: 'Close',
+                        onPress: () => Navigator.pop(ctx),
+                        child: const Icon(
+                          FLucideIcons.x,
+                          color: Colors.white70,
+                          size: 18,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 48),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 280),
-                    child: Image.memory(
-                      imageBytes,
-                      fit: BoxFit.contain,
+                      Expanded(
+                        child: Text(
+                          recipientLabel != null && recipientLabel.isNotEmpty
+                              ? 'Send to $recipientLabel'
+                              : 'Send Photo',
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.inter(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 40),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 280),
+                      child: Image.memory(
+                        imageBytes,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: AppTheme.darkGray,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                            color: AppTheme.borderGray,
-                            width: 0.8,
-                          ),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: TextField(
-                          controller: captionController,
-                          textCapitalization: TextCapitalization.sentences,
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FTextField(
+                          control: .managed(controller: captionController),
+                          textCapitalization: .sentences,
                           maxLength: 500,
-                          style: GoogleFonts.inter(
-                            color: Colors.white,
-                            fontSize: 14,
-                          ),
-                          decoration: InputDecoration(
-                            counterText: '',
-                            hintText: 'Add a caption...',
-                            hintStyle: GoogleFonts.inter(
-                              color: AppTheme.textTertiary,
-                              fontSize: 14,
-                            ),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: false,
-                          ),
+                          hint: 'Add a caption...',
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      height: 44,
-                      child: FilledButton.icon(
-                        style: AppButtons.primary(borderRadius: 22),
-                        onPressed: () => Navigator.pop(
-                          ctx,
-                          (send: true, caption: captionController.text.trim()),
+                      const SizedBox(width: 10),
+                      AroundUPressScale(
+                        enableHaptics: true,
+                        child: FButton(
+                          variant: .primary,
+                          mainAxisSize: .min,
+                          prefix: const Icon(FLucideIcons.send, size: 15),
+                          onPress: () => Navigator.pop(
+                            ctx,
+                            (send: true, caption: captionController.text.trim()),
+                          ),
+                          child: const Text('Send'),
                         ),
-                        icon: const Icon(Icons.send_rounded, size: 17),
-                        label: const Text('Send'),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    ),
+      );
+    },
   );
   Future.delayed(const Duration(milliseconds: 300), captionController.dispose);
   return result;

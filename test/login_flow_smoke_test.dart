@@ -24,7 +24,8 @@ import 'package:aroundu/features/onboarding/presentation/screens/profile_setup_s
 import 'package:aroundu/features/settings/presentation/screens/edit_profile_screen.dart';
 import 'package:aroundu/features/safety/data/repositories/block_service.dart';
 import 'package:aroundu/main.dart';
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -421,6 +422,22 @@ void main() {
 
     expect(find.byType(MainLayout), findsOneWidget);
     expect(find.byType(ProfileReelPage), findsOneWidget);
+    for (final label in ['Discover', 'Chats', 'Connections', 'Profile']) {
+      expect(
+        find.descendant(
+          of: find.byType(FBottomNavigationBar),
+          matching: find.text(label),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(FBottomNavigationBar),
+          matching: find.bySemanticsLabel(RegExp(label)),
+        ),
+        findsOneWidget,
+      );
+    }
     await authStream.close();
   });
 
@@ -564,6 +581,27 @@ void main() {
     }
     expect(tester.takeException(), isNull);
     expect(find.byType(MainLayout), findsOneWidget);
+    Finder inSidebarText(String text) => find.descendant(
+          of: find.byType(FSidebar),
+          matching: find.text(text),
+        );
+    Finder inSidebarSemantics(String label) => find.descendant(
+          of: find.byType(FSidebar),
+          matching: find.bySemanticsLabel(label),
+        );
+    for (final label in [
+      'Discover',
+      'Chats',
+      'Connections',
+      'Profile',
+      'Admin',
+      'More',
+    ]) {
+      expect(inSidebarText(label), findsNothing);
+      expect(inSidebarSemantics(label), findsOneWidget);
+    }
+    expect(inSidebarText('EXPLORE'), findsNothing);
+    expect(inSidebarText('MANAGEMENT'), findsNothing);
   });
 
   testWidgets(
@@ -591,9 +629,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Verify minimal login layout: Google button above email form, no Apple button.
+      final googleDy = tester.getCenter(find.text('Continue with Google')).dy;
+      final emailDy =
+          tester.getCenter(find.byKey(const ValueKey('signin_email'))).dy;
+      expect(googleDy, lessThan(emailDy));
+      expect(find.text('Continue with Apple'), findsNothing);
+
       // Switch to Sign Up mode.
       final toggleToSignUpFinder = find.textContaining(
-        "Don't have an account?",
+        'No account?',
         findRichText: true,
       );
       await tester.ensureVisible(toggleToSignUpFinder);
@@ -617,8 +662,8 @@ void main() {
         'Password123',
       );
 
-      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign Up'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign Up'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign Up'));
+      await tester.tap(find.widgetWithText(FButton, 'Sign Up'));
       await tester.pumpAndSettle();
 
       // Verify EmailVerificationScreen is displayed with link-only guidance and NO OTP/code field.
@@ -639,8 +684,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(EmailVerificationScreen), findsNothing);
-      expect(find.text('Welcome Back'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Sign In'), findsOneWidget);
+      expect(find.text('Sign in to AroundU'), findsOneWidget);
+      expect(find.widgetWithText(FButton, 'Sign In'), findsOneWidget);
     },
   );
 
@@ -666,10 +711,10 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Name *'),
+        find.widgetWithText(FTextFormField, 'Name *'),
         'Sam',
       );
-      final setupAgeField = find.widgetWithText(TextFormField, 'Age');
+      final setupAgeField = find.widgetWithText(FTextFormField, 'Age');
       await tester.ensureVisible(setupAgeField);
       await tester.enterText(setupAgeField, '12');
       await tester.tap(find.text('Next Step'));
@@ -709,7 +754,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final editAgeField = find.widgetWithText(TextFormField, 'Age');
+      final editAgeField = find.widgetWithText(FTextFormField, 'Age');
       await tester.ensureVisible(editAgeField);
       await tester.enterText(editAgeField, '12');
       await tester.ensureVisible(find.text('Save Profile'));
@@ -721,7 +766,7 @@ void main() {
       await tester.enterText(editAgeField, '100');
       final editForm = tester.widget<Form>(find.byType(Form));
       expect((editForm.key as GlobalKey<FormState>).currentState!.validate(), isTrue);
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('13-100'), findsNothing);
     },
   );
@@ -758,7 +803,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Name *'),
+        find.widgetWithText(FTextFormField, 'Name *'),
         'Sam',
       );
       await tester.tap(find.text('Next Step'));
@@ -939,15 +984,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // 1. Open Forgot Password sheet, focus text field, simulate keyboard inset, and dismiss by tapping scrim.
-      await tester.tap(find.text('Forgot Password?'));
+      await tester.tap(find.text('Reset password'));
       await tester.pumpAndSettle();
       expect(find.text('Reset Password'), findsOneWidget);
 
       await tester.enterText(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.byType(TextFormField),
-        ),
+        find.widgetWithText(FTextFormField, 'Email Address').last,
         'alice@gmail.com',
       );
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
@@ -961,14 +1003,11 @@ void main() {
 
       // 2. Re-open Forgot Password sheet, test failure error, then submit valid email successfully.
       fakeAuth.resetPasswordShouldFail = true;
-      await tester.tap(find.text('Forgot Password?'));
+      await tester.tap(find.text('Reset password'));
       await tester.pumpAndSettle();
 
       await tester.enterText(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.byType(TextFormField),
-        ),
+        find.widgetWithText(FTextFormField, 'Email Address').last,
         'alice@gmail.com',
       );
       await tester.tap(find.text('Send Reset Link'));
@@ -990,6 +1029,7 @@ void main() {
         find.text('Password reset link sent to alice@gmail.com!'),
         findsOneWidget,
       );
+      await tester.pump(const Duration(seconds: 3));
     },
   );
 }

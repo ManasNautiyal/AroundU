@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
@@ -153,9 +153,7 @@ void main() {
       );
 
       // Open Settings modal & trigger Delete Account.
-      await tester.ensureVisible(find.text('Settings'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Settings'));
+      await tester.tap(find.byTooltip('Settings & Privacy'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Delete Account'));
       await tester.pumpAndSettle();

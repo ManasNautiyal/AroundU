@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:forui/forui.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../discovery/data/models/nearby_user.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
@@ -11,6 +11,7 @@ import '../../../discovery/presentation/widgets/profile_detail_sheet.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../../../core/utils/input_sanitizer.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../../core/widgets/image_helper.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -51,7 +52,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   String? _normalizeGender(String? raw) {
     final trimmed = raw?.trim().toLowerCase();
-    if (trimmed == null || trimmed.isEmpty) return null;
+    if (trimmed == null ||
+        trimmed.isEmpty ||
+        trimmed == 'prefer not to say') {
+      return null;
+    }
     for (final opt in _genderOptions) {
       if (opt.toLowerCase() == trimmed) {
         return opt.toLowerCase();
@@ -281,180 +286,148 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final cardBg = AppTheme.darkGray;
     final borderBg = AppTheme.borderGray;
 
-    // Clean standardized input decoration
-    InputDecoration buildInputDecoration(String label, IconData icon) {
-      return InputDecoration(
-        labelText: label,
-        labelStyle: GoogleFonts.inter(
-          color: AppTheme.textSecondary,
-          fontSize: 13.5,
-        ),
-        prefixIcon: Icon(icon, color: AppTheme.textSecondary, size: 20),
-        filled: true,
-        fillColor: AppTheme.darkGray,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          borderSide: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          borderSide: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          borderSide: const BorderSide(color: Colors.white, width: 1.0),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          borderSide: const BorderSide(color: AppTheme.errorRed, width: 1.0),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          borderSide: const BorderSide(color: AppTheme.errorRed, width: 1.2),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-      );
-    }
-
-    return PopScope(
-      canPop: !_isSaving,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _isSaving) {
-          AppFeedback.showInfo(
-            context,
-            'Please wait while your profile is being saved...',
-          );
-        }
-      },
-      child: Focus(
-        autofocus: true,
-        onKeyEvent: (node, event) {
-          if (event is KeyDownEvent) {
-            final isCtrlOrCmd = HardwareKeyboard.instance.isControlPressed ||
-                HardwareKeyboard.instance.isMetaPressed;
-            if (isCtrlOrCmd && event.logicalKey == LogicalKeyboardKey.keyS) {
-              if (!_isSaving) {
-                _saveProfile();
-              }
-              return KeyEventResult.handled;
-            }
+    return AppTheme.ensureForuiTheme(
+      context,
+      PopScope(
+        canPop: !_isSaving,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop && _isSaving) {
+            AppFeedback.showInfo(
+              context,
+              'Please wait while your profile is being saved...',
+            );
           }
-          return KeyEventResult.ignored;
         },
-        child: Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            centerTitle: true,
-            title: Text(
-              'Edit Profile',
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                fontSize: 20,
+        child: Focus(
+          autofocus: true,
+          onKeyEvent: (node, event) {
+            if (event is KeyDownEvent) {
+              final isCtrlOrCmd = HardwareKeyboard.instance.isControlPressed ||
+                  HardwareKeyboard.instance.isMetaPressed;
+              if (isCtrlOrCmd && event.logicalKey == LogicalKeyboardKey.keyS) {
+                if (!_isSaving) {
+                  _saveProfile();
+                }
+                return KeyEventResult.handled;
+              }
+            }
+            return KeyEventResult.ignored;
+          },
+          child: FScaffold(
+            scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+            childPad: false,
+            header: FHeader.nested(
+              titleAlignment: Alignment.center,
+              prefixes: [
+                FHeaderAction.back(onPress: () => Navigator.maybePop(context)),
+              ],
+              title: Text(
+                'Edit Profile',
+                style: AppTheme.inter(
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  fontSize: 19,
+                ),
               ),
-            ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.visibility_outlined, size: 20, color: Colors.white),
-                tooltip: 'Preview profile',
-                onPressed: () {
-                  final user = ref.read(currentUserModelProvider).valueOrNull;
-                  if (user == null) return;
-                  final previewPfp = (_profilePicture ?? '').trim();
-                  final previewUser = user.copyWith(
-                    name: _nameController.text.trim().isNotEmpty
-                        ? _nameController.text.trim()
-                        : user.name,
-                    bio: _bioController.text.trim(),
-                    age: _age,
-                    clearAge: _age == null,
-                    gender: _gender,
-                    clearGender: _gender == null,
-                    interests: List<String>.from(_interests),
-                    profilePicture: previewPfp,
-                    posts: List<String>.from(_posts),
-                    profilePictures: previewPfp.isNotEmpty
-                        ? [previewPfp, ..._posts]
-                        : (_posts.isNotEmpty ? ['', ..._posts] : const <String>[]),
-                  );
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (ctx) => ProfileDetailSheet(userModel: previewUser),
-                  );
-                },
-              ),
-              if (_isSaving)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20.0),
-                  child: Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                )
-              else
+              suffixes: [
                 Tooltip(
-                  message: kIsWeb ? 'Save profile (Ctrl+S)' : 'Save profile',
-                  child: TextButton.icon(
-                    onPressed: _saveProfile,
-                    icon: const Icon(Icons.check_rounded,
-                        size: 18, color: Colors.white),
-                    label: Text(
-                      'Save',
-                      style: GoogleFonts.inter(
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        fontSize: 16,
-                      ),
-                    ),
+                  message: 'Preview profile',
+                  child: FHeaderAction(
+                    icon: const Icon(FLucideIcons.eye),
+                    onPress: () {
+                      final user =
+                          ref.read(currentUserModelProvider).valueOrNull;
+                      if (user == null) return;
+                      final previewPfp = (_profilePicture ?? '').trim();
+                      final previewUser = user.copyWith(
+                        name: _nameController.text.trim().isNotEmpty
+                            ? _nameController.text.trim()
+                            : user.name,
+                        bio: _bioController.text.trim(),
+                        age: _age,
+                        clearAge: _age == null,
+                        gender: _gender,
+                        clearGender: _gender == null,
+                        interests: List<String>.from(_interests),
+                        profilePicture: previewPfp,
+                        posts: List<String>.from(_posts),
+                        profilePictures: previewPfp.isNotEmpty
+                            ? [previewPfp, ..._posts]
+                            : (_posts.isNotEmpty
+                                ? ['', ..._posts]
+                                : const <String>[]),
+                      );
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (ctx) =>
+                            ProfileDetailSheet(userModel: previewUser),
+                      );
+                    },
                   ),
                 ),
-            ],
-          ),
-          body: SafeArea(
-            child: AbsorbPointer(
-              absorbing: _isSaving,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 680),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24.0),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // ── 1. Profile Picture ──────────────────────────
-                          Center(
-                            child: Column(
-                              children: [
-                                Text(
-                                  'Profile Picture',
-                                  style: GoogleFonts.inter(
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    letterSpacing: -0.2,
+                if (_isSaving)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12.0),
+                    child: Center(child: FCircularProgress(size: .sm)),
+                  )
+                else
+                  Tooltip(
+                    message: kIsWeb ? 'Save profile (Ctrl+S)' : 'Save profile',
+                    child: AroundUPressScale(
+                      enableHaptics: true,
+                      child: FButton(
+                        variant: .ghost,
+                        size: .sm,
+                        mainAxisSize: .min,
+                        prefix: const Icon(FLucideIcons.check, size: 15),
+                        onPress: _saveProfile,
+                        child: Text(
+                          'Save',
+                          style: AppTheme.inter(
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            child: SafeArea(
+              top: false,
+              child: AbsorbPointer(
+                absorbing: _isSaving,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 680),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24.0),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // ── 1. Profile Picture ──────────────────────────
+                            Center(
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'Profile Picture',
+                                    style: AppTheme.inter(
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                      fontSize: 16,
+                                      letterSpacing: -0.2,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 16),
-                                Tooltip(
-                                  message: 'Click to change profile picture',
-                                  child: MouseRegion(
-                                    cursor: SystemMouseCursors.click,
-                                    child: GestureDetector(
+                                  const SizedBox(height: 16),
+                                  Tooltip(
+                                    message: 'Click to change profile picture',
+                                    child: AroundUPressScale(
+                                      enableHaptics: true,
                                       onTap: _pickProfilePicture,
                                       child: SizedBox(
                                         width: 120,
@@ -498,9 +471,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                                   ),
                                                 ),
                                                 child: const Icon(
-                                                  Icons.camera_alt_rounded,
+                                                  FLucideIcons.camera,
                                                   color: Colors.black,
-                                                  size: 17,
+                                                  size: 16,
                                                 ),
                                               ),
                                             ),
@@ -511,37 +484,29 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                                 right: 2,
                                                 child: Tooltip(
                                                   message: 'Remove photo',
-                                                  child: MouseRegion(
-                                                    cursor: SystemMouseCursors
-                                                        .click,
-                                                    child: GestureDetector(
-                                                      behavior:
-                                                          HitTestBehavior.opaque,
-                                                      onTap:
-                                                          _removeProfilePicture,
-                                                      child: Container(
-                                                        width: 30,
-                                                        height: 30,
-                                                        decoration:
-                                                            BoxDecoration(
-                                                          color: Colors.black
+                                                  child: AroundUPressScale(
+                                                    onTap: _removeProfilePicture,
+                                                    child: Container(
+                                                      width: 30,
+                                                      height: 30,
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.black
+                                                            .withValues(
+                                                              alpha: 0.85,
+                                                            ),
+                                                        shape: BoxShape.circle,
+                                                        border: Border.all(
+                                                          color: Colors.white
                                                               .withValues(
-                                                                  alpha: 0.8),
-                                                          shape:
-                                                              BoxShape.circle,
-                                                          border: Border.all(
-                                                            color: Colors.white
-                                                                .withValues(
-                                                                    alpha:
-                                                                        0.25),
-                                                            width: 1,
-                                                          ),
+                                                                alpha: 0.25,
+                                                              ),
+                                                          width: 1,
                                                         ),
-                                                        child: const Icon(
-                                                          Icons.close_rounded,
-                                                          color: Colors.white,
-                                                          size: 15,
-                                                        ),
+                                                      ),
+                                                      child: const Icon(
+                                                        FLucideIcons.x,
+                                                        color: Colors.white,
+                                                        size: 14,
                                                       ),
                                                     ),
                                                   ),
@@ -552,567 +517,578 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                       ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  _profilePicture != null
-                                      ? 'Tap to change'
-                                      : 'Tap to add a photo',
-                                  style: GoogleFonts.inter(
-                                    color: AppTheme.textSecondary,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                const SizedBox(height: 36),
-
-                // ── 2. Posts ──────────────────────────────────────
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Posts',
-                      style: GoogleFonts.inter(
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        fontSize: 22,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: cardBg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: borderBg),
-                      ),
-                      child: Text(
-                        '${_posts.length}/6',
-                        style: GoogleFonts.inter(
-                          color: AppTheme.textSecondary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Add up to 6 photos to showcase on your profile',
-                  style: GoogleFonts.inter(
-                    color: AppTheme.textSecondary,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final double totalWidth = constraints.maxWidth;
-                    const double gap = 12.0;
-                    final double itemSize = (totalWidth - (2 * gap)) / 3;
-
-                    Widget buildPostCard(int index) {
-                      final path = _posts[index];
-                      return SizedBox(
-                        width: itemSize,
-                        height: itemSize,
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: cardBg,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.1),
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(15),
-                                  child: _buildImageWidget(path),
-                                ),
-                              ),
-                            ),
-                            // Position index tag
-                            Positioned(
-                              top: 6,
-                              left: 6,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.75),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: Colors.white.withValues(alpha: 0.2), width: 0.6),
-                                ),
-                                child: Text(
-                                  '#${index + 1}',
-                                  style: GoogleFonts.inter(
-                                    color: Colors.white,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            // Remove photo button
-                            Positioned(
-                              top: 6,
-                              right: 6,
-                              child: Tooltip(
-                                message: 'Remove photo',
-                                child: MouseRegion(
-                                  cursor: SystemMouseCursors.click,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () => _removePost(index),
-                                    child: Container(
-                                      width: 28,
-                                      height: 28,
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withValues(alpha: 0.8),
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.3,
-                                          ),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: const Icon(
-                                        Icons.close_rounded,
-                                        color: Colors.white,
-                                        size: 15,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            // Reorder arrows
-                            if (_posts.length > 1)
-                              Positioned(
-                                bottom: 6,
-                                left: 6,
-                                right: 6,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    if (index > 0)
-                                      GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () => _movePost(index, index - 1),
-                                        child: Container(
-                                          padding: const EdgeInsets.all(4),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withValues(alpha: 0.75),
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: Colors.white.withValues(alpha: 0.25),
-                                              width: 0.8,
-                                            ),
-                                          ),
-                                          child: const Icon(
-                                            Icons.arrow_back_rounded,
-                                            size: 12,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      )
-                                    else
-                                      const SizedBox(width: 20),
-                                    if (index < _posts.length - 1)
-                                      GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () => _movePost(index, index + 1),
-                                        child: Container(
-                                          padding: const EdgeInsets.all(4),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withValues(alpha: 0.75),
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: Colors.white.withValues(alpha: 0.25),
-                                              width: 0.8,
-                                            ),
-                                          ),
-                                          child: const Icon(
-                                            Icons.arrow_forward_rounded,
-                                            size: 12,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      )
-                                    else
-                                      const SizedBox(width: 20),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      );
-                    }
-
-                    Widget buildAddPostButton() {
-                      return Tooltip(
-                        message: 'Add photo (up to 6)',
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: _addPost,
-                            child: Container(
-                              width: itemSize,
-                              height: itemSize,
-                              decoration: BoxDecoration(
-                                color: cardBg,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: borderBg,
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.08),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.add_rounded,
-                                      color: Colors.white,
-                                      size: 22,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 10),
                                   Text(
-                                    'Add Post',
-                                    style: GoogleFonts.inter(
-                                      color: Colors.white70,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
+                                    _profilePicture != null
+                                        ? 'Tap to change'
+                                        : 'Tap to add a photo',
+                                    style: AppTheme.inter(
+                                      color: AppTheme.textSecondary,
+                                      fontSize: 13,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ),
-                        ),
-                      );
-                    }
+                            const SizedBox(height: 36),
 
-                    return Wrap(
-                      spacing: gap,
-                      runSpacing: gap,
-                      children: [
-                        for (int i = 0; i < _posts.length; i++)
-                          buildPostCard(i),
-                        if (_posts.length < 6) buildAddPostButton(),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 40),
-
-                // 2. Profile Details Fields
-                Text(
-                  'About You',
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    fontSize: 16,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _nameController,
-                  textInputAction: TextInputAction.next,
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 14,
-                  ),
-                  decoration: buildInputDecoration('Name', Icons.person_outline_rounded),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Please enter your name';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _bioController,
-                  maxLines: 4,
-                  maxLength: 150,
-                  buildCounter: (context, {required currentLength, required isFocused, maxLength}) {
-                    return Text(
-                      '$currentLength / $maxLength',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        color: currentLength >= (maxLength ?? 150)
-                            ? AppTheme.errorRed
-                            : AppTheme.textTertiary,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    );
-                  },
-                  textInputAction: TextInputAction.newline,
-                  style: GoogleFonts.inter(color: Colors.white, height: 1.4, fontSize: 14),
-                  decoration: buildInputDecoration(
-                    'Bio',
-                    Icons.edit_note_rounded,
-                  ).copyWith(alignLabelWithHint: true),
-                  validator: (value) {
-                    // Bio is optional
-                    if (value != null && value.trim().length > 150) {
-                      return 'Bio cannot exceed 150 characters';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // Age & Gender row
-                Row(
-                  children: [
-                    // Age
-                    Expanded(
-                      child: TextFormField(
-                        controller: _ageController,
-                        keyboardType: TextInputType.number,
-                        style: GoogleFonts.inter(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w500,
-                          fontSize: 14,
-                        ),
-                        decoration: buildInputDecoration('Age', Icons.cake_outlined),
-                        onChanged: (val) {
-                          setState(() {
-                            _age = int.tryParse(val.trim());
-                          });
-                        },
-                        validator: (value) {
-                          if (value != null && value.trim().isNotEmpty) {
-                            final age = int.tryParse(value.trim());
-                            if (age == null || !UserRepository.isValidAge(age)) {
-                              return '${UserRepository.minAge}-${UserRepository.maxAge}';
-                            }
-                          }
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    // Gender
-                    Expanded(
-                      flex: 2,
-                      child: DropdownButtonFormField<String>(
-                        key: ValueKey('gender_$_hasPopulated'),
-                        initialValue: _normalizeGender(_gender),
-                        isExpanded: true,
-                        dropdownColor: AppTheme.darkGray,
-                        style: GoogleFonts.inter(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w500,
-                          fontSize: 14,
-                        ),
-                        decoration: buildInputDecoration('Gender', Icons.person_search_outlined),
-                        items: [
-                          const DropdownMenuItem<String>(
-                            value: null,
-                            child: Text('Prefer not to say', style: TextStyle(color: Colors.white70)),
-                          ),
-                          ..._genderOptions.map(
-                            (g) => DropdownMenuItem(value: g.toLowerCase(), child: Text(g)),
-                          ),
-                        ],
-                        onChanged: (val) {
-                          setState(() {
-                            _gender = val;
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-
-                // Interests
-                Text(
-                  'Interests',
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    fontSize: 16,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'What are you into? Pick a few or add your own',
-                  style: GoogleFonts.inter(
-                    color: AppTheme.textSecondary,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                // Selected interest chips
-                if (_interests.isNotEmpty) ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _interests
-                        .map(
-                          (interest) => InputChip(
-                            label: Text(
-                              interest,
-                              style: GoogleFonts.inter(
-                                color: Colors.white,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            backgroundColor: Colors.white.withValues(alpha: 0.1),
-                            side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
-                            deleteIconColor: Colors.white70,
-                            onDeleted: () {
-                              setState(() {
-                                _interests.remove(interest);
-                              });
-                            },
-                          ),
-                        )
-                        .toList(),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                // Suggestions
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _interestSuggestions
-                      .where((s) => !_interests.contains(s))
-                      .take(10)
-                      .map(
-                        (suggestion) => ActionChip(
-                          label: Text(
-                            suggestion,
-                            style: GoogleFonts.inter(
-                              color: AppTheme.textSecondary,
-                              fontSize: 12,
-                            ),
-                          ),
-                          backgroundColor: AppTheme.darkGray,
-                          side: const BorderSide(color: AppTheme.borderGray),
-                          onPressed: _interests.length < 10
-                              ? () {
-                                  setState(() {
-                                    _interests.add(suggestion);
-                                  });
-                                }
-                              : null,
-                        ),
-                      )
-                      .toList(),
-                ),
-                const SizedBox(height: 10),
-                // Custom interest input
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _interestController,
-                        style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-                        decoration: buildInputDecoration('Add custom interest', Icons.add_circle_outline),
-                        onFieldSubmitted: (val) {
-                          if (val.trim().isNotEmpty && _interests.length < 10) {
-                            setState(() {
-                              _interests.add(val.trim());
-                            });
-                            _interestController.clear();
-                          }
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: () {
-                        final val = _interestController.text;
-                        if (val.trim().isNotEmpty && _interests.length < 10) {
-                          setState(() {
-                            _interests.add(val.trim());
-                          });
-                          _interestController.clear();
-                        }
-                      },
-                      icon: const Icon(Icons.add_rounded, color: Colors.white),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.1),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 40),
-
-                // 3. Save Button
-                Tooltip(
-                  message: kIsWeb ? 'Save changes (Ctrl+S)' : 'Save changes',
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: FilledButton(
-                      style: AppButtons.primary(borderRadius: 16),
-                      onPressed: _isSaving ? null : _saveProfile,
-                      child: _isSaving
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                color: AppTheme.black,
-                              ),
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                            // ── 2. Posts ──────────────────────────────────────
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Icon(Icons.check_rounded,
-                                    size: 20, color: AppTheme.black),
-                                const SizedBox(width: 8),
                                 Text(
-                                  'Save Profile',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.black,
+                                  'Posts',
+                                  style: AppTheme.inter(
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    fontSize: 21,
+                                  ),
+                                ),
+                                FBadge(
+                                  variant: .secondary,
+                                  child: Text(
+                                    '${_posts.length}/6',
+                                    style: AppTheme.inter(
+                                      color: AppTheme.textSecondary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Add up to 6 photos to showcase on your profile',
+                              style: AppTheme.inter(
+                                color: AppTheme.textSecondary,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final double totalWidth = constraints.maxWidth;
+                                const double gap = 12.0;
+                                final double itemSize =
+                                    (totalWidth - (2 * gap)) / 3;
+
+                                Widget buildPostCard(int index) {
+                                  final path = _posts[index];
+                                  return SizedBox(
+                                    width: itemSize,
+                                    height: itemSize,
+                                    child: Stack(
+                                      children: [
+                                        Positioned.fill(
+                                          child: Container(
+                                            decoration: BoxDecoration(
+                                              color: cardBg,
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                              border: Border.all(
+                                                color: Colors.white.withValues(
+                                                  alpha: 0.12,
+                                                ),
+                                                width: 1.2,
+                                              ),
+                                            ),
+                                            child: ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(15),
+                                              child: _buildImageWidget(path),
+                                            ),
+                                          ),
+                                        ),
+                                        // Remove photo button
+                                        Positioned(
+                                          top: 6,
+                                          right: 6,
+                                          child: Tooltip(
+                                            message: 'Remove photo',
+                                            child: AroundUPressScale(
+                                              onTap: () => _removePost(index),
+                                              child: Container(
+                                                width: 28,
+                                                height: 28,
+                                                decoration: BoxDecoration(
+                                                  color: Colors.black.withValues(
+                                                    alpha: 0.85,
+                                                  ),
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(
+                                                    color: Colors.white
+                                                        .withValues(alpha: 0.3),
+                                                    width: 1,
+                                                  ),
+                                                ),
+                                                child: const Icon(
+                                                  FLucideIcons.x,
+                                                  color: Colors.white,
+                                                  size: 14,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        // Reorder arrows
+                                        if (_posts.length > 1)
+                                          Positioned(
+                                            bottom: 6,
+                                            left: 6,
+                                            right: 6,
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                if (index > 0)
+                                                  AroundUPressScale(
+                                                    onTap: () => _movePost(
+                                                      index,
+                                                      index - 1,
+                                                    ),
+                                                    child: Container(
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                            5,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.black
+                                                            .withValues(
+                                                              alpha: 0.78,
+                                                            ),
+                                                        shape: BoxShape.circle,
+                                                        border: Border.all(
+                                                          color: Colors.white
+                                                              .withValues(
+                                                                alpha: 0.25,
+                                                              ),
+                                                          width: 0.8,
+                                                        ),
+                                                      ),
+                                                      child: const Icon(
+                                                        FLucideIcons.arrowLeft,
+                                                        size: 12,
+                                                        color: Colors.white,
+                                                      ),
+                                                    ),
+                                                  )
+                                                else
+                                                  const SizedBox(width: 20),
+                                                if (index < _posts.length - 1)
+                                                  AroundUPressScale(
+                                                    onTap: () => _movePost(
+                                                      index,
+                                                      index + 1,
+                                                    ),
+                                                    child: Container(
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                            5,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.black
+                                                            .withValues(
+                                                              alpha: 0.78,
+                                                            ),
+                                                        shape: BoxShape.circle,
+                                                        border: Border.all(
+                                                          color: Colors.white
+                                                              .withValues(
+                                                                alpha: 0.25,
+                                                              ),
+                                                          width: 0.8,
+                                                        ),
+                                                      ),
+                                                      child: const Icon(
+                                                        FLucideIcons.arrowRight,
+                                                        size: 12,
+                                                        color: Colors.white,
+                                                      ),
+                                                    ),
+                                                  )
+                                                else
+                                                  const SizedBox(width: 20),
+                                              ],
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  );
+                                }
+
+                                Widget buildAddPostButton() {
+                                  return Tooltip(
+                                    message: 'Add photo (up to 6)',
+                                    child: AroundUPressScale(
+                                      enableHaptics: true,
+                                      onTap: _addPost,
+                                      child: Container(
+                                        width: itemSize,
+                                        height: itemSize,
+                                        decoration: BoxDecoration(
+                                          color: cardBg,
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                          border: Border.all(
+                                            color: borderBg,
+                                            width: 1.2,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Container(
+                                              width: 36,
+                                              height: 36,
+                                              decoration: BoxDecoration(
+                                                color: Colors.white.withValues(
+                                                  alpha: 0.08,
+                                                ),
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(
+                                                FLucideIcons.plus,
+                                                color: Colors.white,
+                                                size: 19,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            Text(
+                                              'Add Post',
+                                              style: AppTheme.inter(
+                                                color: Colors.white70,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }
+
+                                return Wrap(
+                                  spacing: gap,
+                                  runSpacing: gap,
+                                  children: [
+                                    for (int i = 0; i < _posts.length; i++)
+                                      buildPostCard(i),
+                                    if (_posts.length < 6) buildAddPostButton(),
+                                  ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 36),
+
+                            // 2. Profile Details Fields
+                            Text(
+                              'About You',
+                              style: AppTheme.inter(
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                                fontSize: 16,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            FTextFormField(
+                              control: .managed(controller: _nameController),
+                              textInputAction: .next,
+                              label: const Text('Name'),
+                              hint: 'Your display name',
+                              prefixBuilder: (ctx, style, variants) =>
+                                  FTextField.prefixIconBuilder(
+                                ctx,
+                                style,
+                                variants,
+                                const Icon(FLucideIcons.userRound, size: 17),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Please enter your name';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 14),
+                            FTextFormField.multiline(
+                              control: .managed(controller: _bioController),
+                              maxLines: 4,
+                              minLines: 2,
+                              maxLength: 150,
+                              label: const Text('Bio'),
+                              hint: 'Tell people nearby what you\'re into...',
+                              validator: (value) {
+                                if (value != null &&
+                                    value.trim().length > 150) {
+                                  return 'Bio cannot exceed 150 characters';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Age & Gender row
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Age
+                                Expanded(
+                                  child: FTextFormField(
+                                    control: .managed(
+                                      controller: _ageController,
+                                      onChange: (val) {
+                                        setState(() {
+                                          _age = int.tryParse(val.text.trim());
+                                        });
+                                      },
+                                    ),
+                                    keyboardType: TextInputType.number,
+                                    label: const Text('Age'),
+                                    hint: '18+',
+                                    prefixBuilder: (ctx, style, variants) =>
+                                        FTextField.prefixIconBuilder(
+                                      ctx,
+                                      style,
+                                      variants,
+                                      const Icon(FLucideIcons.cake, size: 17),
+                                    ),
+                                    validator: (value) {
+                                      if (value != null &&
+                                          value.trim().isNotEmpty) {
+                                        final age = int.tryParse(value.trim());
+                                        if (age == null ||
+                                            !UserRepository.isValidAge(age)) {
+                                          return '${UserRepository.minAge}-${UserRepository.maxAge}';
+                                        }
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                // Gender
+                                Expanded(
+                                  flex: 2,
+                                  child: FSelect<String>(
+                                    key: ValueKey('gender_$_hasPopulated'),
+                                    label: const Text('Gender'),
+                                    hint: 'Prefer not to say',
+                                    items: {
+                                      'Prefer not to say': '',
+                                      for (final g in _genderOptions.where(
+                                        (o) => o != 'Prefer not to say',
+                                      ))
+                                        g: g.toLowerCase(),
+                                    },
+                                    control: .lifted(
+                                      value: _normalizeGender(_gender) ?? '',
+                                      onChange: (val) {
+                                        setState(() {
+                                          _gender =
+                                              (val == null || val.isEmpty)
+                                                  ? null
+                                                  : val;
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Interests
+                            Text(
+                              'Interests',
+                              style: AppTheme.inter(
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                                fontSize: 16,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'What are you into? Pick a few or add your own',
+                              style: AppTheme.inter(
+                                color: AppTheme.textSecondary,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            // Selected interest chips
+                            if (_interests.isNotEmpty) ...[
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: _interests
+                                    .map(
+                                      (interest) => AroundUPressScale(
+                                        enableHaptics: true,
+                                        onTap: () {
+                                          setState(() {
+                                            _interests.remove(interest);
+                                          });
+                                        },
+                                        child: FBadge(
+                                          variant: .secondary,
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                interest,
+                                                style: AppTheme.inter(
+                                                  color: Colors.white,
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              const Icon(
+                                                FLucideIcons.x,
+                                                size: 12,
+                                                color: Colors.white70,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            // Suggestions
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: _interestSuggestions
+                                  .where((s) => !_interests.contains(s))
+                                  .take(10)
+                                  .map(
+                                    (suggestion) => AroundUPressScale(
+                                      enableHaptics: true,
+                                      child: FButton(
+                                        variant: .outline,
+                                        size: .xs,
+                                        mainAxisSize: .min,
+                                        prefix: const Icon(
+                                          FLucideIcons.plus,
+                                          size: 12,
+                                        ),
+                                        onPress: _interests.length < 10
+                                            ? () {
+                                                setState(() {
+                                                  _interests.add(suggestion);
+                                                });
+                                              }
+                                            : null,
+                                        child: Text(suggestion),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                            const SizedBox(height: 12),
+                            // Custom interest input
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: FTextFormField(
+                                    control: .managed(
+                                      controller: _interestController,
+                                    ),
+                                    hint: 'Add custom interest',
+                                    prefixBuilder: (ctx, style, variants) =>
+                                        FTextField.prefixIconBuilder(
+                                      ctx,
+                                      style,
+                                      variants,
+                                      const Icon(
+                                        FLucideIcons.sparkles,
+                                        size: 16,
+                                      ),
+                                    ),
+                                    onSubmit: (val) {
+                                      if (val.trim().isNotEmpty &&
+                                          _interests.length < 10) {
+                                        setState(() {
+                                          _interests.add(val.trim());
+                                        });
+                                        _interestController.clear();
+                                      }
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                AroundUPressScale(
+                                  enableHaptics: true,
+                                  child: FButton.icon(
+                                    variant: .secondary,
+                                    size: .md,
+                                    onPress: () {
+                                      final val = _interestController.text;
+                                      if (val.trim().isNotEmpty &&
+                                          _interests.length < 10) {
+                                        setState(() {
+                                          _interests.add(val.trim());
+                                        });
+                                        _interestController.clear();
+                                      }
+                                    },
+                                    child: const Icon(
+                                      FLucideIcons.plus,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 36),
+
+                            // 3. Save Button
+                            Tooltip(
+                              message: kIsWeb
+                                  ? 'Save changes (Ctrl+S)'
+                                  : 'Save changes',
+                              child: AroundUPressScale(
+                                enableHaptics: true,
+                                child: FButton(
+                                  variant: .primary,
+                                  size: .lg,
+                                  onPress: _isSaving ? null : _saveProfile,
+                                  prefix: _isSaving
+                                      ? const FCircularProgress(size: .sm)
+                                      : const Icon(
+                                          FLucideIcons.check,
+                                          size: 17,
+                                        ),
+                                  child: Text(
+                                    _isSaving ? 'Saving...' : 'Save Profile',
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 20),
-              ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  ),
-),
-),
-),
-);
+    );
   }
 
   Widget _buildImageWidget(String path) {

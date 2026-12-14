@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -532,14 +533,14 @@ void main() {
 
         expect(
           find.descendant(
-            of: find.byType(AppBar),
+            of: find.byKey(const ValueKey('admin_portal_header')),
             matching: find.text('Admin'),
           ),
           findsOneWidget,
         );
         expect(
           find.descendant(
-            of: find.byType(AppBar),
+            of: find.byKey(const ValueKey('admin_portal_header')),
             matching: find.text('ADMIN'),
           ),
           findsNothing,
@@ -562,14 +563,14 @@ void main() {
         await tester.pumpAndSettle();
 
         // Tap Ban User on report card -> confirm dialog -> calls setBanStatus + updateReportStatus
-        await tester.tap(find.widgetWithText(FilledButton, 'Ban User'));
+        await tester.tap(find.widgetWithText(FButton, 'Ban User'));
         await tester.pumpAndSettle();
 
         expect(find.textContaining('Ban '), findsWidgets);
         // Confirm button in dialog
         final dialogConfirm = find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.widgetWithText(FilledButton, 'Ban User'),
+          of: find.byType(FDialog),
+          matching: find.widgetWithText(FButton, 'Ban User'),
         );
         await tester.tap(dialogConfirm);
         await tester.pumpAndSettle();
@@ -675,14 +676,14 @@ void main() {
 
         expect(
           find.descendant(
-            of: find.byType(AppBar),
+            of: find.byKey(const ValueKey('admin_portal_header')),
             matching: find.text('Admin'),
           ),
           findsOneWidget,
         );
         expect(
           find.descendant(
-            of: find.byType(AppBar),
+            of: find.byKey(const ValueKey('admin_portal_header')),
             matching: find.text('ADMIN'),
           ),
           findsNothing,
@@ -770,14 +771,14 @@ void main() {
 
         expect(
           find.descendant(
-            of: find.byType(AppBar),
+            of: find.byKey(const ValueKey('admin_portal_header')),
             matching: find.text('Admin'),
           ),
           findsOneWidget,
         );
         expect(
           find.descendant(
-            of: find.byType(AppBar),
+            of: find.byKey(const ValueKey('admin_portal_header')),
             matching: find.text('ADMIN'),
           ),
           findsNothing,
@@ -791,7 +792,7 @@ void main() {
         expect(find.text('All (2)'), findsOneWidget);
         expect(find.text('Pending (2)'), findsOneWidget);
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Dismiss').first);
+        await tester.tap(find.widgetWithText(FButton, 'Dismiss').first);
         await tester.pumpAndSettle();
 
         expect(repo.reportStatusCalls, [
@@ -802,7 +803,7 @@ void main() {
         expect(find.text('All (1)'), findsOneWidget);
         expect(find.text('Pending (1)'), findsOneWidget);
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Dismiss'));
+        await tester.tap(find.widgetWithText(FButton, 'Dismiss'));
         await tester.pumpAndSettle();
 
         expect(repo.reportStatusCalls, [

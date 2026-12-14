@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:forui/forui.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../data/models/nearby_user.dart';
 import 'profile_detail_sheet.dart';
@@ -32,13 +33,15 @@ class NearbyUserCard extends ConsumerWidget {
     // Use primary photo or fallback to empty string (default avatar)
     final primaryPhoto = user.profilePicture;
 
-    return GestureDetector(
+    return AroundUPressScale(
+      enableHaptics: true,
+      pressedScale: 0.97,
       onTap: onTap ?? () => _showProfileDetail(context),
       child: Container(
         decoration: BoxDecoration(
-          color: AppTheme.darkGray,
+          color: AppTheme.offBlack,
           borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          border: Border.all(color: AppTheme.borderGray, width: 0.8),
+          border: Border.all(color: AppTheme.borderGray, width: 0.9),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppTheme.radiusLg - 0.5),
@@ -52,22 +55,15 @@ class NearbyUserCard extends ConsumerWidget {
                 errorWidget: Container(
                   color: AppTheme.darkGray,
                   child: const Icon(
-                    Icons.person_rounded,
-                    size: 40,
+                    FLucideIcons.user,
+                    size: 38,
                     color: AppTheme.subtleGray,
                   ),
                 ),
                 placeholder: Container(
                   color: AppTheme.darkGray,
                   child: const Center(
-                    child: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppTheme.subtleGray,
-                      ),
-                    ),
+                    child: FCircularProgress(size: .sm),
                   ),
                 ),
               ),
@@ -102,7 +98,7 @@ class NearbyUserCard extends ConsumerWidget {
                     // Name and Age
                     Text(
                       user.age != null ? '${user.name}, ${user.age}' : user.name,
-                      style: GoogleFonts.inter(
+                      style: AppTheme.inter(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                         fontSize: 15,

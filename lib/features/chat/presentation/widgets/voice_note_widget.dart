@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:forui/forui.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 
 class VoiceNoteBubblePlayer extends StatelessWidget {
   final String? audioUrl;
@@ -30,28 +31,32 @@ class VoiceNoteBubblePlayer extends StatelessWidget {
 
     final totalSecs = durationSeconds > 0 ? durationSeconds : 5;
 
-    return InkWell(
+    return AroundUPressScale(
+      enableHaptics: true,
       onTap: () {
         AppFeedback.showInfo(
           context,
           'Voice message playback is currently not supported.',
         );
       },
-      borderRadius: BorderRadius.circular(16),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 2.0),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: primaryColor,
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: primaryColor,
+              ),
               child: Icon(
-                Icons.mic_rounded,
+                FLucideIcons.mic,
                 color: isMe
                     ? theme.colorScheme.primary
                     : theme.colorScheme.onPrimary,
-                size: 20,
+                size: 18,
               ),
             ),
             const SizedBox(width: 10),
@@ -61,7 +66,7 @@ class VoiceNoteBubblePlayer extends StatelessWidget {
               children: [
                 Text(
                   'Voice Note',
-                  style: GoogleFonts.inter(
+                  style: AppTheme.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: isMe
@@ -72,7 +77,7 @@ class VoiceNoteBubblePlayer extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   _formatDuration(totalSecs),
-                  style: GoogleFonts.inter(
+                  style: AppTheme.inter(
                     fontSize: 11,
                     color: subTextColor,
                     fontWeight: FontWeight.w500,

@@ -1,12 +1,13 @@
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:forui/forui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/input_sanitizer.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
@@ -247,9 +248,12 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
       orElse: () => null,
     );
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Focus(
+    return AppTheme.ensureForuiTheme(
+      context,
+      FScaffold(
+        scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+        childPad: false,
+        child: Focus(
         autofocus: true,
         onKeyEvent: (node, event) {
           if (!(ModalRoute.of(context)?.isCurrent ?? false)) {
@@ -385,7 +389,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                             color: Colors.black,
                             child: const Center(
                               child: Icon(
-                                Icons.person_rounded,
+                                FLucideIcons.user,
                                 size: 72,
                                 color: AppTheme.subtleGray,
                               ),
@@ -394,10 +398,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                           placeholder: Container(
                             color: Colors.black,
                             child: const Center(
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
+                              child: FCircularProgress(size: .md),
                             ),
                           ),
                         ),
@@ -496,44 +497,23 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                 child: Center(
                   child: Tooltip(
                     message: 'Previous Photo',
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.black.withValues(alpha: 0.55),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          width: 0.8,
-                        ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black45,
-                            blurRadius: 8,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Material(
-                        color: Colors.transparent,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () {
-                            if (_horizontalPageController.hasClients) {
-                              _horizontalPageController.previousPage(
-                                duration: const Duration(milliseconds: 250),
-                                curve: Curves.easeOutCubic,
-                              );
-                            }
-                          },
-                          child: const Center(
-                            child: Icon(
-                              Icons.chevron_left_rounded,
-                              size: 22,
-                              color: Colors.white,
-                            ),
-                          ),
+                    child: AroundUPressScale(
+                      enableHaptics: true,
+                      child: FButton.icon(
+                        variant: .secondary,
+                        size: .sm,
+                        onPress: () {
+                          if (_horizontalPageController.hasClients) {
+                            _horizontalPageController.previousPage(
+                              duration: const Duration(milliseconds: 250),
+                              curve: Curves.easeOutCubic,
+                            );
+                          }
+                        },
+                        child: const Icon(
+                          FLucideIcons.chevronLeft,
+                          size: 19,
+                          color: Colors.white,
                         ),
                       ),
                     ),
@@ -548,44 +528,23 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                 child: Center(
                   child: Tooltip(
                     message: 'Next Photo',
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.black.withValues(alpha: 0.55),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          width: 0.8,
-                        ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black45,
-                            blurRadius: 8,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Material(
-                        color: Colors.transparent,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () {
-                            if (_horizontalPageController.hasClients) {
-                              _horizontalPageController.nextPage(
-                                duration: const Duration(milliseconds: 250),
-                                curve: Curves.easeOutCubic,
-                              );
-                            }
-                          },
-                          child: const Center(
-                            child: Icon(
-                              Icons.chevron_right_rounded,
-                              size: 22,
-                              color: Colors.white,
-                            ),
-                          ),
+                    child: AroundUPressScale(
+                      enableHaptics: true,
+                      child: FButton.icon(
+                        variant: .secondary,
+                        size: .sm,
+                        onPress: () {
+                          if (_horizontalPageController.hasClients) {
+                            _horizontalPageController.nextPage(
+                              duration: const Duration(milliseconds: 250),
+                              curve: Curves.easeOutCubic,
+                            );
+                          }
+                        },
+                        child: const Icon(
+                          FLucideIcons.chevronRight,
+                          size: 19,
+                          color: Colors.white,
                         ),
                       ),
                     ),
@@ -669,6 +628,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
         ],
       ),
     ),
+    ),
   );
   }
 
@@ -699,27 +659,16 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
       mainAxisSize: MainAxisSize.min,
       children: [
         // Name & Avatar row (Clickable to redirect to their profile page)
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        AroundUPressScale(
+          enableHaptics: true,
           onTap: () => _openProfileDetail(context, user),
           child: Row(
             children: [
               // Mini profile avatar
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppTheme.borderGray, width: 1.0),
-                ),
-                child: ClipOval(
-                  child: getUserImageWidget(
-                    user.profilePicture,
-                    fit: BoxFit.cover,
-                    width: 36,
-                    height: 36,
-                  ),
-                ),
+              AroundUAvatar(
+                imageUrl: user.profilePicture,
+                size: 38,
+                borderWidth: 1.0,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -731,22 +680,21 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                         user.age != null
                             ? '${user.displayName}, ${user.age}'
                             : user.displayName,
-                        style: GoogleFonts.inter(
+                        style: AppTheme.inter(
                           color: Colors.white,
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.3,
-                          shadows: textShadows,
-                        ),
+                        ).copyWith(shadows: textShadows),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 4),
                     const Icon(
-                      Icons.chevron_right_rounded,
+                      FLucideIcons.chevronRight,
                       color: Colors.white70,
-                      size: 20,
+                      size: 18,
                     ),
                   ],
                 ),
@@ -764,13 +712,12 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
               user.bio,
               maxLines: _isBioExpanded ? 15 : 3,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
+              style: AppTheme.inter(
                 color: Colors.white.withValues(alpha: 0.95),
                 fontSize: 14,
                 height: 1.38,
                 fontWeight: FontWeight.w400,
-                shadows: textShadows,
-              ),
+              ).copyWith(shadows: textShadows),
             ),
           ),
         ],
@@ -786,51 +733,50 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                 return Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
-                    vertical: 3.5,
+                    vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
+                    color: Colors.black.withValues(alpha: 0.6),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: Colors.white.withValues(alpha: 0.25),
-                      width: 0.6,
+                      width: 0.7,
                     ),
                   ),
                   child: Text(
                     interest,
-                    style: GoogleFonts.inter(
+                    style: AppTheme.inter(
                       color: Colors.white,
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
-                      shadows: textShadows,
-                    ),
+                    ).copyWith(shadows: textShadows),
                   ),
                 );
               }),
               if (user.interests.length > 4)
-                GestureDetector(
+                AroundUPressScale(
+                  enableHaptics: true,
                   onTap: () => _openProfileDetail(context, user),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 9,
-                      vertical: 3.5,
+                      vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
+                      color: Colors.white.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.3),
-                        width: 0.6,
+                        color: Colors.white.withValues(alpha: 0.34),
+                        width: 0.7,
                       ),
                     ),
                     child: Text(
                       '+${user.interests.length - 4} more',
-                      style: GoogleFonts.inter(
+                      style: AppTheme.inter(
                         color: Colors.white,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        shadows: textShadows,
-                      ),
+                      ).copyWith(shadows: textShadows),
                     ),
                   ),
                 ),
@@ -845,19 +791,18 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.swipe_left_rounded,
-                size: 14,
-                color: Colors.white.withValues(alpha: 0.7),
+                FLucideIcons.arrowLeftRight,
+                size: 13,
+                color: Colors.white.withValues(alpha: 0.75),
               ),
               const SizedBox(width: 5),
               Text(
                 'Swipe for ${totalSlides - 1} more ${totalSlides - 1 == 1 ? 'post' : 'posts'}',
-                style: GoogleFonts.inter(
-                  color: Colors.white.withValues(alpha: 0.7),
+                style: AppTheme.inter(
+                  color: Colors.white.withValues(alpha: 0.75),
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
-                  shadows: textShadows,
-                ),
+                ).copyWith(shadows: textShadows),
               ),
             ],
           ),
@@ -956,50 +901,41 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
     return Tooltip(
       message: tooltip ?? label,
       waitDuration: const Duration(milliseconds: 500),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: isLoading ? null : onTap,
-          behavior: HitTestBehavior.opaque,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppTheme.offBlack.withValues(alpha: 0.75),
-                  border: Border.all(
-                    color: AppTheme.borderGray,
-                    width: 0.8,
-                  ),
-                ),
-                child: Center(
-                  child: isLoading
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Icon(icon, color: iconColor, size: 22),
+      child: AroundUPressScale(
+        enableHaptics: true,
+        pressedScale: 0.9,
+        onTap: isLoading ? null : onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppTheme.offBlack.withValues(alpha: 0.8),
+                border: Border.all(
+                  color: AppTheme.borderGray,
+                  width: 0.9,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: GoogleFonts.inter(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: 0.1,
-                ),
+              child: Center(
+                child: isLoading
+                    ? const FCircularProgress(size: .sm)
+                    : Icon(icon, color: iconColor, size: 22),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: AppTheme.inter(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.1,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1115,168 +1051,11 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
     UserModel user,
     MessageRequestModel request,
   ) {
-    bool isProcessing = false;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (builderContext, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(builderContext).viewInsets.bottom,
-              ),
-              child: Container(
-                decoration: AppDecorations.bottomSheet(),
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppDecorations.dragHandle(),
-                    Row(
-                      children: [
-                        ClipOval(
-                          child: getUserImageWidget(
-                            user.profilePicture,
-                            width: 44,
-                            height: 44,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                user.name,
-                                style: GoogleFonts.inter(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                'Sent you a chat request',
-                                style: GoogleFonts.inter(
-                                  color: AppTheme.textSecondary,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: AppTheme.darkGray,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: AppTheme.borderGray,
-                          width: 0.8,
-                        ),
-                      ),
-                      child: Text(
-                        '"${request.introMessage}"',
-                        style: GoogleFonts.inter(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontStyle: FontStyle.italic,
-                          height: 1.4,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            style: AppButtons.secondary(borderRadius: 14),
-                            onPressed: isProcessing
-                                ? null
-                                : () async {
-                                    setSheetState(() => isProcessing = true);
-                                    try {
-                                      await ref
-                                          .read(interactionRepositoryProvider)
-                                          .declineConnectionRequest(request.id);
-                                      if (sheetContext.mounted) {
-                                        Navigator.pop(sheetContext);
-                                      }
-                                      if (context.mounted) {
-                                        AppFeedback.showInfo(
-                                          context,
-                                          'Declined request from ${user.name}.',
-                                        );
-                                      }
-                                    } catch (_) {
-                                      if (sheetContext.mounted) {
-                                        setSheetState(() => isProcessing = false);
-                                      }
-                                    }
-                                  },
-                            child: const Text('Decline'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: FilledButton(
-                            style: AppButtons.primary(borderRadius: 14),
-                            onPressed: isProcessing
-                                ? null
-                                : () async {
-                                    setSheetState(() => isProcessing = true);
-                                    try {
-                                      final matchId = await ref
-                                          .read(interactionRepositoryProvider)
-                                          .acceptConnectionRequest(request);
-                                      if (sheetContext.mounted) {
-                                        Navigator.pop(sheetContext);
-                                      }
-                                      if (context.mounted && matchId.isNotEmpty) {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) => ChatScreen(
-                                              matchId: matchId,
-                                              targetUser: user,
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    } catch (_) {
-                                      if (sheetContext.mounted) {
-                                        setSheetState(() => isProcessing = false);
-                                      }
-                                    }
-                                  },
-                            child: isProcessing
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.black,
-                                    ),
-                                  )
-                                : const Text('Accept & Chat'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+    showIncomingConnectionRequestSheet(
+      context,
+      ref,
+      senderUser: user,
+      request: request,
     );
   }
 
@@ -1294,67 +1073,75 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
   }
 
   void _showMoreSheet(BuildContext context, String currentUserId, UserModel user) {
-    showModalBottomSheet(
+    showAroundUModalSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
+      maxWidth: 440,
       builder: (sheetContext) {
-        return Container(
-          decoration: AppDecorations.bottomSheet(),
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppDecorations.dragHandle(),
-              ListTile(
-                leading: const Icon(
-                  Icons.block_rounded,
-                  color: Colors.redAccent,
-                ),
-                title: Text(
-                  'Block ${user.name}',
-                  style: GoogleFonts.inter(
-                    color: Colors.redAccent,
-                    fontWeight: FontWeight.w600,
+        final isNarrow = MediaQuery.sizeOf(sheetContext).width < 720;
+        return Material(
+          color: AppTheme.offBlack,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isNarrow) AppDecorations.dragHandle(),
+                  FTileGroup(
+                    children: [
+                      FTile(
+                        variant: .destructive,
+                        prefix: const Icon(FLucideIcons.ban, size: 18),
+                        title: Text(
+                          'Block ${user.name}',
+                          style: AppTheme.inter(
+                            color: AppTheme.errorRed,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'They will not see your profile or interact with you.',
+                          style: AppTheme.inter(
+                            color: AppTheme.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                        onPress: () async {
+                          Navigator.pop(sheetContext);
+                          await _blockUser(context, currentUserId, user);
+                        },
+                      ),
+                      FTile(
+                        prefix: const Icon(
+                          FLucideIcons.flag,
+                          size: 18,
+                          color: Colors.white70,
+                        ),
+                        title: Text(
+                          'Report ${user.name}',
+                          style: AppTheme.inter(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'Report inappropriate profile, behavior, or spam.',
+                          style: AppTheme.inter(
+                            color: AppTheme.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                        onPress: () {
+                          Navigator.pop(sheetContext);
+                          _reportUser(context, user);
+                        },
+                      ),
+                    ],
                   ),
-                ),
-                subtitle: Text(
-                  'They will not see your profile or interact with you.',
-                  style: GoogleFonts.inter(
-                    color: AppTheme.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-                onTap: () async {
-                  Navigator.pop(sheetContext);
-                  await _blockUser(context, currentUserId, user);
-                },
+                ],
               ),
-              const Divider(color: AppTheme.borderGray, height: 1),
-              ListTile(
-                leading: const Icon(
-                  Icons.flag_rounded,
-                  color: Colors.white70,
-                ),
-                title: Text(
-                  'Report ${user.name}',
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: Text(
-                  'Report inappropriate profile, behavior, or spam.',
-                  style: GoogleFonts.inter(
-                    color: AppTheme.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _reportUser(context, user);
-                },
-              ),
-            ],
+            ),
           ),
         );
       },

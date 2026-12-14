@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:forui/forui.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 import '../../data/models/message_model.dart';
 
 class MessageReactionBar extends StatelessWidget {
@@ -39,9 +40,9 @@ class MessageReactionBar extends StatelessWidget {
     required VoidCallback onDelete,
     VoidCallback? onStar,
   }) {
-    showModalBottomSheet(
+    showAroundUModalSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
+      maxWidth: 420,
       builder: (context) => MessageReactionBar(
         message: message,
         isMe: isMe,
@@ -57,113 +58,105 @@ class MessageReactionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const cardBg = AppTheme.darkGray;
-    const borderBg = AppTheme.borderGray;
-
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (defaultEmojis.isNotEmpty && !message.isDeleted) ...[
-              // Emoji Reaction Bar Floating Pill
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(32),
-                  border: Border.all(color: borderBg, width: 0.8),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.4),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: defaultEmojis.map((emoji) {
-                    final uid = currentUserId?.trim() ?? '';
-                    final isSelected = uid.isNotEmpty
-                        ? message.reactions[uid] == emoji
-                        : message.reactions.containsValue(emoji);
-                    return GestureDetector(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        Navigator.pop(context);
-                        onReactionSelected(emoji);
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? Colors.white.withValues(alpha: 0.15)
-                              : Colors.transparent,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(emoji, style: const TextStyle(fontSize: 26)),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
-
-            // Actions Container
-            Container(
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: borderBg, width: 0.8),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.35),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
+    return AppTheme.ensureForuiTheme(
+      context,
+      Material(
+        color: AppTheme.offBlack,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (defaultEmojis.isNotEmpty && !message.isDeleted) ...[
+                // Emoji Reaction Bar Floating Pill
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
                   ),
-                ],
-              ),
-              child: Material(
-                type: MaterialType.transparency,
-                borderRadius: BorderRadius.circular(20),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
+                  decoration: BoxDecoration(
+                    color: AppTheme.darkGray,
+                    borderRadius: BorderRadius.circular(32),
+                    border: Border.all(color: AppTheme.borderGray, width: 0.9),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: defaultEmojis.map((emoji) {
+                      final uid = currentUserId?.trim() ?? '';
+                      final isSelected = uid.isNotEmpty
+                          ? message.reactions[uid] == emoji
+                          : message.reactions.containsValue(emoji);
+                      return AroundUPressScale(
+                        enableHaptics: true,
+                        pressedScale: 0.85,
+                        onTap: () {
+                          Navigator.pop(context);
+                          onReactionSelected(emoji);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? Colors.white.withValues(alpha: 0.16)
+                                : Colors.transparent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            emoji,
+                            style: const TextStyle(fontSize: 24),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+
+              FTileGroup(
+                children: [
                   if (canReply && !message.isDeleted)
-                    ListTile(
-                      leading: const Icon(Icons.reply_rounded, color: Colors.white70),
+                    FTile(
+                      prefix: const Icon(
+                        FLucideIcons.reply,
+                        color: Colors.white70,
+                        size: 18,
+                      ),
                       title: Text(
                         'Reply',
-                        style: GoogleFonts.inter(
+                        style: AppTheme.inter(
                           color: Colors.white,
                           fontWeight: FontWeight.w500,
                           fontSize: 15,
                         ),
                       ),
-                      onTap: () {
+                      onPress: () {
                         Navigator.pop(context);
                         onReply();
                       },
                     ),
                   if (!message.isDeleted && message.text.trim().isNotEmpty)
-                    ListTile(
-                      leading: const Icon(Icons.copy_rounded, color: Colors.white70),
+                    FTile(
+                      prefix: const Icon(
+                        FLucideIcons.copy,
+                        color: Colors.white70,
+                        size: 18,
+                      ),
                       title: Text(
                         'Copy Text',
-                        style: GoogleFonts.inter(
+                        style: AppTheme.inter(
                           color: Colors.white,
                           fontWeight: FontWeight.w500,
                           fontSize: 15,
                         ),
                       ),
-                      onTap: () {
+                      onPress: () {
                         Clipboard.setData(ClipboardData(text: message.text));
                         Navigator.pop(context);
                         AppFeedback.showInfo(
@@ -173,51 +166,52 @@ class MessageReactionBar extends StatelessWidget {
                       },
                     ),
                   if (onStar != null)
-                    ListTile(
-                      leading: Icon(
-                        message.isStarred
-                            ? Icons.star_rounded
-                            : Icons.star_outline_rounded,
+                    FTile(
+                      prefix: Icon(
+                        FLucideIcons.star,
                         color: message.isStarred ? Colors.amber : Colors.white70,
+                        size: 18,
                       ),
                       title: Text(
                         message.isStarred ? 'Unstar Message' : 'Star Message',
-                        style: GoogleFonts.inter(
+                        style: AppTheme.inter(
                           color: Colors.white,
                           fontWeight: FontWeight.w500,
                           fontSize: 15,
                         ),
                       ),
-                      onTap: () {
+                      onPress: () {
                         Navigator.pop(context);
                         onStar!();
                       },
                     ),
                   if (isMe && !message.isDeleted)
-                    ListTile(
-                      leading: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: Color(0xFFFF6B6B),
+                    FTile(
+                      variant: .destructive,
+                      prefix: const Icon(
+                        FLucideIcons.trash2,
+                        color: AppTheme.errorRed,
+                        size: 18,
                       ),
                       title: Text(
                         'Delete Message',
-                        style: GoogleFonts.inter(
-                          color: const Color(0xFFFF6B6B),
+                        style: AppTheme.inter(
+                          color: AppTheme.errorRed,
                           fontWeight: FontWeight.w500,
                           fontSize: 15,
                         ),
                       ),
-                      onTap: () {
+                      onPress: () {
                         Navigator.pop(context);
                         onDelete();
                       },
                     ),
-                  ],
-                ),
+                ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
+      ),
       ),
     );
   }

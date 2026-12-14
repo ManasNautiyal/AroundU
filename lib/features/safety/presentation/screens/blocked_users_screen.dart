@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:forui/forui.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/image_helper.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
@@ -21,84 +21,68 @@ class BlockedUsersScreen extends ConsumerWidget {
       blockedUsersStreamProvider(currentUserId: currentUserId),
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Blocked Users',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 18),
-        ),
-      ),
-      body: blockedIdsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => Center(
-          child: Text(
-            'Could not load blocked users right now.',
-            style: GoogleFonts.inter(
-              fontSize: 13,
-              color: AppTheme.textSecondary,
+    return AppTheme.ensureForuiTheme(
+      context,
+      FScaffold(
+        scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+        childPad: false,
+        header: FHeader.nested(
+          titleAlignment: Alignment.centerLeft,
+          prefixes: [
+            FHeaderAction.back(onPress: () => Navigator.maybePop(context)),
+          ],
+          title: Text(
+            'Blocked Users',
+            style: AppTheme.inter(
+              fontWeight: FontWeight.w700,
+              fontSize: 18,
+              color: Colors.white,
             ),
           ),
         ),
-        data: (blockedIds) {
-          if (blockedIds.isEmpty) {
+        child: blockedIdsAsync.when(
+          loading: () => const AroundULoadingView(),
+          error: (_, _) => const AroundUEmptyState(
+            icon: FLucideIcons.wifiOff,
+            title: 'Couldn\'t Load List',
+            description: 'Could not load blocked users right now.',
+          ),
+          data: (blockedIds) {
+            if (blockedIds.isEmpty) {
+              return const AroundUEmptyState(
+                icon: FLucideIcons.ban,
+                title: 'No Blocked Users',
+                description: 'Users you block will appear here.',
+              );
+            }
+
             return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: const BoxDecoration(
-                      color: AppTheme.darkGray,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.block_outlined,
-                      size: 44,
-                      color: AppTheme.textTertiary,
-                    ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No Blocked Users',
-                    style: GoogleFonts.inter(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
+                  itemCount: blockedIds.length,
+                  separatorBuilder: (context, index) => const Divider(
+                    color: AppTheme.borderGray,
+                    height: 1,
+                    thickness: 0.8,
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Users you block will appear here.',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      color: AppTheme.textSecondary,
-                    ),
-                  ),
-                ],
+                  itemBuilder: (context, index) {
+                    final blockedId = blockedIds[index];
+                    return _BlockedUserTile(
+                      key: ValueKey('blocked_user_$blockedId'),
+                      blockedId: blockedId,
+                      currentUserId: currentUserId,
+                    );
+                  },
+                ),
               ),
             );
-          }
-
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                itemCount: blockedIds.length,
-                separatorBuilder: (context, index) =>
-                    const Divider(color: AppTheme.borderGray, height: 1),
-                itemBuilder: (context, index) {
-                  final blockedId = blockedIds[index];
-                  return _BlockedUserTile(
-                    key: ValueKey('blocked_user_$blockedId'),
-                    blockedId: blockedId,
-                    currentUserId: currentUserId,
-                  );
-                },
-              ),
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -167,30 +151,16 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
   }
 
   Widget _buildUnblockButton(String displayName) {
-    return OutlinedButton(
-      style: AppButtons.secondary(
-        borderRadius: 12,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        fontSize: 12,
+    return AroundUPressScale(
+      enableHaptics: true,
+      child: FButton(
+        variant: .outline,
+        size: .sm,
+        mainAxisSize: .min,
+        prefix: _isUnblocking ? const FCircularProgress(size: .sm) : null,
+        onPress: _isUnblocking ? null : () => _confirmAndUnblock(displayName),
+        child: Text(_isUnblocking ? 'Unblocking...' : 'Unblock'),
       ),
-      onPressed: _isUnblocking ? null : () => _confirmAndUnblock(displayName),
-      child: _isUnblocking
-          ? const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
-            )
-          : Text(
-              'Unblock',
-              style: GoogleFonts.inter(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-                fontSize: 12,
-              ),
-            ),
     );
   }
 
@@ -203,58 +173,85 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
         final name = user?.name ?? 'Blocked User';
         final avatarUrl = user?.profilePicture ?? '';
 
-        return ListTile(
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
-          leading: CircleAvatar(
-            radius: 22,
-            backgroundColor: AppTheme.darkGray,
-            backgroundImage: getUserImageProvider(avatarUrl),
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            children: [
+              AroundUAvatar(imageUrl: avatarUrl, size: 44),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.inter(
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              _buildUnblockButton(name),
+            ],
           ),
-          title: Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-          trailing: _buildUnblockButton(name),
         );
       },
-      loading: () => ListTile(
-        contentPadding: const EdgeInsets.symmetric(vertical: 8),
-        leading: Container(
-          width: 44,
-          height: 44,
-          decoration: const BoxDecoration(
-            color: AppTheme.darkGray,
-            shape: BoxShape.circle,
-          ),
-        ),
-        title: Text(
-          'Loading...',
-          style: GoogleFonts.inter(
-            color: AppTheme.textSecondary,
-            fontSize: 13.5,
-          ),
+      loading: () => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: const BoxDecoration(
+                color: AppTheme.darkGray,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Text(
+              'Loading...',
+              style: AppTheme.inter(
+                color: AppTheme.textSecondary,
+                fontSize: 13.5,
+              ),
+            ),
+          ],
         ),
       ),
-      error: (error, stack) => ListTile(
-        contentPadding: const EdgeInsets.symmetric(vertical: 8),
-        leading: const CircleAvatar(
-          radius: 22,
-          backgroundColor: AppTheme.darkGray,
-          child: Icon(Icons.person_outline_rounded, color: AppTheme.textTertiary),
+      error: (error, stack) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: const BoxDecoration(
+                color: AppTheme.darkGray,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                FLucideIcons.userRound,
+                color: AppTheme.textTertiary,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                'Blocked User',
+                style: AppTheme.inter(
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            _buildUnblockButton('Blocked User'),
+          ],
         ),
-        title: Text(
-          'Blocked User',
-          style: GoogleFonts.inter(
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-        trailing: _buildUnblockButton('Blocked User'),
       ),
     );
   }

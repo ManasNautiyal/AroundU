@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -210,18 +211,18 @@ void main() {
       expect(find.text('Report Jordan'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
 
-      final submitBtn = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Submit Report'),
+      final submitBtn = tester.widget<FButton>(
+        find.widgetWithText(FButton, 'Submit Report'),
       );
-      expect(submitBtn.onPressed, isNull);
+      expect(submitBtn.onPress, isNull);
 
       await tester.tap(find.text(kStandardReportReasons.first));
       await tester.pump();
 
-      final enabledBtn = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Submit Report'),
+      final enabledBtn = tester.widget<FButton>(
+        find.widgetWithText(FButton, 'Submit Report'),
       );
-      expect(enabledBtn.onPressed, isNotNull);
+      expect(enabledBtn.onPress, isNotNull);
 
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -396,6 +397,7 @@ void main() {
         find.text('Undercover off. You are now visible nearby.'),
         findsOneWidget,
       );
+      await tester.pump(const Duration(seconds: 3));
     },
   );
 

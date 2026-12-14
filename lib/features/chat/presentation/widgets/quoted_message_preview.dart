@@ -1,5 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:forui/forui.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 import '../../data/models/message_model.dart';
 
 /// Rendered above input text field when drafting a reply to a specific message.
@@ -67,11 +69,12 @@ class QuotedMessageInputPreview extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.close_rounded, size: 18),
-            onPressed: onCancel,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
+          FButton.icon(
+            variant: .ghost,
+            size: .xs,
+            semanticsLabel: 'Cancel reply',
+            onPress: onCancel,
+            child: const Icon(FLucideIcons.x, size: 16),
           ),
         ],
       ),
@@ -138,19 +141,17 @@ class QuotedMessageBubbleCard extends StatelessWidget {
             replyTo.text,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(fontSize: 12.5, color: textColor, height: 1.2),
+            style: AppTheme.inter(fontSize: 12.5, color: textColor, height: 1.25),
           ),
         ],
       ),
     );
 
     if (onTap == null) return card;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: card,
-      ),
+    return AroundUPressScale(
+      pressedScale: 0.98,
+      onTap: onTap,
+      child: card,
     );
   }
 }

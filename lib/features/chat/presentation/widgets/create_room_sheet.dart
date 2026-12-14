@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:forui/forui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/location_service.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../data/repositories/chat_repository.dart';
 
@@ -80,182 +81,174 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 8,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      decoration: AppDecorations.bottomSheet(),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppDecorations.dragHandle(),
-                Row(
+    final isNarrow = MediaQuery.sizeOf(context).width < 720;
+    return AppTheme.ensureForuiTheme(
+      context,
+      Material(
+        color: AppTheme.offBlack,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 12,
+            bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(width: 40),
-                    Expanded(
-                      child: Text(
-                        'Create Chat Zone',
-                        style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          fontSize: 18,
+                    if (isNarrow) AppDecorations.dragHandle(),
+                    Row(
+                      children: [
+                        const SizedBox(width: 40),
+                        Expanded(
+                          child: Text(
+                            'Create Chat Zone',
+                            style: AppTheme.inter(
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              fontSize: 18,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
                         ),
-                        textAlign: TextAlign.center,
-                      ),
+                        Tooltip(
+                          message: 'Close',
+                          child: FButton.icon(
+                            variant: .ghost,
+                            size: .sm,
+                            onPress:
+                                _isLoading ? null : () => Navigator.pop(context),
+                            child: const Icon(
+                              FLucideIcons.x,
+                              color: AppTheme.textSecondary,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.close_rounded,
+                    const SizedBox(height: 6),
+                    Text(
+                      'People nearby can see and join this room.',
+                      style: AppTheme.inter(
                         color: AppTheme.textSecondary,
-                        size: 20,
+                        fontSize: 13,
                       ),
-                      tooltip: 'Close',
-                      onPressed:
-                          _isLoading ? null : () => Navigator.pop(context),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 20),
+                    FTextFormField(
+                      control: .managed(
+                        controller: _nameController,
+                        onChange: (_) {
+                          if (_errorMessage != null) {
+                            setState(() => _errorMessage = null);
+                          }
+                        },
+                      ),
+                      autofocus: true,
+                      enabled: !_isLoading,
+                      maxLength: 50,
+                      label: const Text('Room Name'),
+                      hint: 'e.g., Library Study Desk, Table 5',
+                      prefixBuilder: (ctx, style, variants) =>
+                          FTextField.prefixIconBuilder(
+                        ctx,
+                        style,
+                        variants,
+                        const Icon(FLucideIcons.store, size: 17),
+                      ),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Please enter a name for the chat zone';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 22),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Active Radius',
+                          style: AppTheme.inter(
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                            fontSize: 14,
+                          ),
+                        ),
+                        FBadge(
+                          variant: .secondary,
+                          child: Text(
+                            '${_radius.toInt()} meters',
+                            style: AppTheme.inter(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    FSlider(
+                      control: .liftedContinuous(
+                        value: FSliderValue(
+                          max: ((_radius - 50.0) / 950.0).clamp(0.0, 1.0),
+                        ),
+                        stepPercentage: 50.0 / 950.0,
+                        onChange: (val) {
+                          final meters = 50.0 + val.max * 950.0;
+                          final snapped = (meters / 50.0).round() * 50.0;
+                          setState(() {
+                            _radius = snapped.clamp(50.0, 1000.0);
+                          });
+                        },
+                      ),
+                      tooltipBuilder: (_, v) =>
+                          Text('${((50.0 + v * 950.0) / 50.0).round() * 50}m'),
+                      marks: const [
+                        FSliderMark(value: 0.0, label: Text('50m')),
+                        FSliderMark(value: 0.5, label: Text('525m')),
+                        FSliderMark(value: 1.0, label: Text('1km')),
+                      ],
+                    ),
+                    if (_errorMessage != null) ...[
+                      const SizedBox(height: 14),
+                      FAlert(
+                        variant: .destructive,
+                        icon: const Icon(FLucideIcons.triangleAlert, size: 16),
+                        title: Text(_errorMessage!),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    AroundUPressScale(
+                      enableHaptics: true,
+                      child: FButton(
+                        variant: .primary,
+                        size: .lg,
+                        onPress: _isLoading ? null : _createRoom,
+                        prefix: _isLoading
+                            ? const FCircularProgress(size: .sm)
+                            : const Icon(FLucideIcons.plus, size: 17),
+                        child: Text(
+                          _isLoading ? 'Creating...' : 'Create Zone',
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'People nearby can see and join this room.',
-                  style: GoogleFonts.inter(
-                    color: AppTheme.textSecondary,
-                    fontSize: 13,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 20),
-                TextFormField(
-                  controller: _nameController,
-                  autofocus: true,
-                  enabled: !_isLoading,
-                  maxLength: 50,
-                  onChanged: (_) {
-                    if (_errorMessage != null) {
-                      setState(() => _errorMessage = null);
-                    }
-                  },
-                  style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-                  decoration: AppDecorations.input(
-                    label: 'Room Name',
-                    hint: 'e.g., Library Study Desk, Table 5',
-                    prefixIcon: const Icon(
-                      Icons.storefront_rounded,
-                      size: 20,
-                      color: AppTheme.textSecondary,
-                    ),
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) {
-                      return 'Please enter a name for the chat zone';
-                    }
-                    return null;
-                  },
-                ),
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Active Radius',
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                    fontSize: 14,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.darkGray,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                    border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                  ),
-                  child: Text(
-                    '${_radius.toInt()} meters',
-                    style: GoogleFonts.inter(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Slider(
-              value: _radius,
-              min: 50.0,
-              max: 1000.0,
-              divisions: 19,
-              label: '${_radius.toInt()}m',
-              onChanged: (val) {
-                setState(() {
-                  _radius = val;
-                });
-              },
-            ),
-            if (_errorMessage != null) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.errorRed.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                  border: Border.all(
-                    color: AppTheme.errorRed.withValues(alpha: 0.4),
-                  ),
-                ),
-                child: Text(
-                  _errorMessage!,
-                  style: GoogleFonts.inter(
-                    color: AppTheme.errorRed,
-                    fontSize: 12.5,
-                  ),
-                ),
               ),
-            ],
-            const SizedBox(height: 20),
-            FilledButton(
-              style: AppButtons.primary(),
-              onPressed: _isLoading ? null : _createRoom,
-              child: _isLoading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.black),
-                      ),
-                    )
-                  : Text(
-                      'Create Zone',
-                      style: GoogleFonts.inter(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  ),
-  );
+    );
   }
 }

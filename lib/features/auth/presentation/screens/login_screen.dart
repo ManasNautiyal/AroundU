@@ -1,10 +1,14 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/email_validator.dart';
-import '../../data/repositories/auth_repository.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../settings/presentation/screens/legal_screens.dart';
+import '../../data/repositories/auth_repository.dart';
 import 'email_verification_screen.dart';
 
 enum AuthMode { signIn, signUp }
@@ -24,10 +28,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
   bool _isLoading = false;
-
   AuthMode _authMode = AuthMode.signIn;
 
   late AnimationController _shakeController;
@@ -40,16 +41,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
-    _shakeAnimation =
-        TweenSequence<double>([
-          TweenSequenceItem(tween: Tween(begin: 0.0, end: -10.0), weight: 1),
-          TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
-          TweenSequenceItem(tween: Tween(begin: 10.0, end: -10.0), weight: 2),
-          TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
-          TweenSequenceItem(tween: Tween(begin: 10.0, end: 0.0), weight: 1),
-        ]).animate(
-          CurvedAnimation(parent: _shakeController, curve: Curves.easeInOut),
-        );
+    _shakeAnimation = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: -10.0), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
+      TweenSequenceItem(tween: Tween(begin: 10.0, end: -10.0), weight: 2),
+      TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
+      TweenSequenceItem(tween: Tween(begin: 10.0, end: 0.0), weight: 1),
+    ]).animate(
+      CurvedAnimation(parent: _shakeController, curve: Curves.easeInOut),
+    );
   }
 
   @override
@@ -70,20 +70,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     final pass = _passwordController.text;
     if (pass.isEmpty) return 0.0;
     double strength = 0.0;
-
-    // Length check
     if (pass.length >= 6) strength += 0.25;
     if (pass.length >= 10) strength += 0.15;
-
-    // Lowercase
     if (RegExp(r'[a-z]').hasMatch(pass)) strength += 0.2;
-
-    // Uppercase
     if (RegExp(r'[A-Z]').hasMatch(pass)) strength += 0.2;
-
-    // Numbers
     if (RegExp(r'[0-9]').hasMatch(pass)) strength += 0.2;
-
     return strength.clamp(0.0, 1.0);
   }
 
@@ -92,16 +83,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
-          isMet ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+          isMet ? FLucideIcons.circleCheck : FLucideIcons.circle,
           size: 13,
-          color: isMet ? const Color(0xFF6BCB77) : AppTheme.textTertiary,
+          color: isMet ? AppTheme.activeGreen : AppTheme.textTertiary,
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 5),
         Text(
           text,
-          style: GoogleFonts.inter(
+          style: AppTheme.inter(
             fontSize: 11.5,
-            color: isMet ? const Color(0xFF6BCB77) : AppTheme.textTertiary,
+            color: isMet ? AppTheme.activeGreen : AppTheme.textTertiary,
             fontWeight: isMet ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
@@ -110,9 +101,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   }
 
   Color _getStrengthColor(double strength) {
-    if (strength <= 0.3) return const Color(0xFFFF6B6B);
-    if (strength <= 0.6) return const Color(0xFFFFD93D);
-    return const Color(0xFF6BCB77);
+    if (strength <= 0.3) return AppTheme.errorRed;
+    if (strength <= 0.6) return AppTheme.warningAmber;
+    return AppTheme.activeGreen;
   }
 
   String _getStrengthText(double strength) {
@@ -131,10 +122,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   }
 
   Future<void> _showForgotPasswordSheet() async {
-    final sentEmail = await showModalBottomSheet<String>(
+    final sentEmail = await showAroundUModalSheet<String>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => _ForgotPasswordSheet(
         initialEmail: _emailController.text.trim(),
       ),
@@ -162,7 +151,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         );
 
         final user = res.user;
-        // If email confirmation is required by Supabase, immediately navigate to verification screen
         if (user != null && user.emailConfirmedAt == null) {
           if (mounted) {
             final result = await Navigator.of(context).push<Object?>(
@@ -193,7 +181,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
         final user = authRepo.currentUser;
         if (user != null && !user.emailVerified && !user.isOAuthUser) {
-          // Do not auto-resend on login; let the user verify via the email link or tap Resend intentionally.
           if (mounted) {
             Navigator.of(context).push<Object?>(
               MaterialPageRoute(
@@ -251,8 +238,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       final authRepo = ref.read(authRepositoryProvider);
       final didSignIn = await authRepo.signInWithGoogle();
 
-      // Only show success if direct sign-in completed in-place (e.g. via popup or native token).
-      // For OAuth redirects, onAuthStateChange in main.dart handles navigation once the browser returns.
       if (didSignIn && mounted && authRepo.currentUser != null) {
         _showSnack('Signed in successfully with Google! Welcome.');
       }
@@ -272,246 +257,205 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     }
   }
 
-  Future<void> _handleAppleSignIn() async {
-    setState(() => _isLoading = true);
-    try {
-      final authRepo = ref.read(authRepositoryProvider);
-      final didSignIn = await authRepo.signInWithApple();
-      if (didSignIn && mounted && authRepo.currentUser != null) {
-        _showSnack('Apple Login successful!');
+  void _switchAuthMode(AuthMode mode) {
+    if (_authMode == mode) return;
+    setState(() {
+      _authMode = mode;
+      if (mode == AuthMode.signUp) {
+        _passwordController.clear();
+        _confirmPasswordController.clear();
       }
-    } catch (e) {
-      _shakeForm();
-      String errorMsg = e is AuthException
-          ? e.message
-          : 'Apple sign-in could not be completed. Please try again.';
-      if (errorMsg.contains(']')) {
-        errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
-      }
-      _showSnack(errorMsg, isError: true);
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
+    });
   }
 
+  Widget _buildFieldLabel(String text) {
+    return Text(
+      text,
+      style: AppTheme.inter(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.7,
+        color: AppTheme.textSecondary,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 28.0,
-                vertical: 16.0,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 48),
-                // Logo
-                Center(
-                  child: Image.asset(
-                    'assets/logo/app_icon.png',
-                    height: 56,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  "Discover who's AroundU.",
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
-                    color: AppTheme.textSecondary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w400,
-                    letterSpacing: 0.2,
-                  ),
-                ),
-                const SizedBox(height: 40),
-
-                // Form Container with shake animation
-                AnimatedBuilder(
-                  animation: _shakeAnimation,
-                  builder: (context, child) {
-                    return Transform.translate(
-                      offset: Offset(_shakeAnimation.value, 0.0),
-                      child: child,
-                    );
-                  },
+    return AppTheme.ensureForuiTheme(
+      context,
+      FScaffold(
+        childPad: false,
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Minimal top-left logo only
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 16, 22, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
                   child: Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: AppDecorations.card(borderRadius: AppTheme.radiusXl),
-                    child: Form(
-                      key: _formKey,
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
-                        switchInCurve: Curves.easeInOut,
-                        switchOutCurve: Curves.easeInOut,
-                        transitionBuilder: (child, animation) {
-                          final offsetAnimation = Tween<Offset>(
-                            begin: const Offset(0.06, 0.0),
-                            end: Offset.zero,
-                          ).animate(animation);
-                          return FadeTransition(
-                            opacity: animation,
-                            child: SlideTransition(
-                              position: offsetAnimation,
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppTheme.darkGray,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppTheme.borderGray,
+                        width: 0.9,
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: Image.asset(
+                        'assets/logo/app_icon.png',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const Icon(
+                          FLucideIcons.radar,
+                          color: AppTheme.white,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 16,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: math.max(0, constraints.maxHeight - 32),
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 380),
+                          child: AnimatedBuilder(
+                            animation: _shakeAnimation,
+                            builder: (context, child) => Transform.translate(
+                              offset: Offset(_shakeAnimation.value, 0.0),
                               child: child,
                             ),
-                          );
-                        },
-                        child: KeyedSubtree(
-                          key: ValueKey<AuthMode>(_authMode),
-                          child: _buildFormContent(theme),
+                            child: Form(
+                              key: _formKey,
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 240),
+                                switchInCurve: Curves.easeOutCubic,
+                                switchOutCurve: Curves.easeInCubic,
+                                transitionBuilder: (child, animation) =>
+                                    FadeTransition(
+                                  opacity: animation,
+                                  child: child,
+                                ),
+                                child: KeyedSubtree(
+                                  key: ValueKey<AuthMode>(_authMode),
+                                  child: _authMode == AuthMode.signUp
+                                      ? _buildSignUpContent()
+                                      : _buildSignInContent(),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 28),
-
-                // Divider
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(height: 0.8, color: AppTheme.borderGray),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14.0),
-                      child: Text(
-                        'or continue with',
-                        style: GoogleFonts.inter(
-                          color: AppTheme.textTertiary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Container(height: 0.8, color: AppTheme.borderGray),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-
-                // Social Auth Buttons with clear secondary hierarchy
-                OutlinedButton.icon(
-                  style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
-                  onPressed: _isLoading ? null : _handleGoogleSignIn,
-                  icon: Container(
-                    width: 18,
-                    height: 18,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.12),
-                    ),
-                    child: Text(
-                      'G',
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11,
-                        height: 1.0,
-                      ),
-                    ),
-                  ),
-                  label: const Text('Continue with Google'),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  style: AppButtons.secondary(borderRadius: AppTheme.radiusMd),
-                  onPressed: _isLoading ? null : _handleAppleSignIn,
-                  icon: const Icon(Icons.apple, size: 20, color: Colors.white),
-                  label: const Text('Continue with Apple'),
-                ),
-                const SizedBox(height: 32),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
-    ),
-  );
+    );
   }
 
-  Widget _buildFormContent(ThemeData theme) {
-    switch (_authMode) {
-      case AuthMode.signUp:
-        return _buildSignUpForm(theme);
-      case AuthMode.signIn:
-        return _buildSignInForm(theme);
-    }
+  Widget _buildGoogleButton() {
+    return AroundUPressScale(
+      enableHaptics: true,
+      pressedScale: 0.985,
+      child: FButton(
+        variant: .outline,
+        size: .lg,
+        onPress: _isLoading ? null : _handleGoogleSignIn,
+        prefix: const SizedBox(
+          width: 18,
+          height: 18,
+          child: CustomPaint(painter: _GoogleGLogoPainter()),
+        ),
+        child: const Flexible(
+          child: Text(
+            'Continue with Google',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    );
   }
 
-  Widget _buildSignInForm(ThemeData theme) {
+  Widget _buildOrSeparator() {
+    return Center(
+      child: Text(
+        'or',
+        style: AppTheme.inter(
+          color: AppTheme.textTertiary,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSignInContent() {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Welcome Back',
-          style: GoogleFonts.inter(
+          'Sign in to AroundU',
+          textAlign: TextAlign.center,
+          style: AppTheme.inter(
+            color: AppTheme.textPrimary,
+            fontSize: 24,
             fontWeight: FontWeight.w700,
-            color: Colors.white,
-            fontSize: 22,
-            letterSpacing: -0.5,
+            letterSpacing: -0.6,
           ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Sign in to continue',
-          style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 14),
-          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 28),
 
+        // Google Sign-In on top
+        _buildGoogleButton(),
+        const SizedBox(height: 18),
+
+        _buildOrSeparator(),
+        const SizedBox(height: 18),
+
         // Email Field
-        TextFormField(
+        FTextFormField.email(
           key: const ValueKey('signin_email'),
-          controller: _emailController,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(
-            labelText: 'Email Address',
-            prefixIcon: Icon(Icons.email_outlined),
-          ),
+          control: .managed(controller: _emailController),
+          label: _buildFieldLabel('EMAIL'),
+          hint: 'Enter your email',
           validator: (value) => EmailValidator.validateFormat(
             value,
             checkTyposAndDisposable: false,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
 
         // Password Field
-        TextFormField(
+        FTextFormField.password(
           key: const ValueKey('signin_password'),
-          controller: _passwordController,
-          obscureText: _obscurePassword,
+          control: .managed(controller: _passwordController),
+          label: _buildFieldLabel('PASSWORD'),
+          hint: 'Enter your password',
           textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) => _handleLogin(),
-          decoration: InputDecoration(
-            labelText: 'Password',
-            prefixIcon: const Icon(Icons.lock_outline_rounded),
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscurePassword
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                size: 20,
-              ),
-              onPressed: () {
-                setState(() => _obscurePassword = !_obscurePassword);
-              },
-            ),
-          ),
+          onSubmit: (_) => _handleLogin(),
           validator: (value) {
             if (value == null || value.isEmpty) {
               return 'Please enter your password';
@@ -522,64 +466,63 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             return null;
           },
         ),
+        const SizedBox(height: 22),
 
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: _showForgotPasswordSheet,
-            child: Text(
-              'Forgot Password?',
-              style: GoogleFonts.inter(
-                color: AppTheme.textSecondary,
-                fontWeight: FontWeight.w500,
-                fontSize: 13,
+        // Primary CTA
+        AroundUPressScale(
+          enableHaptics: true,
+          pressedScale: 0.985,
+          child: FButton(
+            size: .lg,
+            onPress: _isLoading ? null : _handleLogin,
+            prefix: _isLoading ? const FCircularProgress(size: .sm) : null,
+            child: Text(_isLoading ? 'Signing in...' : 'Sign In'),
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        // Minimal centered links below primary button
+        Center(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _showForgotPasswordSheet,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+              child: Text(
+                'Reset password',
+                style: AppTheme.inter(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.textSecondary,
+                ),
               ),
             ),
           ),
         ),
         const SizedBox(height: 4),
-
-        FilledButton(
-          onPressed: _isLoading ? null : _handleLogin,
-          child: _isLoading
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    valueColor: AlwaysStoppedAnimation(Colors.black),
-                  ),
-                )
-              : const Text('Sign In'),
-        ),
-        const SizedBox(height: 16),
-
-        // Switch to sign up
         Center(
-          child: TextButton(
-            onPressed: () {
-              setState(() {
-                _authMode = AuthMode.signUp;
-                _passwordController.clear();
-                _confirmPasswordController.clear();
-              });
-            },
-            child: RichText(
-              text: TextSpan(
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: AppTheme.textSecondary,
-                ),
-                children: [
-                  const TextSpan(text: "Don't have an account? "),
-                  TextSpan(
-                    text: 'Sign Up',
-                    style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _switchAuthMode(AuthMode.signUp),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+              child: RichText(
+                text: TextSpan(
+                  style: AppTheme.inter(
+                    fontSize: 13.5,
+                    color: AppTheme.textSecondary,
                   ),
-                ],
+                  children: [
+                    const TextSpan(text: 'No account? '),
+                    TextSpan(
+                      text: 'Create one',
+                      style: AppTheme.inter(
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.white,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -588,38 +531,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     );
   }
 
-  Widget _buildSignUpForm(ThemeData theme) {
+  Widget _buildSignUpContent() {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Create Account',
-          style: GoogleFonts.inter(
+          'Create your AroundU account',
+          textAlign: TextAlign.center,
+          style: AppTheme.inter(
+            color: AppTheme.textPrimary,
+            fontSize: 23,
             fontWeight: FontWeight.w700,
-            color: Colors.white,
-            fontSize: 22,
-            letterSpacing: -0.5,
+            letterSpacing: -0.6,
           ),
-          textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 6),
-        Text(
-          'Join the community',
-          style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 14),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 26),
+
+        // Google Sign-In on top
+        _buildGoogleButton(),
+        const SizedBox(height: 18),
+
+        _buildOrSeparator(),
+        const SizedBox(height: 18),
 
         // Full Name Field
-        TextFormField(
+        FTextFormField(
           key: const ValueKey('signup_name'),
-          controller: _nameController,
+          control: .managed(controller: _nameController),
+          label: _buildFieldLabel('FULL NAME'),
+          hint: 'Your name',
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(
-            labelText: 'Full Name',
-            prefixIcon: Icon(Icons.person_outline_rounded),
-          ),
           validator: (value) {
             if (value == null || value.trim().isEmpty) {
               return 'Please enter your name';
@@ -630,48 +573,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             return null;
           },
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
 
         // Email Field
-        TextFormField(
+        FTextFormField.email(
           key: const ValueKey('signup_email'),
-          controller: _emailController,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(
-            labelText: 'Email Address',
-            prefixIcon: Icon(Icons.email_outlined),
-          ),
+          control: .managed(controller: _emailController),
+          label: _buildFieldLabel('EMAIL'),
+          hint: 'Enter your email',
           validator: (value) => EmailValidator.validateFormat(value),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
 
         // Password Field
-        TextFormField(
+        FTextFormField.password(
           key: const ValueKey('signup_password'),
-          controller: _passwordController,
-          obscureText: _obscurePassword,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            labelText: 'Password',
-            prefixIcon: const Icon(Icons.lock_outline_rounded),
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscurePassword
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                size: 20,
-              ),
-              onPressed: () {
-                setState(() => _obscurePassword = !_obscurePassword);
-              },
-            ),
+          control: .managed(
+            controller: _passwordController,
+            onChange: (_) => setState(() {}),
           ),
-          onChanged: (val) => setState(() {}),
+          label: _buildFieldLabel('PASSWORD'),
+          hint: 'Create a strong password',
+          textInputAction: TextInputAction.next,
           validator: AuthRepository.validatePassword,
         ),
 
-        // Real-time Password Requirements Checklist
         const SizedBox(height: 10),
         Wrap(
           spacing: 14,
@@ -696,7 +622,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           ],
         ),
 
-        // Password Strength bar (Sign Up only)
         if (_passwordController.text.isNotEmpty) ...[
           const SizedBox(height: 10),
           Row(
@@ -715,7 +640,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               const SizedBox(width: 10),
               Text(
                 _getStrengthText(_getPasswordStrength()),
-                style: GoogleFonts.inter(
+                style: AppTheme.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: _getStrengthColor(_getPasswordStrength()),
@@ -724,32 +649,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             ],
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
 
         // Confirm Password Field
-        TextFormField(
+        FTextFormField.password(
           key: const ValueKey('signup_confirmpassword'),
-          controller: _confirmPasswordController,
-          obscureText: _obscureConfirmPassword,
+          control: .managed(controller: _confirmPasswordController),
+          label: _buildFieldLabel('CONFIRM PASSWORD'),
+          hint: 'Re-enter your password',
           textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) => _handleLogin(),
-          decoration: InputDecoration(
-            labelText: 'Confirm Password',
-            prefixIcon: const Icon(Icons.lock_reset_rounded),
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscureConfirmPassword
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                size: 20,
-              ),
-              onPressed: () {
-                setState(
-                  () => _obscureConfirmPassword = !_obscureConfirmPassword,
-                );
-              },
-            ),
-          ),
+          onSubmit: (_) => _handleLogin(),
           validator: (value) {
             if (value == null || value.isEmpty) {
               return 'Please confirm your password';
@@ -760,24 +669,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             return null;
           },
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
 
-        FilledButton(
-          onPressed: _isLoading ? null : _handleLogin,
-          child: _isLoading
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    valueColor: AlwaysStoppedAnimation(Colors.black),
-                  ),
-                )
-              : const Text('Sign Up'),
+        AroundUPressScale(
+          enableHaptics: true,
+          pressedScale: 0.985,
+          child: FButton(
+            size: .lg,
+            onPress: _isLoading ? null : _handleLogin,
+            prefix: _isLoading ? const FCircularProgress(size: .sm) : null,
+            child: Text(_isLoading ? 'Creating account...' : 'Sign Up'),
+          ),
         ),
         const SizedBox(height: 14),
 
-        // Legal Compliance: Terms of Service & Privacy Policy agreement
+        // Legal Compliance
         Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4.0),
@@ -787,7 +693,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               children: [
                 Text(
                   'By signing up, you agree to our ',
-                  style: GoogleFonts.inter(
+                  style: AppTheme.inter(
                     fontSize: 11.5,
                     color: AppTheme.textTertiary,
                   ),
@@ -803,7 +709,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   },
                   child: Text(
                     'Terms of Service',
-                    style: GoogleFonts.inter(
+                    style: AppTheme.inter(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textSecondary,
@@ -813,7 +719,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 ),
                 Text(
                   ' and ',
-                  style: GoogleFonts.inter(
+                  style: AppTheme.inter(
                     fontSize: 11.5,
                     color: AppTheme.textTertiary,
                   ),
@@ -829,7 +735,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   },
                   child: Text(
                     'Privacy Policy',
-                    style: GoogleFonts.inter(
+                    style: AppTheme.inter(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textSecondary,
@@ -839,7 +745,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 ),
                 Text(
                   '.',
-                  style: GoogleFonts.inter(
+                  style: AppTheme.inter(
                     fontSize: 11.5,
                     color: AppTheme.textTertiary,
                   ),
@@ -850,30 +756,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         ),
         const SizedBox(height: 12),
 
-        // Switch to sign in
         Center(
-          child: TextButton(
-            onPressed: () {
-              setState(() {
-                _authMode = AuthMode.signIn;
-              });
-            },
-            child: RichText(
-              text: TextSpan(
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: AppTheme.textSecondary,
-                ),
-                children: [
-                  const TextSpan(text: 'Already have an account? '),
-                  TextSpan(
-                    text: 'Sign In',
-                    style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _switchAuthMode(AuthMode.signIn),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+              child: RichText(
+                text: TextSpan(
+                  style: AppTheme.inter(
+                    fontSize: 13.5,
+                    color: AppTheme.textSecondary,
                   ),
-                ],
+                  children: [
+                    const TextSpan(text: 'Already have an account? '),
+                    TextSpan(
+                      text: 'Sign In',
+                      style: AppTheme.inter(
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.white,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -881,6 +786,62 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       ],
     );
   }
+}
+
+/// Crisp vector four-color Google 'G' mark rendered without external assets.
+class _GoogleGLogoPainter extends CustomPainter {
+  const _GoogleGLogoPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = math.min(size.width, size.height);
+    final center = Offset(size.width / 2, size.height / 2);
+    final stroke = s * 0.21;
+    final radius = (s - stroke) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final red = Paint()
+      ..color = const Color(0xFFEA4335)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+    final yellow = Paint()
+      ..color = const Color(0xFFFBBC05)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+    final green = Paint()
+      ..color = const Color(0xFF34A853)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+    final blue = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    const deg = math.pi / 180;
+    canvas.drawArc(rect, -148 * deg, 108 * deg, false, red);
+    canvas.drawArc(rect, 145 * deg, 70 * deg, false, yellow);
+    canvas.drawArc(rect, 38 * deg, 109 * deg, false, green);
+    canvas.drawArc(rect, -6 * deg, 46 * deg, false, blue);
+
+    // Horizontal crossbar of the G
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.square;
+    canvas.drawLine(
+      Offset(center.dx, center.dy),
+      Offset(center.dx + radius - stroke * 0.15, center.dy),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GoogleGLogoPainter oldDelegate) => false;
 }
 
 class _ForgotPasswordSheet extends ConsumerStatefulWidget {
@@ -943,9 +904,7 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      decoration: AppDecorations.bottomSheet(),
+    return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
         left: 24,
@@ -960,82 +919,54 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppDecorations.dragHandle(),
-              const SizedBox(height: 4),
               Text(
                 'Reset Password',
-                style: theme.textTheme.headlineSmall?.copyWith(
+                style: AppTheme.inter(
+                  color: AppTheme.textPrimary,
+                  fontSize: 18,
                   fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Text(
                 'Enter your email address and we\'ll send you a link to reset your password.',
-                style: theme.textTheme.bodyMedium?.copyWith(
+                style: AppTheme.inter(
                   color: AppTheme.textSecondary,
+                  fontSize: 13.5,
                   height: 1.5,
                 ),
               ),
               if (_errorMessage != null) ...[
                 const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.errorRed.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: AppTheme.errorRed.withValues(alpha: 0.4),
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.error_outline_rounded,
-                        color: AppTheme.errorRed,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _errorMessage!,
-                          style: GoogleFonts.inter(
-                            color: Colors.white,
-                            fontSize: 12.5,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                FAlert(
+                  variant: .destructive,
+                  icon: const Icon(FLucideIcons.circleAlert),
+                  title: Text(_errorMessage!),
                 ),
               ],
-              const SizedBox(height: 24),
-              TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
+              const SizedBox(height: 20),
+              FTextFormField.email(
+                control: .managed(controller: _emailController),
+                label: const Text('Email Address'),
+                hint: 'Enter your email',
                 textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _submitReset(),
-                decoration: const InputDecoration(
-                  labelText: 'Email Address',
-                  prefixIcon: Icon(Icons.email_outlined),
+                onSubmit: (_) => _submitReset(),
+                prefixBuilder: (ctx, style, variants) =>
+                    FTextField.prefixIconBuilder(
+                  ctx,
+                  style,
+                  variants,
+                  const Icon(FLucideIcons.mail, size: 17),
                 ),
                 validator: (value) => EmailValidator.validateFormat(value),
               ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _isLoading ? null : _submitReset,
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          valueColor: AlwaysStoppedAnimation(Colors.black),
-                        ),
-                      )
-                    : const Text('Send Reset Link'),
+              const SizedBox(height: 22),
+              FButton(
+                onPress: _isLoading ? null : _submitReset,
+                prefix: _isLoading ? const FCircularProgress(size: .sm) : null,
+                child: Text(_isLoading ? 'Sending...' : 'Send Reset Link'),
               ),
-              const SizedBox(height: 8),
             ],
           ),
         ),

@@ -32,6 +32,8 @@ dependencies:
     sdk: flutter
   flutter_web_plugins:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
 
   cupertino_icons: ^1.0.8
   shared_preferences: ^2.2.3
@@ -49,7 +51,7 @@ dependencies:
   # Image Picker & Utilities
   image_picker: ^1.1.1
   uuid: ^4.3.3
-  intl: ^0.19.0
+  intl: ^0.20.3
   google_sign_in: ^6.2.1
   flutter_local_notifications: ^17.2.1
   google_fonts: ^8.2.1
@@ -57,6 +59,9 @@ dependencies:
   http: ^1.6.0
   crypto: ^3.0.3
   sign_in_with_apple: ^8.2.0
+  forui: ^0.28.1
+  forui_lucide: ^0.28.0
+  material_ui: ^1.13.0
 
 dev_dependencies:
   flutter_test:
@@ -68,6 +73,7 @@ dev_dependencies:
   # Code Generation
   riverpod_generator: ^2.4.0
   build_runner: ^2.4.9
+  forui_cli: ^0.28.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

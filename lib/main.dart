@@ -1,30 +1,32 @@
 import 'dart:async';
 import 'dart:ui' show PlatformDispatcher, PointerDeviceKind;
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/supabase_config.dart';
-import 'core/utils/input_sanitizer.dart';
-import 'core/utils/web_url_strategy.dart';
-import 'core/services/notification_service.dart';
 import 'core/services/app_observers.dart';
 import 'core/services/location_service.dart';
+import 'core/services/notification_service.dart';
 import 'core/theme/app_theme.dart';
-import 'features/auth/presentation/screens/login_screen.dart';
-import 'features/auth/presentation/screens/email_verification_screen.dart';
-import 'features/auth/presentation/screens/reset_password_screen.dart';
-import 'features/onboarding/presentation/screens/location_permission_screen.dart';
-import 'features/onboarding/presentation/screens/profile_setup_screen.dart';
-import 'features/connections/presentation/screens/main_layout.dart';
-import 'features/onboarding/presentation/controllers/onboarding_providers.dart';
+import 'core/utils/input_sanitizer.dart';
+import 'core/utils/web_url_strategy.dart';
+import 'core/widgets/aroundu_ui.dart';
+import 'features/admin/presentation/controllers/admin_controller.dart';
 import 'features/auth/data/repositories/auth_repository.dart';
+import 'features/auth/presentation/screens/email_verification_screen.dart';
+import 'features/auth/presentation/screens/login_screen.dart';
+import 'features/auth/presentation/screens/reset_password_screen.dart';
+import 'features/chat/presentation/controllers/proximity_rooms_controller.dart';
+import 'features/connections/presentation/screens/main_layout.dart';
 import 'features/discovery/data/repositories/user_repository.dart';
 import 'features/discovery/presentation/controllers/discovery_providers.dart';
 import 'features/discovery/presentation/controllers/user_providers.dart';
-import 'features/chat/presentation/controllers/proximity_rooms_controller.dart';
-import 'features/admin/presentation/controllers/admin_controller.dart';
+import 'features/onboarding/presentation/controllers/onboarding_providers.dart';
+import 'features/onboarding/presentation/screens/location_permission_screen.dart';
+import 'features/onboarding/presentation/screens/profile_setup_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -129,13 +131,28 @@ class _MyAppState extends ConsumerState<MyApp> {
         }
       });
     }
+
     return MaterialApp(
       navigatorKey: rootNavigatorKey,
       title: 'AroundU',
       debugShowCheckedModeBanner: false,
+      supportedLocales: FLocalizations.supportedLocales,
+      localizationsDelegates: const [...FLocalizations.localizationsDelegates],
       themeMode: ThemeMode.dark,
       theme: AppTheme.darkTheme,
+      darkTheme: AppTheme.darkTheme,
       scrollBehavior: const AppScrollBehavior(),
+      builder: (context, child) {
+        final foruiTheme = AppTheme.foruiThemeForContext(context);
+        return FTheme(
+          data: foruiTheme,
+          child: FToaster(
+            child: FTooltipGroup(
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+        );
+      },
       home: const OnboardingRouter(),
     );
   }
@@ -291,37 +308,11 @@ class LoadingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppTheme.darkGray,
-                border: Border.all(color: AppTheme.borderGray, width: 0.8),
-              ),
-              child: const CircularProgressIndicator(
-                strokeWidth: 2.2,
-                valueColor: AlwaysStoppedAnimation(Colors.white),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Loading AroundU...',
-              style: TextStyle(
-                color: AppTheme.textSecondary,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
+    return AppTheme.ensureForuiTheme(
+      context,
+      const FScaffold(
+        childPad: false,
+        child: AroundULoadingView(message: 'Loading AroundU...'),
       ),
     );
   }
@@ -339,68 +330,75 @@ class AccountRestrictedScreen extends StatelessWidget {
         ? 'Your account has been suspended for violating community guidelines.'
         : 'This account has been deleted or deactivated.';
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
+    return AppTheme.ensureForuiTheme(
+      context,
+      FScaffold(
+        childPad: false,
+        child: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32.0),
+            padding: const EdgeInsets.symmetric(horizontal: 24.0),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppTheme.darkGray,
-                      border: Border.all(color: AppTheme.borderGray),
-                    ),
-                    child: Icon(
-                      isBanned
-                          ? Icons.gavel_rounded
-                          : Icons.person_off_outlined,
-                      color: AppTheme.errorRed,
-                      size: 40,
-                    ),
+              child: FCard(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppTheme.errorRed.withValues(alpha: 0.12),
+                          border: Border.all(
+                            color: AppTheme.errorRed.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Icon(
+                          isBanned
+                              ? FLucideIcons.gavel
+                              : FLucideIcons.userX,
+                          color: AppTheme.errorRed,
+                          size: 36,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        title,
+                        style: AppTheme.inter(
+                          color: AppTheme.textPrimary,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        description,
+                        style: AppTheme.inter(
+                          color: AppTheme.textSecondary,
+                          fontSize: 13.5,
+                          height: 1.5,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 26),
+                      FButton(
+                        onPress: () async {
+                          await SupabaseConfig.client.auth.signOut();
+                        },
+                        child: const Text('Sign Out'),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 24),
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    description,
-                    style: const TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 14,
-                      height: 1.5,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 32),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      style: AppButtons.primary(borderRadius: 14),
-                      onPressed: () async {
-                        await SupabaseConfig.client.auth.signOut();
-                      },
-                      child: const Text('Sign Out'),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
         ),
+      ),
       ),
     );
   }

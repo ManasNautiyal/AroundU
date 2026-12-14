@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:forui/forui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/date_time_utils.dart';
+import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../data/repositories/admin_repository.dart';
 import '../controllers/admin_controller.dart';
@@ -160,21 +161,24 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      initialChildSize: 0.9,
-      minChildSize: 0.5,
-      maxChildSize: 0.95,
-      builder: (context, scrollController) {
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 580),
-            child: Container(
-              decoration: AppDecorations.bottomSheet(),
-              child: _buildSheetContent(scrollController),
+    return AppTheme.ensureForuiTheme(
+      context,
+      DraggableScrollableSheet(
+        initialChildSize: 0.9,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        builder: (context, scrollController) {
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 580),
+              child: Container(
+                decoration: AppDecorations.bottomSheet(),
+                child: _buildSheetContent(scrollController),
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -192,20 +196,18 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
             if (_isLoading && profile == null)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 72),
-                child: Center(
-                  child: CircularProgressIndicator(color: Colors.white),
-                ),
+                child: AroundULoadingView(),
               )
             else if (_loadError != null && profile == null)
               _buildUnavailableState(
-                icon: Icons.error_outline_rounded,
+                icon: FLucideIcons.circleAlert,
                 title: 'Failed to load profile',
                 subtitle: _loadError!,
                 showRetry: true,
               )
             else if (profile == null)
               _buildUnavailableState(
-                icon: Icons.person_off_outlined,
+                icon: FLucideIcons.userX,
                 title: 'Profile unavailable',
                 subtitle:
                     'This user account may have been permanently deleted.',
@@ -264,7 +266,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                   ),
                   child: Text(
                     widget.roleLabel!.toUpperCase(),
-                    style: GoogleFonts.inter(
+                    style: AppTheme.inter(
                       color: widget.isReportedRole
                           ? AppTheme.heartRed
                           : AppTheme.infoBlue,
@@ -277,30 +279,40 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
               else
                 Text(
                   'User Profile',
-                  style: GoogleFonts.inter(
+                  style: AppTheme.inter(
                     color: Colors.white,
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               const Spacer(),
-              IconButton(
-                icon: const Icon(
-                  Icons.refresh_rounded,
-                  color: AppTheme.textSecondary,
-                  size: 20,
+              Tooltip(
+                message: 'Refresh Profile',
+                child: FButton.icon(
+                  variant: .ghost,
+                  size: .sm,
+                  onPress:
+                      _isLoading ? null : () => _fetchProfile(showSpinner: false),
+                  child: const Icon(
+                    FLucideIcons.refreshCw,
+                    color: AppTheme.textSecondary,
+                    size: 17,
+                  ),
                 ),
-                tooltip: 'Refresh Profile',
-                onPressed: _isLoading ? null : () => _fetchProfile(showSpinner: false),
               ),
-              IconButton(
-                icon: const Icon(
-                  Icons.close_rounded,
-                  color: AppTheme.textSecondary,
-                  size: 20,
+              const SizedBox(width: 4),
+              Tooltip(
+                message: 'Close',
+                child: FButton.icon(
+                  variant: .ghost,
+                  size: .sm,
+                  onPress: () => Navigator.pop(context),
+                  child: const Icon(
+                    FLucideIcons.x,
+                    color: AppTheme.textSecondary,
+                    size: 18,
+                  ),
                 ),
-                tooltip: 'Close',
-                onPressed: () => Navigator.pop(context),
               ),
             ],
           ),
@@ -317,49 +329,51 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
   }) {
     return Padding(
       padding: const EdgeInsets.all(24),
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: AppDecorations.card(),
-        child: Column(
-          children: [
-            Icon(icon, color: AppTheme.textSecondary, size: 42),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: GoogleFonts.inter(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
+      child: FCard(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              Icon(icon, color: AppTheme.textSecondary, size: 40),
+              const SizedBox(height: 12),
+              Text(
+                title,
+                style: AppTheme.inter(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                color: AppTheme.textSecondary,
-                fontSize: 13,
-                height: 1.45,
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: AppTheme.inter(
+                  color: AppTheme.textSecondary,
+                  fontSize: 13,
+                  height: 1.45,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            SelectableText(
-              'UID: ${widget.userId}',
-              style: GoogleFonts.inter(
-                color: AppTheme.textTertiary,
-                fontSize: 12,
+              const SizedBox(height: 12),
+              SelectableText(
+                'UID: ${widget.userId}',
+                style: AppTheme.inter(
+                  color: AppTheme.textTertiary,
+                  fontSize: 12,
+                ),
               ),
-            ),
-            if (showRetry) ...[
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                style: AppButtons.secondary(),
-                onPressed: () => _fetchProfile(),
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text('Retry'),
-              ),
+              if (showRetry) ...[
+                const SizedBox(height: 16),
+                FButton(
+                  variant: .outline,
+                  mainAxisSize: .min,
+                  prefix: const Icon(FLucideIcons.refreshCw, size: 15),
+                  onPress: () => _fetchProfile(),
+                  child: const Text('Retry'),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -372,49 +386,54 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
     if (!hasPhoto) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Container(
-          padding: const EdgeInsets.all(18),
-          decoration: AppDecorations.card(),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 32,
-                backgroundColor: AppTheme.mediumGray,
-                child: const Icon(
-                  Icons.person_outline_rounded,
-                  color: AppTheme.textSecondary,
-                  size: 30,
+        child: FCard(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: const BoxDecoration(
+                    color: AppTheme.mediumGray,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    FLucideIcons.userRound,
+                    color: AppTheme.textSecondary,
+                    size: 28,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildNameAndAgeText(profile),
-                    if (profile.gender != null &&
-                        profile.gender!.isNotEmpty) ...[
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildNameAndAgeText(profile),
+                      if (profile.gender != null &&
+                          profile.gender!.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          _formatGender(profile.gender!),
+                          style: AppTheme.inter(
+                            color: AppTheme.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 4),
                       Text(
-                        _formatGender(profile.gender!),
-                        style: GoogleFonts.inter(
-                          color: AppTheme.textSecondary,
-                          fontSize: 13,
+                        'No profile photo uploaded',
+                        style: AppTheme.inter(
+                          color: AppTheme.textTertiary,
+                          fontSize: 12,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 4),
-                    Text(
-                      'No profile photo uploaded',
-                      style: GoogleFonts.inter(
-                        color: AppTheme.textTertiary,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -426,7 +445,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
         decoration: BoxDecoration(
           color: AppTheme.darkGray,
           borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          border: Border.all(color: AppTheme.borderGray, width: 0.8),
+          border: Border.all(color: AppTheme.borderGray, width: 0.9),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppTheme.radiusLg - 0.5),
@@ -475,14 +494,14 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(
-                        Icons.zoom_in_rounded,
+                        FLucideIcons.zoomIn,
                         color: Colors.white,
-                        size: 14,
+                        size: 13.5,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         'Tap to zoom',
-                        style: GoogleFonts.inter(
+                        style: AppTheme.inter(
                           color: Colors.white,
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
@@ -528,14 +547,14 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                         Row(
                           children: [
                             Icon(
-                              Icons.person_outline_rounded,
-                              size: 14,
+                              FLucideIcons.user,
+                              size: 13.5,
                               color: Colors.white.withValues(alpha: 0.75),
                             ),
                             const SizedBox(width: 4),
                             Text(
                               _formatGender(profile.gender!),
-                              style: GoogleFonts.inter(
+                              style: AppTheme.inter(
                                 fontSize: 13,
                                 color: Colors.white.withValues(alpha: 0.8),
                               ),
@@ -566,7 +585,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
               children: [
                 TextSpan(
                   text: profile.displayName,
-                  style: GoogleFonts.inter(
+                  style: AppTheme.inter(
                     fontWeight: FontWeight.w700,
                     fontSize: fontSize,
                     color: Colors.white,
@@ -576,7 +595,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                 if (profile.age != null)
                   TextSpan(
                     text: ', ${profile.age}',
-                    style: GoogleFonts.inter(
+                    style: AppTheme.inter(
                       fontWeight: FontWeight.w400,
                       fontSize: fontSize - 2,
                       color: Colors.white.withValues(alpha: 0.85),
@@ -588,10 +607,6 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        if (profile.isEmailVerified) ...[
-          const SizedBox(width: 6),
-          const Icon(Icons.verified, color: Colors.white, size: 18),
-        ],
       ],
     );
   }
@@ -640,7 +655,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
       ),
       child: Text(
         label,
-        style: GoogleFonts.inter(
+        style: AppTheme.inter(
           color: color,
           fontSize: 11,
           fontWeight: FontWeight.w700,
@@ -658,13 +673,13 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
           _statTile(
             'Photos',
             profile.allPhotos.length.toString(),
-            Icons.photo_library_outlined,
+            FLucideIcons.images,
           ),
           const SizedBox(width: 10),
           _statTile(
             'Likes',
             profile.likesCount.toString(),
-            Icons.favorite_outline_rounded,
+            FLucideIcons.heart,
           ),
         ],
       ),
@@ -673,34 +688,35 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
 
   Widget _statTile(String label, String value, IconData icon) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-        decoration: AppDecorations.card(borderRadius: AppTheme.radiusMd),
-        child: Row(
-          children: [
-            Icon(icon, color: AppTheme.textSecondary, size: 18),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
+      child: FCard(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+          child: Row(
+            children: [
+              Icon(icon, color: AppTheme.textSecondary, size: 17),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    style: AppTheme.inter(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                    ),
                   ),
-                ),
-                Text(
-                  label,
-                  style: GoogleFonts.inter(
-                    color: AppTheme.textSecondary,
-                    fontSize: 11.5,
+                  Text(
+                    label,
+                    style: AppTheme.inter(
+                      color: AppTheme.textSecondary,
+                      fontSize: 11.5,
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -709,40 +725,40 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
   Widget _buildBioCard(AdminUserProfile profile) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: AppDecorations.card(borderRadius: AppTheme.radiusMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Bio',
-              style: GoogleFonts.inter(
-                color: AppTheme.textSecondary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 6),
-            if (profile.bio.isNotEmpty)
-              SelectableText(
-                profile.bio,
-                style: GoogleFonts.inter(
-                  color: Colors.white,
-                  fontSize: 13.5,
-                  height: 1.45,
-                ),
-              )
-            else
+      child: FCard(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                'No bio added.',
-                style: GoogleFonts.inter(
-                  color: AppTheme.textTertiary,
-                  fontSize: 13,
-                  fontStyle: FontStyle.italic,
+                'Bio',
+                style: AppTheme.inter(
+                  color: AppTheme.textSecondary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-          ],
+              const SizedBox(height: 6),
+              if (profile.bio.isNotEmpty)
+                SelectableText(
+                  profile.bio,
+                  style: AppTheme.inter(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    height: 1.45,
+                  ),
+                )
+              else
+                Text(
+                  'No bio added.',
+                  style: AppTheme.inter(
+                    color: AppTheme.textTertiary,
+                    fontSize: 13,
+                  ).copyWith(fontStyle: FontStyle.italic),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -751,51 +767,42 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
   Widget _buildInterestsSection(AdminUserProfile profile) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: AppDecorations.card(borderRadius: AppTheme.radiusMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Interests',
-              style: GoogleFonts.inter(
-                color: AppTheme.textSecondary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+      child: FCard(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Interests',
+                style: AppTheme.inter(
+                  color: AppTheme.textSecondary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: profile.interests
-                  .map(
-                    (interest) => Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.15),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: profile.interests
+                    .map(
+                      (interest) => FBadge(
+                        variant: .secondary,
+                        child: Text(
+                          interest,
+                          style: AppTheme.inter(
+                            color: Colors.white.withValues(alpha: 0.92),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
-                      child: Text(
-                        interest,
-                        style: GoogleFonts.inter(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ],
+                    )
+                    .toList(),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -804,42 +811,43 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
   Widget _buildAccountDetailsCard(AdminUserProfile profile) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: AppDecorations.card(borderRadius: AppTheme.radiusMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Account Metadata',
-              style: GoogleFonts.inter(
-                color: AppTheme.textSecondary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+      child: FCard(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Account Metadata',
+                style: AppTheme.inter(
+                  color: AppTheme.textSecondary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            _metadataRow(
-              label: 'Email',
-              value: profile.email ?? 'Not available',
-              onCopy: profile.email != null
-                  ? () => _copyText('Email', profile.email!)
-                  : null,
-            ),
-            const SizedBox(height: 8),
-            _metadataRow(
-              label: 'User ID',
-              value: profile.uid,
-              onCopy: () => _copyText('User ID', profile.uid),
-            ),
-            if (profile.createdAt != null) ...[
+              const SizedBox(height: 10),
+              _metadataRow(
+                label: 'Email',
+                value: profile.email ?? 'Not available',
+                onCopy: profile.email != null
+                    ? () => _copyText('Email', profile.email!)
+                    : null,
+              ),
               const SizedBox(height: 8),
               _metadataRow(
-                label: 'Joined',
-                value: formatLocalDateTime(profile.createdAt!),
+                label: 'User ID',
+                value: profile.uid,
+                onCopy: () => _copyText('User ID', profile.uid),
               ),
+              if (profile.createdAt != null) ...[
+                const SizedBox(height: 8),
+                _metadataRow(
+                  label: 'Joined',
+                  value: formatLocalDateTime(profile.createdAt!),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -857,7 +865,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
           width: 88,
           child: Text(
             label,
-            style: GoogleFonts.inter(
+            style: AppTheme.inter(
               color: AppTheme.textTertiary,
               fontSize: 12,
             ),
@@ -866,7 +874,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
         Expanded(
           child: SelectableText(
             value,
-            style: GoogleFonts.inter(
+            style: AppTheme.inter(
               color: Colors.white,
               fontSize: 12.5,
               fontWeight: FontWeight.w500,
@@ -874,17 +882,18 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
           ),
         ),
         if (onCopy != null)
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-            icon: const Icon(
-              Icons.copy_rounded,
-              color: AppTheme.textSecondary,
-              size: 15,
+          Tooltip(
+            message: 'Copy $label',
+            child: FButton.icon(
+              variant: .ghost,
+              size: .xs,
+              onPress: onCopy,
+              child: const Icon(
+                FLucideIcons.copy,
+                color: AppTheme.textSecondary,
+                size: 14,
+              ),
             ),
-            tooltip: 'Copy $label',
-            onPressed: onCopy,
           ),
       ],
     );
@@ -901,7 +910,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
         children: [
           Text(
             'Posts (${profile.posts.length})',
-            style: GoogleFonts.inter(
+            style: AppTheme.inter(
               color: Colors.white,
               fontSize: 15,
               fontWeight: FontWeight.w700,
@@ -919,28 +928,30 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
             ),
             itemCount: profile.posts.length,
             itemBuilder: (context, index) {
-              return Container(
-                decoration: BoxDecoration(
-                  color: AppTheme.darkGray,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
+              return AroundUPressScale(
+                enableHaptics: true,
+                pressedScale: 0.98,
+                onTap: () => showFullScreenPhotoViewer(
+                  context,
+                  allPhotos,
+                  initialIndex: offset + index,
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMd - 0.5),
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () => showFullScreenPhotoViewer(
-                        context,
-                        allPhotos,
-                        initialIndex: offset + index,
-                      ),
-                      child: getUserImageWidget(
-                        profile.posts[index],
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        height: double.infinity,
-                      ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppTheme.darkGray,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    border: Border.all(
+                      color: AppTheme.borderGray,
+                      width: 0.9,
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd - 0.5),
+                    child: getUserImageWidget(
+                      profile.posts[index],
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
                     ),
                   ),
                 ),
@@ -974,22 +985,22 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
         child: Row(
           children: [
             Expanded(
-              child: OutlinedButton(
-                style: AppButtons.secondary(
-                  borderRadius: 12,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 13,
-                    horizontal: 12,
-                  ),
-                ),
-                onPressed: _isMutating ? null : () => _toggleVerify(profile),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    profile.isEmailVerified
-                        ? 'Remove Verification'
-                        : 'Mark Verified',
-                    maxLines: 1,
+              child: AroundUPressScale(
+                enableHaptics: true,
+                child: FButton(
+                  variant: .outline,
+                  size: .lg,
+                  onPress: _isMutating ? null : () => _toggleVerify(profile),
+                  child: Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        profile.isEmailVerified
+                            ? 'Remove Verification'
+                            : 'Mark Verified',
+                        maxLines: 1,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -997,33 +1008,25 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
             if (!profile.isDeleted || profile.isBanned) ...[
               const SizedBox(width: 10),
               Expanded(
-                child: FilledButton(
-                  style: profile.isBanned
-                      ? AppButtons.primary(
-                          borderRadius: 12,
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 13,
-                            horizontal: 12,
-                          ),
-                        )
-                      : AppButtons.destructive(
-                          borderRadius: 12,
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 13,
-                            horizontal: 12,
-                          ),
+                child: AroundUPressScale(
+                  enableHaptics: true,
+                  child: FButton(
+                    variant: profile.isBanned ? .primary : .destructive,
+                    size: .lg,
+                    onPress: _isMutating ? null : () => _toggleBan(profile),
+                    prefix: _isMutating
+                        ? const FCircularProgress(size: .sm)
+                        : null,
+                    child: Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          profile.isBanned ? 'Unban User' : 'Ban User',
+                          maxLines: 1,
                         ),
-                  onPressed: _isMutating ? null : () => _toggleBan(profile),
-                  child: _isMutating
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(profile.isBanned ? 'Unban User' : 'Ban User'),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
