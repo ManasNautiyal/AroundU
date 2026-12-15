@@ -20,7 +20,7 @@ import 'package:aroundu/features/discovery/presentation/screens/radar_screen.dar
 
 class _FakeAuthRepository extends AuthRepository {
   _FakeAuthRepository(this._user, {required SupabaseClient client})
-      : super(client: client);
+    : super(client: client);
 
   final User _user;
 
@@ -30,7 +30,7 @@ class _FakeAuthRepository extends AuthRepository {
 
 class _FakeInteractionRepository extends InteractionRepository {
   _FakeInteractionRepository({required SupabaseClient client})
-      : super(client: client);
+    : super(client: client);
 }
 
 class _VisibleGhostController extends GhostModeController {
@@ -69,64 +69,67 @@ class _SlowColdStartLocationService extends LocationService {
 }
 
 Position _pos(double lat, double lng) => Position(
-      longitude: lng,
-      latitude: lat,
-      timestamp: DateTime(2026, 1, 1),
-      accuracy: 10.0,
-      altitude: 0.0,
-      altitudeAccuracy: 1.0,
-      heading: 0.0,
-      headingAccuracy: 1.0,
-      speed: 0.0,
-      speedAccuracy: 1.0,
-    );
+  longitude: lng,
+  latitude: lat,
+  timestamp: DateTime(2026, 1, 1),
+  accuracy: 10.0,
+  altitude: 0.0,
+  altitudeAccuracy: 1.0,
+  heading: 0.0,
+  headingAccuracy: 1.0,
+  speed: 0.0,
+  speedAccuracy: 1.0,
+);
 
 NearbyUser _nearby(String uid, String name, double distance) => NearbyUser(
-      user: UserModel(
-        uid: uid,
-        name: name,
-        age: 24,
-        bio: 'Nearby bio',
-        gender: 'Female',
-        interests: const ['Coffee'],
-        profilePictures: const [],
-        profilePicture: '',
-        isGhostMode: false,
-        lastActive: DateTime(2026, 1, 1),
-        isProfileCompleted: true,
-      ),
-      distanceInMeters: distance,
-    );
+  user: UserModel(
+    uid: uid,
+    name: name,
+    age: 24,
+    bio: 'Nearby bio',
+    gender: 'Female',
+    interests: const ['Coffee'],
+    profilePictures: const [],
+    profilePicture: '',
+    isGhostMode: false,
+    lastActive: DateTime(2026, 1, 1),
+    isProfileCompleted: true,
+  ),
+  distanceInMeters: distance,
+);
 
 void main() {
-  test('lifecyclePollingStream keeps last value on error when keepLastValueOnError is true', () async {
-    int attempt = 0;
-    final trigger = StreamController<void>.broadcast();
-    final stream = lifecyclePollingStream<List<String>>(
-      interval: const Duration(minutes: 5),
-      debounce: const Duration(milliseconds: 10),
-      refreshTrigger: trigger.stream,
-      keepLastValueOnError: true,
-      fetch: () async {
-        attempt++;
-        if (attempt == 1) return const ['Maya'];
-        throw Exception('Transient timeout');
-      },
-      onErrorValue: () => const [],
-    );
+  test(
+    'lifecyclePollingStream keeps last value on error when keepLastValueOnError is true',
+    () async {
+      int attempt = 0;
+      final trigger = StreamController<void>.broadcast();
+      final stream = lifecyclePollingStream<List<String>>(
+        interval: const Duration(minutes: 5),
+        debounce: const Duration(milliseconds: 10),
+        refreshTrigger: trigger.stream,
+        keepLastValueOnError: true,
+        fetch: () async {
+          attempt++;
+          if (attempt == 1) return const ['Maya'];
+          throw Exception('Transient timeout');
+        },
+        onErrorValue: () => const [],
+      );
 
-    final emitted = <List<String>>[];
-    final sub = stream.listen(emitted.add);
-    await Future.delayed(const Duration(milliseconds: 30));
-    expect(emitted.last, equals(['Maya']));
+      final emitted = <List<String>>[];
+      final sub = stream.listen(emitted.add);
+      await Future.delayed(const Duration(milliseconds: 30));
+      expect(emitted.last, equals(['Maya']));
 
-    trigger.add(null);
-    await Future.delayed(const Duration(milliseconds: 40));
-    expect(emitted.last, equals(['Maya']));
+      trigger.add(null);
+      await Future.delayed(const Duration(milliseconds: 40));
+      expect(emitted.last, equals(['Maya']));
 
-    await sub.cancel();
-    await trigger.close();
-  });
+      await sub.cancel();
+      await trigger.close();
+    },
+  );
 
   test(
     'userPositionProvider yields fast warm position before getCurrentPosition completes',
@@ -138,8 +141,9 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           locationServiceProvider.overrideWithValue(fakeLoc),
-          locationPermissionAndServiceStatusProvider
-              .overrideWith((ref) async => true),
+          locationPermissionAndServiceStatusProvider.overrideWith(
+            (ref) async => true,
+          ),
         ],
       );
       addTearDown(() {
@@ -150,15 +154,14 @@ void main() {
       });
 
       final completer = Completer<Position>();
-      final sub = container.listen<AsyncValue<Position>>(
-        userPositionProvider,
-        (_, next) {
-          if (next.hasValue && !completer.isCompleted) {
-            completer.complete(next.value!);
-          }
-        },
-        fireImmediately: true,
-      );
+      final sub = container.listen<AsyncValue<Position>>(userPositionProvider, (
+        _,
+        next,
+      ) {
+        if (next.hasValue && !completer.isCompleted) {
+          completer.complete(next.value!);
+        }
+      }, fireImmediately: true);
       addTearDown(sub.close);
 
       final pos = await completer.future;
@@ -209,22 +212,30 @@ void main() {
               _FakeInteractionRepository(client: client),
             ),
             locationServiceProvider.overrideWithValue(locService),
-            locationPermissionAndServiceStatusProvider.overrideWith((ref) async {
+            locationPermissionAndServiceStatusProvider.overrideWith((
+              ref,
+            ) async {
               permissionBuilds++;
               return true;
             }),
-            ghostModeControllerProvider
-                .overrideWith(() => _VisibleGhostController()),
-            proximityRoomsProvider
-                .overrideWith((ref) => Stream.value(const <ProximityRoomModel>[])),
-            sentLikesStreamProvider(currentUserId: 'u-self')
-                .overrideWith((ref) => Stream.value(const [])),
-            matchesStreamProvider(currentUserId: 'u-self')
-                .overrideWith((ref) => Stream.value(const [])),
-            connectionRequestsStreamProvider(currentUserId: 'u-self')
-                .overrideWith((ref) => Stream.value(const [])),
-            nearbyUsersProvider(currentUserId: 'u-self')
-                .overrideWith((ref) => ref.watch(nearbyNotifier)),
+            ghostModeControllerProvider.overrideWith(
+              () => _VisibleGhostController(),
+            ),
+            proximityRoomsProvider.overrideWith(
+              (ref) => Stream.value(const <ProximityRoomModel>[]),
+            ),
+            sentLikesStreamProvider(
+              currentUserId: 'u-self',
+            ).overrideWith((ref) => Stream.value(const [])),
+            matchesStreamProvider(
+              currentUserId: 'u-self',
+            ).overrideWith((ref) => Stream.value(const [])),
+            connectionRequestsStreamProvider(
+              currentUserId: 'u-self',
+            ).overrideWith((ref) => Stream.value(const [])),
+            nearbyUsersProvider(
+              currentUserId: 'u-self',
+            ).overrideWith((ref) => ref.watch(nearbyNotifier)),
           ],
           child: MaterialApp(
             theme: AppTheme.darkTheme,
@@ -251,12 +262,13 @@ void main() {
       ]);
       await tester.pump();
       expect(find.text('Scanning for people nearby'), findsNothing);
-      expect(find.textContaining('Maya'), findsOneWidget);
+      // Name now appears in the deck header (and its swipe hint).
+      expect(find.textContaining('Maya'), findsWidgets);
 
       await tester.drag(find.byType(PageView).first, const Offset(0, -600));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.textContaining('Noah'), findsOneWidget);
+      expect(find.textContaining('Noah'), findsWidgets);
 
       // 3. App resumes from background -> permission still ok, must NOT reset page or flash Scanning.
       final buildsBeforeResume = permissionBuilds;
@@ -264,13 +276,13 @@ void main() {
       await tester.pump();
       expect(permissionBuilds, buildsBeforeResume);
       expect(find.text('Scanning for people nearby'), findsNothing);
-      expect(find.textContaining('Noah'), findsOneWidget);
+      expect(find.textContaining('Noah'), findsWidgets);
 
       // 4. Temporary AsyncLoading refresh after profiles loaded -> keeps Noah visible silently!
       container.read(nearbyNotifier.notifier).state = const AsyncLoading();
       await tester.pump();
       expect(find.text('Scanning for people nearby'), findsNothing);
-      expect(find.textContaining('Noah'), findsOneWidget);
+      expect(find.textContaining('Noah'), findsWidgets);
     },
   );
 }

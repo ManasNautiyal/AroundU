@@ -178,6 +178,16 @@ LocationService locationService(LocationServiceRef ref) {
 
 @riverpod
 Stream<Position> userPosition(UserPositionRef ref) async* {
+  // This generator can outlive its provider: when a watched dependency
+  // changes (permission status) or the provider is invalidated, Riverpod
+  // starts a fresh invocation while this one may still be awaiting a
+  // permission check. Throwing/yielding from the superseded invocation
+  // surfaces on Web as "Uncaught (in promise) DartError: Location access
+  // was denied...", even though the live invocation succeeds. Track
+  // disposal and exit silently instead.
+  var isDisposed = false;
+  ref.onDispose(() => isDisposed = true);
+
   final locStatusAsync = ref.watch(locationPermissionAndServiceStatusProvider);
   final locService = ref.watch(locationServiceProvider);
   if (locStatusAsync.isLoading && !locStatusAsync.hasValue) {
@@ -188,10 +198,12 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
   final isLocationOk = locStatusAsync.valueOrNull ?? false;
   if (!isLocationOk) {
     final serviceEnabled = await locService.isLocationServiceEnabled();
+    if (isDisposed) return;
     if (!serviceEnabled) {
       throw const LocationServiceDisabledException();
     }
     final permission = await locService.checkPermission();
+    if (isDisposed) return;
     if (permission == LocationPermission.deniedForever) {
       throw const LocationPermissionDeniedForeverException();
     }
@@ -203,6 +215,7 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
   Position? currentPos;
   try {
     final warmPos = await locService.getFastInitialPosition();
+    if (isDisposed) return;
     if (warmPos != null) {
       currentPos = warmPos;
       appLog('LOCATION: Warm-started with cached/fast position');
@@ -213,6 +226,7 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
   // 2. Acquire a fresh high-accuracy position and refine only if needed
   try {
     final freshPos = await locService.getCurrentPosition();
+    if (isDisposed) return;
     appLog('LOCATION: Got current position');
     final shouldEmit = currentPos == null ||
         Geolocator.distanceBetween(
@@ -228,9 +242,11 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
     }
   } catch (e) {
     appLog('LOCATION: getCurrentPosition failed: $e');
+    if (isDisposed) return;
     if (currentPos == null) {
       try {
         currentPos = await locService.getLastKnownPosition();
+        if (isDisposed) return;
         if (currentPos != null) {
           appLog('LOCATION: Using last known position');
           yield currentPos;
@@ -248,11 +264,12 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
   int retries = 0;
   const maxRetries = 3;
 
-  while (retries < maxRetries) {
+  while (retries < maxRetries && !isDisposed) {
     try {
       appLog('LOCATION: Starting position stream (attempt ${retries + 1})');
       final stream = locService.getPositionStream();
       await for (final pos in stream) {
+        if (isDisposed) return;
         appLog('LOCATION: Stream emitted position update');
         currentPos = pos;
         yield pos;
@@ -272,6 +289,7 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
 
   if (retries >= maxRetries && currentPos == null) {
     appLog('LOCATION: All stream retries exhausted. Position updates stopped.');
+    if (isDisposed) return;
     throw Exception(
       'Couldn\'t get your location. Check your connection and tap Scan Again.',
     );

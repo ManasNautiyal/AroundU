@@ -485,37 +485,28 @@ class _FullScreenPhotoViewerState extends State<FullScreenPhotoViewer> {
                     ),
                   ),
                 ),
-              // Symmetrical Photo Slide Arrows (Left & Right)
+              // Minimal horizontal scroll arrows (desktop only).
+              // Mobile screens have no scroll buttons — horizontal paging
+              // there is by swipe. Desktop gets one small button per side.
               if (widget.images.length > 1 &&
-                  (MediaQuery.sizeOf(context).width >= 600 || kIsWeb)) ...[
+                  AppTheme.isDesktopLayout(context)) ...[
                 if (_currentIndex > 0)
                   Positioned(
                     left: 16,
                     top: 0,
                     bottom: 0,
                     child: Center(
-                      child: Tooltip(
-                        message: 'Previous Photo',
-                        child: AroundUPressScale(
-                          enableHaptics: true,
-                          child: FButton.icon(
-                            variant: .secondary,
-                            size: .md,
-                            onPress: () {
-                              if (_pageController.hasClients) {
-                                _pageController.previousPage(
-                                  duration: const Duration(milliseconds: 250),
-                                  curve: Curves.easeOutCubic,
-                                );
-                              }
-                            },
-                            child: const Icon(
-                              FLucideIcons.chevronLeft,
-                              size: 20,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
+                      child: AroundUHorizontalScrollButton(
+                        isPrevious: true,
+                        tooltip: 'Previous Photo',
+                        onPress: () {
+                          if (_pageController.hasClients) {
+                            _pageController.previousPage(
+                              duration: const Duration(milliseconds: 250),
+                              curve: Curves.easeOutCubic,
+                            );
+                          }
+                        },
                       ),
                     ),
                   ),
@@ -525,28 +516,17 @@ class _FullScreenPhotoViewerState extends State<FullScreenPhotoViewer> {
                     top: 0,
                     bottom: 0,
                     child: Center(
-                      child: Tooltip(
-                        message: 'Next Photo',
-                        child: AroundUPressScale(
-                          enableHaptics: true,
-                          child: FButton.icon(
-                            variant: .secondary,
-                            size: .md,
-                            onPress: () {
-                              if (_pageController.hasClients) {
-                                _pageController.nextPage(
-                                  duration: const Duration(milliseconds: 250),
-                                  curve: Curves.easeOutCubic,
-                                );
-                              }
-                            },
-                            child: const Icon(
-                              FLucideIcons.chevronRight,
-                              size: 20,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
+                      child: AroundUHorizontalScrollButton(
+                        isPrevious: false,
+                        tooltip: 'Next Photo',
+                        onPress: () {
+                          if (_pageController.hasClients) {
+                            _pageController.nextPage(
+                              duration: const Duration(milliseconds: 250),
+                              curve: Curves.easeOutCubic,
+                            );
+                          }
+                        },
                       ),
                     ),
                   ),

@@ -7,6 +7,7 @@ import 'package:forui/forui.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../discovery/data/models/nearby_user.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
+import '../../../discovery/presentation/widgets/profile_deck_form_section.dart';
 import '../../../discovery/presentation/widgets/profile_detail_sheet.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/storage_service.dart';
@@ -27,6 +28,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _bioController = TextEditingController();
   final _ageController = TextEditingController();
   final _interestController = TextEditingController();
+  // Profile-deck extras (“Make it yours”) controllers.
+  final _aboutMeController = TextEditingController();
+  final _promptAnswerController = TextEditingController();
+  final _favoriteSongController = TextEditingController();
+  final _favoriteMovieController = TextEditingController();
+  final _favoriteFoodController = TextEditingController();
+  final _currentlyController = TextEditingController();
+  final _occupationController = TextEditingController();
+  String _promptQuestion = '';
+  String _lookingFor = '';
   String? _profilePicture;
   List<String> _posts = [];
   int? _age;
@@ -45,16 +56,26 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   ];
 
   static const _interestSuggestions = [
-    'Music', 'Sports', 'Travel', 'Photography', 'Gaming',
-    'Cooking', 'Reading', 'Fitness', 'Art', 'Movies',
-    'Hiking', 'Dancing', 'Tech', 'Fashion', 'Food',
+    'Music',
+    'Sports',
+    'Travel',
+    'Photography',
+    'Gaming',
+    'Cooking',
+    'Reading',
+    'Fitness',
+    'Art',
+    'Movies',
+    'Hiking',
+    'Dancing',
+    'Tech',
+    'Fashion',
+    'Food',
   ];
 
   String? _normalizeGender(String? raw) {
     final trimmed = raw?.trim().toLowerCase();
-    if (trimmed == null ||
-        trimmed.isEmpty ||
-        trimmed == 'prefer not to say') {
+    if (trimmed == null || trimmed.isEmpty || trimmed == 'prefer not to say') {
       return null;
     }
     for (final opt in _genderOptions) {
@@ -71,19 +92,30 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _nameController.text = user.name;
     final rawBio = user.bio.trim();
     final lowerBio = rawBio.toLowerCase();
-    final isDefaultBio = lowerBio == 'hey there! i am using aroundu.' ||
+    final isDefaultBio =
+        lowerBio == 'hey there! i am using aroundu.' ||
         lowerBio == 'hey there! i am using aroundu' ||
         lowerBio == 'hey there i am using aroundu.' ||
         lowerBio == 'hey there i am using aroundu';
     _bioController.text = isDefaultBio ? '' : user.bio;
-    _profilePicture =
-        user.profilePicture.isNotEmpty ? user.profilePicture : null;
+    _profilePicture = user.profilePicture.isNotEmpty
+        ? user.profilePicture
+        : null;
     _posts = List<String>.from(
       user.posts.where((p) => p.isNotEmpty && p != _profilePicture).take(6),
     );
     _age = user.age;
     _gender = _normalizeGender(user.gender);
     _interests = List<String>.from(user.interests);
+    _aboutMeController.text = user.aboutMe;
+    _promptAnswerController.text = user.promptAnswer;
+    _favoriteSongController.text = user.favoriteSong;
+    _favoriteMovieController.text = user.favoriteMovie;
+    _favoriteFoodController.text = user.favoriteFood;
+    _currentlyController.text = user.currently;
+    _occupationController.text = user.occupation;
+    _promptQuestion = user.promptQuestion;
+    _lookingFor = user.lookingFor;
     if (_age != null) {
       _ageController.text = _age.toString();
     }
@@ -104,6 +136,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _bioController.dispose();
     _ageController.dispose();
     _interestController.dispose();
+    _aboutMeController.dispose();
+    _promptAnswerController.dispose();
+    _favoriteSongController.dispose();
+    _favoriteMovieController.dispose();
+    _favoriteFoodController.dispose();
+    _currentlyController.dispose();
+    _occupationController.dispose();
     super.dispose();
   }
 
@@ -209,7 +248,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     try {
       final userRepo = ref.read(userRepositoryProvider);
       final user = ref.read(currentUserModelProvider).valueOrNull;
-      if (user == null) throw Exception('Your profile could not be found. Please sign out and sign back in.');
+      if (user == null) {
+        throw Exception(
+          'Your profile could not be found. Please sign out and sign back in.',
+        );
+      }
 
       final storageSvc = ref.read(storageServiceProvider);
       final uploadedMedia = await storageSvc.uploadProfileMedia(
@@ -239,6 +282,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             gender: _gender,
             clearGender: _gender == null,
             interests: _interests,
+            aboutMe: _aboutMeController.text.trim(),
+            promptQuestion: _promptQuestion.trim(),
+            promptAnswer: _promptAnswerController.text.trim(),
+            favoriteSong: _favoriteSongController.text.trim(),
+            favoriteMovie: _favoriteMovieController.text.trim(),
+            favoriteFood: _favoriteFoodController.text.trim(),
+            currently: _currentlyController.text.trim(),
+            lookingFor: _lookingFor.trim(),
+            occupation: _occupationController.text.trim(),
           )
           .timeout(
             const Duration(seconds: 10),
@@ -263,7 +315,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     } catch (e, stackTrace) {
       appLog('[EditProfile] Save error: $e\n$stackTrace');
       if (mounted) {
-        AppFeedback.showError(context, UserRepository.friendlySaveErrorMessage(e));
+        AppFeedback.showError(
+          context,
+          UserRepository.friendlySaveErrorMessage(e),
+        );
       }
     } finally {
       if (mounted) {
@@ -302,7 +357,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           autofocus: true,
           onKeyEvent: (node, event) {
             if (event is KeyDownEvent) {
-              final isCtrlOrCmd = HardwareKeyboard.instance.isControlPressed ||
+              final isCtrlOrCmd =
+                  HardwareKeyboard.instance.isControlPressed ||
                   HardwareKeyboard.instance.isMetaPressed;
               if (isCtrlOrCmd && event.logicalKey == LogicalKeyboardKey.keyS) {
                 if (!_isSaving) {
@@ -335,8 +391,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   child: FHeaderAction(
                     icon: const Icon(FLucideIcons.eye),
                     onPress: () {
-                      final user =
-                          ref.read(currentUserModelProvider).valueOrNull;
+                      final user = ref
+                          .read(currentUserModelProvider)
+                          .valueOrNull;
                       if (user == null) return;
                       final previewPfp = (_profilePicture ?? '').trim();
                       final previewUser = user.copyWith(
@@ -349,13 +406,22 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         gender: _gender,
                         clearGender: _gender == null,
                         interests: List<String>.from(_interests),
+                        aboutMe: _aboutMeController.text.trim(),
+                        promptQuestion: _promptQuestion.trim(),
+                        promptAnswer: _promptAnswerController.text.trim(),
+                        favoriteSong: _favoriteSongController.text.trim(),
+                        favoriteMovie: _favoriteMovieController.text.trim(),
+                        favoriteFood: _favoriteFoodController.text.trim(),
+                        currently: _currentlyController.text.trim(),
+                        lookingFor: _lookingFor.trim(),
+                        occupation: _occupationController.text.trim(),
                         profilePicture: previewPfp,
                         posts: List<String>.from(_posts),
                         profilePictures: previewPfp.isNotEmpty
                             ? [previewPfp, ..._posts]
                             : (_posts.isNotEmpty
-                                ? ['', ..._posts]
-                                : const <String>[]),
+                                  ? ['', ..._posts]
+                                  : const <String>[]),
                       );
                       showModalBottomSheet(
                         context: context,
@@ -485,7 +551,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                                 child: Tooltip(
                                                   message: 'Remove photo',
                                                   child: AroundUPressScale(
-                                                    onTap: _removeProfilePicture,
+                                                    onTap:
+                                                        _removeProfilePicture,
                                                     child: Container(
                                                       width: 30,
                                                       height: 30,
@@ -612,9 +679,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                                 width: 28,
                                                 height: 28,
                                                 decoration: BoxDecoration(
-                                                  color: Colors.black.withValues(
-                                                    alpha: 0.85,
-                                                  ),
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.85),
                                                   shape: BoxShape.circle,
                                                   border: Border.all(
                                                     color: Colors.white
@@ -729,8 +795,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                         height: itemSize,
                                         decoration: BoxDecoration(
                                           color: cardBg,
-                                          borderRadius:
-                                              BorderRadius.circular(16),
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
                                           border: Border.all(
                                             color: borderBg,
                                             width: 1.2,
@@ -802,11 +869,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                               hint: 'Your display name',
                               prefixBuilder: (ctx, style, variants) =>
                                   FTextField.prefixIconBuilder(
-                                ctx,
-                                style,
-                                variants,
-                                const Icon(FLucideIcons.userRound, size: 17),
-                              ),
+                                    ctx,
+                                    style,
+                                    variants,
+                                    const Icon(
+                                      FLucideIcons.userRound,
+                                      size: 17,
+                                    ),
+                                  ),
                               validator: (value) {
                                 if (value == null || value.trim().isEmpty) {
                                   return 'Please enter your name';
@@ -852,11 +922,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                     hint: '18+',
                                     prefixBuilder: (ctx, style, variants) =>
                                         FTextField.prefixIconBuilder(
-                                      ctx,
-                                      style,
-                                      variants,
-                                      const Icon(FLucideIcons.cake, size: 17),
-                                    ),
+                                          ctx,
+                                          style,
+                                          variants,
+                                          const Icon(
+                                            FLucideIcons.cake,
+                                            size: 17,
+                                          ),
+                                        ),
                                     validator: (value) {
                                       if (value != null &&
                                           value.trim().isNotEmpty) {
@@ -889,10 +962,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                       value: _normalizeGender(_gender) ?? '',
                                       onChange: (val) {
                                         setState(() {
-                                          _gender =
-                                              (val == null || val.isEmpty)
-                                                  ? null
-                                                  : val;
+                                          _gender = (val == null || val.isEmpty)
+                                              ? null
+                                              : val;
                                         });
                                       },
                                     ),
@@ -1007,14 +1079,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                     hint: 'Add custom interest',
                                     prefixBuilder: (ctx, style, variants) =>
                                         FTextField.prefixIconBuilder(
-                                      ctx,
-                                      style,
-                                      variants,
-                                      const Icon(
-                                        FLucideIcons.sparkles,
-                                        size: 16,
-                                      ),
-                                    ),
+                                          ctx,
+                                          style,
+                                          variants,
+                                          const Icon(
+                                            FLucideIcons.sparkles,
+                                            size: 16,
+                                          ),
+                                        ),
                                     onSubmit: (val) {
                                       if (val.trim().isNotEmpty &&
                                           _interests.length < 10) {
@@ -1050,6 +1122,30 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                   ),
                                 ),
                               ],
+                            ),
+                            const SizedBox(height: 36),
+
+                            // ── Make it yours (profile-deck extras) ───────
+                            ProfileDeckFormSection(
+                              aboutMeController: _aboutMeController,
+                              promptAnswerController: _promptAnswerController,
+                              favoriteSongController: _favoriteSongController,
+                              favoriteMovieController: _favoriteMovieController,
+                              favoriteFoodController: _favoriteFoodController,
+                              currentlyController: _currentlyController,
+                              occupationController: _occupationController,
+                              promptQuestion: _promptQuestion,
+                              lookingFor: _lookingFor,
+                              onPromptQuestionChanged: (value) {
+                                setState(() {
+                                  _promptQuestion = value?.trim() ?? '';
+                                });
+                              },
+                              onLookingForChanged: (value) {
+                                setState(() {
+                                  _lookingFor = value?.trim() ?? '';
+                                });
+                              },
                             ),
                             const SizedBox(height: 36),
 

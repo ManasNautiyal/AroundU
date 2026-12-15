@@ -13,6 +13,7 @@ import '../../../chat/presentation/screens/chat_screen.dart';
 import '../../../connections/data/models/interaction_model.dart';
 import '../../../connections/data/models/message_request_model.dart';
 import '../../../safety/presentation/widgets/user_moderation_dialogs.dart';
+import 'profile_panels.dart';
 
 // ─────────────────────────────────────────────
 // Profile Detail Sheet — Hinge-inspired
@@ -28,6 +29,37 @@ class ProfileDetailSheet extends ConsumerStatefulWidget {
 
 class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
   bool _isLiking = false;
+  final PageController _panelController = PageController();
+  int _currentPanel = 0;
+
+  @override
+  void dispose() {
+    _panelController.dispose();
+    super.dispose();
+  }
+
+  void _animateToPanel(int index) {
+    if (_panelController.hasClients) {
+      _panelController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  String? _counterLabelFor(List<ProfilePanelData> panels, int panelIndex) {
+    final total = photoPanelCount(panels);
+    if (total <= 1) return null;
+    var photoIndex = 0;
+    for (var i = 0; i <= panelIndex; i++) {
+      final kind = panels[i].kind;
+      if (kind == ProfilePanelKind.photo || kind == ProfilePanelKind.post) {
+        photoIndex++;
+      }
+    }
+    return '$photoIndex of $total';
+  }
 
   void _openPhotoViewer(List<String> images, int index) {
     showFullScreenPhotoViewer(context, images, initialIndex: index);
@@ -228,21 +260,15 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
           child: AroundUProfilePillButton(
             isPrimary: true,
             label: secondaryLabel,
-            icon: Icon(
-              secondaryIcon,
-              size: 16,
-              color: AppTheme.black,
-            ),
+            icon: Icon(secondaryIcon, size: 16, color: AppTheme.black),
             onPress: () {
               if (matchedRecord != null) {
                 Navigator.pop(context);
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => ChatScreen(
-                      matchId: matchedRecord.id,
-                      targetUser: user,
-                    ),
+                    builder: (_) =>
+                        ChatScreen(matchId: matchedRecord.id, targetUser: user),
                   ),
                 );
               } else if (pendingRequest != null) {
@@ -334,11 +360,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
 
     final profilePic = user.profilePicture;
     final posts = user.posts;
-    final allPhotos = <String>[
-      if (profilePic.isNotEmpty) profilePic,
-      ...posts,
-    ];
+    final allPhotos = <String>[if (profilePic.isNotEmpty) profilePic, ...posts];
     final totalPhotosCount = allPhotos.length;
+    final panels = buildProfilePanels(user);
 
     return AppTheme.ensureForuiTheme(
       context,
@@ -379,94 +403,94 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                       ],
                     ),
 
-                    // Clean rounded hero portrait card
-                    Container(
-                      decoration: BoxDecoration(
-                        color: AppTheme.darkGray,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: AppTheme.borderGray,
-                          width: 0.9,
-                        ),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(23.5),
-                        child: AspectRatio(
-                          aspectRatio: 1.0,
-                          child: Tooltip(
-                            message: profilePic.isNotEmpty
-                                ? 'Click to view photo'
-                                : '',
-                            child: MouseRegion(
-                              cursor: profilePic.isNotEmpty
-                                  ? SystemMouseCursors.click
-                                  : MouseCursor.defer,
-                              child: GestureDetector(
-                                onTap: () {
-                                  if (profilePic.isNotEmpty) {
-                                    _openPhotoViewer(allPhotos, 0);
-                                  }
-                                },
-                                child: Container(
-                                  color: Colors.black,
-                                  alignment: Alignment.center,
-                                  child: getUserImageWidget(
-                                    profilePic,
-                                    fit: BoxFit.cover,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                    // Name/age header on top (same deck as Discover),
+                    // then the horizontally-paged panels below it.
+                    ProfileDeckHeader(
+                      user: user,
+                      panels: panels,
+                      currentIndex: _currentPanel,
+                      onPanelTap: _animateToPanel,
                     ),
 
-                    const SizedBox(height: 20),
-
-                    // Name directly on canvas
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: user.name,
-                            style: AppTheme.inter(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 22,
-                              color: AppTheme.textPrimary,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                          if (user.age != null)
-                            TextSpan(
-                              text: ', ${user.age}',
-                              style: AppTheme.inter(
-                                fontWeight: FontWeight.w400,
-                                fontSize: 20,
-                                color: AppTheme.textSecondary,
-                              ),
-                            ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-
-                    if (user.bio.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        user.bio,
-                        maxLines: 5,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.inter(
-                          fontSize: 14.5,
-                          color: AppTheme.textSecondary,
-                          height: 1.48,
-                        ),
+                    if (!isOwnProfile) ...[
+                      const SizedBox(height: 16),
+                      _buildPrimaryActionButtons(
+                        context: context,
+                        currentUserId: currentUserId,
+                        user: user,
+                        hasLiked: hasLiked,
+                        matchedRecord: matchedRecord,
+                        pendingRequest: pendingRequest,
                       ),
                     ],
 
                     const SizedBox(height: 16),
+
+                    SizedBox(
+                      height: 440,
+                      child: PageView.builder(
+                        controller: _panelController,
+                        physics: const ClampingScrollPhysics(),
+                        itemCount: panels.length,
+                        onPageChanged: (idx) =>
+                            setState(() => _currentPanel = idx),
+                        itemBuilder: (context, index) {
+                          final panel = panels[index];
+                          final isActive = index == _currentPanel;
+                          Widget child;
+                          switch (panel.kind) {
+                            case ProfilePanelKind.photo:
+                              child = ProfilePhotoPanel(
+                                imageUrl: panel.imageUrl ?? '',
+                                chipLabel: 'Photo',
+                                tagline: user.tagline.isEmpty
+                                    ? null
+                                    : user.tagline,
+                                counterLabel: _counterLabelFor(panels, index),
+                                onTap: () {
+                                  final url = (panel.imageUrl ?? '').trim();
+                                  if (url.isEmpty) return;
+                                  final viewerIndex = allPhotos.indexOf(url);
+                                  if (viewerIndex >= 0) {
+                                    _openPhotoViewer(allPhotos, viewerIndex);
+                                  }
+                                },
+                              );
+                            case ProfilePanelKind.post:
+                              child = ProfilePhotoPanel(
+                                imageUrl: panel.imageUrl ?? '',
+                                chipLabel: panel.label,
+                                counterLabel: _counterLabelFor(panels, index),
+                                onTap: () {
+                                  final url = (panel.imageUrl ?? '').trim();
+                                  if (url.isEmpty) return;
+                                  final viewerIndex = allPhotos.indexOf(url);
+                                  if (viewerIndex >= 0) {
+                                    _openPhotoViewer(allPhotos, viewerIndex);
+                                  }
+                                },
+                              );
+                            case ProfilePanelKind.about:
+                              child = ProfileAboutPanel(
+                                user: user,
+                                isActive: isActive,
+                              );
+                            case ProfilePanelKind.interests:
+                              child = ProfileInterestsPanel(
+                                user: user,
+                                isActive: isActive,
+                              );
+                          }
+                          return ProfilePanelTransform(
+                            controller: _panelController,
+                            index: index,
+                            child: child,
+                          );
+                        },
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
 
                     // Inline minimalist stats row
                     Wrap(
@@ -484,102 +508,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                       ],
                     ),
 
-                    if (!isOwnProfile) ...[
-                      const SizedBox(height: 18),
-                      _buildPrimaryActionButtons(
-                        context: context,
-                        currentUserId: currentUserId,
-                        user: user,
-                        hasLiked: hasLiked,
-                        matchedRecord: matchedRecord,
-                        pendingRequest: pendingRequest,
-                      ),
-                    ],
+                    // Interests & posts now live in the deck panels above.
 
-                    // Interests Section
-                    if (user.interests.isNotEmpty) ...[
-                      const SizedBox(height: 24),
-                      Text(
-                        'Interests',
-                        style: AppTheme.inter(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
-                          letterSpacing: -0.2,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: user.interests
-                            .map(
-                              (interest) => FBadge(
-                                variant: .secondary,
-                                child: Text(
-                                  interest,
-                                  style: AppTheme.inter(
-                                    color: Colors.white.withValues(alpha: 0.92),
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ],
-
-                    if (posts.isNotEmpty) ...[
-                      const SizedBox(height: 26),
-                      Text(
-                        'Posts',
-                        style: AppTheme.inter(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
-                          letterSpacing: -0.2,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      for (int i = 0; i < posts.length; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: AroundUPressScale(
-                            enableHaptics: true,
-                            pressedScale: 0.985,
-                            onTap: () => _openPhotoViewer(
-                              allPhotos,
-                              profilePic.isNotEmpty ? i + 1 : i,
-                            ),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: AppTheme.darkGray,
-                                borderRadius: BorderRadius.circular(24),
-                                border: Border.all(
-                                  color: AppTheme.borderGray,
-                                  width: 0.9,
-                                ),
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(23.5),
-                                child: AspectRatio(
-                                  aspectRatio: 4 / 5,
-                                  child: Tooltip(
-                                    message: 'Click to view photo',
-                                    child: getUserImageWidget(
-                                      posts[i],
-                                      fit: BoxFit.cover,
-                                      width: double.infinity,
-                                      height: double.infinity,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                    // (Post photos are their own deck panels.)
                   ],
                 ),
               ),

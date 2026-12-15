@@ -170,8 +170,8 @@ void main() {
             w.image is AssetImage &&
             (w.image as AssetImage).assetName == 'assets/images/default_avatar.png',
       );
-      // Both slide 0 (full-screen reel) and the 36x36 profile avatar use default_avatar.png.
-      expect(defaultAvatarImages, findsNWidgets(2));
+      // The hero photo panel renders the default avatar when there is no PFP.
+      expect(defaultAvatarImages, findsOneWidget);
       expect(target.user.posts, equals(['https://cdn.example.com/post1.jpg']));
     },
   );

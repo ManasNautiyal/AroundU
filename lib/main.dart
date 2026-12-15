@@ -3,6 +3,7 @@ import 'dart:ui' show PlatformDispatcher, PointerDeviceKind;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
+import 'package:geolocator/geolocator.dart' show PermissionDeniedException;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -28,23 +29,42 @@ import 'features/onboarding/presentation/controllers/onboarding_providers.dart';
 import 'features/onboarding/presentation/screens/location_permission_screen.dart';
 import 'features/onboarding/presentation/screens/profile_setup_screen.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  PlatformDispatcher.instance.onError = (error, stack) {
-    appLog('[AroundU] Unhandled async error: $error');
-    return true;
-  };
-  if (kIsWeb) {
-    useSafePathUrlStrategy();
-  }
+void main() {
+  // Location-denied errors are expected control flow, not crashes: the user
+  // denying the browser/OS prompt (or an in-flight location future
+  // completing after its provider was superseded). Without a zone guard
+  // these surface in the Web console as "Uncaught (in promise)".
+  runZonedGuarded(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
+      PlatformDispatcher.instance.onError = (error, stack) {
+        appLog('[AroundU] Unhandled async error: $error');
+        return true;
+      };
 
-  // 1. Initialize local notifications
-  await NotificationService.initialize();
+      if (kIsWeb) {
+        useSafePathUrlStrategy();
+      }
 
-  // 2. Initialize Supabase Backend (PostgreSQL, Auth, Realtime, Storage)
-  await SupabaseConfig.initialize();
+      // 1. Initialize local notifications
+      await NotificationService.initialize();
 
-  runApp(const ProviderScope(child: MyApp()));
+      // 2. Initialize Supabase Backend (PostgreSQL, Auth, Realtime, Storage)
+      await SupabaseConfig.initialize();
+
+      runApp(const ProviderScope(child: MyApp()));
+    },
+    (error, stack) {
+      if (error is LocationPermissionDeniedException ||
+          error is LocationPermissionDeniedForeverException ||
+          error is LocationServiceDisabledException ||
+          error is PermissionDeniedException) {
+        appLog('[AroundU] Location unavailable (handled): $error');
+        return;
+      }
+      appLog('[AroundU] Unhandled zone error: $error');
+    },
+  );
 }
 
 /// Enables mouse dragging, trackpad gestures, and touch on Flutter Web & Desktop.

@@ -24,7 +24,7 @@ import 'package:aroundu/features/safety/presentation/widgets/user_moderation_dia
 
 class _FakeAuthRepository extends AuthRepository {
   _FakeAuthRepository(this._user, {required SupabaseClient client})
-      : super(client: client);
+    : super(client: client);
 
   final User _user;
 
@@ -34,7 +34,7 @@ class _FakeAuthRepository extends AuthRepository {
 
 class _FakeInteractionRepository extends InteractionRepository {
   _FakeInteractionRepository({required SupabaseClient client})
-      : super(client: client);
+    : super(client: client);
 
   String? lastIntroMessage;
   bool shouldFail = false;
@@ -63,37 +63,36 @@ class _AlwaysGhostController extends GhostModeController {
 }
 
 SupabaseClient _createStubClient() => SupabaseClient(
-      'https://example.supabase.co',
-      'test-anon-key',
-      authOptions: const AuthClientOptions(autoRefreshToken: false),
-    );
+  'https://example.supabase.co',
+  'test-anon-key',
+  authOptions: const AuthClientOptions(autoRefreshToken: false),
+);
 
 User _createTestUser([String uid = 'u-self']) => User(
-      id: uid,
-      appMetadata: const {'provider': 'email'},
-      userMetadata: const {},
-      aud: 'authenticated',
-      createdAt: '2026-01-01T00:00:00Z',
-    );
+  id: uid,
+  appMetadata: const {'provider': 'email'},
+  userMetadata: const {},
+  aud: 'authenticated',
+  createdAt: '2026-01-01T00:00:00Z',
+);
 
 UserModel _createUserModel({
   String uid = 'u-target',
   String name = 'Maya',
   List<String> interests = const ['Coffee'],
-}) =>
-    UserModel(
-      uid: uid,
-      name: name,
-      age: 24,
-      bio: 'Checking out local cafes',
-      gender: 'Female',
-      interests: interests,
-      profilePictures: const [],
-      profilePicture: '',
-      isGhostMode: false,
-      lastActive: DateTime(2026, 1, 1),
-      isProfileCompleted: true,
-    );
+}) => UserModel(
+  uid: uid,
+  name: name,
+  age: 24,
+  bio: 'Checking out local cafes',
+  gender: 'Female',
+  interests: interests,
+  profilePictures: const [],
+  profilePicture: '',
+  isGhostMode: false,
+  lastActive: DateTime(2026, 1, 1),
+  isProfileCompleted: true,
+);
 
 void main() {
   testWidgets(
@@ -232,51 +231,50 @@ void main() {
     },
   );
 
-  testWidgets(
-    'MatchOverlay close button pops dialog and calls onKeepLooking',
-    (tester) async {
-      var keepLookingCalls = 0;
-      final matched = _createUserModel(name: 'Sam');
+  testWidgets('MatchOverlay close button pops dialog and calls onKeepLooking', (
+    tester,
+  ) async {
+    var keepLookingCalls = 0;
+    final matched = _createUserModel(name: 'Sam');
 
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            theme: AppTheme.darkTheme,
-            home: Builder(
-              builder: (context) => Scaffold(
-                body: Center(
-                  child: FilledButton(
-                    onPressed: () {
-                      MatchOverlay.show(
-                        context: context,
-                        matchedUser: matched,
-                        onSendMessage: () {},
-                        onKeepLooking: () => keepLookingCalls++,
-                      );
-                    },
-                    child: const Text('Show Match'),
-                  ),
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: FilledButton(
+                  onPressed: () {
+                    MatchOverlay.show(
+                      context: context,
+                      matchedUser: matched,
+                      onSendMessage: () {},
+                      onKeepLooking: () => keepLookingCalls++,
+                    );
+                  },
+                  child: const Text('Show Match'),
                 ),
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
 
-      await tester.tap(find.text('Show Match'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('Show Match'));
+    await tester.pumpAndSettle();
 
-      expect(find.byTooltip('Dismiss'), findsOneWidget);
-      await tester.tap(find.byTooltip('Dismiss'));
-      await tester.pumpAndSettle();
+    expect(find.byTooltip('Dismiss'), findsOneWidget);
+    await tester.tap(find.byTooltip('Dismiss'));
+    await tester.pumpAndSettle();
 
-      expect(keepLookingCalls, 1);
-      expect(find.byTooltip('Dismiss'), findsNothing);
-    },
-  );
+    expect(keepLookingCalls, 1);
+    expect(find.byTooltip('Dismiss'), findsNothing);
+  });
 
   testWidgets(
-    'ProfileReelPage +N more chip opens ProfileDetailSheet with close button and omits distance/recency labels',
+    'ProfileReelPage deck header name opens ProfileDetailSheet; interests live on a sideways panel',
     (tester) async {
       tester.view.physicalSize = const Size(430, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -307,12 +305,15 @@ void main() {
             interactionRepositoryProvider.overrideWithValue(
               _FakeInteractionRepository(client: client),
             ),
-            sentLikesStreamProvider(currentUserId: 'u-self')
-                .overrideWith((ref) => Stream.value(const [])),
-            matchesStreamProvider(currentUserId: 'u-self')
-                .overrideWith((ref) => Stream.value(const [])),
-            connectionRequestsStreamProvider(currentUserId: 'u-self')
-                .overrideWith((ref) => Stream.value(const [])),
+            sentLikesStreamProvider(
+              currentUserId: 'u-self',
+            ).overrideWith((ref) => Stream.value(const [])),
+            matchesStreamProvider(
+              currentUserId: 'u-self',
+            ).overrideWith((ref) => Stream.value(const [])),
+            connectionRequestsStreamProvider(
+              currentUserId: 'u-self',
+            ).overrideWith((ref) => Stream.value(const [])),
           ],
           child: MaterialApp(
             theme: AppTheme.darkTheme,
@@ -322,18 +323,27 @@ void main() {
       );
       await tester.pump();
 
-      // Shows first 4 interests + interactive overflow chip, with no distance/recency copy.
-      expect(find.text('+2 more'), findsOneWidget);
+      // Deck header shows the name; no distance/recency copy like the old reel.
+      expect(find.textContaining('Elena'), findsWidgets);
       expect(find.textContaining('m away'), findsNothing);
       expect(find.textContaining('Active recently'), findsNothing);
 
-      await tester.tap(find.text('+2 more'));
+      // Tapping the profile name opens the detail sheet.
+      await tester.tap(find.textContaining('Elena').first);
       await tester.pumpAndSettle();
 
       expect(find.byType(ProfileDetailSheet), findsOneWidget);
+      expect(find.byTooltip('Close'), findsOneWidget);
+
+      // Swipe sideways through the sheet panels (Photo -> About ->
+      // Interests) to reach the full interest list.
+      for (var i = 0; i < 2; i++) {
+        await tester.drag(find.byType(PageView).last, const Offset(-400, 0));
+        await tester.pumpAndSettle();
+      }
+
       expect(find.text('Vinyl'), findsOneWidget);
       expect(find.text('Ramen'), findsOneWidget);
-      expect(find.byTooltip('Close'), findsOneWidget);
     },
   );
 
@@ -349,7 +359,10 @@ void main() {
         id: 'room-1',
         name: 'Cafe Lounge',
         creatorId: 'u-other',
-        location: const {'type': 'Point', 'coordinates': [77.59, 12.97]},
+        location: const {
+          'type': 'Point',
+          'coordinates': [77.59, 12.97],
+        },
         radiusInMeters: 100,
         createdAt: DateTime(2026, 1, 1),
       );
@@ -361,12 +374,13 @@ void main() {
             authRepositoryProvider.overrideWithValue(
               _FakeAuthRepository(_createTestUser(), client: client),
             ),
-            ghostModeControllerProvider
-                .overrideWith(() => _AlwaysGhostController()),
-            nearbyUsersProvider(currentUserId: 'u-self')
-                .overrideWithValue(const AsyncData<List<NearbyUser>>([])),
-            proximityRoomsProvider
-                .overrideWith((ref) => Stream.value([room])),
+            ghostModeControllerProvider.overrideWith(
+              () => _AlwaysGhostController(),
+            ),
+            nearbyUsersProvider(
+              currentUserId: 'u-self',
+            ).overrideWithValue(const AsyncData<List<NearbyUser>>([])),
+            proximityRoomsProvider.overrideWith((ref) => Stream.value([room])),
           ],
           child: Consumer(
             builder: (context, ref, _) {

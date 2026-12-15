@@ -10,6 +10,7 @@ import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
+import '../../../discovery/presentation/widgets/profile_deck_form_section.dart';
 import '../controllers/onboarding_providers.dart';
 
 class ProfileSetupScreen extends ConsumerStatefulWidget {
@@ -26,6 +27,14 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   final _bioController = TextEditingController();
   final _ageController = TextEditingController();
   final _interestController = TextEditingController();
+  // Step 2 “Make it yours” (profile-deck extras) controllers.
+  final _aboutMeController = TextEditingController();
+  final _promptAnswerController = TextEditingController();
+  final _favoriteSongController = TextEditingController();
+  final _favoriteMovieController = TextEditingController();
+  final _favoriteFoodController = TextEditingController();
+  final _currentlyController = TextEditingController();
+  final _occupationController = TextEditingController();
   bool _isPickingImage = false;
 
   static const _genderOptions = [
@@ -63,7 +72,47 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       if (state.name.isNotEmpty && _nameController.text.isEmpty) {
         _nameController.text = state.name;
       }
+      _seedDeckControllers(state);
     });
+  }
+
+  /// Copy any deck values already in state (seeded from an existing
+  /// profile) into the Step 2 controllers without overwriting typing.
+  void _seedDeckControllers(OnboardingState state) {
+    if (state.aboutMe.isNotEmpty && _aboutMeController.text.isEmpty) {
+      _aboutMeController.text = state.aboutMe;
+    }
+    if (state.promptAnswer.isNotEmpty && _promptAnswerController.text.isEmpty) {
+      _promptAnswerController.text = state.promptAnswer;
+    }
+    if (state.favoriteSong.isNotEmpty && _favoriteSongController.text.isEmpty) {
+      _favoriteSongController.text = state.favoriteSong;
+    }
+    if (state.favoriteMovie.isNotEmpty &&
+        _favoriteMovieController.text.isEmpty) {
+      _favoriteMovieController.text = state.favoriteMovie;
+    }
+    if (state.favoriteFood.isNotEmpty && _favoriteFoodController.text.isEmpty) {
+      _favoriteFoodController.text = state.favoriteFood;
+    }
+    if (state.currently.isNotEmpty && _currentlyController.text.isEmpty) {
+      _currentlyController.text = state.currently;
+    }
+    if (state.occupation.isNotEmpty && _occupationController.text.isEmpty) {
+      _occupationController.text = state.occupation;
+    }
+  }
+
+  /// Mirror the Step 2 controller text into onboarding state.
+  void _syncDeckFields() {
+    final notifier = ref.read(onboardingControllerProvider.notifier);
+    notifier.updateAboutMe(_aboutMeController.text);
+    notifier.updatePromptAnswer(_promptAnswerController.text);
+    notifier.updateFavoriteSong(_favoriteSongController.text);
+    notifier.updateFavoriteMovie(_favoriteMovieController.text);
+    notifier.updateFavoriteFood(_favoriteFoodController.text);
+    notifier.updateCurrently(_currentlyController.text);
+    notifier.updateOccupation(_occupationController.text);
   }
 
   @override
@@ -73,6 +122,13 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     _bioController.dispose();
     _ageController.dispose();
     _interestController.dispose();
+    _aboutMeController.dispose();
+    _promptAnswerController.dispose();
+    _favoriteSongController.dispose();
+    _favoriteMovieController.dispose();
+    _favoriteFoodController.dispose();
+    _currentlyController.dispose();
+    _occupationController.dispose();
     super.dispose();
   }
 
@@ -179,6 +235,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
 
   Future<void> _submitProfile() async {
     try {
+      _syncDeckFields();
       await ref.read(onboardingControllerProvider.notifier).finishProfile();
       if (mounted) {
         _showSuccessDialog();
@@ -200,61 +257,61 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       barrierDismissible: false,
       builder: (dialogContext, style, animation) => FDialog(
         animation: animation,
-          constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),
-          builder: (innerCtx, dialogStyle) => Padding(
-            padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppTheme.activeGreen.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        FLucideIcons.circleCheck,
-                        color: AppTheme.activeGreen,
-                        size: 20,
-                      ),
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),
+        builder: (innerCtx, dialogStyle) => Padding(
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.activeGreen.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Profile Created!',
-                        style: dialogStyle.titleTextStyle,
-                      ),
+                    child: const Icon(
+                      FLucideIcons.circleCheck,
+                      color: AppTheme.activeGreen,
+                      size: 20,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Your profile is now set up. Prepare to discover people AroundU!',
-                  style: dialogStyle.bodyTextStyle,
-                ),
-                const SizedBox(height: 22),
-                FButton(
-                  onPress: () async {
-                    Navigator.pop(dialogContext);
-                    await ref
-                        .read(onboardingControllerProvider.notifier)
-                        .completeOnboarding();
-                    if (!mounted) return;
-                    ref.read(onboardingStepProvider.notifier).setStep(2);
-                    if (Navigator.of(context).canPop()) {
-                      Navigator.of(context).pop();
-                    }
-                  },
-                  child: const Text("Let's Go"),
-                ),
-              ],
-            ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Profile Created!',
+                      style: dialogStyle.titleTextStyle,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Your profile is now set up. Prepare to discover people AroundU!',
+                style: dialogStyle.bodyTextStyle,
+              ),
+              const SizedBox(height: 22),
+              FButton(
+                onPress: () async {
+                  Navigator.pop(dialogContext);
+                  await ref
+                      .read(onboardingControllerProvider.notifier)
+                      .completeOnboarding();
+                  if (!mounted) return;
+                  ref.read(onboardingStepProvider.notifier).setStep(2);
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  }
+                },
+                child: const Text("Let's Go"),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    );
   }
 
   @override
@@ -265,6 +322,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       if (next.name.isNotEmpty && _nameController.text.isEmpty) {
         _nameController.text = next.name;
       }
+      // Async-seeded deck values (existing profile loaded late).
+      _seedDeckControllers(next);
     });
 
     return AppTheme.ensureForuiTheme(
@@ -303,24 +362,29 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                               physics: const NeverScrollableScrollPhysics(),
                               children: [
                                 _buildStep1BasicInfo(state),
-                                _buildStep2Pictures(state),
+                                _buildStep2DeckExtras(state),
+                                _buildStep3Pictures(state),
                               ],
                             ),
                           ),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
                             child: FButton(
-                              onPress: state.currentPage == 1
+                              onPress:
+                                  state.currentPage ==
+                                      OnboardingState.pageCount - 1
                                   ? _submitProfile
                                   : _nextPage,
                               suffix: Icon(
-                                state.currentPage == 1
+                                state.currentPage ==
+                                        OnboardingState.pageCount - 1
                                     ? FLucideIcons.check
                                     : FLucideIcons.arrowRight,
                                 size: 18,
                               ),
                               child: Text(
-                                state.currentPage == 1
+                                state.currentPage ==
+                                        OnboardingState.pageCount - 1
                                     ? 'Finish Profile'
                                     : 'Next Step',
                               ),
@@ -344,8 +408,10 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24.0,
+              vertical: 32.0,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -355,14 +421,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: AppTheme.darkGray,
-                    border: Border.all(
-                      color: AppTheme.borderGray,
-                      width: 0.9,
-                    ),
+                    border: Border.all(color: AppTheme.borderGray, width: 0.9),
                   ),
-                  child: const Center(
-                    child: FCircularProgress(size: .lg),
-                  ),
+                  child: const Center(child: FCircularProgress(size: .lg)),
                 ),
                 const SizedBox(height: 22),
                 Text(
@@ -408,6 +469,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   }
 
   Widget _buildProgressIndicator(int currentPage) {
+    const labels = ['Basic Info', 'Make it yours', 'Profile Pictures'];
     return Padding(
       padding: const EdgeInsets.fromLTRB(24.0, 12.0, 24.0, 8.0),
       child: Column(
@@ -417,7 +479,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Step ${currentPage + 1} of 2',
+                'Step ${currentPage + 1} of ${OnboardingState.pageCount}',
                 style: AppTheme.inter(
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
@@ -427,7 +489,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  currentPage == 0 ? 'Basic Info' : 'Profile Pictures',
+                  labels[currentPage.clamp(0, labels.length - 1)],
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.inter(
                     color: AppTheme.textSecondary,
@@ -439,13 +501,15 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           ),
           const SizedBox(height: 10),
           Row(
-            children: List.generate(2, (index) {
+            children: List.generate(OnboardingState.pageCount, (index) {
               final active = index <= currentPage;
               return Expanded(
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 240),
                   height: 4,
-                  margin: EdgeInsets.only(right: index < 1 ? 8.0 : 0.0),
+                  margin: EdgeInsets.only(
+                    right: index < OnboardingState.pageCount - 1 ? 8.0 : 0.0,
+                  ),
                   decoration: BoxDecoration(
                     color: active ? AppTheme.white : AppTheme.darkGray,
                     borderRadius: BorderRadius.circular(AppTheme.radiusFull),
@@ -465,8 +529,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
 
   Widget _buildStep1BasicInfo(OnboardingState state) {
     final validGenders = _genderOptions.map((g) => g.toLowerCase()).toSet();
-    final selectedGender =
-        validGenders.contains(state.gender) ? state.gender! : '';
+    final selectedGender = validGenders.contains(state.gender)
+        ? state.gender!
+        : '';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
@@ -514,11 +579,11 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                       textCapitalization: TextCapitalization.words,
                       prefixBuilder: (ctx, style, variants) =>
                           FTextField.prefixIconBuilder(
-                        ctx,
-                        style,
-                        variants,
-                        const Icon(FLucideIcons.userRound, size: 17),
-                      ),
+                            ctx,
+                            style,
+                            variants,
+                            const Icon(FLucideIcons.userRound, size: 17),
+                          ),
                       validator: (val) => (val == null || val.trim().isEmpty)
                           ? 'Name is required'
                           : null,
@@ -558,11 +623,11 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                             keyboardType: TextInputType.number,
                             prefixBuilder: (ctx, style, variants) =>
                                 FTextField.prefixIconBuilder(
-                              ctx,
-                              style,
-                              variants,
-                              const Icon(FLucideIcons.cake, size: 16),
-                            ),
+                                  ctx,
+                                  style,
+                                  variants,
+                                  const Icon(FLucideIcons.cake, size: 16),
+                                ),
                             validator: (val) {
                               if (val == null || val.trim().isEmpty) {
                                 return null;
@@ -588,8 +653,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                             control: .lifted(
                               value: selectedGender,
                               onChange: (val) {
-                                final normalized =
-                                    (val == null || val.isEmpty) ? null : val;
+                                final normalized = (val == null || val.isEmpty)
+                                    ? null
+                                    : val;
                                 ref
                                     .read(onboardingControllerProvider.notifier)
                                     .updateGender(normalized);
@@ -646,8 +712,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: AppTheme.white,
-                            borderRadius:
-                                BorderRadius.circular(AppTheme.radiusFull),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusFull,
+                            ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -686,8 +753,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                     (suggestion) => AroundUPressScale(
                       onTap: state.interests.length < 10
                           ? () => ref
-                              .read(onboardingControllerProvider.notifier)
-                              .addInterest(suggestion)
+                                .read(onboardingControllerProvider.notifier)
+                                .addInterest(suggestion)
                           : null,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -696,8 +763,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: AppTheme.darkGray,
-                          borderRadius:
-                              BorderRadius.circular(AppTheme.radiusFull),
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusFull,
+                          ),
                           border: Border.all(
                             color: AppTheme.borderGray,
                             width: 0.9,
@@ -774,7 +842,28 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     return getUserImageWidget(path, fit: BoxFit.cover);
   }
 
-  Widget _buildStep2Pictures(OnboardingState state) {
+  Widget _buildStep2DeckExtras(OnboardingState state) {
+    final notifier = ref.read(onboardingControllerProvider.notifier);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+      child: ProfileDeckFormSection(
+        aboutMeController: _aboutMeController,
+        promptAnswerController: _promptAnswerController,
+        favoriteSongController: _favoriteSongController,
+        favoriteMovieController: _favoriteMovieController,
+        favoriteFoodController: _favoriteFoodController,
+        currentlyController: _currentlyController,
+        occupationController: _occupationController,
+        promptQuestion: state.promptQuestion,
+        lookingFor: state.lookingFor,
+        onPromptQuestionChanged: notifier.setPromptQuestion,
+        onLookingForChanged: notifier.setLookingFor,
+        onAnyFieldChanged: _syncDeckFields,
+      ),
+    );
+  }
+
+  Widget _buildStep3Pictures(OnboardingState state) {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
       child: Column(
@@ -835,8 +924,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                             boxShadow: state.profilePicture != null
                                 ? [
                                     BoxShadow(
-                                      color: Colors.white
-                                          .withValues(alpha: 0.08),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.08,
+                                      ),
                                       blurRadius: 24,
                                       spreadRadius: 2,
                                     ),
@@ -958,16 +1048,18 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                         child: Container(
                           decoration: BoxDecoration(
                             color: AppTheme.darkGray,
-                            borderRadius:
-                                BorderRadius.circular(AppTheme.radiusLg),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusLg,
+                            ),
                             border: Border.all(
                               color: AppTheme.borderLight,
                               width: 1.0,
                             ),
                           ),
                           child: ClipRRect(
-                            borderRadius:
-                                BorderRadius.circular(AppTheme.radiusLg - 1),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusLg - 1,
+                            ),
                             child: _buildImageWidget(path),
                           ),
                         ),
@@ -1057,8 +1149,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 spacing: gap,
                 runSpacing: gap,
                 children: [
-                  for (int i = 0; i < state.posts.length; i++)
-                    buildPostCard(i),
+                  for (int i = 0; i < state.posts.length; i++) buildPostCard(i),
                   if (state.posts.length < 6) buildAddPostButton(),
                 ],
               );

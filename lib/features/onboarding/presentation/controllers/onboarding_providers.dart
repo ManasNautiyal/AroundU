@@ -14,12 +14,25 @@ part 'onboarding_providers.g.dart';
 
 /// State representation for the multi-step onboarding profile setup.
 class OnboardingState {
+  /// Basic info → Make it yours (deck extras) → Pictures.
+  static const int pageCount = 3;
+
   final int currentPage;
   final String name;
   final String bio;
   final int? age;
   final String? gender;
   final List<String> interests;
+  // Optional profile-deck extras (Step 2: “Make it yours”).
+  final String aboutMe;
+  final String promptQuestion;
+  final String promptAnswer;
+  final String favoriteSong;
+  final String favoriteMovie;
+  final String favoriteFood;
+  final String currently;
+  final String lookingFor;
+  final String occupation;
   final String? profilePicture;
   final List<String> posts; // Maximum 6 posts
   final bool isLoading;
@@ -32,6 +45,15 @@ class OnboardingState {
     this.age,
     this.gender,
     this.interests = const [],
+    this.aboutMe = '',
+    this.promptQuestion = '',
+    this.promptAnswer = '',
+    this.favoriteSong = '',
+    this.favoriteMovie = '',
+    this.favoriteFood = '',
+    this.currently = '',
+    this.lookingFor = '',
+    this.occupation = '',
     this.profilePicture,
     this.posts = const [],
     this.isLoading = false,
@@ -47,6 +69,15 @@ class OnboardingState {
     String? gender,
     bool clearGender = false,
     List<String>? interests,
+    String? aboutMe,
+    String? promptQuestion,
+    String? promptAnswer,
+    String? favoriteSong,
+    String? favoriteMovie,
+    String? favoriteFood,
+    String? currently,
+    String? lookingFor,
+    String? occupation,
     String? profilePicture,
     bool clearProfilePicture = false,
     List<String>? posts,
@@ -61,6 +92,15 @@ class OnboardingState {
       age: clearAge ? null : (age ?? this.age),
       gender: clearGender ? null : (gender ?? this.gender),
       interests: interests ?? this.interests,
+      aboutMe: aboutMe ?? this.aboutMe,
+      promptQuestion: promptQuestion ?? this.promptQuestion,
+      promptAnswer: promptAnswer ?? this.promptAnswer,
+      favoriteSong: favoriteSong ?? this.favoriteSong,
+      favoriteMovie: favoriteMovie ?? this.favoriteMovie,
+      favoriteFood: favoriteFood ?? this.favoriteFood,
+      currently: currently ?? this.currently,
+      lookingFor: lookingFor ?? this.lookingFor,
+      occupation: occupation ?? this.occupation,
       profilePicture: clearProfilePicture
           ? null
           : (profilePicture ?? this.profilePicture),
@@ -117,31 +157,62 @@ class OnboardingController extends _$OnboardingController {
       final loaded = next.valueOrNull;
       if (loaded == null) return;
       final loadedName = loaded.name.trim();
-      final shouldSeedName = state.name.trim().isEmpty &&
+      final shouldSeedName =
+          state.name.trim().isEmpty &&
           loadedName.isNotEmpty &&
           loadedName != 'AroundU User' &&
           loadedName != 'Deleted User';
       final shouldSeedPfp =
           state.profilePicture == null && loaded.profilePicture.isNotEmpty;
-      if (shouldSeedName || shouldSeedPfp) {
+      final shouldSeedDeck =
+          state.aboutMe.isEmpty &&
+          state.promptAnswer.isEmpty &&
+          state.favoriteSong.isEmpty &&
+          state.currently.isEmpty &&
+          (loaded.aboutMe.isNotEmpty ||
+              loaded.promptAnswer.isNotEmpty ||
+              loaded.favoriteSong.isNotEmpty ||
+              loaded.currently.isNotEmpty);
+      if (shouldSeedName || shouldSeedPfp || shouldSeedDeck) {
         state = state.copyWith(
           name: shouldSeedName ? loadedName : null,
           profilePicture: shouldSeedPfp ? loaded.profilePicture : null,
+          aboutMe: shouldSeedDeck ? loaded.aboutMe : null,
+          promptQuestion: shouldSeedDeck ? loaded.promptQuestion : null,
+          promptAnswer: shouldSeedDeck ? loaded.promptAnswer : null,
+          favoriteSong: shouldSeedDeck ? loaded.favoriteSong : null,
+          favoriteMovie: shouldSeedDeck ? loaded.favoriteMovie : null,
+          favoriteFood: shouldSeedDeck ? loaded.favoriteFood : null,
+          currently: shouldSeedDeck ? loaded.currently : null,
+          lookingFor: shouldSeedDeck ? loaded.lookingFor : null,
+          occupation: shouldSeedDeck ? loaded.occupation : null,
         );
       }
     });
 
-    return OnboardingState(name: initialName, profilePicture: initialPfp);
+    return OnboardingState(
+      name: initialName,
+      profilePicture: initialPfp,
+      aboutMe: userModel?.aboutMe ?? '',
+      promptQuestion: userModel?.promptQuestion ?? '',
+      promptAnswer: userModel?.promptAnswer ?? '',
+      favoriteSong: userModel?.favoriteSong ?? '',
+      favoriteMovie: userModel?.favoriteMovie ?? '',
+      favoriteFood: userModel?.favoriteFood ?? '',
+      currently: userModel?.currently ?? '',
+      lookingFor: userModel?.lookingFor ?? '',
+      occupation: userModel?.occupation ?? '',
+    );
   }
 
   void setPage(int page) {
-    if (page >= 0 && page <= 1) {
+    if (page >= 0 && page < OnboardingState.pageCount) {
       state = state.copyWith(currentPage: page);
     }
   }
 
   void nextPage() {
-    if (state.currentPage < 1) {
+    if (state.currentPage < OnboardingState.pageCount - 1) {
       state = state.copyWith(currentPage: state.currentPage + 1);
     }
   }
@@ -182,7 +253,9 @@ class OnboardingController extends _$OnboardingController {
 
   void addInterest(String interest) {
     final trimmed = interest.trim();
-    if (trimmed.isNotEmpty && !state.interests.contains(trimmed) && state.interests.length < 10) {
+    if (trimmed.isNotEmpty &&
+        !state.interests.contains(trimmed) &&
+        state.interests.length < 10) {
       state = state.copyWith(interests: [...state.interests, trimmed]);
     }
   }
@@ -192,6 +265,33 @@ class OnboardingController extends _$OnboardingController {
       interests: state.interests.where((i) => i != interest).toList(),
     );
   }
+
+  // ── Profile-deck extras (Step 2) ────────────────────────────────────
+  void updateAboutMe(String value) => state = state.copyWith(aboutMe: value);
+
+  void setPromptQuestion(String? value) =>
+      state = state.copyWith(promptQuestion: value?.trim() ?? '');
+
+  void updatePromptAnswer(String value) =>
+      state = state.copyWith(promptAnswer: value);
+
+  void updateFavoriteSong(String value) =>
+      state = state.copyWith(favoriteSong: value);
+
+  void updateFavoriteMovie(String value) =>
+      state = state.copyWith(favoriteMovie: value);
+
+  void updateFavoriteFood(String value) =>
+      state = state.copyWith(favoriteFood: value);
+
+  void updateCurrently(String value) =>
+      state = state.copyWith(currently: value);
+
+  void setLookingFor(String? value) =>
+      state = state.copyWith(lookingFor: value?.trim() ?? '');
+
+  void updateOccupation(String value) =>
+      state = state.copyWith(occupation: value);
 
   void setProfilePicture(String? path) {
     if (path == null) {
@@ -239,7 +339,9 @@ class OnboardingController extends _$OnboardingController {
       final uid = authRepo.currentUser?.uid;
 
       if (uid == null) {
-        throw UserProfileValidationException('Please sign in to finish setting up your profile.');
+        throw UserProfileValidationException(
+          'Please sign in to finish setting up your profile.',
+        );
       }
 
       final storageSvc = ref.read(storageServiceProvider);
@@ -254,11 +356,10 @@ class OnboardingController extends _$OnboardingController {
 
       final currentUser = authRepo.currentUser;
       final email = currentUser?.email?.trim().toLowerCase();
-      final providerId = currentUser?.appMetadata['provider'] as String? ?? 'password';
+      final providerId =
+          currentUser?.appMetadata['provider'] as String? ?? 'password';
 
-      state = state.copyWith(
-        loadingMessage: 'Setting up your location…',
-      );
+      state = state.copyWith(loadingMessage: 'Setting up your location…');
       Map<String, dynamic>? locationData;
       try {
         final locService = ref.read(locationServiceProvider);
@@ -279,9 +380,7 @@ class OnboardingController extends _$OnboardingController {
         }
       } catch (_) {}
 
-      state = state.copyWith(
-        loadingMessage: 'Saving your profile…',
-      );
+      state = state.copyWith(loadingMessage: 'Saving your profile…');
       await userRepo
           .createUserProfile(
             uid: uid,
@@ -296,6 +395,15 @@ class OnboardingController extends _$OnboardingController {
             age: state.age,
             gender: state.gender,
             interests: state.interests.isNotEmpty ? state.interests : null,
+            aboutMe: state.aboutMe.trim(),
+            promptQuestion: state.promptQuestion.trim(),
+            promptAnswer: state.promptAnswer.trim(),
+            favoriteSong: state.favoriteSong.trim(),
+            favoriteMovie: state.favoriteMovie.trim(),
+            favoriteFood: state.favoriteFood.trim(),
+            currently: state.currently.trim(),
+            lookingFor: state.lookingFor.trim(),
+            occupation: state.occupation.trim(),
           )
           .timeout(
             const Duration(seconds: 20),

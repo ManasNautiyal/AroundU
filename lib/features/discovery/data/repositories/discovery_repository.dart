@@ -15,6 +15,18 @@ import '../../presentation/controllers/discovery_providers.dart';
 part 'discovery_repository.g.dart';
 
 /// Coordinate representation for location fuzzing and radar distance calculation.
+const List<String> deckColumnKeysFallback = [
+  'about_me',
+  'prompt_question',
+  'prompt_answer',
+  'favorite_song',
+  'favorite_movie',
+  'favorite_food',
+  'currently',
+  'looking_for',
+  'occupation',
+];
+
 class GeoPointCompat {
   final double latitude;
   final double longitude;
@@ -160,13 +172,17 @@ class DiscoveryRepository {
         .toUtc()
         .subtract(const Duration(days: 30))
         .toIso8601String();
-    final rows = await _client
+    const legacyColumns =
+        'id, name, age, bio, gender, interests, photos, profile_picture, '
+        'likes_count, location, last_active, is_ghost_mode, is_deleted, '
+        'is_banned, is_profile_completed';
+    const deckColumns =
+        'about_me, prompt_question, prompt_answer, favorite_song, '
+        'favorite_movie, favorite_food, currently, looking_for, occupation';
+
+    Future<List<dynamic>> fetchRows(String columns) => _client
         .from('users')
-        .select(
-          'id, name, age, bio, gender, interests, photos, profile_picture, '
-          'likes_count, location, last_active, is_ghost_mode, is_deleted, '
-          'is_banned, is_profile_completed',
-        )
+        .select(columns)
         .neq('id', currentUserId)
         .eq('is_ghost_mode', false)
         .eq('is_deleted', false)
@@ -176,6 +192,25 @@ class DiscoveryRepository {
         .gte('last_active', thirtyDaysAgoIso)
         .order('last_active', ascending: false)
         .limit(100);
+
+    List<dynamic> rows;
+    try {
+      rows = await fetchRows('$legacyColumns, $deckColumns');
+    } catch (deckErr) {
+      // Pre-migration databases reject the deck columns — retry legacy-only
+      // so discovery keeps working (deck panels just show core fields).
+      final msg = deckErr is PostgrestException
+          ? '${deckErr.code ?? ''} ${deckErr.message}'.toLowerCase()
+          : '';
+      final mentionsDeck =
+          deckColumnKeysFallback.any(msg.contains) ||
+          deckErr.toString().contains('about_me');
+      if (!mentionsDeck &&
+          !(deckErr is PostgrestException && deckErr.code == 'PGRST204')) {
+        rethrow;
+      }
+      rows = await fetchRows(legacyColumns);
+    }
 
     final List<NearbyUser> list = [];
     for (final row in rows) {

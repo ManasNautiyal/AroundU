@@ -107,8 +107,7 @@ class _FakeDiscoveryRepository implements DiscoveryRepository {
   Stream<List<NearbyUser>> getRawNearbyUsersStream({
     required String currentUserId,
     required Position currentPosition,
-  }) =>
-      Stream.value(users);
+  }) => Stream.value(users);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -150,6 +149,15 @@ class _FakeUserRepository implements UserRepository {
     int? age,
     String? gender,
     List<String>? interests,
+    String aboutMe = '',
+    String promptQuestion = '',
+    String promptAnswer = '',
+    String favoriteSong = '',
+    String favoriteMovie = '',
+    String favoriteFood = '',
+    String currently = '',
+    String lookingFor = '',
+    String occupation = '',
   }) async {
     if (onCreateProfile != null) {
       await onCreateProfile!();
@@ -298,7 +306,9 @@ void main() {
           NearbyUser(user: peerUser, distanceInMeters: 120),
         ]),
       ),
-      locationPermissionAndServiceStatusProvider.overrideWith((ref) async => locationOk),
+      locationPermissionAndServiceStatusProvider.overrideWith(
+        (ref) async => locationOk,
+      ),
       userPositionProvider.overrideWith(
         (ref) => Stream.value(
           Position(
@@ -317,20 +327,27 @@ void main() {
       ),
       proximityRoomsProvider.overrideWith((ref) => Stream.value(rooms)),
       isAdminProvider.overrideWith((ref) async => false),
-      matchesStreamProvider(currentUserId: uid)
-          .overrideWith((ref) => Stream.value(matches)),
-      connectionRequestsStreamProvider(currentUserId: uid)
-          .overrideWith((ref) => Stream.value(const <MessageRequestModel>[])),
-      receivedLikesStreamProvider(currentUserId: uid)
-          .overrideWith((ref) => Stream.value(const <InteractionModel>[])),
-      sentLikesStreamProvider(currentUserId: uid)
-          .overrideWith((ref) => Stream.value(const <InteractionModel>[])),
-      blockedUsersStreamProvider(currentUserId: uid)
-          .overrideWith((ref) => Stream.value(const <String>[])),
+      matchesStreamProvider(
+        currentUserId: uid,
+      ).overrideWith((ref) => Stream.value(matches)),
+      connectionRequestsStreamProvider(
+        currentUserId: uid,
+      ).overrideWith((ref) => Stream.value(const <MessageRequestModel>[])),
+      receivedLikesStreamProvider(
+        currentUserId: uid,
+      ).overrideWith((ref) => Stream.value(const <InteractionModel>[])),
+      sentLikesStreamProvider(
+        currentUserId: uid,
+      ).overrideWith((ref) => Stream.value(const <InteractionModel>[])),
+      blockedUsersStreamProvider(
+        currentUserId: uid,
+      ).overrideWith((ref) => Stream.value(const <String>[])),
     ];
   }
 
-  testWidgets('OnboardingRouter transitions cleanly on login (desktop)', (tester) async {
+  testWidgets('OnboardingRouter transitions cleanly on login (desktop)', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -390,7 +407,9 @@ void main() {
     await authStream.close();
   });
 
-  testWidgets('OnboardingRouter transitions cleanly on login (mobile)', (tester) async {
+  testWidgets('OnboardingRouter transitions cleanly on login (mobile)', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -441,168 +460,227 @@ void main() {
     await authStream.close();
   });
 
-  testWidgets('OnboardingRouter renders ProfileSetupScreen for incomplete user', (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+  testWidgets(
+    'OnboardingRouter renders ProfileSetupScreen for incomplete user',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    final fakeAuth = _FakeAuthRepository(verifiedIncompleteUser);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          ...commonOverrides(fakeAuth, incompleteProfile, 'user-2', locationOk: false),
-          authStateChangesProvider.overrideWith((ref) => Stream.value(verifiedIncompleteUser)),
-        ],
-        child: const MyApp(),
-      ),
-    );
-    for (int i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(find.byType(ProfileSetupScreen), findsOneWidget);
-  });
+      final fakeAuth = _FakeAuthRepository(verifiedIncompleteUser);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...commonOverrides(
+              fakeAuth,
+              incompleteProfile,
+              'user-2',
+              locationOk: false,
+            ),
+            authStateChangesProvider.overrideWith(
+              (ref) => Stream.value(verifiedIncompleteUser),
+            ),
+          ],
+          child: const MyApp(),
+        ),
+      );
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byType(ProfileSetupScreen), findsOneWidget);
+    },
+  );
 
-  testWidgets('OnboardingRouter renders LocationPermissionScreen when location missing', (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+  testWidgets(
+    'OnboardingRouter renders LocationPermissionScreen when location missing',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    final fakeAuth = _FakeAuthRepository(verifiedCompletedUser);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          ...commonOverrides(fakeAuth, completedProfile, 'user-1', locationOk: false),
-          authStateChangesProvider.overrideWith((ref) => Stream.value(verifiedCompletedUser)),
-        ],
-        child: const MyApp(),
-      ),
-    );
-    for (int i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(find.byType(LocationPermissionScreen), findsOneWidget);
-  });
+      final fakeAuth = _FakeAuthRepository(verifiedCompletedUser);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...commonOverrides(
+              fakeAuth,
+              completedProfile,
+              'user-1',
+              locationOk: false,
+            ),
+            authStateChangesProvider.overrideWith(
+              (ref) => Stream.value(verifiedCompletedUser),
+            ),
+          ],
+          child: const MyApp(),
+        ),
+      );
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byType(LocationPermissionScreen), findsOneWidget);
+    },
+  );
 
-  testWidgets('OnboardingRouter renders EmailVerificationScreen and AccountRestrictedScreen', (tester) async {
-    final fakeAuthUnverified = _FakeAuthRepository(unverifiedUser);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          ...commonOverrides(fakeAuthUnverified, null, 'user-3', locationOk: false),
-          authStateChangesProvider.overrideWith((ref) => Stream.value(unverifiedUser)),
-        ],
-        child: const MyApp(),
-      ),
-    );
-    for (int i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(find.byType(EmailVerificationScreen), findsOneWidget);
+  testWidgets(
+    'OnboardingRouter renders EmailVerificationScreen and AccountRestrictedScreen',
+    (tester) async {
+      final fakeAuthUnverified = _FakeAuthRepository(unverifiedUser);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...commonOverrides(
+              fakeAuthUnverified,
+              null,
+              'user-3',
+              locationOk: false,
+            ),
+            authStateChangesProvider.overrideWith(
+              (ref) => Stream.value(unverifiedUser),
+            ),
+          ],
+          child: const MyApp(),
+        ),
+      );
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byType(EmailVerificationScreen), findsOneWidget);
 
-    final fakeAuthBanned = _FakeAuthRepository(bannedUser);
-    await tester.pumpWidget(
-      ProviderScope(
-        key: const ValueKey('banned_scope'),
-        overrides: [
-          ...commonOverrides(fakeAuthBanned, bannedProfile, 'user-4', locationOk: false),
-          authStateChangesProvider.overrideWith((ref) => Stream.value(bannedUser)),
-        ],
-        child: const MyApp(),
-      ),
-    );
-    for (int i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(find.byType(AccountRestrictedScreen), findsOneWidget);
-  });
+      final fakeAuthBanned = _FakeAuthRepository(bannedUser);
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('banned_scope'),
+          overrides: [
+            ...commonOverrides(
+              fakeAuthBanned,
+              bannedProfile,
+              'user-4',
+              locationOk: false,
+            ),
+            authStateChangesProvider.overrideWith(
+              (ref) => Stream.value(bannedUser),
+            ),
+          ],
+          child: const MyApp(),
+        ),
+      );
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byType(AccountRestrictedScreen), findsOneWidget);
+    },
+  );
 
-  testWidgets('Desktop 1280x800 renders ProfileSetupScreen, LocationPermissionScreen, and Admin MainLayout cleanly', (tester) async {
-    tester.view.physicalSize = const Size(1280, 800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+  testWidgets(
+    'Desktop 1280x800 renders ProfileSetupScreen, LocationPermissionScreen, and Admin MainLayout cleanly',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    final fakeAuthIncomplete = _FakeAuthRepository(verifiedIncompleteUser);
-    await tester.pumpWidget(
-      ProviderScope(
-        key: const ValueKey('desktop_profile_setup'),
-        overrides: [
-          ...commonOverrides(fakeAuthIncomplete, incompleteProfile, 'user-2', locationOk: false),
-          authStateChangesProvider.overrideWith((ref) => Stream.value(verifiedIncompleteUser)),
-        ],
-        child: const MyApp(),
-      ),
-    );
-    for (int i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(tester.takeException(), isNull);
-    expect(find.byType(ProfileSetupScreen), findsOneWidget);
+      final fakeAuthIncomplete = _FakeAuthRepository(verifiedIncompleteUser);
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('desktop_profile_setup'),
+          overrides: [
+            ...commonOverrides(
+              fakeAuthIncomplete,
+              incompleteProfile,
+              'user-2',
+              locationOk: false,
+            ),
+            authStateChangesProvider.overrideWith(
+              (ref) => Stream.value(verifiedIncompleteUser),
+            ),
+          ],
+          child: const MyApp(),
+        ),
+      );
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ProfileSetupScreen), findsOneWidget);
 
-    final fakeAuthLoc = _FakeAuthRepository(verifiedCompletedUser);
-    await tester.pumpWidget(
-      ProviderScope(
-        key: const ValueKey('desktop_location_perm'),
-        overrides: [
-          ...commonOverrides(fakeAuthLoc, completedProfile, 'user-1', locationOk: false),
-          authStateChangesProvider.overrideWith((ref) => Stream.value(verifiedCompletedUser)),
-        ],
-        child: const MyApp(),
-      ),
-    );
-    for (int i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(tester.takeException(), isNull);
-    expect(find.byType(LocationPermissionScreen), findsOneWidget);
+      final fakeAuthLoc = _FakeAuthRepository(verifiedCompletedUser);
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('desktop_location_perm'),
+          overrides: [
+            ...commonOverrides(
+              fakeAuthLoc,
+              completedProfile,
+              'user-1',
+              locationOk: false,
+            ),
+            authStateChangesProvider.overrideWith(
+              (ref) => Stream.value(verifiedCompletedUser),
+            ),
+          ],
+          child: const MyApp(),
+        ),
+      );
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(tester.takeException(), isNull);
+      expect(find.byType(LocationPermissionScreen), findsOneWidget);
 
-    final fakeAuthAdmin = _FakeAuthRepository(verifiedCompletedUser);
-    await tester.pumpWidget(
-      ProviderScope(
-        key: const ValueKey('desktop_admin_main'),
-        overrides: [
-          ...commonOverrides(fakeAuthAdmin, completedProfile, 'user-1', locationOk: true),
-          isAdminProvider.overrideWith((ref) async => true),
-          authStateChangesProvider.overrideWith((ref) => Stream.value(verifiedCompletedUser)),
-        ],
-        child: const MyApp(),
-      ),
-    );
-    for (int i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(tester.takeException(), isNull);
-    expect(find.byType(MainLayout), findsOneWidget);
-    Finder inSidebarText(String text) => find.descendant(
-          of: find.byType(FSidebar),
-          matching: find.text(text),
-        );
-    Finder inSidebarSemantics(String label) => find.descendant(
-          of: find.byType(FSidebar),
-          matching: find.bySemanticsLabel(label),
-        );
-    for (final label in [
-      'Discover',
-      'Chats',
-      'Connections',
-      'Profile',
-      'Admin',
-      'More',
-    ]) {
-      expect(inSidebarText(label), findsNothing);
-      expect(inSidebarSemantics(label), findsOneWidget);
-    }
-    expect(inSidebarText('EXPLORE'), findsNothing);
-    expect(inSidebarText('MANAGEMENT'), findsNothing);
-  });
+      final fakeAuthAdmin = _FakeAuthRepository(verifiedCompletedUser);
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('desktop_admin_main'),
+          overrides: [
+            ...commonOverrides(
+              fakeAuthAdmin,
+              completedProfile,
+              'user-1',
+              locationOk: true,
+            ),
+            isAdminProvider.overrideWith((ref) async => true),
+            authStateChangesProvider.overrideWith(
+              (ref) => Stream.value(verifiedCompletedUser),
+            ),
+          ],
+          child: const MyApp(),
+        ),
+      );
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(tester.takeException(), isNull);
+      expect(find.byType(MainLayout), findsOneWidget);
+      Finder inSidebarText(String text) =>
+          find.descendant(of: find.byType(FSidebar), matching: find.text(text));
+      Finder inSidebarSemantics(String label) => find.descendant(
+        of: find.byType(FSidebar),
+        matching: find.bySemanticsLabel(label),
+      );
+      for (final label in [
+        'Discover',
+        'Chats',
+        'Connections',
+        'Profile',
+        'Admin',
+        'More',
+      ]) {
+        expect(inSidebarText(label), findsNothing);
+        expect(inSidebarSemantics(label), findsOneWidget);
+      }
+      expect(inSidebarText('EXPLORE'), findsNothing);
+      expect(inSidebarText('MANAGEMENT'), findsNothing);
+    },
+  );
 
   testWidgets(
     'EmailVerificationScreen uses link-only instructions without OTP input and returns to Sign In',
@@ -621,9 +699,7 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            authRepositoryProvider.overrideWith((ref) => fakeAuth),
-          ],
+          overrides: [authRepositoryProvider.overrideWith((ref) => fakeAuth)],
           child: const MaterialApp(home: LoginScreen()),
         ),
       );
@@ -631,8 +707,9 @@ void main() {
 
       // Verify minimal login layout: Google button above email form, no Apple button.
       final googleDy = tester.getCenter(find.text('Continue with Google')).dy;
-      final emailDy =
-          tester.getCenter(find.byKey(const ValueKey('signin_email'))).dy;
+      final emailDy = tester
+          .getCenter(find.byKey(const ValueKey('signin_email')))
+          .dy;
       expect(googleDy, lessThan(emailDy));
       expect(find.text('Continue with Apple'), findsNothing);
 
@@ -703,7 +780,12 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            ...commonOverrides(fakeAuth, incompleteProfile, 'user-2', locationOk: false),
+            ...commonOverrides(
+              fakeAuth,
+              incompleteProfile,
+              'user-2',
+              locationOk: false,
+            ),
           ],
           child: const MaterialApp(home: ProfileSetupScreen()),
         ),
@@ -740,7 +822,7 @@ void main() {
       await tester.tap(find.text('Next Step'));
       await tester.pumpAndSettle();
       expect(find.text('Must be 13+'), findsNothing);
-      expect(find.text('Step 2 of 2'), findsOneWidget);
+      expect(find.text('Step 2 of 3'), findsOneWidget);
 
       final fakeAuthCompleted = _FakeAuthRepository(verifiedCompletedUser);
       await tester.pumpWidget(
@@ -765,7 +847,10 @@ void main() {
       await tester.ensureVisible(editAgeField);
       await tester.enterText(editAgeField, '100');
       final editForm = tester.widget<Form>(find.byType(Form));
-      expect((editForm.key as GlobalKey<FormState>).currentState!.validate(), isTrue);
+      expect(
+        (editForm.key as GlobalKey<FormState>).currentState!.validate(),
+        isTrue,
+      );
       await tester.pumpAndSettle();
       expect(find.text('13-100'), findsNothing);
     },
@@ -787,7 +872,12 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            ...commonOverrides(fakeAuth, incompleteProfile, 'user-2', locationOk: false),
+            ...commonOverrides(
+              fakeAuth,
+              incompleteProfile,
+              'user-2',
+              locationOk: false,
+            ),
             userRepositoryProvider.overrideWith(
               (ref) => _FakeUserRepository(
                 currentProfile: incompleteProfile,
@@ -795,7 +885,9 @@ void main() {
               ),
             ),
             storageServiceProvider.overrideWith((ref) => _FakeStorageService()),
-            locationServiceProvider.overrideWith((ref) => _FakeLocationService()),
+            locationServiceProvider.overrideWith(
+              (ref) => _FakeLocationService(),
+            ),
           ],
           child: const MaterialApp(home: ProfileSetupScreen()),
         ),
@@ -809,6 +901,12 @@ void main() {
       await tester.tap(find.text('Next Step'));
       await tester.pumpAndSettle();
 
+      // Step 2 of 3 is the optional “Make it yours” page — advance again
+      // to reach the pictures page where Finish Profile lives.
+      expect(find.text('Step 2 of 3'), findsOneWidget);
+      await tester.tap(find.text('Next Step'));
+      await tester.pumpAndSettle();
+
       expect(find.text('Finish Profile'), findsOneWidget);
       await tester.tap(find.text('Finish Profile'));
       for (int i = 0; i < 4; i++) {
@@ -818,10 +916,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Creating your profile…'), findsOneWidget);
       expect(find.text('Saving your profile…'), findsOneWidget);
-      expect(
-        find.textContaining('Setting up your account.'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Setting up your account.'), findsOneWidget);
 
       createCompleter.complete();
       await tester.pumpAndSettle();
@@ -843,9 +938,7 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            authRepositoryProvider.overrideWith((ref) => fakeAuth),
-          ],
+          overrides: [authRepositoryProvider.overrideWith((ref) => fakeAuth)],
           child: const MaterialApp(home: ResetPasswordScreen()),
         ),
       );
@@ -975,9 +1068,7 @@ void main() {
       final fakeAuth = _FakeAuthRepository(null);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            authRepositoryProvider.overrideWith((ref) => fakeAuth),
-          ],
+          overrides: [authRepositoryProvider.overrideWith((ref) => fakeAuth)],
           child: const MaterialApp(home: LoginScreen()),
         ),
       );

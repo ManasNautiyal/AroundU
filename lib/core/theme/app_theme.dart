@@ -72,6 +72,22 @@ class AppTheme {
   static const Color warningAmber = Color(0xFFF59E0B);
 
   // ── Typography Helper (Bundled Inter via Forui) ──────────────────
+  /// Fallback families for glyphs missing from Inter (emoji, symbols, and
+  /// non-Latin scripts in user names/bios). Without these, Flutter Web logs
+  /// "Could not find a set of Noto fonts to display all missing characters".
+  /// The Noto families are loaded via Google Fonts in web/index.html; the
+  /// platform emoji families cover native rendering on mobile/desktop.
+  static const List<String> fontFamilyFallback = [
+    'Noto Sans',
+    'Noto Sans Symbols 2',
+    'Noto Color Emoji',
+    'Segoe UI Emoji',
+    'Apple Color Emoji',
+    'Noto Sans Symbols',
+    'Segoe UI',
+    'Roboto',
+  ];
+
   /// Creates a crisp Inter [TextStyle] using Forui's bundled Inter font asset,
   /// avoiding async font-loading flicker and test relayout flakes.
   static TextStyle inter({
@@ -85,6 +101,7 @@ class AppTheme {
   }) =>
       TextStyle(
         fontFamily: FTypeface.defaultFontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: fontSize,
         fontWeight: fontWeight,
         color: color,
@@ -168,7 +185,14 @@ class AppTheme {
   static FIcons get _foruiIcons => const FIcons.lucide();
 
   static FThemeData _buildForuiTheme({required bool touch}) {
-    final baseTypography = FTypography.inherit(colors: foruiColors, touch: touch);
+    // FTypography.inherit has no fallback parameter; build the typeface
+    // directly so every Forui text style carries the Noto/emoji fallback.
+    final typeface = FTypeface.inherit(
+      colors: foruiColors,
+      touch: touch,
+      fontFamilyFallback: fontFamilyFallback,
+    );
+    final baseTypography = FTypography(display: typeface, body: typeface);
     final typography = touch
         ? baseTypography.copyWith(
             body: baseTypography.body.copyWith(
@@ -293,6 +317,28 @@ class AppTheme {
 
   static final FThemeData foruiTouchTheme = _buildForuiTheme(touch: true);
   static final FThemeData foruiDesktopTheme = _buildForuiTheme(touch: false);
+
+  /// Viewport width (logical px) at/above which the UI uses the desktop
+  /// layout. Matches the `>= 768` checks in the discovery, settings, and
+  /// inbox screens. Below this width the app is in its mobile layout.
+  static const double desktopBreakpoint = 768;
+
+  /// Whether [context] is on a desktop layout.
+  ///
+  /// Requires a desktop-width viewport ([desktopBreakpoint] or wider) on a
+  /// non-touch platform: desktop browsers (web at desktop width) and the
+  /// Windows/macOS/Linux apps qualify, while mobile screens never do —
+  /// narrow viewports, the Android/iOS apps at any width, and mobile
+  /// browsers. Used to gate desktop-only affordances such as the minimal
+  /// horizontal scroll buttons; touch layouts scroll by swiping/tapping.
+  static bool isDesktopLayout(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width < desktopBreakpoint) return false;
+    if (kIsWeb) return true;
+    final platform = defaultTargetPlatform;
+    return platform == TargetPlatform.windows ||
+        platform == TargetPlatform.macOS ||
+        platform == TargetPlatform.linux;
+  }
 
   /// Selects the appropriate adaptive Forui theme for the current platform/viewport.
   static FThemeData foruiThemeForPlatform(TargetPlatform platform) {

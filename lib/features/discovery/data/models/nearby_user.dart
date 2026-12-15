@@ -1,6 +1,42 @@
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/geo_parser.dart';
 
+/// Optional "fun" profile-deck fields (all may be empty for legacy users).
+///
+/// These power the horizontal profile panels in Discover: About Me, a
+/// Hinge-style prompt Q&A, favourite song/movie/food cards, a "currently"
+/// line, a single "looking for" choice and a short occupation label.
+/// They are stored as plain TEXT columns added by
+/// `supabase/migrations/20261215000000_profile_deck_extras.sql`; until that
+/// migration runs every getter simply falls back to ''.
+abstract final class ProfileDeckOptions {
+  /// Preset icebreaker prompts a user can pick from when building their deck.
+  static const List<String> promptQuestions = [
+    'Two truths and a lie — my lie is…',
+    'My perfect Sunday looks like…',
+    'Ask me about…',
+    'An unpopular opinion I’ll happily defend…',
+    'A recent obsession I can’t stop talking about…',
+    'Best way to start a conversation with me…',
+    'A small thing that instantly makes my day…',
+    'Currently bingeing, playing or reading…',
+    'Dream day trip from here…',
+    'A skill I’m trying to learn right now…',
+  ];
+
+  /// Single-choice "what are you around here for?" options.
+  static const List<String> lookingForOptions = [
+    'New friends',
+    'Good chat',
+    'Explore nearby',
+    'Events & hangouts',
+    'Sports & games',
+    'Study together',
+    'Food spots',
+    'Just browsing',
+  ];
+}
+
 /// Represents a user profile in AroundU.
 class UserModel {
   final String uid;
@@ -9,12 +45,41 @@ class UserModel {
   final int? age;
   final String? gender;
   final List<String> interests;
+
+  /// Longer “About me” text shown on the About panel (bio stays the tagline).
+  final String aboutMe;
+
+  /// Optional icebreaker prompt chosen by the user (see [ProfileDeckOptions]).
+  final String promptQuestion;
+
+  /// The user's answer to [promptQuestion].
+  final String promptAnswer;
+
+  /// Favourite song / artist line, e.g. “Lo-fi beats while studying”.
+  final String favoriteSong;
+
+  /// Favourite movie or show line.
+  final String favoriteMovie;
+
+  /// Go-to food / favourite dish line.
+  final String favoriteFood;
+
+  /// “Currently …” status line, e.g. “training for a 10k”.
+  final String currently;
+
+  /// Single “looking for” choice (see [ProfileDeckOptions.lookingForOptions]).
+  final String lookingFor;
+
+  /// Short occupation/study label, e.g. “Student”, “Designer”.
+  final String occupation;
+
   final List<String> profilePictures;
   final String? _rawProfilePicture;
   final List<String>? _rawPosts;
   final bool isGhostMode;
   final DateTime lastActive;
-  final Map<String, dynamic>? location; // Contains 'latitude', 'longitude', and 'geopoint'
+  final Map<String, dynamic>?
+  location; // Contains 'latitude', 'longitude', and 'geopoint'
   final int likesCount;
   final String? email;
   final String? authProvider;
@@ -29,6 +94,15 @@ class UserModel {
     this.age,
     this.gender,
     this.interests = const [],
+    this.aboutMe = '',
+    this.promptQuestion = '',
+    this.promptAnswer = '',
+    this.favoriteSong = '',
+    this.favoriteMovie = '',
+    this.favoriteFood = '',
+    this.currently = '',
+    this.lookingFor = '',
+    this.occupation = '',
     required this.profilePictures,
     String? profilePicture,
     List<String>? posts,
@@ -41,17 +115,23 @@ class UserModel {
     this.isDeleted = false,
     this.isBanned = false,
     this.isProfileCompleted = false,
-  })  : _rawProfilePicture = profilePicture,
-        _rawPosts = posts;
+  }) : _rawProfilePicture = profilePicture,
+       _rawPosts = posts;
 
   factory UserModel.fromMap(Map<String, dynamic> map, String uid) {
-    final rawName = ((map['name'] ??
-            map['displayName'] ??
-            map['username'] ??
-            map['fullName']) as dynamic)?.toString().trim() ??
+    final rawName =
+        ((map['name'] ??
+                    map['displayName'] ??
+                    map['username'] ??
+                    map['fullName'])
+                as dynamic)
+            ?.toString()
+            .trim() ??
         '';
-    final isExplicitBanned = map['is_banned'] == true || map['isBanned'] == true;
-    final isExplicitDeleted = map['is_deleted'] == true ||
+    final isExplicitBanned =
+        map['is_banned'] == true || map['isBanned'] == true;
+    final isExplicitDeleted =
+        map['is_deleted'] == true ||
         map['isDeleted'] == true ||
         rawName == 'Deleted User' ||
         rawName == '[Deleted Account]';
@@ -68,7 +148,8 @@ class UserModel {
 
     // Check for explicit 'profile_picture'/'profilePicture' and 'photos'/'posts' fields.
     // Preserve slot 0 empty sentinel ('') so removing a PFP does not promote posts[0] to PFP.
-    final hasExplicitPfp = map.containsKey('profile_picture') || map.containsKey('profilePicture');
+    final hasExplicitPfp =
+        map.containsKey('profile_picture') || map.containsKey('profilePicture');
     final explicitPfp = hasExplicitPfp
         ? (map['profile_picture'] ?? map['profilePicture'])?.toString().trim()
         : null;
@@ -76,8 +157,11 @@ class UserModel {
     final rawPhotosList = map['photos'] ?? map['profilePictures'];
     List<String> rawSlots = [];
     if (rawPhotosList is List) {
-      rawSlots = rawPhotosList.map((e) => (e?.toString() ?? '').trim()).toList();
-    } else if (map['photoURL'] != null && map['photoURL'].toString().trim().isNotEmpty) {
+      rawSlots = rawPhotosList
+          .map((e) => (e?.toString() ?? '').trim())
+          .toList();
+    } else if (map['photoURL'] != null &&
+        map['photoURL'].toString().trim().isNotEmpty) {
       rawSlots = [map['photoURL'].toString().trim()];
     }
 
@@ -120,7 +204,9 @@ class UserModel {
     final rawAge = map['age'];
     final parsedAge = rawAge is int
         ? rawAge
-        : (rawAge is num ? rawAge.toInt() : (rawAge is String ? int.tryParse(rawAge) : null));
+        : (rawAge is num
+              ? rawAge.toInt()
+              : (rawAge is String ? int.tryParse(rawAge) : null));
 
     // Parse gender
     final parsedGender = map['gender']?.toString();
@@ -145,6 +231,11 @@ class UserModel {
       parsedInterests = <String>[];
     }
 
+    // Optional profile-deck extras (missing columns on legacy rows /
+    // pre-migration RPCs simply yield '').
+    String deckField(String snake, String camel) =>
+        ((map[snake] ?? map[camel]) as dynamic)?.toString().trim() ?? '';
+
     return UserModel(
       uid: uid,
       name: isExplicitDeleted ? 'Deleted User' : rawName,
@@ -152,6 +243,29 @@ class UserModel {
       age: isExplicitDeleted ? null : parsedAge,
       gender: isExplicitDeleted ? null : parsedGender,
       interests: isExplicitDeleted ? const [] : parsedInterests,
+      aboutMe: isExplicitDeleted ? '' : deckField('about_me', 'aboutMe'),
+      promptQuestion: isExplicitDeleted
+          ? ''
+          : deckField('prompt_question', 'promptQuestion'),
+      promptAnswer: isExplicitDeleted
+          ? ''
+          : deckField('prompt_answer', 'promptAnswer'),
+      favoriteSong: isExplicitDeleted
+          ? ''
+          : deckField('favorite_song', 'favoriteSong'),
+      favoriteMovie: isExplicitDeleted
+          ? ''
+          : deckField('favorite_movie', 'favoriteMovie'),
+      favoriteFood: isExplicitDeleted
+          ? ''
+          : deckField('favorite_food', 'favoriteFood'),
+      currently: isExplicitDeleted ? '' : deckField('currently', 'currently'),
+      lookingFor: isExplicitDeleted
+          ? ''
+          : deckField('looking_for', 'lookingFor'),
+      occupation: isExplicitDeleted
+          ? ''
+          : deckField('occupation', 'occupation'),
       profilePictures: isExplicitDeleted ? const [] : pics,
       profilePicture: isExplicitDeleted ? '' : pfp,
       posts: isExplicitDeleted ? const [] : secondaryPosts,
@@ -165,7 +279,8 @@ class UserModel {
       authProvider: map['authProvider']?.toString(),
       isDeleted: isExplicitDeleted || map['is_deleted'] == true,
       isBanned: isExplicitBanned,
-      isProfileCompleted: map['is_profile_completed'] == true ||
+      isProfileCompleted:
+          map['is_profile_completed'] == true ||
           map['isProfileCompleted'] == true,
     );
   }
@@ -179,12 +294,21 @@ class UserModel {
       if (age != null) 'age': age,
       if (gender != null) 'gender': gender,
       'interests': interests,
+      'about_me': isDeleted ? '' : aboutMe,
+      'prompt_question': isDeleted ? '' : promptQuestion,
+      'prompt_answer': isDeleted ? '' : promptAnswer,
+      'favorite_song': isDeleted ? '' : favoriteSong,
+      'favorite_movie': isDeleted ? '' : favoriteMovie,
+      'favorite_food': isDeleted ? '' : favoriteFood,
+      'currently': isDeleted ? '' : currently,
+      'looking_for': isDeleted ? '' : lookingFor,
+      'occupation': isDeleted ? '' : occupation,
       'profile_picture': isDeleted ? '' : profilePicture,
       'photos': isDeleted
           ? <String>[]
           : (profilePicture.isNotEmpty
-              ? [profilePicture, ...posts]
-              : (posts.isNotEmpty ? ['', ...posts] : <String>[])),
+                ? [profilePicture, ...posts]
+                : (posts.isNotEmpty ? ['', ...posts] : <String>[])),
       'is_ghost_mode': isGhostMode,
       'last_active': lastActive.toUtc().toIso8601String(),
       if (lat != null && lng != null && !isDeleted && !isBanned)
@@ -207,6 +331,39 @@ class UserModel {
   String get displayName => isAccountDeleted
       ? 'Deleted User'
       : (name.trim().isNotEmpty ? name : 'AroundU User');
+
+  /// First word of [displayName], used in panel headings (“About Maya”).
+  String get firstName {
+    final parts = displayName.trim().split(RegExp(r'\s+'));
+    return parts.isEmpty ? displayName : parts.first;
+  }
+
+  /// Short tagline (the legacy bio) shown under the hero photo.
+  String get tagline => bio.trim();
+
+  /// Long-form “About me” text, falling back to the tagline when unset.
+  String get aboutText =>
+      aboutMe.trim().isNotEmpty ? aboutMe.trim() : bio.trim();
+
+  /// Whether the About panel has anything beyond the hero photo to show.
+  bool get hasAboutContent =>
+      aboutText.isNotEmpty ||
+      promptQuestion.trim().isNotEmpty ||
+      promptAnswer.trim().isNotEmpty;
+
+  /// Whether the favourites row has at least one entry.
+  bool get hasFavorites =>
+      favoriteSong.trim().isNotEmpty ||
+      favoriteMovie.trim().isNotEmpty ||
+      favoriteFood.trim().isNotEmpty;
+
+  /// Whether the Interests & vibe panel has anything to show.
+  bool get hasInterestsPanelContent =>
+      interests.isNotEmpty ||
+      hasFavorites ||
+      currently.trim().isNotEmpty ||
+      lookingFor.trim().isNotEmpty ||
+      occupation.trim().isNotEmpty;
 
   /// The main profile avatar image URL (or base64). Returns '' if deleted or not set.
   String get profilePicture {
@@ -245,6 +402,15 @@ class UserModel {
     String? gender,
     bool clearGender = false,
     List<String>? interests,
+    String? aboutMe,
+    String? promptQuestion,
+    String? promptAnswer,
+    String? favoriteSong,
+    String? favoriteMovie,
+    String? favoriteFood,
+    String? currently,
+    String? lookingFor,
+    String? occupation,
     List<String>? profilePictures,
     String? profilePicture,
     List<String>? posts,
@@ -265,6 +431,15 @@ class UserModel {
       age: clearAge ? null : (age ?? this.age),
       gender: clearGender ? null : (gender ?? this.gender),
       interests: interests ?? this.interests,
+      aboutMe: aboutMe ?? this.aboutMe,
+      promptQuestion: promptQuestion ?? this.promptQuestion,
+      promptAnswer: promptAnswer ?? this.promptAnswer,
+      favoriteSong: favoriteSong ?? this.favoriteSong,
+      favoriteMovie: favoriteMovie ?? this.favoriteMovie,
+      favoriteFood: favoriteFood ?? this.favoriteFood,
+      currently: currently ?? this.currently,
+      lookingFor: lookingFor ?? this.lookingFor,
+      occupation: occupation ?? this.occupation,
       profilePictures: profilePictures ?? this.profilePictures,
       profilePicture: profilePicture ?? _rawProfilePicture,
       posts: posts ?? _rawPosts,

@@ -548,7 +548,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(MainLayout), findsOneWidget);
       expect(find.byType(RadarScreen), findsOneWidget);
-      expect(find.textContaining('Maya'), findsOneWidget);
+      expect(find.textContaining('Maya'), findsWidgets);
       expect(find.text('No one in range right now'), findsNothing);
 
       await _cleanupWidgetTree(tester);
@@ -649,7 +649,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(MainLayout), findsOneWidget);
       expect(find.byType(RadarScreen), findsOneWidget);
-      expect(find.textContaining('Arjun'), findsOneWidget);
+      expect(find.textContaining('Arjun'), findsWidgets);
       expect(find.text('No one in range right now'), findsNothing);
 
       try {

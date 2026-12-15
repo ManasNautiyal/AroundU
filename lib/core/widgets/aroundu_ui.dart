@@ -557,3 +557,65 @@ class AroundUProfilePillButton extends StatelessWidget {
     return Tooltip(message: tooltip!, child: btn);
   }
 }
+
+/// Minimal small horizontal scroll button (previous/next chevron) for
+/// horizontally paged content such as photo slides.
+///
+/// Desktop-only: renders nothing unless [AppTheme.isDesktopLayout] is true,
+/// so mobile screens — where horizontal paging is done by swiping/tapping —
+/// never show scroll buttons at any width or on mobile web. At 30px it is
+/// deliberately much smaller than a regular icon button, just large enough
+/// for a precise mouse click, with a tooltip naming its direction.
+class AroundUHorizontalScrollButton extends StatelessWidget {
+  /// True for the previous (left chevron) button, false for next (right).
+  final bool isPrevious;
+  final VoidCallback onPress;
+  final String tooltip;
+
+  const AroundUHorizontalScrollButton({
+    super.key,
+    required this.isPrevious,
+    required this.onPress,
+    required this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AppTheme.isDesktopLayout(context)) {
+      return const SizedBox.shrink();
+    }
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: AroundUPressScale(
+          enableHaptics: true,
+          pressedScale: 0.92,
+          onTap: onPress,
+          child: Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.black.withValues(alpha: 0.55),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.18),
+                width: 0.8,
+              ),
+            ),
+            child: Center(
+              child: Icon(
+                isPrevious
+                    ? FLucideIcons.chevronLeft
+                    : FLucideIcons.chevronRight,
+                size: 15,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

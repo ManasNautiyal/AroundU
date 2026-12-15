@@ -20,13 +20,10 @@ import '../../data/repositories/user_repository.dart';
 import '../controllers/discovery_providers.dart';
 import '../widgets/profile_reel_page.dart';
 
-/// Discover / Radar screen redesigned as full-screen scrolling Reels / Shorts.
-///
-/// • Search bar removed.
-/// • Distance filter removed (fixed to 500m).
-/// • Vertical scroll (up/down) to browse nearby profiles.
-/// • Horizontal swipe (left/right) inside each profile to view their posts/photos.
-/// • Right-side action bar with Reels-style Like, Text/Chat, and More options.
+/// Discover / Radar screen: full-height vertical paging between nearby
+/// people; inside each profile, panels swipe horizontally
+/// (Photo → About → Interests → posts) under a fixed name/age header,
+/// with Like / Text / More in a bottom bar. See ProfileReelPage.
 class RadarScreen extends ConsumerStatefulWidget {
   const RadarScreen({super.key});
 
@@ -83,15 +80,18 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       final perm = isEnabled
           ? await locService.checkPermission()
           : LocationPermission.denied;
-      final isOkNow = isEnabled &&
+      final isOkNow =
+          isEnabled &&
           (perm == LocationPermission.always ||
               perm == LocationPermission.whileInUse);
 
       if (!mounted) return;
-      final wasOk =
-          ref.read(locationPermissionAndServiceStatusProvider).valueOrNull;
-      final currentNearby =
-          ref.read(nearbyUsersProvider(currentUserId: currentUserId));
+      final wasOk = ref
+          .read(locationPermissionAndServiceStatusProvider)
+          .valueOrNull;
+      final currentNearby = ref.read(
+        nearbyUsersProvider(currentUserId: currentUserId),
+      );
 
       // Only trigger full recovery if permission status flipped or discovery errored.
       // Normal foreground resumes are already refreshed silently in background by
@@ -128,19 +128,21 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       final perm = isEnabled
           ? await locService.checkPermission()
           : LocationPermission.denied;
-      final isOkNow = isEnabled &&
+      final isOkNow =
+          isEnabled &&
           (perm == LocationPermission.always ||
               perm == LocationPermission.whileInUse);
 
       if (isOkNow) {
-        if (ref.read(locationPermissionAndServiceStatusProvider).valueOrNull != true) {
+        if (ref.read(locationPermissionAndServiceStatusProvider).valueOrNull !=
+            true) {
           ref.invalidate(locationPermissionAndServiceStatusProvider);
         }
         Position? pos;
         try {
           pos = await locService.getCurrentPosition().timeout(
-                const Duration(seconds: 6),
-              );
+            const Duration(seconds: 6),
+          );
         } catch (_) {
           pos = await locService.getLastKnownPosition();
         }
@@ -159,16 +161,21 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           if (prevCenter == null || movedMeters > 200.0) {
             ref.read(geoQueryCenterProvider.notifier).setCenter(pos);
           } else {
-            ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
+            ref.invalidate(
+              rawNearbyUsersProvider(currentUserId: currentUserId),
+            );
           }
           if (movedMeters >= 50.0 && !ref.read(ghostModeControllerProvider)) {
-            await ref.read(discoveryRepositoryProvider).updateUserLocation(
-              uid: currentUserId,
-              latitude: pos.latitude,
-              longitude: pos.longitude,
-            );
+            await ref
+                .read(discoveryRepositoryProvider)
+                .updateUserLocation(
+                  uid: currentUserId,
+                  latitude: pos.latitude,
+                  longitude: pos.longitude,
+                );
             if (!mounted) return;
-            if (ref.read(currentUserModelProvider).valueOrNull?.location == null) {
+            if (ref.read(currentUserModelProvider).valueOrNull?.location ==
+                null) {
               ref.invalidate(currentUserModelProvider);
             }
           }
@@ -286,6 +293,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
             return ProfileReelPage(
               key: ValueKey(users[index].user.uid),
               nearbyUser: users[index],
+              // Clear this screen's floating “Discover” header overlay.
+              topOffset: MediaQuery.of(context).padding.top + 56,
             );
           },
         ),
@@ -312,10 +321,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
             if (cached != null && cached.isNotEmpty) {
               return buildProfileFeed(cached);
             }
-            return _buildLocationErrorWidget(
-              err,
-              currentUserId,
-            );
+            return _buildLocationErrorWidget(err, currentUserId);
           },
           data: (users) {
             _cachedNearbyUsers = users;
@@ -330,10 +336,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           right: 0,
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 8,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
@@ -364,12 +367,16 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                   vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.offBlack.withValues(alpha: 0.9),
-                                  borderRadius:
-                                      BorderRadius.circular(AppTheme.radiusFull),
+                                  color: AppTheme.offBlack.withValues(
+                                    alpha: 0.9,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    AppTheme.radiusFull,
+                                  ),
                                   border: Border.all(
-                                    color: AppTheme.warningAmber
-                                        .withValues(alpha: 0.48),
+                                    color: AppTheme.warningAmber.withValues(
+                                      alpha: 0.48,
+                                    ),
                                     width: 0.9,
                                   ),
                                 ),
@@ -526,7 +533,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                     event.logicalKey == LogicalKeyboardKey.pageUp ||
                     event.logicalKey == LogicalKeyboardKey.keyW ||
                     event.logicalKey == LogicalKeyboardKey.keyK) {
-                  if (_verticalPageController.hasClients && hasPreviousProfile) {
+                  if (_verticalPageController.hasClients &&
+                      hasPreviousProfile) {
                     _verticalPageController.previousPage(
                       duration: const Duration(milliseconds: 300),
                       curve: Curves.easeInOut,
@@ -589,7 +597,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                   onPress: () {
                                     if (_verticalPageController.hasClients) {
                                       _verticalPageController.previousPage(
-                                        duration: const Duration(milliseconds: 300),
+                                        duration: const Duration(
+                                          milliseconds: 300,
+                                        ),
                                         curve: Curves.easeInOut,
                                       );
                                     }
@@ -614,7 +624,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                   onPress: () {
                                     if (_verticalPageController.hasClients) {
                                       _verticalPageController.nextPage(
-                                        duration: const Duration(milliseconds: 300),
+                                        duration: const Duration(
+                                          milliseconds: 300,
+                                        ),
                                         curve: Curves.easeInOut,
                                       );
                                     }
@@ -701,11 +713,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                   alignment: Alignment.center,
                   children: [
                     FCircularProgress(size: .lg),
-                    Icon(
-                      FLucideIcons.radar,
-                      color: Colors.white,
-                      size: 18,
-                    ),
+                    Icon(FLucideIcons.radar, color: Colors.white, size: 18),
                   ],
                 ),
               ),
@@ -724,10 +732,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           const SizedBox(height: 4),
           Text(
             'Finding people in your vicinity',
-            style: AppTheme.inter(
-              color: AppTheme.textSecondary,
-              fontSize: 13,
-            ),
+            style: AppTheme.inter(color: AppTheme.textSecondary, fontSize: 13),
           ),
         ],
       ),
@@ -849,10 +854,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
   // Location Error Handling
   // ─────────────────────────────────────────────────────────────────────────
 
-  Widget _buildLocationErrorWidget(
-    dynamic err,
-    String currentUserId,
-  ) {
+  Widget _buildLocationErrorWidget(dynamic err, String currentUserId) {
     final errStr = err.toString();
     final isPermissionDenied =
         errStr.contains('permission') || errStr.contains('Permission');
@@ -1015,9 +1017,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                         ? const FCircularProgress(size: .sm)
                         : null,
                     child: Text(
-                      _isGrantingPermission
-                          ? 'Checking...'
-                          : primaryBtnLabel,
+                      _isGrantingPermission ? 'Checking...' : primaryBtnLabel,
                     ),
                   ),
                 ),
