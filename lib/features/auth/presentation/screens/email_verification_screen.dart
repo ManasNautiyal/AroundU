@@ -374,7 +374,7 @@ class _EmailVerificationScreenState
                                 _buildInfoRow(
                                   icon: FLucideIcons.link2,
                                   text:
-                                      'Tap the link in your email to verify — no code needed.',
+                                      'Tap the link in your email to verify - no code needed.',
                                   color: AppTheme.textPrimary,
                                 ),
                                 const SizedBox(height: 12),

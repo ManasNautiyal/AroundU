@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AroundU Design System — Obsidian Zinc + Forui Component Foundation
+/// AroundU Design System Obsidian Zinc + Forui Component Foundation
 ///
 /// Built on a disciplined obsidian/zinc dark surface hierarchy with crisp hairline
 /// borders, bundled Inter typography, restrained functional accents, and Forui 0.28+
@@ -12,13 +12,13 @@ class AppTheme {
   AppTheme._();
 
   // ── Color Tokens ────────────────────────────────────────────────
-  /// Canvas base — deep obsidian zinc
+  /// Canvas base deep obsidian zinc
   static const Color black = Color(0xFF09090B);
 
   /// Pure black for media scrims and camera viewports
   static const Color pureBlack = Color(0xFF000000);
 
-  /// High-contrast primary foreground
+  /// Highcontrast primary foreground
   static const Color white = Color(0xFFFFFFFF);
 
   /// Elevated surface (cards, sheets, sidebars)
@@ -43,7 +43,7 @@ class AppTheme {
   /// High-priority primary text
   static const Color textPrimary = Color(0xFFFAFAFA);
 
-  /// Body and secondary text — clean, readable neutral
+  /// Body and secondary text clean readable neutral
   static const Color textSecondary = Color(0xFFA1A1AA);
 
   /// Metadata, captions, disabled text
@@ -52,7 +52,7 @@ class AppTheme {
   /// Shimmer base
   static const Color shimmer = Color(0xFF16161A);
 
-  /// High-contrast secondary accent
+  /// Highcontrast secondary accent
   static const Color accentWhite = Color(0xFFEDEDED);
 
   // Functional Status Colors (Used strictly for functional meaning)
@@ -73,7 +73,7 @@ class AppTheme {
 
   // ── Typography Helper (Bundled Inter via Forui) ──────────────────
   /// Fallback families for glyphs missing from Inter (emoji, symbols, and
-  /// non-Latin scripts in user names/bios). Without these, Flutter Web logs
+  /// nonLatin scripts in user names/bios). Without these, Flutter Web logs
   /// "Could not find a set of Noto fonts to display all missing characters".
   /// The Noto families are loaded via Google Fonts in web/index.html; the
   /// platform emoji families cover native rendering on mobile/desktop.
@@ -327,7 +327,7 @@ class AppTheme {
   ///
   /// Requires a desktop-width viewport ([desktopBreakpoint] or wider) on a
   /// non-touch platform: desktop browsers (web at desktop width) and the
-  /// Windows/macOS/Linux apps qualify, while mobile screens never do —
+  /// Windows/macOS/Linux apps qualify, while mobile screens never do
   /// narrow viewports, the Android/iOS apps at any width, and mobile
   /// browsers. Used to gate desktop-only affordances such as the minimal
   /// horizontal scroll buttons; touch layouts scroll by swiping/tapping.
@@ -919,93 +919,6 @@ class AppDecorations {
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
-        ),
-      );
-}
-
-/// Standardized button styles establishing clear visual hierarchy across all screens
-class AppButtons {
-  AppButtons._();
-
-  static ButtonStyle primary({
-    double borderRadius = AppTheme.radiusMd,
-    EdgeInsetsGeometry? padding,
-    double fontSize = 13.5,
-  }) =>
-      FilledButton.styleFrom(
-        backgroundColor: AppTheme.white,
-        foregroundColor: AppTheme.black,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(borderRadius),
-        ),
-        padding:
-            padding ?? const EdgeInsets.symmetric(vertical: 13, horizontal: 18),
-        textStyle: AppTheme.inter(
-          fontSize: fontSize,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.1,
-        ),
-      );
-
-  static ButtonStyle secondary({
-    double borderRadius = AppTheme.radiusMd,
-    EdgeInsetsGeometry? padding,
-    double fontSize = 13.5,
-  }) =>
-      OutlinedButton.styleFrom(
-        backgroundColor: AppTheme.darkGray,
-        foregroundColor: AppTheme.white,
-        side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(borderRadius),
-        ),
-        padding:
-            padding ?? const EdgeInsets.symmetric(vertical: 13, horizontal: 18),
-        textStyle: AppTheme.inter(
-          fontSize: fontSize,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.1,
-        ),
-      );
-
-  static ButtonStyle ghost({
-    double borderRadius = AppTheme.radiusMd,
-    EdgeInsetsGeometry? padding,
-    double fontSize = 13.5,
-  }) =>
-      TextButton.styleFrom(
-        foregroundColor: AppTheme.textSecondary,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(borderRadius),
-        ),
-        padding:
-            padding ?? const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-        textStyle: AppTheme.inter(
-          fontSize: fontSize,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.0,
-        ),
-      );
-
-  static ButtonStyle destructive({
-    double borderRadius = AppTheme.radiusMd,
-    EdgeInsetsGeometry? padding,
-    double fontSize = 13.5,
-  }) =>
-      FilledButton.styleFrom(
-        backgroundColor: AppTheme.errorRed,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(borderRadius),
-        ),
-        padding:
-            padding ?? const EdgeInsets.symmetric(vertical: 13, horizontal: 18),
-        textStyle: AppTheme.inter(
-          fontSize: fontSize,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.1,
         ),
       );
 }

@@ -75,7 +75,7 @@ void precacheUserImages(BuildContext context, Iterable<String> urls) {
 ImageProvider getUserImageProvider(String url) {
   final cleanUrl = url.trim();
   if (cleanUrl.isEmpty) {
-    return const AssetImage('assets/images/default_avatar.png');
+    return const AssetImage('assets/logo/app_logo.png');
   }
 
   // In-memory XFile cache check (works reliably on Web and Mobile)
@@ -91,7 +91,7 @@ ImageProvider getUserImageProvider(String url) {
     } catch (_) {}
   } else if (cleanUrl.startsWith('data:')) {
     // Reject non-raster data URLs (e.g. data:image/svg+xml)
-    return const AssetImage('assets/images/default_avatar.png');
+    return const AssetImage('assets/logo/app_logo.png');
   } else if (cleanUrl.startsWith('base64:')) {
     final base64String = cleanUrl.substring(7);
     try {
@@ -99,12 +99,12 @@ ImageProvider getUserImageProvider(String url) {
     } catch (_) {}
   } else if (cleanUrl.startsWith('https://')) {
     if (!isSafeNetworkMediaUrl(cleanUrl, allowOAuthAvatar: true)) {
-      return const AssetImage('assets/images/default_avatar.png');
+      return const AssetImage('assets/logo/app_logo.png');
     }
     return CachedNetworkImageProvider(cleanUrl);
   } else if (cleanUrl.startsWith('http://')) {
     // Reject insecure cleartext HTTP URLs
-    return const AssetImage('assets/images/default_avatar.png');
+    return const AssetImage('assets/logo/app_logo.png');
   } else if (cleanUrl.startsWith('assets/')) {
     return AssetImage(cleanUrl);
   } else if (kIsWeb && cleanUrl.startsWith('blob:')) {
@@ -129,7 +129,7 @@ ImageProvider getUserImageProvider(String url) {
     return MemoryImage(_Base64ImageCache.decodeAndCache(cleanUrl));
   } catch (_) {}
 
-  return const AssetImage('assets/images/default_avatar.png');
+  return const AssetImage('assets/logo/app_logo.png');
 }
 
 /// Dynamically resolves a string containing a photo to an [Image] or network image [Widget].
@@ -146,7 +146,7 @@ Widget getUserImageWidget(
   final cleanUrl = url.trim();
   if (cleanUrl.isEmpty) {
     return Image.asset(
-      'assets/images/default_avatar.png',
+      'assets/logo/app_logo.png',
       fit: fit,
       width: width,
       height: height,
@@ -190,7 +190,7 @@ Widget getUserImageWidget(
   } else if (cleanUrl.startsWith('data:')) {
     return errorWidget ??
         Image.asset(
-          'assets/images/default_avatar.png',
+          'assets/logo/app_logo.png',
           fit: fit,
           width: width,
           height: height,
@@ -218,7 +218,7 @@ Widget getUserImageWidget(
       errorBuilder: (context, error, stackTrace) =>
           errorWidget ??
           Image.asset(
-            'assets/images/default_avatar.png',
+            'assets/logo/app_logo.png',
             fit: fit,
             width: width,
             height: height,
@@ -228,7 +228,7 @@ Widget getUserImageWidget(
     if (!isSafeNetworkMediaUrl(cleanUrl, allowOAuthAvatar: true)) {
       return errorWidget ??
           Image.asset(
-            'assets/images/default_avatar.png',
+            'assets/logo/app_logo.png',
             fit: fit,
             width: width,
             height: height,
@@ -247,7 +247,7 @@ Widget getUserImageWidget(
       errorWidget: errorWidget != null
           ? (context, url, error) => errorWidget
           : (context, url, error) => Image.asset(
-                'assets/images/default_avatar.png',
+                'assets/logo/app_logo.png',
                 fit: fit,
                 width: width,
                 height: height,
@@ -257,7 +257,7 @@ Widget getUserImageWidget(
   } else if (cleanUrl.startsWith('http://')) {
     return errorWidget ??
         Image.asset(
-          'assets/images/default_avatar.png',
+          'assets/logo/app_logo.png',
           fit: fit,
           width: width,
           height: height,
@@ -303,7 +303,7 @@ Widget getUserImageWidget(
 
   return errorWidget ??
       Image.asset(
-        'assets/images/default_avatar.png',
+        'assets/logo/app_logo.png',
         fit: fit,
         width: width,
         height: height,
@@ -486,7 +486,7 @@ class _FullScreenPhotoViewerState extends State<FullScreenPhotoViewer> {
                   ),
                 ),
               // Minimal horizontal scroll arrows (desktop only).
-              // Mobile screens have no scroll buttons — horizontal paging
+              // Mobile screens have no scroll buttons horizontal paging
               // there is by swipe. Desktop gets one small button per side.
               if (widget.images.length > 1 &&
                   AppTheme.isDesktopLayout(context)) ...[

@@ -181,7 +181,7 @@ class EmailValidator {
     try {
       final mxResponse = await _queryDns(client, domain, 'MX', timeout);
       if (mxResponse == null) {
-        // Network or DoH failure — fail open
+        // Network or DoH failure fail open
         return null;
       }
 

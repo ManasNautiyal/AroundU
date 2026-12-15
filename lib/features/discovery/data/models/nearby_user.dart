@@ -12,7 +12,7 @@ import '../../../../core/utils/geo_parser.dart';
 abstract final class ProfileDeckOptions {
   /// Preset icebreaker prompts a user can pick from when building their deck.
   static const List<String> promptQuestions = [
-    'Two truths and a lie — my lie is…',
+    'Two truths and a lie my lie is…',
     'My perfect Sunday looks like…',
     'Ask me about…',
     'An unpopular opinion I’ll happily defend…',

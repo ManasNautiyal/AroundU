@@ -259,7 +259,7 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
     }
   }
 
-  // 3. Listen to position stream — primary source of ongoing movement updates.
+  // 3. Listen to position stream primary source of ongoing movement updates.
   //    Retry up to 3 times with a delay if the stream errors out.
   int retries = 0;
   const maxRetries = 3;

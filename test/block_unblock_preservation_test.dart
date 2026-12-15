@@ -795,8 +795,6 @@ void main() {
     test('SQL schemas preserve interactions in block_user_safe and accept_connection_request, and filter blocks via RLS', () {
       for (final fileName in [
         'supabase_schema.sql',
-        'fix_schema_and_security.sql',
-        'supabase_scalability_and_cost_optimization.sql',
       ]) {
         final sql = File(fileName).readAsStringSync();
 

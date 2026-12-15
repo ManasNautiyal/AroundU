@@ -168,7 +168,7 @@ void main() {
         (w) =>
             w is Image &&
             w.image is AssetImage &&
-            (w.image as AssetImage).assetName == 'assets/images/default_avatar.png',
+            (w.image as AssetImage).assetName == 'assets/logo/app_logo.png',
       );
       // The hero photo panel renders the default avatar when there is no PFP.
       expect(defaultAvatarImages, findsOneWidget);

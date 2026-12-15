@@ -324,7 +324,7 @@ class UserRepository {
           publicData.remove(key);
         }
         appLog(
-          '[UserRepository] Deck columns missing — retrying without them. '
+          '[UserRepository] Deck columns missing retrying without them. '
           'Run supabase/migrations/20261215000000_profile_deck_extras.sql to enable them.',
         );
         try {
@@ -502,7 +502,7 @@ class UserRepository {
       // Pre-migration fallback: profile core fields still save; deck extras
       // start working as soon as the migration SQL is run.
       appLog(
-        '[UserRepository] Deck columns missing on update — retrying without them.',
+        '[UserRepository] Deck columns missing on update retrying without them.',
       );
       for (final key in deckColumnKeys) {
         updateData.remove(key);

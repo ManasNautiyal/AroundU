@@ -4,13 +4,11 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/config/supabase_config.dart';
-import '../../../../core/services/location_service.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
 import '../../../discovery/data/repositories/discovery_repository.dart';
-import '../../../discovery/presentation/controllers/user_providers.dart';
 import '../models/message_model.dart';
 import '../models/proximity_room_model.dart';
 
@@ -577,23 +575,3 @@ final proximityRoomExistsProvider =
   return ref.watch(chatRepositoryProvider).watchProximityRoomExists(roomId);
 });
 
-@riverpod
-class ProximityStatus extends _$ProximityStatus {
-  @override
-  bool build(String userId) {
-    final positionAsync = ref.watch(userPositionProvider);
-    final targetProfileAsync = ref.watch(userProfileProvider(userId));
-
-    final position = positionAsync.valueOrNull;
-    final targetProfile = targetProfileAsync.valueOrNull;
-
-    if (position == null || targetProfile == null) return false;
-    if (targetProfile.isGhostMode) return false;
-
-    return false;
-  }
-
-  void toggleProximity() {
-    state = !state;
-  }
-}

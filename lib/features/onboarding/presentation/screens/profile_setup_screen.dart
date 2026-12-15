@@ -880,7 +880,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Clear faces help build real connections.',
+            'You must add a profile picture and at least one photo.',
             style: AppTheme.inter(
               color: AppTheme.textSecondary,
               fontSize: 14,
@@ -1024,7 +1024,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Add up to 6 photos to showcase on your profile',
+            'Add at least one photo to showcase on your profile',
             style: AppTheme.inter(
               color: AppTheme.textSecondary,
               fontSize: 13.5,

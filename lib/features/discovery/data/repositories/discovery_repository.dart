@@ -197,7 +197,7 @@ class DiscoveryRepository {
     try {
       rows = await fetchRows('$legacyColumns, $deckColumns');
     } catch (deckErr) {
-      // Pre-migration databases reject the deck columns — retry legacy-only
+      // Premigration databases reject the deck columns retry legacyonly
       // so discovery keeps working (deck panels just show core fields).
       final msg = deckErr is PostgrestException
           ? '${deckErr.code ?? ''} ${deckErr.message}'.toLowerCase()

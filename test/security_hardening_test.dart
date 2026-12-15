@@ -355,7 +355,7 @@ void main() {
 
       final evilProvider = getUserImageProvider('https://evil-tracker.com/pixel.png');
       expect(evilProvider, isA<AssetImage>());
-      expect((evilProvider as AssetImage).assetName, equals('assets/images/default_avatar.png'));
+      expect((evilProvider as AssetImage).assetName, equals('assets/logo/app_logo.png'));
 
       final httpProvider = getUserImageProvider('http://pub-abc.r2.dev/profiles/u-1/pfp.jpg');
       expect(httpProvider, isA<AssetImage>());

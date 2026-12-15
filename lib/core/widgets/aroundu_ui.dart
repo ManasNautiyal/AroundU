@@ -562,7 +562,7 @@ class AroundUProfilePillButton extends StatelessWidget {
 /// horizontally paged content such as photo slides.
 ///
 /// Desktop-only: renders nothing unless [AppTheme.isDesktopLayout] is true,
-/// so mobile screens — where horizontal paging is done by swiping/tapping —
+/// so mobile screens where horizontal paging is done by swiping tapping
 /// never show scroll buttons at any width or on mobile web. At 30px it is
 /// deliberately much smaller than a regular icon button, just large enough
 /// for a precise mouse click, with a tooltip naming its direction.

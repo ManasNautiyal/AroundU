@@ -191,17 +191,6 @@ List<MatchModel> filterVisibleInboxMatches(
   }).toList();
 }
 
-List<MatchModel> filterUnblockedMatches(
-  List<MatchModel> list,
-  String currentUserId,
-  List<String> blockedUsers,
-) {
-  if (blockedUsers.isEmpty) return list;
-  return list
-      .where((m) => !blockedUsers.contains(m.otherUserId(currentUserId)))
-      .toList();
-}
-
 List<MessageRequestModel> filterUnblockedRequests(
   List<MessageRequestModel> list,
   String currentUserId,

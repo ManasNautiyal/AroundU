@@ -20,7 +20,7 @@ import 'profile_panels.dart';
 /// One nearby person's profile as a horizontal deck of panels.
 ///
 /// Layout (deliberately unlike a social-media reel):
-/// • Fixed header on top — name, age, distance/likes pills, panel segments.
+/// • Fixed header on top name, age, distance/likes pills, panel segments.
 /// • Below it, panels swipe sideways: Photo → About → Interests → posts.
 ///   Only panels for content the person actually has are built.
 /// • Vertical paging between people lives in the parent ([RadarScreen]).
@@ -498,8 +498,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
           isOwnProfile: isOwnProfile,
           child: ProfilePhotoPanel(
             imageUrl: panel.imageUrl ?? user.profilePicture,
-            chipLabel: 'Photo',
-            tagline: user.tagline.isEmpty ? null : user.tagline,
+            tagline: null,
             counterLabel: _counterLabelFor(index),
           ),
         );
@@ -512,7 +511,6 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
           isOwnProfile: isOwnProfile,
           child: ProfilePhotoPanel(
             imageUrl: panel.imageUrl ?? '',
-            chipLabel: panel.label,
             counterLabel: _counterLabelFor(index),
           ),
         );

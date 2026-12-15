@@ -120,7 +120,8 @@ class OnboardingState {
       (age == null || UserRepository.isValidAge(age!));
 
   /// Helper to check if a profile picture is set.
-  bool get isPicturesValid => profilePicture != null;
+  bool get isPicturesValid =>
+      profilePicture != null && posts.isNotEmpty;
 }
 
 @riverpod
@@ -326,12 +327,20 @@ class OnboardingController extends _$OnboardingController {
       throw UserProfileValidationException(ageError);
     }
 
-    final hasMedia = state.profilePicture != null || state.posts.isNotEmpty;
+    if (state.profilePicture == null) {
+      throw UserProfileValidationException(
+        'Please upload a profile picture before finishing.',
+      );
+    }
+    if (state.posts.isEmpty) {
+      throw UserProfileValidationException(
+        'Please upload at least one photo before finishing.',
+      );
+    }
+
     state = state.copyWith(
       isLoading: true,
-      loadingMessage: hasMedia
-          ? 'Uploading your photos…'
-          : 'Preparing your profile…',
+      loadingMessage: 'Uploading your photos…',
     );
     try {
       final userRepo = ref.read(userRepositoryProvider);

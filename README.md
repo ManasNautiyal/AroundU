@@ -16,4 +16,4 @@ flutter analyze
 flutter test
 ```
 
-See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) and [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for production configuration, security architecture, and store publishing instructions.
+See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) for production configuration and store publishing instructions.

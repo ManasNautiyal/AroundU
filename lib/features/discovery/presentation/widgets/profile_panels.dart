@@ -11,7 +11,7 @@ import '../../data/models/nearby_user.dart';
 /// A deck is built from whatever the user actually filled in:
 /// Photo → About me → Interests & favorites → each post photo.
 /// Legacy users with only a bio/interests/photos still get a sensible
-/// deck (photo, about-if-bio, interests-if-any, posts) — no panel is
+/// deck (photo, aboutifbio, interestsifany, posts) no panel is
 /// ever invented for content the user doesn't have.
 enum ProfilePanelKind { photo, about, interests, post }
 
@@ -33,7 +33,7 @@ List<ProfilePanelData> buildProfilePanels(UserModel user) {
   final panels = <ProfilePanelData>[
     ProfilePanelData(
       kind: ProfilePanelKind.photo,
-      label: 'Photo',
+      label: '',
       imageUrl: user.profilePicture,
     ),
   ];
@@ -67,7 +67,7 @@ List<ProfilePanelData> buildProfilePanels(UserModel user) {
   return panels;
 }
 
-/// Number of photo panels (hero + posts) — used for “1 of N photos” chips.
+/// Number of photo panels (hero + posts) used for “1 of N photos” chips.
 int photoPanelCount(List<ProfilePanelData> panels) => panels
     .where(
       (p) =>
@@ -131,8 +131,6 @@ class ProfileDeckHeader extends StatelessWidget {
 
     final subtitleParts = <String>[
       if (user.occupation.trim().isNotEmpty) user.occupation.trim(),
-      if (user.gender != null && user.gender!.trim().isNotEmpty)
-        user.gender!.trim(),
     ];
 
     return Column(
@@ -141,19 +139,6 @@ class ProfileDeckHeader extends StatelessWidget {
       children: [
         Row(
           children: [
-            if (distanceInMeters != null) ...[
-              AroundUStatusPill(
-                label: user.isAccountDeleted
-                    ? 'Nearby'
-                    : _fuzzedLabel(distanceInMeters!),
-                icon: FLucideIcons.mapPin,
-              ),
-              const SizedBox(width: 8),
-            ],
-            AroundUStatusPill(
-              label: '${user.likesCount} likes',
-              icon: FLucideIcons.heart,
-            ),
             if (panels.length > 1 && currentLabel.isNotEmpty)
               Expanded(
                 child: Align(
@@ -233,49 +218,14 @@ class ProfileDeckHeader extends StatelessWidget {
             }),
           ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              const Icon(
-                FLucideIcons.arrowLeftRight,
-                size: 12,
-                color: AppTheme.textTertiary,
-              ),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  currentIndex >= panels.length - 1
-                      ? 'Swipe up for the next person'
-                      : 'Swipe sideways for more of ${user.firstName}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.inter(
-                    color: AppTheme.textTertiary,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          ),
         ],
       ],
     );
   }
-
-  String _fuzzedLabel(double meters) {
-    if (meters <= 50) return 'Within 50m';
-    if (meters <= 100) return 'Within 100m';
-    if (meters <= 200) return 'Within 200m';
-    if (meters <= 300) return 'Within 300m';
-    if (meters <= 500) return 'Within 500m';
-    if (meters <= 750) return 'Within 750m';
-    if (meters <= 1000) return 'Within 1km';
-    return 'Nearby';
-  }
 }
 
 /// Staggered fade/slide entrance for panel content when its panel
-/// becomes the active one — the “transition” juice between screens.
+/// becomes the active one the “transition” juice between screens.
 class ProfilePanelEntrance extends StatefulWidget {
   final bool isActive;
   final Widget child;
@@ -396,30 +346,13 @@ class _PanelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.offBlack,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppTheme.borderGray, width: 0.9),
-      ),
-      child: ClipRRect(borderRadius: BorderRadius.circular(23), child: child),
-    );
+    return child;
   }
 }
 
-Widget _panelHeading(String title, IconData icon) {
+Widget _panelHeading(String title) {
   return Row(
     children: [
-      Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: AppTheme.darkGray,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppTheme.borderGray, width: 0.8),
-        ),
-        child: Icon(icon, size: 16, color: AppTheme.textPrimary),
-      ),
-      const SizedBox(width: 10),
       Expanded(
         child: Text(
           title,
@@ -484,7 +417,6 @@ Widget _infoRow(IconData icon, String label, String value) {
 /// Full-bleed photo panel (hero profile picture or one post).
 class ProfilePhotoPanel extends StatelessWidget {
   final String imageUrl;
-  final String chipLabel;
   final String? tagline;
   final String? counterLabel;
   final GestureTapCallback? onDoubleTap;
@@ -493,7 +425,6 @@ class ProfilePhotoPanel extends StatelessWidget {
   const ProfilePhotoPanel({
     super.key,
     required this.imageUrl,
-    required this.chipLabel,
     this.tagline,
     this.counterLabel,
     this.onDoubleTap,
@@ -541,11 +472,6 @@ class ProfilePhotoPanel extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AroundUStatusPill(
-                    label: chipLabel,
-                    icon: FLucideIcons.camera,
-                    backgroundColor: Colors.black.withValues(alpha: 0.55),
-                  ),
                   if (counterLabel != null && counterLabel!.isNotEmpty) ...[
                     const SizedBox(width: 8),
                     AroundUStatusPill(
@@ -631,8 +557,7 @@ class ProfileAboutPanel extends StatelessWidget {
               isActive: isActive,
               staggerIndex: 0,
               child: _panelHeading(
-                'About ${user.firstName}',
-                FLucideIcons.sparkles,
+                'About me',
               ),
             ),
             if (user.tagline.isNotEmpty) ...[
@@ -688,28 +613,16 @@ class ProfileAboutPanel extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            FLucideIcons.lightbulb,
-                            size: 14,
-                            color: AppTheme.warningAmber,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              user.promptQuestion.trim().isNotEmpty
-                                  ? user.promptQuestion.trim()
-                                  : 'Ask ${user.firstName}…',
-                              style: AppTheme.inter(
-                                color: AppTheme.textSecondary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ),
-                        ],
+                      Text(
+                        user.promptQuestion.trim().isNotEmpty
+                            ? user.promptQuestion.trim()
+                            : 'Ask ${user.firstName}…',
+                        style: AppTheme.inter(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.3,
+                        ),
                       ),
                       if (user.promptAnswer.trim().isNotEmpty) ...[
                         const SizedBox(height: 8),
@@ -770,8 +683,7 @@ class ProfileAboutPanel extends StatelessWidget {
   }
 }
 
-/// “Interests & favorites” panel: looking-for/currently pills, big
-/// interest chips and Favorite song/movie/food cards.
+/// “Interests” panel: looking-for/currently pills, big interest chips.
 class ProfileInterestsPanel extends StatelessWidget {
   final UserModel user;
   final bool isActive;
@@ -815,19 +727,6 @@ class ProfileInterestsPanel extends StatelessWidget {
       child: child,
     );
 
-    final favoriteRows = <Widget>[
-      if (user.favoriteSong.trim().isNotEmpty)
-        _infoRow(FLucideIcons.music, 'Favorite SONG', user.favoriteSong.trim()),
-      if (user.favoriteMovie.trim().isNotEmpty)
-        _infoRow(
-          FLucideIcons.clapperboard,
-          'Favorite MOVIE / SHOW',
-          user.favoriteMovie.trim(),
-        ),
-      if (user.favoriteFood.trim().isNotEmpty)
-        _infoRow(FLucideIcons.pizza, 'GO-TO FOOD', user.favoriteFood.trim()),
-    ];
-
     return _PanelCard(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -835,7 +734,7 @@ class ProfileInterestsPanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             entrance(
-              _panelHeading('Interests & favorites', FLucideIcons.heart),
+              _panelHeading('Interests'),
             ),
             if (user.lookingFor.trim().isNotEmpty ||
                 user.currently.trim().isNotEmpty) ...[
@@ -876,25 +775,6 @@ class ProfileInterestsPanel extends StatelessWidget {
                   ],
                 ),
               ),
-            ],
-            if (favoriteRows.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              entrance(
-                Text(
-                  'A few Favorites',
-                  style: AppTheme.inter(
-                    color: AppTheme.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              for (var i = 0; i < favoriteRows.length; i++) ...[
-                if (i > 0) const SizedBox(height: 10),
-                entrance(favoriteRows[i]),
-              ],
             ],
           ],
         ),

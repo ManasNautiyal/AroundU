@@ -16,7 +16,7 @@ import '../../../safety/presentation/widgets/user_moderation_dialogs.dart';
 import 'profile_panels.dart';
 
 // ─────────────────────────────────────────────
-// Profile Detail Sheet — Hinge-inspired
+// Profile Detail Sheet Hingeinspired
 // ─────────────────────────────────────────────
 class ProfileDetailSheet extends ConsumerStatefulWidget {
   final UserModel userModel;
@@ -361,7 +361,6 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
     final profilePic = user.profilePicture;
     final posts = user.posts;
     final allPhotos = <String>[if (profilePic.isNotEmpty) profilePic, ...posts];
-    final totalPhotosCount = allPhotos.length;
     final panels = buildProfilePanels(user);
 
     return AppTheme.ensureForuiTheme(
@@ -442,10 +441,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                             case ProfilePanelKind.photo:
                               child = ProfilePhotoPanel(
                                 imageUrl: panel.imageUrl ?? '',
-                                chipLabel: 'Photo',
-                                tagline: user.tagline.isEmpty
-                                    ? null
-                                    : user.tagline,
+                                tagline: null,
                                 counterLabel: _counterLabelFor(panels, index),
                                 onTap: () {
                                   final url = (panel.imageUrl ?? '').trim();
@@ -459,7 +455,6 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                             case ProfilePanelKind.post:
                               child = ProfilePhotoPanel(
                                 imageUrl: panel.imageUrl ?? '',
-                                chipLabel: panel.label,
                                 counterLabel: _counterLabelFor(panels, index),
                                 onTap: () {
                                   final url = (panel.imageUrl ?? '').trim();
@@ -488,24 +483,6 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                           );
                         },
                       ),
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // Inline minimalist stats row
-                    Wrap(
-                      spacing: 24,
-                      runSpacing: 8,
-                      children: [
-                        AroundUProfileStat(
-                          value: user.likesCount,
-                          label: user.likesCount == 1 ? 'Like' : 'Likes',
-                        ),
-                        AroundUProfileStat(
-                          value: totalPhotosCount,
-                          label: totalPhotosCount == 1 ? 'Post' : 'Posts',
-                        ),
-                      ],
                     ),
 
                     // Interests & posts now live in the deck panels above.

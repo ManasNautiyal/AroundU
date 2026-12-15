@@ -76,7 +76,7 @@ final locationTrackerProvider = Provider<void>((ref) {
       final isSignificantTransit = distance >= 300;
 
       if (!isSubstantialMove) {
-        // Micro-movement within current fuzzed grid cell — skip write
+        // Micromovement within current fuzzed grid cell skip write
         return;
       }
       if (secondsSinceLastWrite < 180 && !isSignificantTransit) {

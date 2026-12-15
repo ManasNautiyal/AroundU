@@ -1488,7 +1488,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
 }
 
 // ─────────────────────────────────────────────
-// Settings menu item — consistent style with hover
+// Settings menu item consistent style with hover
 // ─────────────────────────────────────────────
 class _SettingsMenuItem extends StatefulWidget {
   final IconData icon;

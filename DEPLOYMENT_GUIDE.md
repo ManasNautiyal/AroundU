@@ -2,13 +2,13 @@
 
 **Stack:** Flutter (Android, iOS, Web) · Supabase (Postgres + PostGIS + Auth + Realtime + Storage + Deno Edge Functions) · Cloudflare R2 (`r2.dev` / custom domain)
 
-> **Note:** `functions/`, `scripts/cleanup_deleted_users.py`, and `scripts/set_cors.py` are legacy Firebase artifacts preserved only for historical reference/local cleanup. Never commit `.env`, `functions/.env`, `android/key.properties`, `android/app/upload-keystore.jks`, or `firebase-key.json` to version control.
+> **Note:** Never commit `.env`, `android/key.properties`, `android/app/upload-keystore.jks`, or `firebase-key.json` to version control.
 
 ---
 
 ## 1. Supabase Database Setup & Security Migrations
 
-Run **`supabase_schema.sql`** in **Supabase Dashboard -> SQL Editor** for both fresh projects and upgrades to existing projects (it is fully idempotent). **`fix_schema_and_security.sql`** and **`supabase_scalability_and_cost_optimization.sql`** are kept synchronized for critical security helpers, while **`supabase_schema.sql`** remains the canonical full schema including `private.*` helpers, `consume_user_rate_limit`, chat soft-delete/purge RPCs, and retention tables.
+Run **`supabase_schema.sql`** in **Supabase Dashboard -> SQL Editor** for both fresh projects and upgrades to existing projects (it is fully idempotent and remains the canonical full schema including `private.*` helpers, `consume_user_rate_limit`, chat soft-delete/purge RPCs, and retention tables).
 
 Verify after running:
 - All tables under `public` have RLS enabled (`ALTER TABLE ... ENABLE ROW LEVEL SECURITY`).

@@ -6,7 +6,7 @@ import '../../../../core/widgets/aroundu_ui.dart';
 import '../../data/models/nearby_user.dart';
 import '../../data/repositories/user_repository.dart';
 
-/// Shared “Make it yours” form section for the profile-deck extras:
+/// Shared “Make it yours” form section for the profiledeck extras:
 /// About me, an icebreaker prompt + answer, Favorite song/movie/food,
 /// a “Currently…” line, occupation and a single “looking for” choice.
 ///
@@ -152,7 +152,7 @@ class ProfileDeckFormSection extends StatelessWidget {
         _sectionTitle(
           'Make it yours',
           'Little details that make your profile feel like you. '
-              'Everything here is optional — skip whatever you like.',
+              'Everything here is optional skip whatever you like.',
         ),
         const SizedBox(height: 16),
 
@@ -169,7 +169,7 @@ class ProfileDeckFormSection extends StatelessWidget {
 
         _sectionTitle(
           'Icebreaker prompt',
-          'Pick a prompt and answer it — it shows on your profile '
+          'Pick a prompt and answer it it shows on your profile '
               'as a conversation starter.',
         ),
         const SizedBox(height: 10),
@@ -210,7 +210,7 @@ class ProfileDeckFormSection extends StatelessWidget {
         _field(
           controller: favoriteSongController,
           label: 'Favorite song',
-          hint: 'e.g. Lo-fi beats while studying',
+          hint: 'e.g. Lo fi beats while studying',
           icon: FLucideIcons.music,
           maxLength: UserRepository.maxFavoriteLength,
         ),
@@ -260,7 +260,7 @@ class ProfileDeckFormSection extends StatelessWidget {
 
         _sectionTitle(
           'I’m here for…',
-          'Pick one — it helps the right people find you.',
+          'Pick one it helps the right people find you.',
         ),
         const SizedBox(height: 10),
         Wrap(
