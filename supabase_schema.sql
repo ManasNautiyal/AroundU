@@ -669,9 +669,9 @@ BEGIN
     RETURN TRUE;
   END IF;
 
-  IF p_allow_oauth_avatar AND v_url ~* '^https://([a-z0-9-]+\.)?(googleusercontent\.com|ggpht\.com|appleid\.apple\.com)/[^?#]+' THEN
-    RETURN TRUE;
-  END IF;
+  -- p_allow_oauth_avatar is retained only for signature compatibility with
+  -- existing callers and is ignored: OAuth provider photos (Google/Apple
+  -- avatars) are never accepted as AroundU profile/post media.
 
   RETURN FALSE;
 END;
@@ -827,6 +827,9 @@ BEGIN
   FROM public.users u
   WHERE u.id <> v_uid
     AND u.is_profile_completed = TRUE
+    AND TRIM(COALESCE(u.profile_picture, '')) <> ''
+    AND COALESCE(cardinality(u.photos), 0) >= 2
+    AND u.photos[1] = u.profile_picture
     AND TRIM(u.name) <> ''
     AND u.is_ghost_mode = FALSE
     AND u.is_deleted = FALSE
@@ -1473,6 +1476,29 @@ BEGIN
     RAISE EXCEPTION 'Occupation cannot exceed 60 characters.';
   END IF;
 
+  -- Mandatory pictures for a completed profile: a non-empty, user-chosen
+  -- profile_picture plus at least one photo. `photos` is always
+  -- [profile_picture, photo, ...] — there is no default profile picture
+  -- and no empty slot-0 sentinel. Deleted/scrubbed accounts are exempt.
+  IF COALESCE(NEW.is_profile_completed, FALSE) = TRUE
+     AND COALESCE(NEW.is_deleted, FALSE) = FALSE THEN
+    IF TRIM(COALESCE(NEW.profile_picture, '')) = '' THEN
+      RAISE EXCEPTION 'A profile picture is required to complete your profile.';
+    END IF;
+    IF COALESCE(cardinality(NEW.photos), 0) < 2 THEN
+      RAISE EXCEPTION 'At least one photo is required in addition to your profile picture.';
+    END IF;
+    IF NEW.photos[1] IS DISTINCT FROM NEW.profile_picture THEN
+      RAISE EXCEPTION 'Profile photos must start with the profile picture.';
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM unnest(NEW.photos) AS entry(value)
+      WHERE TRIM(COALESCE(entry.value, '')) = ''
+    ) THEN
+      RAISE EXCEPTION 'Profile photos cannot be empty.';
+    END IF;
+  END IF;
+
   RETURN NEW;
 END;
 $$;
@@ -1997,12 +2023,14 @@ SECURITY DEFINER
 SET search_path = public, auth, private
 AS $$
 BEGIN
-  INSERT INTO public.users (id, email, name, profile_picture, is_profile_completed, is_email_verified)
+  -- NOTE: no profile_picture is copied here. An OAuth provider photo
+  -- (Google/Apple avatar_url/picture) must never become the user's
+  -- profile picture — users choose one explicitly in profile setup.
+  INSERT INTO public.users (id, email, name, is_profile_completed, is_email_verified)
   VALUES (
     new.id,
     LOWER(new.email),
     COALESCE(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
-    COALESCE(new.raw_user_meta_data->>'avatar_url', new.raw_user_meta_data->>'picture', ''),
     FALSE,
     (new.email_confirmed_at IS NOT NULL)
   )
@@ -2854,6 +2882,9 @@ BEGIN
           )
           OR (
             COALESCE(u.is_profile_completed, FALSE) = TRUE
+            AND TRIM(COALESCE(u.profile_picture, '')) <> ''
+            AND COALESCE(cardinality(u.photos), 0) >= 2
+            AND u.photos[1] = u.profile_picture
             AND COALESCE(u.is_ghost_mode, FALSE) = FALSE
             AND COALESCE(u.is_deleted, FALSE) = FALSE
             AND COALESCE(u.is_banned, FALSE) = FALSE

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/aroundu_ui.dart';
+import '../../../../core/widgets/image_helper.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
 import '../../../connections/data/models/interaction_model.dart';
@@ -61,19 +62,6 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
   late final List<ProfilePanelData> _panels = buildProfilePanels(
     widget.nearbyUser.user,
   );
-
-  String? _counterLabelFor(int panelIndex) {
-    final total = photoPanelCount(_panels);
-    if (total <= 1) return null;
-    var photoIndex = 0;
-    for (var i = 0; i <= panelIndex; i++) {
-      final kind = _panels[i].kind;
-      if (kind == ProfilePanelKind.photo || kind == ProfilePanelKind.post) {
-        photoIndex++;
-      }
-    }
-    return '$photoIndex of $total';
-  }
 
   @override
   void initState() {
@@ -499,7 +487,6 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
           child: ProfilePhotoPanel(
             imageUrl: panel.imageUrl ?? user.profilePicture,
             tagline: null,
-            counterLabel: _counterLabelFor(index),
           ),
         );
       case ProfilePanelKind.post:
@@ -509,10 +496,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
           user: user,
           hasLiked: hasLiked,
           isOwnProfile: isOwnProfile,
-          child: ProfilePhotoPanel(
-            imageUrl: panel.imageUrl ?? '',
-            counterLabel: _counterLabelFor(index),
-          ),
+          child: ProfilePhotoPanel(imageUrl: panel.imageUrl ?? ''),
         );
       case ProfilePanelKind.about:
         child = ProfileAboutPanel(user: user, isActive: isActive);
@@ -520,17 +504,28 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
         child = ProfileInterestsPanel(user: user, isActive: isActive);
     }
 
+    // Every panel (photo, about, interests, posts) sits in the same
+    // fixed aspect-ratio frame, centred horizontally in the deck area
+    // with slim side insets so the panel fills the width. Panel size and
+    // position therefore never change while horizontally scrolling, and
+    // the header/bottom action bar around it stay perfectly still.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
-      child: ProfilePanelTransform(
-        controller: _horizontalPageController,
-        index: index,
-        child: child,
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: kProfileMediaAspectRatio,
+          child: ProfilePanelTransform(
+            controller: _horizontalPageController,
+            index: index,
+            child: child,
+          ),
+        ),
       ),
     );
   }
 
-  /// Photo panels: tap left/right thirds to page, double-tap to like.
+  /// Photo panels: tap left/right thirds to page, tap the centre to view
+  /// the photo full-screen in its original aspect ratio, double-tap to like.
   Widget _photoPanelWithTapZones(
     BuildContext context, {
     required String currentUserId,
@@ -539,36 +534,67 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
     required bool isOwnProfile,
     required Widget child,
   }) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: (details) => _lastTapDetails = details,
-      onTap: () {
-        final details = _lastTapDetails;
-        if (details == null || _panels.length <= 1) return;
-        final box = context.findRenderObject() as RenderBox?;
-        final cardWidth = box?.size.width ?? MediaQuery.of(context).size.width;
-        final dx = details.localPosition.dx;
-        if (dx < cardWidth * 0.35) {
-          if (_currentSlideIndex > 0) {
-            _horizontalPageController.previousPage(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOutCubic,
-            );
-          }
-        } else if (dx > cardWidth * 0.65) {
-          if (_currentSlideIndex < _panels.length - 1) {
-            _horizontalPageController.nextPage(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOutCubic,
-            );
-          }
-        }
+    // LayoutBuilder gives the tap zones the exact frame width (the fixed
+    // aspect-ratio card) without reaching for render objects.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cardWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.of(context).size.width;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (details) => _lastTapDetails = details,
+          onTap: () {
+            final details = _lastTapDetails;
+            if (details == null || _panels.length <= 1) return;
+            final dx = details.localPosition.dx;
+            if (dx < cardWidth * 0.35) {
+              if (_currentSlideIndex > 0) {
+                _horizontalPageController.previousPage(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOutCubic,
+                );
+              }
+            } else if (dx > cardWidth * 0.65) {
+              if (_currentSlideIndex < _panels.length - 1) {
+                _horizontalPageController.nextPage(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOutCubic,
+                );
+              }
+            } else {
+              // Centre tap: view this photo full-screen in its original
+              // aspect ratio (the fixed-ratio frame in the deck only crops
+              // it consistently; nothing is distorted there either).
+              _openFullScreenPhotos(context, user);
+            }
+          },
+          onDoubleTap: isOwnProfile
+              ? null
+              : () => _triggerDoubleTapLike(currentUserId, user, hasLiked),
+          child: child,
+        );
       },
-      onDoubleTap: isOwnProfile
-          ? null
-          : () => _triggerDoubleTapLike(currentUserId, user, hasLiked),
-      child: child,
     );
+  }
+
+  /// Opens the full-screen viewer (original aspect ratio, zoomable) on
+  /// the photo shown by the current panel.
+  void _openFullScreenPhotos(BuildContext context, UserModel user) {
+    final photos = <String>[
+      if (user.profilePicture.isNotEmpty) user.profilePicture,
+      ...user.posts,
+    ];
+    if (photos.isEmpty) return;
+    var photoCount = 0;
+    for (var i = 0; i <= _currentSlideIndex && i < _panels.length; i++) {
+      final kind = _panels[i].kind;
+      if (kind == ProfilePanelKind.photo || kind == ProfilePanelKind.post) {
+        photoCount++;
+      }
+    }
+    final initialIndex = (photoCount - 1).clamp(0, photos.length - 1);
+    showFullScreenPhotoViewer(context, photos, initialIndex: initialIndex);
   }
 
   void _openProfileDetail(BuildContext context, UserModel user) {
@@ -576,7 +602,10 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => ProfileDetailSheet(userModel: user),
+      builder: (ctx) => ProfileDetailSheet(
+        userModel: user,
+        distanceLabel: widget.nearbyUser.fuzzedDistance,
+      ),
     );
   }
 
@@ -615,9 +644,6 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
       padding: EdgeInsets.fromLTRB(24, 10, 24, bottomPadding + 12),
       decoration: BoxDecoration(
         color: AppTheme.black,
-        border: Border(
-          top: BorderSide(color: AppTheme.borderGray.withValues(alpha: 0.55)),
-        ),
       ),
       child: Row(
         children: [

@@ -309,4 +309,71 @@ void main() {
       expect(user.posts, equals(['https://cdn.example.com/post1.jpg']));
     });
   });
+
+  group('Mandatory profile pictures', () {
+    test('hasMandatoryPhotos requires a profile picture AND at least one photo', () {
+      final complete = UserModel.fromMap({
+        'name': 'Maya',
+        'profile_picture': 'https://cdn.example.com/pfp.jpg',
+        'photos': [
+          'https://cdn.example.com/pfp.jpg',
+          'https://cdn.example.com/post1.jpg',
+        ],
+        'is_profile_completed': true,
+      }, 'u-complete');
+      expect(complete.hasProfilePhoto, isTrue);
+      expect(complete.hasPostPhoto, isTrue);
+      expect(complete.hasMandatoryPhotos, isTrue);
+
+      final pfpOnly = UserModel.fromMap({
+        'name': 'Maya',
+        'profile_picture': 'https://cdn.example.com/pfp.jpg',
+        'photos': ['https://cdn.example.com/pfp.jpg'],
+        'is_profile_completed': true,
+      }, 'u-pfp-only');
+      expect(pfpOnly.hasMandatoryPhotos, isFalse);
+
+      final postOnly = UserModel.fromMap({
+        'name': 'Maya',
+        'profile_picture': '',
+        'photos': ['', 'https://cdn.example.com/post1.jpg'],
+        'is_profile_completed': true,
+      }, 'u-post-only');
+      expect(postOnly.hasMandatoryPhotos, isFalse);
+
+      final neither = UserModel.fromMap({
+        'name': 'Maya',
+        'profile_picture': '',
+        'photos': <String>[],
+        'is_profile_completed': true,
+      }, 'u-neither');
+      expect(neither.hasMandatoryPhotos, isFalse);
+    });
+
+    test('OnboardingState.isPicturesValid requires non-empty PFP and photo', () {
+      expect(
+        OnboardingState(
+          profilePicture: 'https://cdn.example.com/pfp.jpg',
+          posts: const ['https://cdn.example.com/post1.jpg'],
+        ).isPicturesValid,
+        isTrue,
+      );
+      expect(
+        OnboardingState(
+          profilePicture: 'https://cdn.example.com/pfp.jpg',
+        ).isPicturesValid,
+        isFalse,
+      );
+      expect(
+        OnboardingState(
+          posts: const ['https://cdn.example.com/post1.jpg'],
+        ).isPicturesValid,
+        isFalse,
+      );
+      expect(
+        OnboardingState(profilePicture: '  ', posts: const [' ']).isPicturesValid,
+        isFalse,
+      );
+    });
+  });
 }

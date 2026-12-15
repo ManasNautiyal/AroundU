@@ -179,6 +179,12 @@ class UserRepository {
       if (lower.contains('name')) {
         return 'Please check your profile name and try again.';
       }
+      if (lower.contains('profile picture is required')) {
+        return 'A profile picture is required. Please choose one.';
+      }
+      if (lower.contains('at least one photo')) {
+        return 'At least one photo is required in addition to your profile picture.';
+      }
       if (lower.contains('photo') || lower.contains('url')) {
         return 'One or more uploaded photos could not be verified. Please try again.';
       }
@@ -258,11 +264,32 @@ class UserRepository {
             .toList() ??
         <String>[];
 
-    final effectivePictures = profilePictures.isNotEmpty
-        ? profilePictures.map((p) => _validateStoredImageRef(p)).toList()
-        : (cleanPfp.isNotEmpty
-            ? [cleanPfp, ...cleanPosts]
-            : (cleanPosts.isNotEmpty ? ['', ...cleanPosts] : <String>[]));
+    // Mandatory pictures: creating a profile requires a user-chosen
+    // profile picture AND at least one photo. There is no default
+    // profile picture to fall back to.
+    if (cleanPfp.isEmpty) {
+      throw UserProfileValidationException(
+        'Please add a profile picture to create your profile.',
+      );
+    }
+    final validatedPassedPictures = profilePictures
+        .map((p) => _validateStoredImageRef(p))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    final postCandidates = cleanPosts.isNotEmpty
+        ? cleanPosts
+        : validatedPassedPictures
+              .where((p) => p != cleanPfp)
+              .toList();
+    final cleanPostList = postCandidates
+        .where((p) => p.isNotEmpty && p != cleanPfp)
+        .toList();
+    if (cleanPostList.isEmpty) {
+      throw UserProfileValidationException(
+        'Please add at least one photo to create your profile.',
+      );
+    }
+    final effectivePictures = [cleanPfp, ...cleanPostList];
 
     final cleanGender = _sanitizeGender(gender);
     final cleanInterests = _sanitizeInterests(interests) ?? <String>[];
@@ -398,7 +425,7 @@ class UserRepository {
     if (trimmed.isEmpty) return '';
     if (isSafeRasterDataUrl(trimmed)) return trimmed;
     if (trimmed.startsWith('base64:') && trimmed.length > 7) return trimmed;
-    if (isSafeNetworkMediaUrl(trimmed, allowOAuthAvatar: true)) {
+    if (isSafeNetworkMediaUrl(trimmed)) {
       return trimmed;
     }
     throw UserProfileValidationException(
@@ -472,27 +499,58 @@ class UserRepository {
         ),
     };
 
+    String? cleanedPfp;
     if (profilePicture != null) {
-      updateData['profile_picture'] =
-          _validateStoredImageRef(profilePicture.trim());
+      // The profile picture is mandatory and can be changed anytime, but
+      // never cleared: saving without one is rejected here (and in the UI
+      // and by the database trigger).
+      cleanedPfp = _validateStoredImageRef(profilePicture.trim());
+      if (cleanedPfp.isEmpty) {
+        throw UserProfileValidationException(
+          'A profile picture is required. Please choose one.',
+        );
+      }
+      updateData['profile_picture'] = cleanedPfp;
     }
 
     if (profilePictures != null) {
-      updateData['photos'] =
-          profilePictures.map((p) => _validateStoredImageRef(p)).toList();
+      final entries = profilePictures
+          .map((p) => _validateStoredImageRef(p))
+          .where((p) => p.isNotEmpty)
+          .toList();
+      // entries[0] is the profile picture; at least one photo must follow.
+      if ((cleanedPfp?.isNotEmpty ?? false) &&
+          (entries.isEmpty || entries.first != cleanedPfp)) {
+        throw UserProfileValidationException(
+          'Your profile picture and photos are out of sync. Please re-pick your profile picture.',
+        );
+      }
+      if (entries.length < 2) {
+        throw UserProfileValidationException(
+          'At least one photo is required in addition to your profile picture.',
+        );
+      }
+      updateData['photos'] = entries;
     } else if (profilePicture != null || posts != null) {
-      final pfp = (profilePicture != null)
-          ? _validateStoredImageRef(profilePicture.trim())
-          : '';
+      final pfp = cleanedPfp ??
+          _validateStoredImageRef((profilePicture ?? '').trim());
+      if (pfp.isEmpty) {
+        throw UserProfileValidationException(
+          'A profile picture is required. Please choose one.',
+        );
+      }
       final postList = posts
               ?.where((p) => p.trim().isNotEmpty)
               .map((p) => _validateStoredImageRef(p.trim()))
-              .where((p) => p.isNotEmpty)
+              .where((p) => p.isNotEmpty && p != pfp)
               .toList() ??
           <String>[];
-      updateData['photos'] = pfp.isNotEmpty
-          ? [pfp, ...postList]
-          : (postList.isNotEmpty ? ['', ...postList] : <String>[]);
+      if (posts != null && postList.isEmpty) {
+        throw UserProfileValidationException(
+          'At least one photo is required in addition to your profile picture.',
+        );
+      }
+      updateData['photos'] = [pfp, ...postList];
     }
 
     try {
@@ -714,6 +772,7 @@ class UserRepository {
       'interests': <String>[],
       'photos': <String>[],
       'profile_picture': '',
+      'is_profile_completed': false,
       'is_ghost_mode': true,
       'is_deleted': true,
       'last_active': nowUtcIsoString(),
@@ -748,11 +807,22 @@ Future<UserModel?> currentUserModel(CurrentUserModelRef ref) async {
 
   final userRepo = ref.watch(userRepositoryProvider);
   try {
-    return await userRepo
-        .getUserProfile(user.id, currentUserId: user.id)
-        .timeout(const Duration(seconds: 5));
+    return await userRepo.getUserProfile(
+      user.id,
+      currentUserId: user.id,
+      throwOnError: true,
+    );
   } catch (e) {
-    appLog('[currentUserModel] timeout or error: $e');
-    return null;
+    // A failed/timed-out fetch is NOT "no profile": returning null here made
+    // the router treat already-registered users as brand new and dump them
+    // into Create Profile. Retry once for transient cold-start/network
+    // failures, then surface the error so the router can offer a retry.
+    // A genuinely missing row still resolves to null from getUserProfile.
+    appLog('[currentUserModel] fetch failed, retrying once: $e');
+    return await userRepo.getUserProfile(
+      user.id,
+      currentUserId: user.id,
+      throwOnError: true,
+    );
   }
 }

@@ -429,11 +429,10 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   }
 
   String _resolveCurrentAvatarUrl(WidgetRef ref, User? currentUser) {
+    // Only the user's own chosen profile picture is ever shown — never an
+    // OAuth provider photo or any default avatar as a fallback.
     final userModel = ref.watch(currentUserModelProvider).valueOrNull;
-    if (userModel != null) {
-      return userModel.profilePicture;
-    }
-    return currentUser?.photoURL ?? '';
+    return userModel?.profilePicture ?? '';
   }
 
   Widget _buildBrandHeader() {

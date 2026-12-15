@@ -4,7 +4,6 @@ import 'package:forui/forui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/aroundu_ui.dart';
-import '../../../../core/widgets/image_helper.dart';
 import '../../data/models/nearby_user.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
 import '../../../connections/presentation/widgets/connection_intro_sheet.dart';
@@ -13,15 +12,30 @@ import '../../../chat/presentation/screens/chat_screen.dart';
 import '../../../connections/data/models/interaction_model.dart';
 import '../../../connections/data/models/message_request_model.dart';
 import '../../../safety/presentation/widgets/user_moderation_dialogs.dart';
-import 'profile_panels.dart';
+import 'user_profile_view.dart';
 
 // ─────────────────────────────────────────────
-// Profile Detail Sheet Hingeinspired
+// Profile Detail Sheet
+//
+// Viewing someone else's profile uses the exact same layout and photo
+// functions as viewing your own profile (see [UserProfileView], also used
+// by the Profile tab): hero picture, name/age, bio, stats, interests,
+// about extras and posts — tap any photo to view it full-screen. The only
+// differences are the Like/Text actions and the Report/Block menu, which
+// replace your own Edit Profile button and settings gear.
 // ─────────────────────────────────────────────
 class ProfileDetailSheet extends ConsumerStatefulWidget {
   final UserModel userModel;
 
-  const ProfileDetailSheet({super.key, required this.userModel});
+  /// Fuzzed distance shown as a pill next to the name (same slot your own
+  /// profile uses for its Undercover pill). Null when unknown.
+  final String? distanceLabel;
+
+  const ProfileDetailSheet({
+    super.key,
+    required this.userModel,
+    this.distanceLabel,
+  });
 
   @override
   ConsumerState<ProfileDetailSheet> createState() => _ProfileDetailSheetState();
@@ -29,41 +43,6 @@ class ProfileDetailSheet extends ConsumerStatefulWidget {
 
 class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
   bool _isLiking = false;
-  final PageController _panelController = PageController();
-  int _currentPanel = 0;
-
-  @override
-  void dispose() {
-    _panelController.dispose();
-    super.dispose();
-  }
-
-  void _animateToPanel(int index) {
-    if (_panelController.hasClients) {
-      _panelController.animateToPage(
-        index,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-      );
-    }
-  }
-
-  String? _counterLabelFor(List<ProfilePanelData> panels, int panelIndex) {
-    final total = photoPanelCount(panels);
-    if (total <= 1) return null;
-    var photoIndex = 0;
-    for (var i = 0; i <= panelIndex; i++) {
-      final kind = panels[i].kind;
-      if (kind == ProfilePanelKind.photo || kind == ProfilePanelKind.post) {
-        photoIndex++;
-      }
-    }
-    return '$photoIndex of $total';
-  }
-
-  void _openPhotoViewer(List<String> images, int index) {
-    showFullScreenPhotoViewer(context, images, initialIndex: index);
-  }
 
   Future<void> _blockUser() async {
     final currentUserId =
@@ -358,11 +337,6 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
           orElse: () => null,
         );
 
-    final profilePic = user.profilePicture;
-    final posts = user.posts;
-    final allPhotos = <String>[if (profilePic.isNotEmpty) profilePic, ...posts];
-    final panels = buildProfilePanels(user);
-
     return AppTheme.ensureForuiTheme(
       context,
       DraggableScrollableSheet(
@@ -401,93 +375,27 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                         ),
                       ],
                     ),
-
-                    // Name/age header on top (same deck as Discover),
-                    // then the horizontally-paged panels below it.
-                    ProfileDeckHeader(
+                    const SizedBox(height: 8),
+                    // Identical layout/functions to viewing your own
+                    // profile; only the actions differ (Like/Text and
+                    // moderation instead of Edit/Settings).
+                    UserProfileView(
                       user: user,
-                      panels: panels,
-                      currentIndex: _currentPanel,
-                      onPanelTap: _animateToPanel,
+                      likesCount: user.likesCount,
+                      distanceLabel: isOwnProfile
+                          ? null
+                          : widget.distanceLabel,
+                      primaryAction: isOwnProfile
+                          ? null
+                          : _buildPrimaryActionButtons(
+                              context: context,
+                              currentUserId: currentUserId,
+                              user: user,
+                              hasLiked: hasLiked,
+                              matchedRecord: matchedRecord,
+                              pendingRequest: pendingRequest,
+                            ),
                     ),
-
-                    if (!isOwnProfile) ...[
-                      const SizedBox(height: 16),
-                      _buildPrimaryActionButtons(
-                        context: context,
-                        currentUserId: currentUserId,
-                        user: user,
-                        hasLiked: hasLiked,
-                        matchedRecord: matchedRecord,
-                        pendingRequest: pendingRequest,
-                      ),
-                    ],
-
-                    const SizedBox(height: 16),
-
-                    SizedBox(
-                      height: 440,
-                      child: PageView.builder(
-                        controller: _panelController,
-                        physics: const ClampingScrollPhysics(),
-                        itemCount: panels.length,
-                        onPageChanged: (idx) =>
-                            setState(() => _currentPanel = idx),
-                        itemBuilder: (context, index) {
-                          final panel = panels[index];
-                          final isActive = index == _currentPanel;
-                          Widget child;
-                          switch (panel.kind) {
-                            case ProfilePanelKind.photo:
-                              child = ProfilePhotoPanel(
-                                imageUrl: panel.imageUrl ?? '',
-                                tagline: null,
-                                counterLabel: _counterLabelFor(panels, index),
-                                onTap: () {
-                                  final url = (panel.imageUrl ?? '').trim();
-                                  if (url.isEmpty) return;
-                                  final viewerIndex = allPhotos.indexOf(url);
-                                  if (viewerIndex >= 0) {
-                                    _openPhotoViewer(allPhotos, viewerIndex);
-                                  }
-                                },
-                              );
-                            case ProfilePanelKind.post:
-                              child = ProfilePhotoPanel(
-                                imageUrl: panel.imageUrl ?? '',
-                                counterLabel: _counterLabelFor(panels, index),
-                                onTap: () {
-                                  final url = (panel.imageUrl ?? '').trim();
-                                  if (url.isEmpty) return;
-                                  final viewerIndex = allPhotos.indexOf(url);
-                                  if (viewerIndex >= 0) {
-                                    _openPhotoViewer(allPhotos, viewerIndex);
-                                  }
-                                },
-                              );
-                            case ProfilePanelKind.about:
-                              child = ProfileAboutPanel(
-                                user: user,
-                                isActive: isActive,
-                              );
-                            case ProfilePanelKind.interests:
-                              child = ProfileInterestsPanel(
-                                user: user,
-                                isActive: isActive,
-                              );
-                          }
-                          return ProfilePanelTransform(
-                            controller: _panelController,
-                            index: index,
-                            child: child,
-                          );
-                        },
-                      ),
-                    ),
-
-                    // Interests & posts now live in the deck panels above.
-
-                    // (Post photos are their own deck panels.)
                   ],
                 ),
               ),

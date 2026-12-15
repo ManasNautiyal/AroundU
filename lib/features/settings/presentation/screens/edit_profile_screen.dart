@@ -180,12 +180,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
   }
 
-  void _removeProfilePicture() {
-    setState(() {
-      _profilePicture = null;
-    });
-  }
-
   Future<void> _addPost() async {
     if (_isPickingImage) return;
     if (_posts.length >= 6) {
@@ -225,11 +219,19 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   void _removePost(int index) {
-    if (index >= 0 && index < _posts.length) {
-      setState(() {
-        _posts.removeAt(index);
-      });
+    if (index < 0 || index >= _posts.length) return;
+    // At least one photo is mandatory: the last photo can be replaced
+    // (add another first) but never removed without a replacement.
+    if (_posts.length <= 1) {
+      AppFeedback.showInfo(
+        context,
+        'At least one photo is required. Add another photo to replace this one.',
+      );
+      return;
     }
+    setState(() {
+      _posts.removeAt(index);
+    });
   }
 
   void _movePost(int from, int to) {
@@ -242,6 +244,23 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
+
+    // Mandatory pictures must be maintained: a profile picture (changeable
+    // anytime by tapping it) and at least one photo are always required.
+    if ((_profilePicture?.trim().isNotEmpty ?? false) == false) {
+      AppFeedback.showError(
+        context,
+        'Please add a profile picture. Tap it to choose one.',
+      );
+      return;
+    }
+    if (!_posts.any((p) => p.trim().isNotEmpty)) {
+      AppFeedback.showError(
+        context,
+        'Please add at least one photo before saving.',
+      );
+      return;
+    }
 
     setState(() => _isSaving = true);
 
@@ -263,6 +282,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       final uploadedProfilePic = uploadedMedia.profilePictureUrl;
       final uploadedPosts = uploadedMedia.postUrls;
       final finalPictures = uploadedMedia.allPictures;
+
+      if ((uploadedProfilePic?.trim().isNotEmpty ?? false) == false ||
+          !uploadedPosts.any((p) => p.trim().isNotEmpty)) {
+        throw UserProfileValidationException(
+          'A profile picture and at least one photo are required.',
+        );
+      }
 
       final previousMediaUrls = <String>{
         if (user.profilePicture.trim().isNotEmpty) user.profilePicture.trim(),
@@ -417,11 +443,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         occupation: _occupationController.text.trim(),
                         profilePicture: previewPfp,
                         posts: List<String>.from(_posts),
-                        profilePictures: previewPfp.isNotEmpty
-                            ? [previewPfp, ..._posts]
-                            : (_posts.isNotEmpty
-                                  ? ['', ..._posts]
-                                  : const <String>[]),
+                        profilePictures: [
+                          if (previewPfp.isNotEmpty) previewPfp,
+                          ..._posts,
+                        ],
                       );
                       showModalBottomSheet(
                         context: context,
@@ -481,7 +506,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                               child: Column(
                                 children: [
                                   Text(
-                                    'Profile Picture',
+                                    'Profile Picture *',
                                     style: AppTheme.inter(
                                       fontWeight: FontWeight.w700,
                                       color: Colors.white,
@@ -515,9 +540,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                                     ? _buildImageWidget(
                                                         _profilePicture!,
                                                       )
-                                                    : getUserImageWidget(
-                                                        '',
-                                                        fit: BoxFit.cover,
+                                                    : Container(
+                                                        color: AppTheme.darkGray,
+                                                        child: const Icon(
+                                                          FLucideIcons.camera,
+                                                          color: AppTheme.textSecondary,
+                                                          size: 34,
+                                                        ),
                                                       ),
                                               ),
                                             ),
@@ -543,42 +572,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                                 ),
                                               ),
                                             ),
-                                            // Remove button
-                                            if (_profilePicture != null)
-                                              Positioned(
-                                                top: 2,
-                                                right: 2,
-                                                child: Tooltip(
-                                                  message: 'Remove photo',
-                                                  child: AroundUPressScale(
-                                                    onTap:
-                                                        _removeProfilePicture,
-                                                    child: Container(
-                                                      width: 30,
-                                                      height: 30,
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.black
-                                                            .withValues(
-                                                              alpha: 0.85,
-                                                            ),
-                                                        shape: BoxShape.circle,
-                                                        border: Border.all(
-                                                          color: Colors.white
-                                                              .withValues(
-                                                                alpha: 0.25,
-                                                              ),
-                                                          width: 1,
-                                                        ),
-                                                      ),
-                                                      child: const Icon(
-                                                        FLucideIcons.x,
-                                                        color: Colors.white,
-                                                        size: 14,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
                                           ],
                                         ),
                                       ),
@@ -626,9 +619,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Add up to 6 photos to showcase on your profile',
+                              _posts.isEmpty
+                                  ? 'Add up to 6 photos — at least one is required'
+                                  : 'Add up to 6 photos to showcase on your profile',
                               style: AppTheme.inter(
-                                color: AppTheme.textSecondary,
+                                color: _posts.isEmpty
+                                    ? AppTheme.errorRed
+                                    : AppTheme.textSecondary,
                                 fontSize: 14,
                               ),
                             ),
@@ -867,6 +864,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                               textInputAction: .next,
                               label: const Text('Name'),
                               hint: 'Your display name',
+                              textCapitalization: TextCapitalization.words,
                               prefixBuilder: (ctx, style, variants) =>
                                   FTextField.prefixIconBuilder(
                                     ctx,
@@ -892,6 +890,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                               maxLength: 150,
                               label: const Text('Bio'),
                               hint: 'Tell people nearby what you\'re into...',
+                              textCapitalization: TextCapitalization.sentences,
                               validator: (value) {
                                 if (value != null &&
                                     value.trim().length > 150) {
@@ -1077,6 +1076,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                       controller: _interestController,
                                     ),
                                     hint: 'Add custom interest',
+                                    textCapitalization: TextCapitalization.sentences,
                                     prefixBuilder: (ctx, style, variants) =>
                                         FTextField.prefixIconBuilder(
                                           ctx,

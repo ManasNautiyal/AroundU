@@ -391,19 +391,6 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
             padding: const EdgeInsets.all(18),
             child: Row(
               children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: const BoxDecoration(
-                    color: AppTheme.mediumGray,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    FLucideIcons.userRound,
-                    color: AppTheme.textSecondary,
-                    size: 28,
-                  ),
-                ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(

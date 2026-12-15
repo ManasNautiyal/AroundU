@@ -6,12 +6,12 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../discovery/presentation/controllers/discovery_providers.dart';
+import '../../../discovery/presentation/widgets/user_profile_view.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
 import '../../../connections/data/repositories/interaction_repository.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/aroundu_ui.dart';
-import '../../../../core/widgets/image_helper.dart';
 import 'edit_profile_screen.dart';
 import 'legal_screens.dart';
 import '../../../safety/presentation/screens/blocked_users_screen.dart';
@@ -197,19 +197,33 @@ class SettingsScreen extends ConsumerWidget {
                   );
                 }
 
-                final profilePic = user.profilePicture;
-                final posts = user.posts;
-                final totalPhotosCount =
-                    (profilePic.isNotEmpty ? 1 : 0) + posts.length;
                 final likesAsync = ref.watch(
                   receivedLikesStreamProvider(currentUserId: user.uid),
                 );
                 final sentLikesAsync = ref.watch(
                   sentLikesStreamProvider(currentUserId: user.uid),
                 );
-
                 final likesCount = likesAsync.valueOrNull?.length ?? 0;
                 final sentLikesCount = sentLikesAsync.valueOrNull?.length ?? 0;
+
+                void openLikesInbox() {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          const InboxScreen(selectedTabOverride: 1),
+                    ),
+                  );
+                }
+
+                void openEditProfile() {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const EditProfileScreen(),
+                    ),
+                  );
+                }
 
                 return Center(
                   child: ConstrainedBox(
@@ -221,277 +235,24 @@ class SettingsScreen extends ConsumerWidget {
                         20,
                         48,
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Clean rounded hero portrait (no overlaid text)
-                          Container(
-                            decoration: BoxDecoration(
-                              color: AppTheme.darkGray,
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color: AppTheme.borderGray,
-                                width: 0.9,
-                              ),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(23.5),
-                              child: AspectRatio(
-                                aspectRatio: 1 / 1.04,
-                                child: Tooltip(
-                                  message: profilePic.isNotEmpty
-                                      ? 'Click to view photo'
-                                      : '',
-                                  child: MouseRegion(
-                                    cursor: profilePic.isNotEmpty
-                                        ? SystemMouseCursors.click
-                                        : MouseCursor.defer,
-                                    child: GestureDetector(
-                                      onTap: () {
-                                        if (profilePic.isNotEmpty) {
-                                          showFullScreenPhotoViewer(
-                                            context,
-                                            [profilePic],
-                                            initialIndex: 0,
-                                          );
-                                        }
-                                      },
-                                      child: getUserImageWidget(
-                                        profilePic,
-                                        fit: BoxFit.cover,
-                                        width: double.infinity,
-                                        height: double.infinity,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
+                      child: UserProfileView(
+                        user: user,
+                        likesCount: likesCount,
+                        sentLikesCount: sentLikesCount,
+                        showUndercoverPill: isGhostMode,
+                        onLikesTap: openLikesInbox,
+                        onSentLikesTap: openLikesInbox,
+                        onPostsTap: openEditProfile,
+                        primaryAction: AroundUProfilePillButton(
+                          icon: const Icon(
+                            FLucideIcons.pencil,
+                            size: 16,
+                            color: AppTheme.textPrimary,
                           ),
-                          const SizedBox(height: 22),
-
-                          // Name & status directly on canvas
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Flexible(
-                                child: RichText(
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  text: TextSpan(
-                                    children: [
-                                      TextSpan(
-                                        text: user.name,
-                                        style: AppTheme.inter(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 22,
-                                          color: AppTheme.textPrimary,
-                                          letterSpacing: -0.5,
-                                        ),
-                                      ),
-                                      if (user.age != null)
-                                        TextSpan(
-                                          text: ', ${user.age}',
-                                          style: AppTheme.inter(
-                                            fontWeight: FontWeight.w400,
-                                            fontSize: 20,
-                                            color: AppTheme.textSecondary,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              if (isGhostMode) ...[
-                                const SizedBox(width: 10),
-                                const AroundUStatusPill(
-                                  label: 'Undercover',
-                                  icon: FLucideIcons.eyeOff,
-                                  accentColor: AppTheme.warningAmber,
-                                ),
-                              ],
-                            ],
-                          ),
-
-                          if (user.bio.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            Text(
-                              user.bio,
-                              maxLines: 5,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.inter(
-                                fontSize: 14.5,
-                                color: AppTheme.textSecondary,
-                                height: 1.48,
-                              ),
-                            ),
-                          ],
-
-                          const SizedBox(height: 18),
-
-                          // Inline minimalist stats row
-                          Wrap(
-                            spacing: 24,
-                            runSpacing: 8,
-                            children: [
-                              AroundUProfileStat(
-                                value: likesCount,
-                                label: likesCount == 1 ? 'Like' : 'Likes',
-                                tooltip: 'See who liked your profile',
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const InboxScreen(
-                                        selectedTabOverride: 1,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                              AroundUProfileStat(
-                                value: sentLikesCount,
-                                label: 'Liked',
-                                tooltip: 'Profiles you liked',
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const InboxScreen(
-                                        selectedTabOverride: 1,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                              AroundUProfileStat(
-                                value: totalPhotosCount,
-                                label: totalPhotosCount == 1 ? 'Post' : 'Posts',
-                                tooltip: 'View and edit profile photos',
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          const EditProfileScreen(),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ],
-                          ),
-
-                          const SizedBox(height: 20),
-
-                          // Pill Action Button (Edit Profile)
-                          AroundUProfilePillButton(
-                            icon: const Icon(
-                              FLucideIcons.pencil,
-                              size: 16,
-                              color: AppTheme.textPrimary,
-                            ),
-                            label: 'Edit Profile',
-                            tooltip: 'Edit name, bio, and profile photos',
-                            onPress: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      const EditProfileScreen(),
-                                ),
-                              );
-                            },
-                          ),
-
-                          // Interests
-                          if (user.interests.isNotEmpty) ...[
-                            const SizedBox(height: 28),
-                            Text(
-                              'Interests',
-                              style: AppTheme.inter(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 16,
-                                letterSpacing: -0.2,
-                                color: AppTheme.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: user.interests
-                                  .map(
-                                    (interest) => FBadge(
-                                      variant: .secondary,
-                                      child: Text(
-                                        interest,
-                                        style: AppTheme.inter(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w500,
-                                          color: Colors.white.withValues(
-                                            alpha: 0.92,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
-                          ],
-
-                          // Posts Section
-                          if (posts.isNotEmpty) ...[
-                            const SizedBox(height: 30),
-                            Text(
-                              'Posts',
-                              style: AppTheme.inter(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 16,
-                                letterSpacing: -0.2,
-                                color: AppTheme.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            for (int i = 0; i < posts.length; i++)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 16),
-                                child: AroundUPressScale(
-                                  enableHaptics: true,
-                                  pressedScale: 0.985,
-                                  onTap: () => showFullScreenPhotoViewer(
-                                    context,
-                                    posts,
-                                    initialIndex: i,
-                                  ),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.darkGray,
-                                      borderRadius: BorderRadius.circular(24),
-                                      border: Border.all(
-                                        color: AppTheme.borderGray,
-                                        width: 0.9,
-                                      ),
-                                    ),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(23.5),
-                                      child: AspectRatio(
-                                        aspectRatio: 4 / 5,
-                                        child: Tooltip(
-                                          message: 'Click to view photo',
-                                          child: getUserImageWidget(
-                                            posts[i],
-                                            fit: BoxFit.cover,
-                                            width: double.infinity,
-                                            height: double.infinity,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ],
+                          label: 'Edit Profile',
+                          tooltip: 'Edit name, bio, and profile photos',
+                          onPress: openEditProfile,
+                        ),
                       ),
                     ),
                   ),

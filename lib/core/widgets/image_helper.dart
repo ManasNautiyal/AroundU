@@ -70,12 +70,26 @@ void precacheUserImages(BuildContext context, Iterable<String> urls) {
   }
 }
 
+/// 1x1 transparent PNG used when there is no (valid) user photo to show.
+///
+/// AroundU profiles always have a real, user-chosen profile picture and at
+/// least one photo, so an empty/invalid reference must never fall back to a
+/// default avatar/logo image — it renders nothing instead.
+final ImageProvider _emptyImageProvider = MemoryImage(
+  Uint8List.fromList(const [
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1,
+    0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 10, 73, 68, 65, 84,
+    120, 156, 99, 0, 0, 0, 2, 0, 1, 226, 33, 188, 51, 0, 0, 0, 0, 73, 69, 78,
+    68, 174, 66, 96, 130,
+  ]),
+);
+
 /// Dynamically resolves a string containing a photo (URL, Base64, or Local File path)
 /// to a Flutter [ImageProvider].
 ImageProvider getUserImageProvider(String url) {
   final cleanUrl = url.trim();
   if (cleanUrl.isEmpty) {
-    return const AssetImage('assets/logo/app_logo.png');
+    return _emptyImageProvider;
   }
 
   // In-memory XFile cache check (works reliably on Web and Mobile)
@@ -91,20 +105,20 @@ ImageProvider getUserImageProvider(String url) {
     } catch (_) {}
   } else if (cleanUrl.startsWith('data:')) {
     // Reject non-raster data URLs (e.g. data:image/svg+xml)
-    return const AssetImage('assets/logo/app_logo.png');
+    return _emptyImageProvider;
   } else if (cleanUrl.startsWith('base64:')) {
     final base64String = cleanUrl.substring(7);
     try {
       return MemoryImage(_Base64ImageCache.decodeAndCache(base64String));
     } catch (_) {}
   } else if (cleanUrl.startsWith('https://')) {
-    if (!isSafeNetworkMediaUrl(cleanUrl, allowOAuthAvatar: true)) {
-      return const AssetImage('assets/logo/app_logo.png');
+    if (!isSafeNetworkMediaUrl(cleanUrl)) {
+      return _emptyImageProvider;
     }
     return CachedNetworkImageProvider(cleanUrl);
   } else if (cleanUrl.startsWith('http://')) {
     // Reject insecure cleartext HTTP URLs
-    return const AssetImage('assets/logo/app_logo.png');
+    return _emptyImageProvider;
   } else if (cleanUrl.startsWith('assets/')) {
     return AssetImage(cleanUrl);
   } else if (kIsWeb && cleanUrl.startsWith('blob:')) {
@@ -129,7 +143,7 @@ ImageProvider getUserImageProvider(String url) {
     return MemoryImage(_Base64ImageCache.decodeAndCache(cleanUrl));
   } catch (_) {}
 
-  return const AssetImage('assets/logo/app_logo.png');
+  return _emptyImageProvider;
 }
 
 /// Dynamically resolves a string containing a photo to an [Image] or network image [Widget].
@@ -145,12 +159,7 @@ Widget getUserImageWidget(
 }) {
   final cleanUrl = url.trim();
   if (cleanUrl.isEmpty) {
-    return Image.asset(
-      'assets/logo/app_logo.png',
-      fit: fit,
-      width: width,
-      height: height,
-    );
+    return errorWidget ?? SizedBox(width: width, height: height);
   }
 
   final effectiveMemWidth = memCacheWidth ??
@@ -188,13 +197,7 @@ Widget getUserImageWidget(
       );
     } catch (_) {}
   } else if (cleanUrl.startsWith('data:')) {
-    return errorWidget ??
-        Image.asset(
-          'assets/logo/app_logo.png',
-          fit: fit,
-          width: width,
-          height: height,
-        );
+    return errorWidget ?? SizedBox(width: width, height: height);
   } else if (cleanUrl.startsWith('base64:')) {
     final base64String = cleanUrl.substring(7);
     try {
@@ -216,23 +219,11 @@ Widget getUserImageWidget(
       cacheWidth: effectiveMemWidth,
       cacheHeight: effectiveMemHeight,
       errorBuilder: (context, error, stackTrace) =>
-          errorWidget ??
-          Image.asset(
-            'assets/logo/app_logo.png',
-            fit: fit,
-            width: width,
-            height: height,
-          ),
+          errorWidget ?? SizedBox(width: width, height: height),
     );
   } else if (cleanUrl.startsWith('https://')) {
-    if (!isSafeNetworkMediaUrl(cleanUrl, allowOAuthAvatar: true)) {
-      return errorWidget ??
-          Image.asset(
-            'assets/logo/app_logo.png',
-            fit: fit,
-            width: width,
-            height: height,
-          );
+    if (!isSafeNetworkMediaUrl(cleanUrl)) {
+      return errorWidget ?? SizedBox(width: width, height: height);
     }
     return CachedNetworkImage(
       imageUrl: cleanUrl,
@@ -246,22 +237,11 @@ Widget getUserImageWidget(
           : (context, url) => Container(color: Colors.grey.shade900),
       errorWidget: errorWidget != null
           ? (context, url, error) => errorWidget
-          : (context, url, error) => Image.asset(
-                'assets/logo/app_logo.png',
-                fit: fit,
-                width: width,
-                height: height,
-              ),
+          : (context, url, error) => SizedBox(width: width, height: height),
       fadeInDuration: const Duration(milliseconds: 200),
     );
   } else if (cleanUrl.startsWith('http://')) {
-    return errorWidget ??
-        Image.asset(
-          'assets/logo/app_logo.png',
-          fit: fit,
-          width: width,
-          height: height,
-        );
+    return errorWidget ?? SizedBox(width: width, height: height);
   } else if (cleanUrl.startsWith('assets/')) {
     return Image.asset(
       cleanUrl,
@@ -301,13 +281,7 @@ Widget getUserImageWidget(
     );
   } catch (_) {}
 
-  return errorWidget ??
-      Image.asset(
-        'assets/logo/app_logo.png',
-        fit: fit,
-        width: width,
-        height: height,
-      );
+  return errorWidget ?? SizedBox(width: width, height: height);
 }
 
 

@@ -52,7 +52,7 @@ class ChatRepository {
     if (rawUrl == null || rawUrl.trim().isEmpty) return null;
     final clean = rawUrl.trim();
     if (isSafeRasterDataUrl(clean)) return clean;
-    if (isSafeNetworkMediaUrl(clean, allowOAuthAvatar: false)) {
+    if (isSafeNetworkMediaUrl(clean)) {
       return clean;
     }
     throw ArgumentError.value(rawUrl, 'mediaUrl', 'Untrusted chat media URL.');

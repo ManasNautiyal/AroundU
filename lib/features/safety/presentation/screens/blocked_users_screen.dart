@@ -231,11 +231,6 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
                 color: AppTheme.darkGray,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                FLucideIcons.userRound,
-                color: AppTheme.textTertiary,
-                size: 20,
-              ),
             ),
             const SizedBox(width: 14),
             Expanded(

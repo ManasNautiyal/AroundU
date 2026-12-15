@@ -188,6 +188,93 @@ class StorageService {
     return null;
   }
 
+  /// Detects a raster image MIME type from magic bytes, or null when the
+  /// bytes are not a recognised raster image.
+  static String? _detectRasterContentType(Uint8List bytes) {
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'image/png';
+    }
+    if (bytes.length >= 3 &&
+        bytes[0] == 0x47 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46) {
+      return 'image/gif';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'image/webp';
+    }
+    if (bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xD8) {
+      return 'image/jpeg';
+    }
+    return null;
+  }
+
+  /// Downloads an existing remote photo and returns its bytes only when it
+  /// is a size-bounded raster image. Used to import legacy external photos
+  /// (e.g. an old OAuth avatar or a previous CDN domain) into AroundU
+  /// storage instead of rejecting the whole profile save.
+  Future<Uint8List?> _downloadRasterBytes(String url) async {
+    try {
+      final res = await _httpClient
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 20));
+      if (res.statusCode < 200 || res.statusCode >= 300) return null;
+      final bytes = res.bodyBytes;
+      if (bytes.isEmpty || bytes.length > maxR2UploadBytes) return null;
+      if (_detectRasterContentType(bytes) == null) return null;
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Builds a prepared upload from in-memory bytes (shared by local files
+  /// and imported remote photos).
+  Future<({String? resolvedUrl, _PreparedUpload? upload})>
+  _preparedUploadFromBytes({
+    required Uint8List bytes,
+    required String folder,
+    String? fileName,
+  }) async {
+    final detectedContentType =
+        _detectRasterContentType(bytes) ?? 'image/jpeg';
+    final extension = switch (detectedContentType) {
+      'image/png' => '.png',
+      'image/webp' => '.webp',
+      'image/gif' => '.gif',
+      _ => '.jpg',
+    };
+    String uid = 'guest';
+    try {
+      uid = _client.auth.currentUser?.id ?? 'guest';
+    } catch (_) {}
+    final safeFolder = _sanitizeFolder(folder);
+    final safeFileName = _sanitizeFileName(
+      fileName ?? '${_uuid.v4()}_image$extension',
+    );
+    final key = '$safeFolder/$uid/$safeFileName';
+    return (
+      resolvedUrl: null,
+      upload: _PreparedUpload(
+        key: key,
+        bytes: bytes,
+        contentType: detectedContentType,
+      ),
+    );
+  }
+
   Future<({String? resolvedUrl, _PreparedUpload? upload})> _prepareUploadPayload({
     required String filePath,
     String folder = 'posts',
@@ -201,17 +288,31 @@ class StorageService {
       );
     }
     if (cleanPath.startsWith('https://')) {
-      if (!isSafeNetworkMediaUrl(
+      if (isSafeNetworkMediaUrl(
             cleanPath,
-            allowOAuthAvatar: true,
             expectedR2Domain: _normalizeDomain(_r2PublicDomain),
-          ) &&
-          _extractKnownR2ObjectKey(cleanPath) == null) {
+          ) ||
+          _extractKnownR2ObjectKey(cleanPath) != null) {
+        return (resolvedUrl: cleanPath, upload: null);
+      }
+      // Not on trusted AroundU storage (yet): this is an existing photo
+      // retained from the user's profile — a legacy external/OAuth avatar
+      // or a previous CDN domain not yet learned this session. Import it
+      // into AroundU storage (raster-validated) instead of failing the
+      // whole save, so the profile always keeps its mandatory PFP + photo
+      // and changing the PFP during account creation always works. Local
+      // picks never reach this branch (they are file paths / blob URLs).
+      final downloaded = await _downloadRasterBytes(cleanPath);
+      if (downloaded == null) {
         throw const StorageUploadException(
-          'Untrusted external image URL.',
+          'One of your existing photos could not be verified. Please pick a new photo for it.',
         );
       }
-      return (resolvedUrl: cleanPath, upload: null);
+      return await _preparedUploadFromBytes(
+        bytes: downloaded,
+        folder: folder,
+        fileName: fileName,
+      );
     }
     if (cleanPath.startsWith('data:')) {
       if (!isSafeRasterDataUrl(cleanPath)) {
@@ -429,36 +530,98 @@ class StorageService {
       );
     }
 
-    final hasPfp = profilePicture != null && profilePicture.trim().isNotEmpty;
-    final preparedPfp =
-        hasPfp ? await prepareSlot(profilePicture, 'pfp', 'profiles') : null;
-    final preparedPosts = await Future.wait(
-      posts.asMap().entries.map(
-            (entry) => prepareSlot(
-              entry.value,
-              'post_${entry.key}',
-              'posts',
-            ),
-          ),
-    );
+    bool isRemoteRef(String path) {
+      final trimmed = path.trim();
+      return trimmed.startsWith('https://') ||
+          trimmed.startsWith('data:') ||
+          trimmed.startsWith('base64:');
+    }
 
-    final pendingKeys = <_PreparedUpload>[
-      if (preparedPfp?.upload != null) preparedPfp!.upload!,
-      for (final p in preparedPosts)
-        if (p.upload != null) p.upload!,
-    ];
+    Future<Map<String, String>> uploadPending(
+      List<_PreparedUpload> pending,
+    ) async {
+      if (pending.length == 1) {
+        final single = pending.first;
+        return {
+          single.key: await _uploadOtherPictureToR2(
+            key: single.key,
+            bytes: single.bytes,
+            contentType: single.contentType,
+          ),
+        };
+      }
+      if (pending.length >= 2) {
+        return await _uploadBatchToR2(pending);
+      }
+      return const {};
+    }
+
+    final hasPfp = profilePicture != null && profilePicture.trim().isNotEmpty;
+
+    // Phase 1: prepare + upload newly picked local files first. Their
+    // presign responses register this session's R2 public domain, so
+    // retained photos already on that domain pass through untouched in
+    // phase 2 instead of being rejected (or re-uploaded) in a fresh
+    // session — e.g. when changing the PFP during account creation while
+    // keeping an existing post.
+    final preparedPostsByIndex =
+        List<({String? resolvedUrl, _PreparedUpload? upload})?>.filled(
+          posts.length,
+          null,
+        );
+    ({String? resolvedUrl, _PreparedUpload? upload})? preparedPfp;
+
+    final localPending = <_PreparedUpload>[];
+    if (hasPfp && !isRemoteRef(profilePicture)) {
+      preparedPfp = await prepareSlot(profilePicture, 'pfp', 'profiles');
+      if (preparedPfp.upload != null) localPending.add(preparedPfp.upload!);
+    }
+    final localPostEntries = posts.asMap().entries
+        .where((entry) => !isRemoteRef(entry.value))
+        .toList();
+    final preparedLocalPosts = await Future.wait(
+      localPostEntries.map(
+        (entry) => prepareSlot(entry.value, 'post_${entry.key}', 'posts'),
+      ),
+    );
+    for (var i = 0; i < localPostEntries.length; i++) {
+      preparedPostsByIndex[localPostEntries[i].key] = preparedLocalPosts[i];
+      final upload = preparedLocalPosts[i].upload;
+      if (upload != null) localPending.add(upload);
+    }
 
     final uploadedByKey = <String, String>{};
-    if (pendingKeys.length == 1) {
-      final single = pendingKeys.first;
-      uploadedByKey[single.key] = await _uploadOtherPictureToR2(
-        key: single.key,
-        bytes: single.bytes,
-        contentType: single.contentType,
-      );
-    } else if (pendingKeys.length >= 2) {
-      uploadedByKey.addAll(await _uploadBatchToR2(pendingKeys));
+    uploadedByKey.addAll(await uploadPending(localPending));
+
+    // Phase 2: retained remote references. Trusted ones (including the
+    // domain learned in phase 1) pass through as-is; legacy external
+    // photos are downloaded, raster-validated and imported into AroundU
+    // storage by _prepareUploadPayload.
+    final remotePending = <_PreparedUpload>[];
+    if (hasPfp && preparedPfp == null) {
+      preparedPfp = await prepareSlot(profilePicture, 'pfp', 'profiles');
+      if (preparedPfp.upload != null) {
+        remotePending.add(preparedPfp.upload!);
+      }
     }
+    final remotePostEntries = posts.asMap().entries
+        .where((entry) => isRemoteRef(entry.value))
+        .toList();
+    final preparedRemotePosts = await Future.wait(
+      remotePostEntries.map(
+        (entry) => prepareSlot(entry.value, 'post_${entry.key}', 'posts'),
+      ),
+    );
+    for (var i = 0; i < remotePostEntries.length; i++) {
+      preparedPostsByIndex[remotePostEntries[i].key] = preparedRemotePosts[i];
+      final upload = preparedRemotePosts[i].upload;
+      if (upload != null) remotePending.add(upload);
+    }
+    uploadedByKey.addAll(await uploadPending(remotePending));
+
+    final preparedPosts = preparedPostsByIndex
+        .map((p) => p ?? (resolvedUrl: null, upload: null))
+        .toList();
 
     final uploadedProfilePic = preparedPfp == null
         ? null
@@ -473,12 +636,11 @@ class StorageService {
         .where((p) => p.isNotEmpty && p != uploadedProfilePic)
         .toList();
 
+    // No empty-slot sentinel: a profile picture is mandatory, so the
+    // picture list is simply [profilePicture, ...posts] when present.
     final List<String> finalPictures = [];
     if (uploadedProfilePic != null && uploadedProfilePic.isNotEmpty) {
       finalPictures.add(uploadedProfilePic);
-      finalPictures.addAll(uploadedPosts);
-    } else if (uploadedPosts.isNotEmpty) {
-      finalPictures.add('');
       finalPictures.addAll(uploadedPosts);
     }
 

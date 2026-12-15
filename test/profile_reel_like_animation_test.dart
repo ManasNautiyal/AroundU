@@ -114,7 +114,7 @@ void main() {
   );
 
   testWidgets(
-    'ProfileReelPage renders default avatar on slide 0 when PFP is removed and user has posts',
+    'ProfileReelPage shows no default avatar on slide 0 when PFP is missing and user has posts',
     (tester) async {
       final client = SupabaseClient(
         'https://example.supabase.co',
@@ -170,8 +170,9 @@ void main() {
             w.image is AssetImage &&
             (w.image as AssetImage).assetName == 'assets/logo/app_logo.png',
       );
-      // The hero photo panel renders the default avatar when there is no PFP.
-      expect(defaultAvatarImages, findsOneWidget);
+      // There is no default profile picture anywhere in the app: with no
+      // PFP the hero renders nothing instead of a fallback avatar/logo.
+      expect(defaultAvatarImages, findsNothing);
       expect(target.user.posts, equals(['https://cdn.example.com/post1.jpg']));
     },
   );

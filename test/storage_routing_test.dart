@@ -295,6 +295,117 @@ void main() {
       storage.dispose();
     });
 
+    test('uploadProfileMedia keeps retained custom-domain URLs without re-uploading them (fresh session)', () async {
+      XFileCache.set('local_pfp.jpg', sampleJpeg);
+      addTearDown(XFileCache.clear);
+
+      final r2Keys = <String>[];
+      final supabaseHttp = _MockHttpClient((req, body) async {
+        if (req.url.path.contains('/functions/v1/r2-presign')) {
+          final decoded = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+          final key = decoded['key'] as String;
+          r2Keys.add(key);
+          return http.Response(
+            jsonEncode({
+              'uploadUrl': 'https://acct.r2.cloudflarestorage.com/aroundu-media/$key?sig=1',
+              'publicUrl': 'https://media.aroundu.app/$key',
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final r2Http = _MockHttpClient((req, body) async {
+        if (req.method == 'PUT') return http.Response('', 200);
+        return http.Response('', 404);
+      });
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: supabaseHttp,
+      );
+      final storage = StorageService(client: client, httpClient: r2Http);
+
+      // Changing the PFP (new local pick) while keeping an existing post
+      // already hosted on the custom R2 domain must not throw
+      // "Untrusted external image URL" in a fresh session.
+      final result = await storage.uploadProfileMedia(
+        uid: 'user-123',
+        profilePicture: 'local_pfp.jpg',
+        posts: const ['https://media.aroundu.app/posts/user-123/old.jpg'],
+      );
+
+      expect(result.profilePictureUrl, startsWith('https://media.aroundu.app/profiles/'));
+      expect(
+        result.postUrls,
+        equals(['https://media.aroundu.app/posts/user-123/old.jpg']),
+      );
+      // Only the new local PFP was uploaded; the retained post passed through.
+      expect(r2Keys, hasLength(1));
+      expect(r2Keys.first, startsWith('profiles/guest/user-123_pfp_'));
+      storage.dispose();
+    });
+
+    test('uploadProfileMedia imports a legacy external PFP into AroundU storage instead of rejecting it', () async {
+      XFileCache.set('local_post1.jpg', sampleJpeg);
+      addTearDown(XFileCache.clear);
+
+      final downloadedUrls = <Uri>[];
+      final supabaseHttp = _MockHttpClient((req, body) async {
+        if (req.url.path.contains('/functions/v1/r2-presign')) {
+          final decoded = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+          final key = decoded['key'] as String;
+          return http.Response(
+            jsonEncode({
+              'uploadUrl': 'https://acct.r2.cloudflarestorage.com/aroundu-media/$key?sig=1',
+              'publicUrl': 'https://media.aroundu.app/$key',
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      final r2Http = _MockHttpClient((req, body) async {
+        if (req.method == 'PUT') return http.Response('', 200);
+        if (req.method == 'GET') {
+          downloadedUrls.add(req.url);
+          return http.Response.bytes(sampleJpeg, 200);
+        }
+        return http.Response('', 404);
+      });
+
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: supabaseHttp,
+      );
+      final storage = StorageService(client: client, httpClient: r2Http);
+
+      // Legacy profile whose PFP is still an external (old OAuth) URL:
+      // saving must import it into AroundU storage so the profile keeps
+      // its mandatory PFP + post instead of failing as "untrusted".
+      final result = await storage.uploadProfileMedia(
+        uid: 'user-123',
+        profilePicture: 'https://lh3.googleusercontent.com/a/photo',
+        posts: const ['local_post1.jpg'],
+      );
+
+      expect(downloadedUrls, hasLength(1));
+      expect(downloadedUrls.first.host, equals('lh3.googleusercontent.com'));
+      expect(result.profilePictureUrl, startsWith('https://media.aroundu.app/profiles/'));
+      expect(result.postUrls, hasLength(1));
+      expect(result.postUrls.first, startsWith('https://media.aroundu.app/posts/'));
+      expect(result.allPictures, equals([result.profilePictureUrl!, ...result.postUrls]));
+      storage.dispose();
+    });
+
     test('ChatRepository.deleteProximityRoom invokes delete_room_media before deleting room', () async {
       final callOrder = <String>[];
 

@@ -265,10 +265,21 @@ class _OnboardingRouterState extends ConsumerState<OnboardingRouter> {
                     userModel.bio.trim().isNotEmpty ||
                     userModel.interests.isNotEmpty);
 
+            final hasMandatoryPhotos =
+                userModel?.hasMandatoryPhotos ?? false;
+            // Accounts that already finished registering (completed flag in
+            // the DB or in auth metadata) enter the app directly. Legacy
+            // rows created before the mandatory-photo rule may have only a
+            // profile picture and no separate photo; requiring both here
+            // forced those already-registered users back through Create
+            // Profile on every login. The mandatory-photo rule still
+            // applies to new profiles and to every profile save, and the
+            // discovery RPCs still only surface profiles that satisfy it.
+            final isRegisteredCompletedProfile =
+                isProfileCompletedDb || isProfileCompletedMeta;
             final hasCompletedProfile = userModel != null &&
-                (isProfileCompletedMeta ||
-                    isProfileCompletedDb ||
-                    isExistingCompletedProfile);
+                (isRegisteredCompletedProfile ||
+                    (hasMandatoryPhotos && isExistingCompletedProfile));
 
             if (hasCompletedProfile) {
               return locationStatusAsync.when(
@@ -304,7 +315,10 @@ class _OnboardingRouterState extends ConsumerState<OnboardingRouter> {
             return const ProfileSetupScreen();
           },
           loading: () => const LoadingScreen(),
-          error: (error, stack) => const ProfileSetupScreen(),
+          // A signed-in user whose profile failed to load is not a new
+          // user: never dump them into Create Profile because of a
+          // transient network/fetch failure. Offer a retry instead.
+          error: (error, stack) => const ProfileLoadErrorScreen(),
         );
       },
       loading: () {
@@ -333,6 +347,91 @@ class LoadingScreen extends StatelessWidget {
       const FScaffold(
         childPad: false,
         child: AroundULoadingView(message: 'Loading AroundU...'),
+      ),
+    );
+  }
+}
+
+/// Shown when a signed-in user's profile row cannot be loaded. The account
+/// already exists, so this must not route into profile creation — retry the
+/// fetch (or sign out) instead.
+class ProfileLoadErrorScreen extends ConsumerWidget {
+  const ProfileLoadErrorScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return AppTheme.ensureForuiTheme(
+      context,
+      FScaffold(
+        childPad: false,
+        child: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppTheme.errorRed.withValues(alpha: 0.12),
+                          border: Border.all(
+                            color: AppTheme.errorRed.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Icon(
+                          FLucideIcons.cloudOff,
+                          color: AppTheme.errorRed,
+                          size: 36,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        "Couldn't load your profile",
+                        style: AppTheme.inter(
+                          color: AppTheme.textPrimary,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Your account already exists — this is a connection problem, not a new account. Please try again.',
+                        style: AppTheme.inter(
+                          color: AppTheme.textSecondary,
+                          fontSize: 13.5,
+                          height: 1.5,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 26),
+                      FButton(
+                        onPress: () =>
+                            ref.invalidate(currentUserModelProvider),
+                        child: const Text('Try Again'),
+                      ),
+                      const SizedBox(height: 10),
+                      FButton(
+                        variant: .outline,
+                        onPress: () async {
+                          await SupabaseConfig.client.auth.signOut();
+                        },
+                        child: const Text('Sign Out'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

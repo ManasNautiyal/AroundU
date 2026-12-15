@@ -138,6 +138,7 @@ class DiscoveryRepository {
             if (user.isAccountRestricted ||
                 user.isGhostMode ||
                 !user.isProfileCompleted ||
+                !user.hasMandatoryPhotos ||
                 user.name.trim().isEmpty) {
               continue;
             }
@@ -222,6 +223,7 @@ class DiscoveryRepository {
       if (user.isAccountRestricted ||
           user.isGhostMode ||
           !user.isProfileCompleted ||
+          !user.hasMandatoryPhotos ||
           user.name.trim().isEmpty ||
           user.name == 'Deleted User') {
         continue;

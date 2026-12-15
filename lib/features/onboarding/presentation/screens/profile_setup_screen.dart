@@ -72,6 +72,14 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       if (state.name.isNotEmpty && _nameController.text.isEmpty) {
         _nameController.text = state.name;
       }
+      // Seed saved basic info for existing accounts so the form does not
+      // look like a blank create-account flow.
+      if (state.bio.isNotEmpty && _bioController.text.isEmpty) {
+        _bioController.text = state.bio;
+      }
+      if (state.age != null && _ageController.text.isEmpty) {
+        _ageController.text = '${state.age}';
+      }
       _seedDeckControllers(state);
     });
   }
@@ -233,8 +241,36 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     }
   }
 
+  /// At least one photo is mandatory, so the last photo cannot be removed —
+  /// it can only be replaced by tapping Add Post / picking another photo.
+  void _removePostAt(int index) {
+    final posts = ref.read(onboardingControllerProvider).posts;
+    if (posts.length <= 1) {
+      AppFeedback.showInfo(
+        context,
+        'At least one photo is required. Add another photo to replace this one.',
+      );
+      return;
+    }
+    ref.read(onboardingControllerProvider.notifier).removePost(index);
+  }
+
   Future<void> _submitProfile() async {
     try {
+      // Mandatory pictures: a profile picture and at least one photo are
+      // required to create a profile. There is no default picture.
+      final state = ref.read(onboardingControllerProvider);
+      if (!state.isPicturesValid) {
+        if (mounted) {
+          AppFeedback.showError(
+            context,
+            (state.profilePicture?.trim().isNotEmpty ?? false) == false
+                ? 'Please add a profile picture to continue.'
+                : 'Please add at least one photo to continue.',
+          );
+        }
+        return;
+      }
       _syncDeckFields();
       await ref.read(onboardingControllerProvider.notifier).finishProfile();
       if (mounted) {
@@ -321,6 +357,12 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     ref.listen<OnboardingState>(onboardingControllerProvider, (prev, next) {
       if (next.name.isNotEmpty && _nameController.text.isEmpty) {
         _nameController.text = next.name;
+      }
+      if (next.bio.isNotEmpty && _bioController.text.isEmpty) {
+        _bioController.text = next.bio;
+      }
+      if (next.age != null && _ageController.text.isEmpty) {
+        _ageController.text = '${next.age}';
       }
       // Async-seeded deck values (existing profile loaded late).
       _seedDeckControllers(next);
@@ -598,6 +640,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                       ),
                       label: const Text('Bio'),
                       hint: 'Share a little about yourself (optional)',
+                      textCapitalization: TextCapitalization.sentences,
                       minLines: 3,
                       maxLines: 4,
                       maxLength: 150,
@@ -804,6 +847,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                     control: .managed(controller: _interestController),
                     label: const Text('Add custom interest'),
                     hint: 'e.g. Skateboarding',
+                    textCapitalization: TextCapitalization.sentences,
                     onSubmit: (val) {
                       if (val.trim().isNotEmpty) {
                         ref
@@ -894,7 +938,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             child: Column(
               children: [
                 Text(
-                  'Profile Picture',
+                  'Profile Picture *',
                   style: AppTheme.inter(
                     fontWeight: FontWeight.w600,
                     color: AppTheme.textPrimary,
@@ -936,7 +980,14 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                           child: ClipOval(
                             child: state.profilePicture != null
                                 ? _buildImageWidget(state.profilePicture!)
-                                : getUserImageWidget('', fit: BoxFit.cover),
+                                : Container(
+                                    color: AppTheme.darkGray,
+                                    child: const Icon(
+                                      FLucideIcons.camera,
+                                      color: AppTheme.textSecondary,
+                                      size: 40,
+                                    ),
+                                  ),
                           ),
                         ),
                         Positioned(
@@ -960,34 +1011,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                             ),
                           ),
                         ),
-                        if (state.profilePicture != null)
-                          Positioned(
-                            top: 2,
-                            right: 2,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => ref
-                                  .read(onboardingControllerProvider.notifier)
-                                  .setProfilePicture(null),
-                              child: Container(
-                                width: 30,
-                                height: 30,
-                                decoration: BoxDecoration(
-                                  color: AppTheme.black.withValues(alpha: 0.85),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: AppTheme.borderLight,
-                                    width: 1,
-                                  ),
-                                ),
-                                child: const Icon(
-                                  FLucideIcons.x,
-                                  color: AppTheme.white,
-                                  size: 14,
-                                ),
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                   ),
@@ -1024,9 +1047,13 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Add at least one photo to showcase on your profile',
+            state.posts.isEmpty
+                ? 'Add at least one photo — it is required'
+                : 'Add at least one photo to showcase on your profile',
             style: AppTheme.inter(
-              color: AppTheme.textSecondary,
+              color: state.posts.isEmpty
+                  ? AppTheme.errorRed
+                  : AppTheme.textSecondary,
               fontSize: 13.5,
             ),
           ),
@@ -1068,9 +1095,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                         top: 6,
                         right: 6,
                         child: AroundUPressScale(
-                          onTap: () => ref
-                              .read(onboardingControllerProvider.notifier)
-                              .removePost(index),
+                          onTap: () => _removePostAt(index),
                           child: Container(
                             width: 26,
                             height: 26,

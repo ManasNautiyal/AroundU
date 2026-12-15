@@ -86,24 +86,17 @@ void main() {
         isFalse,
       );
       expect(
-        isSafeNetworkMediaUrl(
-          'https://evilappleid.apple.com/avatar.png',
-          allowOAuthAvatar: true,
-        ),
+        isSafeNetworkMediaUrl('https://evilappleid.apple.com/avatar.png'),
+        isFalse,
+      );
+      // OAuth provider photos are never trusted AroundU media: the Google
+      // profile picture is not auto-added or accepted as a profile picture.
+      expect(
+        isSafeNetworkMediaUrl('https://lh3.googleusercontent.com/a/photo'),
         isFalse,
       );
       expect(
-        isSafeNetworkMediaUrl(
-          'https://lh3.googleusercontent.com/a/photo',
-          allowOAuthAvatar: true,
-        ),
-        isTrue,
-      );
-      expect(
-        isSafeNetworkMediaUrl(
-          'https://lh3.googleusercontent.com/a/photo',
-          allowOAuthAvatar: false,
-        ),
+        isSafeNetworkMediaUrl('https://appleid.apple.com/avatar.png'),
         isFalse,
       );
 
@@ -210,6 +203,10 @@ void main() {
         name: 'Alice',
         bio: 'Hi there',
         profilePicture: 'https://pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev/profiles/u-1/pfp.jpg',
+        // Mandatory photo alongside the profile picture.
+        posts: const [
+          'https://pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev/posts/u-1/post1.jpg',
+        ],
         location: {'latitude': rawLat, 'longitude': rawLng},
         age: 24,
       );
@@ -224,6 +221,33 @@ void main() {
           name: 'Alice',
           bio: 'Hi there',
           profilePicture: 'https://evil-tracker.com/pixel.png',
+          posts: const [
+            'https://pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev/posts/u-1/post1.jpg',
+          ],
+          age: 24,
+        ),
+        throwsA(isA<UserProfileValidationException>()),
+      );
+
+      // Mandatory pictures: no profile picture, or no photo, is rejected.
+      await expectLater(
+        repo.createUserProfile(
+          uid: 'u-1',
+          name: 'Alice',
+          bio: 'Hi there',
+          posts: const [
+            'https://pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev/posts/u-1/post1.jpg',
+          ],
+          age: 24,
+        ),
+        throwsA(isA<UserProfileValidationException>()),
+      );
+      await expectLater(
+        repo.createUserProfile(
+          uid: 'u-1',
+          name: 'Alice',
+          bio: 'Hi there',
+          profilePicture: 'https://pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev/profiles/u-1/pfp.jpg',
           age: 24,
         ),
         throwsA(isA<UserProfileValidationException>()),
@@ -354,28 +378,36 @@ void main() {
       );
 
       final evilProvider = getUserImageProvider('https://evil-tracker.com/pixel.png');
-      expect(evilProvider, isA<AssetImage>());
-      expect((evilProvider as AssetImage).assetName, equals('assets/logo/app_logo.png'));
+      // No default profile picture: unsafe/empty references resolve to a
+      // transparent provider, never the app logo or any fallback avatar.
+      expect(evilProvider, isA<MemoryImage>());
+      expect(evilProvider, isNot(isA<AssetImage>()));
 
       final httpProvider = getUserImageProvider('http://pub-abc.r2.dev/profiles/u-1/pfp.jpg');
-      expect(httpProvider, isA<AssetImage>());
+      expect(httpProvider, isA<MemoryImage>());
 
       final rawUnknownProvider = getUserImageProvider('not-a-valid-image-or-base64!');
-      expect(rawUnknownProvider, isA<AssetImage>());
+      expect(rawUnknownProvider, isA<MemoryImage>());
 
       final svgProvider = getUserImageProvider('data:image/svg+xml;base64,PHN2Zz4=');
-      expect(svgProvider, isA<AssetImage>());
+      expect(svgProvider, isA<MemoryImage>());
+
+      final emptyProvider = getUserImageProvider('');
+      expect(emptyProvider, isA<MemoryImage>());
 
       final validProvider = getUserImageProvider('https://pub-3d6a6c8bdb6345febf47a6a91c927962.r2.dev/profiles/u-1/pfp.jpg');
       expect(validProvider, isA<CachedNetworkImageProvider>());
 
       final evilWidget = getUserImageWidget('https://evil-tracker.com/pixel.png');
-      expect(evilWidget, isA<Image>());
+      expect(evilWidget, isA<SizedBox>());
       expect(evilWidget, isNot(isA<CachedNetworkImage>()));
 
       final unknownWidget = getUserImageWidget('ftp://evil-tracker.com/file');
-      expect(unknownWidget, isA<Image>());
+      expect(unknownWidget, isA<SizedBox>());
       expect(unknownWidget, isNot(isA<CachedNetworkImage>()));
+
+      final emptyWidget = getUserImageWidget('');
+      expect(emptyWidget, isA<SizedBox>());
     });
 
     test('StorageService.uploadImage and UserRepository.uploadProfilePicture reject untrusted URLs', () async {

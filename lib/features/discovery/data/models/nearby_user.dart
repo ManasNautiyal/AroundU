@@ -160,9 +160,6 @@ class UserModel {
       rawSlots = rawPhotosList
           .map((e) => (e?.toString() ?? '').trim())
           .toList();
-    } else if (map['photoURL'] != null &&
-        map['photoURL'].toString().trim().isNotEmpty) {
-      rawSlots = [map['photoURL'].toString().trim()];
     }
 
     final String pfp;
@@ -345,11 +342,15 @@ class UserModel {
   String get aboutText =>
       aboutMe.trim().isNotEmpty ? aboutMe.trim() : bio.trim();
 
-  /// Whether the About panel has anything beyond the hero photo to show.
+  /// Whether the About panel has anything beyond the hero photo to show:
+  /// bio/about text, an icebreaker prompt, or any single-line detail
+  /// (occupation, currently, looking for).
   bool get hasAboutContent =>
       aboutText.isNotEmpty ||
-      promptQuestion.trim().isNotEmpty ||
-      promptAnswer.trim().isNotEmpty;
+      icebreakerPrompts.isNotEmpty ||
+      occupation.trim().isNotEmpty ||
+      currently.trim().isNotEmpty ||
+      lookingFor.trim().isNotEmpty;
 
   /// Whether the favourites row has at least one entry.
   bool get hasFavorites =>
@@ -357,13 +358,43 @@ class UserModel {
       favoriteMovie.trim().isNotEmpty ||
       favoriteFood.trim().isNotEmpty;
 
-  /// Whether the Interests & vibe panel has anything to show.
+  /// Icebreaker prompts shown on the profile deck, capped at three so the
+  /// panel stays scannable while swiping. Profiles store a single prompt
+  /// today; the cap keeps the deck layout stable if more are ever added.
+  List<({String question, String answer})> get icebreakerPrompts {
+    final prompts = <({String question, String answer})>[
+      if (promptQuestion.trim().isNotEmpty || promptAnswer.trim().isNotEmpty)
+        (
+          question: promptQuestion.trim().isNotEmpty
+              ? promptQuestion.trim()
+              : 'Ask $firstName…',
+          answer: promptAnswer.trim(),
+        ),
+    ];
+    return prompts.take(3).toList();
+  }
+
+  /// Whether the Interests panel has anything to show: interest chips or
+  /// favourite song/movie/food cards. (Occupation/currently/looking-for
+  /// live on the About panel, so they no longer create this panel.)
   bool get hasInterestsPanelContent =>
-      interests.isNotEmpty ||
-      hasFavorites ||
-      currently.trim().isNotEmpty ||
-      lookingFor.trim().isNotEmpty ||
-      occupation.trim().isNotEmpty;
+      interests.isNotEmpty || hasFavorites;
+
+  /// Whether a (non-deleted) account has its mandatory profile picture.
+  ///
+  /// Every AroundU profile must have a user-chosen PFP — there is no
+  /// default profile picture anywhere in the app.
+  bool get hasProfilePhoto => profilePicture.trim().isNotEmpty;
+
+  /// Whether a (non-deleted) account has at least one showcase photo
+  /// in addition to its profile picture.
+  bool get hasPostPhoto => posts.isNotEmpty;
+
+  /// Whether this profile satisfies the mandatory-photo rule: a profile
+  /// picture plus at least one photo. Required to create/keep a completed
+  /// profile, to enter the app, and to appear in discovery.
+  bool get hasMandatoryPhotos =>
+      !isAccountDeleted && hasProfilePhoto && hasPostPhoto;
 
   /// The main profile avatar image URL (or base64). Returns '' if deleted or not set.
   String get profilePicture {

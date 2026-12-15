@@ -117,11 +117,13 @@ class _FakeUserRepository implements UserRepository {
   final UserModel? currentProfile;
   final Map<String, UserModel?> peers;
   final Future<void> Function()? onCreateProfile;
+  final Object? profileError;
 
   _FakeUserRepository({
     this.currentProfile,
     this.peers = const {},
     this.onCreateProfile,
+    this.profileError,
   });
 
   @override
@@ -131,6 +133,7 @@ class _FakeUserRepository implements UserRepository {
     String? currentUserId,
     bool throwOnError = false,
   }) async {
+    if (profileError != null) throw profileError!;
     if (uid == currentProfile?.uid) return currentProfile;
     return peers[uid];
   }
@@ -175,10 +178,15 @@ class _FakeStorageService implements StorageService {
     String? profilePicture,
     List<String> posts = const [],
   }) async {
-    return const UploadedProfileMedia(
-      profilePictureUrl: null,
-      postUrls: [],
-      allPictures: [],
+    final cleanPosts = posts.where((p) => p.trim().isNotEmpty).toList();
+    return UploadedProfileMedia(
+      profilePictureUrl: profilePicture,
+      postUrls: cleanPosts,
+      allPictures: [
+        if (profilePicture != null && profilePicture.isNotEmpty)
+          profilePicture,
+        ...cleanPosts,
+      ],
     );
   }
 
@@ -241,7 +249,11 @@ void main() {
     name: 'Test User',
     bio: 'Hi there',
     age: 24,
-    profilePictures: const [],
+    // Mandatory pictures: profile picture + at least one photo.
+    profilePictures: const [
+      'https://cdn.example.com/pfp.jpg',
+      'https://cdn.example.com/post1.jpg',
+    ],
     isGhostMode: false,
     lastActive: DateTime(2026, 1, 1),
     isProfileCompleted: true,
@@ -279,7 +291,10 @@ void main() {
     bio: 'Coffee & code',
     age: 25,
     interests: const ['Music', 'Tech'],
-    profilePictures: const [],
+    profilePictures: const [
+      'https://cdn.example.com/pfp.jpg',
+      'https://cdn.example.com/post1.jpg',
+    ],
     isGhostMode: false,
     lastActive: DateTime(2026, 1, 1),
     isProfileCompleted: true,
@@ -491,6 +506,125 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(find.byType(ProfileSetupScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Already-registered completed account with only a profile picture (legacy) reaches MainLayout, not Create Profile',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      // Legacy completed profile: profile completed earlier, but only a
+      // profile picture and no separate post photo (pre-mandatory-photo
+      // accounts). Signing in must not force account/profile creation again.
+      final legacyProfile = completedProfile.copyWith(
+        profilePictures: const ['https://cdn.example.com/pfp.jpg'],
+        posts: const [],
+      );
+      expect(legacyProfile.hasMandatoryPhotos, isFalse);
+      expect(legacyProfile.isProfileCompleted, isTrue);
+
+      final fakeAuth = _FakeAuthRepository(verifiedCompletedUser);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...commonOverrides(fakeAuth, legacyProfile, 'user-1'),
+            authStateChangesProvider.overrideWith(
+              (ref) => Stream.value(verifiedCompletedUser),
+            ),
+          ],
+          child: const MyApp(),
+        ),
+      );
+      for (int i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(tester.takeException(), isNull);
+      expect(find.byType(MainLayout), findsOneWidget);
+      expect(find.byType(ProfileSetupScreen), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Profile fetch failure for signed-in user shows retry screen, not Create Profile',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final fakeAuth = _FakeAuthRepository(verifiedCompletedUser);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...commonOverrides(fakeAuth, completedProfile, 'user-1'),
+            userRepositoryProvider.overrideWith(
+              (ref) => _FakeUserRepository(
+                currentProfile: completedProfile,
+                profileError: Exception('network down'),
+              ),
+            ),
+            authStateChangesProvider.overrideWith(
+              (ref) => Stream.value(verifiedCompletedUser),
+            ),
+          ],
+          child: const MyApp(),
+        ),
+      );
+      for (int i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byType(ProfileLoadErrorScreen), findsOneWidget);
+      expect(find.byType(ProfileSetupScreen), findsNothing);
+      expect(find.byType(MainLayout), findsNothing);
+      expect(find.text('Try Again'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ProfileSetupScreen seeds saved bio and age for an existing incomplete profile',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final existingProfile = incompleteProfile.copyWith(
+        bio: 'Hello bio',
+        age: 27,
+        gender: 'female',
+        interests: const ['Music'],
+      );
+      final fakeAuth = _FakeAuthRepository(verifiedIncompleteUser);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...commonOverrides(
+              fakeAuth,
+              existingProfile,
+              'user-2',
+              locationOk: false,
+            ),
+          ],
+          child: const MaterialApp(home: ProfileSetupScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      bool editableTextIs(String text) => tester
+          .widgetList<EditableText>(find.byType(EditableText))
+          .any((w) => w.controller.text == text);
+      expect(editableTextIs('Hello bio'), isTrue);
+      expect(editableTextIs('27'), isTrue);
     },
   );
 
@@ -868,19 +1002,27 @@ void main() {
 
       final createCompleter = Completer<void>();
       final fakeAuth = _FakeAuthRepository(verifiedIncompleteUser);
+      // Mandatory pictures are seeded from the existing profile so the
+      // Finish Profile flow can proceed (PFP + at least one photo).
+      final seededProfile = incompleteProfile.copyWith(
+        profilePictures: const [
+          'https://cdn.example.com/pfp.jpg',
+          'https://cdn.example.com/post1.jpg',
+        ],
+      );
 
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             ...commonOverrides(
               fakeAuth,
-              incompleteProfile,
+              seededProfile,
               'user-2',
               locationOk: false,
             ),
             userRepositoryProvider.overrideWith(
               (ref) => _FakeUserRepository(
-                currentProfile: incompleteProfile,
+                currentProfile: seededProfile,
                 onCreateProfile: () => createCompleter.future,
               ),
             ),

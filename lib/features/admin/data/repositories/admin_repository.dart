@@ -278,9 +278,6 @@ class AdminUserProfile {
     List<String> rawSlots = [];
     if (rawPhotosList is List) {
       rawSlots = rawPhotosList.map((e) => (e?.toString() ?? '').trim()).toList();
-    } else if (map['photoURL'] != null &&
-        map['photoURL'].toString().trim().isNotEmpty) {
-      rawSlots = [map['photoURL'].toString().trim()];
     }
 
     final pfp = hasExplicitPfp

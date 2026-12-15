@@ -52,7 +52,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                           'Last updated: November 2026\n\n'
                           'AroundU ("we", "our", or "us") is committed to protecting your privacy and safety. This Privacy Policy explains what information we collect, how we use it, and the controls available to you.\n\n'
                           '1. Information We Collect\n'
-                          '• Account & Profile Information: Your email address, display name, age, bio, optional gender and interests, and profile photos you choose to upload.\n'
+                          '• Account & Profile Information: Your email address, display name, age, bio, optional gender and interests, and the mandatory profile picture and at least one photo you upload when creating your profile (you can change your profile picture anytime in Edit Profile).\n'
                           '• Location Data: Approximate location quantized to an ~150-meter grid before saving or displaying relative distances to nearby users and local proximity rooms. Exact GPS coordinates are never displayed to other users.\n'
                           '• Communications & Safety Records: Direct messages, proximity room messages, likes, connection requests, block lists, and safety reports you submit.\n\n'
                           '2. How We Use Your Information\n'

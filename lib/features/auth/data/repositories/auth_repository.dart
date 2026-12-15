@@ -45,9 +45,6 @@ extension SupabaseUserCompat on User {
   String? get displayName =>
       (userMetadata?['name'] as String?) ??
       (userMetadata?['full_name'] as String?);
-  String? get photoURL =>
-      (userMetadata?['avatar_url'] as String?) ??
-      (userMetadata?['picture'] as String?);
 
   bool get isOAuthUser =>
       AuthRepository.hasOAuthProvider(this, 'google') ||
@@ -159,6 +156,23 @@ class AuthRepository {
     }
   }
 
+  /// Message sent when an email already has an account: direct the user to
+  /// sign in (with the provider they originally registered with) instead of
+  /// putting them through account creation again.
+  static String alreadyRegisteredMessage(String provider) {
+    switch (provider.toLowerCase()) {
+      case 'google':
+        return 'An account already exists with Google for this email address. Please sign in with Google.';
+      case 'apple':
+        return 'An account already exists with Apple for this email address. Please sign in with Apple.';
+      case 'email':
+      case '':
+        return 'An account already exists with this email address. Please sign in.';
+      default:
+        return 'An account already exists with this email address using $provider. Please sign in.';
+    }
+  }
+
   Future<AuthResponse> signIn(String email, String password) async {
     final cleanEmail = email.trim().toLowerCase();
     final formatError = EmailValidator.validateFormat(
@@ -228,6 +242,17 @@ class AuthRepository {
       throw AuthException(passwordError);
     }
 
+    // Already-registered emails must go to sign-in, not account creation
+    // again. Supabase does not reliably throw for these: with email
+    // confirmation enabled, signUp for an existing email returns an
+    // obfuscated fake user instead of an error, which trapped existing
+    // users on the verification screen. Check first when the lookup
+    // RPC answered; the post-response check below covers the rest.
+    final existing = await _lookupAuthProvider(cleanEmail);
+    if (existing.lookupSucceeded && existing.provider != null) {
+      throw AuthException(alreadyRegisteredMessage(existing.provider!));
+    }
+
     try {
       final response = await _client.auth.signUp(
         email: cleanEmail,
@@ -238,6 +263,19 @@ class AuthRepository {
       );
 
       final newUser = response.user;
+      // Supabase obfuscation: signing up with an already-registered email
+      // (while email confirmation is on) returns a fake user with no
+      // identities and no session instead of throwing. Treat that as
+      // "account already exists" and send the user to sign-in.
+      if (newUser != null &&
+          response.session == null &&
+          newUser.identities != null &&
+          newUser.identities!.isEmpty) {
+        final conflict = await _lookupAuthProvider(cleanEmail);
+        throw AuthException(
+          alreadyRegisteredMessage(conflict.provider ?? 'email'),
+        );
+      }
       if (newUser != null && response.session != null) {
         final profileName = (sanitizedName != null && sanitizedName.isNotEmpty)
             ? sanitizedName
@@ -253,8 +291,10 @@ class AuthRepository {
             'bio': '',
             'gender': 'other',
             'interests': <String>[],
-            'photos': <String>[],
-            'profile_picture': '',
+            // No profile_picture/photos yet: these are mandatory at profile
+            // creation and must be chosen by the user in profile setup.
+            // This stub row defaults to '{}'/'' and is_profile_completed
+            // false, so the router keeps the user in profile setup.
             'is_profile_completed': false,
             'is_ghost_mode': false,
             'discovery_radius': 5.0,
@@ -271,18 +311,7 @@ class AuthRepository {
       if (e.message.toLowerCase().contains('already registered') ||
           e.message.toLowerCase().contains('already in use')) {
         final prov = await getAuthProviderForEmail(cleanEmail);
-        if (prov == 'google') {
-          throw AuthException(
-            'An account already exists with Google for this email address. Please sign in with Google.',
-          );
-        } else if (prov == 'apple') {
-          throw AuthException(
-            'An account already exists with Apple for this email address. Please sign in with Apple.',
-          );
-        }
-        throw AuthException(
-          'An account already exists with this email address. Please sign in.',
-        );
+        throw AuthException(alreadyRegisteredMessage(prov ?? 'email'));
       }
       throw AuthException(_getFriendlyErrorMessage(e.message));
     } catch (e) {
@@ -459,6 +488,7 @@ class AuthRepository {
               'bio': 'This account has been deleted.',
               'photos': <String>[],
               'profile_picture': '',
+              'is_profile_completed': false,
               'is_ghost_mode': true,
               'is_deleted': true,
               'last_active': nowUtcIsoString(),

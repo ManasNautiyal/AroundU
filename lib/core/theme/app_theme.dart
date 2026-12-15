@@ -286,7 +286,7 @@ class AppTheme {
       bottomNavigationBarStyle: base.bottomNavigationBarStyle.copyWith(
         decoration: DecorationDelta.value(
           const BoxDecoration(
-            color: offBlack,
+            color: black,
             border: Border(top: BorderSide(color: borderGray, width: 0.8)),
           ),
         ),

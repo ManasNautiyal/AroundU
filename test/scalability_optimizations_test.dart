@@ -440,6 +440,110 @@ void main() {
       );
       expect(providerRpcCount, equals(1));
     });
+
+    test('signUp with an already-registered email directs to sign-in without creating an account', () async {
+      int signUpCalls = 0;
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: _MockHttpClient((req, _) async {
+          if (req.url.path.endsWith('/auth/v1/signup')) {
+            signUpCalls++;
+          }
+          if (req.url.path.endsWith('/rest/v1/rpc/get_auth_provider_for_email')) {
+            return http.Response(
+              '"email"',
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response(
+            '[]',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+
+      final repo = AuthRepository(
+        client: client,
+        emailDeliverabilityChecker: (_) async => null,
+      );
+      await expectLater(
+        repo.signUp('alice@gmail.com', 'ValidPass123'),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('already exists'),
+              contains('Please sign in.'),
+            ),
+          ),
+        ),
+      );
+      expect(signUpCalls, equals(0));
+    });
+
+    test('signUp obfuscated fake user (empty identities) is treated as already registered', () async {
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-anon-key',
+        authOptions: const AuthClientOptions(
+          autoRefreshToken: false,
+          authFlowType: AuthFlowType.implicit,
+        ),
+        httpClient: _MockHttpClient((req, _) async {
+          if (req.url.path.endsWith('/rest/v1/rpc/get_auth_provider_for_email')) {
+            return http.Response(
+              'null',
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          if (req.url.path.endsWith('/auth/v1/signup')) {
+            // Supabase email-confirmation obfuscation for an existing email:
+            // a fake user with no identities instead of an error.
+            return http.Response(
+              jsonEncode({
+                'id': 'u-fake',
+                'aud': 'authenticated',
+                'role': 'authenticated',
+                'email': 'alice@gmail.com',
+                'app_metadata': {'provider': 'email'},
+                'user_metadata': {},
+                'identities': <dynamic>[],
+                'created_at': '2026-01-01T00:00:00Z',
+                'updated_at': '2026-01-01T00:00:00Z',
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response(
+            '[]',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+
+      final repo = AuthRepository(
+        client: client,
+        emailDeliverabilityChecker: (_) async => null,
+      );
+      await expectLater(
+        repo.signUp('alice@gmail.com', 'ValidPass123'),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.message,
+            'message',
+            contains('already exists'),
+          ),
+        ),
+      );
+    });
   });
 
   group('Batched profiles, atomic RPCs, and last_active deduplication', () {

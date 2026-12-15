@@ -68,6 +68,7 @@ class ProfileDeckFormSection extends StatelessWidget {
             ),
             label: Text(label),
             hint: hint,
+            textCapitalization: TextCapitalization.sentences,
             minLines: minLines,
             maxLines: maxLines,
             maxLength: maxLength,
@@ -81,6 +82,7 @@ class ProfileDeckFormSection extends StatelessWidget {
             ),
             label: Text(label),
             hint: hint,
+            textCapitalization: TextCapitalization.sentences,
             maxLength: maxLength,
             prefixBuilder: (ctx, style, variants) =>
                 FTextField.prefixIconBuilder(

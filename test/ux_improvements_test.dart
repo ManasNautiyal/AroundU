@@ -335,12 +335,22 @@ void main() {
       expect(find.byType(ProfileDetailSheet), findsOneWidget);
       expect(find.byTooltip('Close'), findsOneWidget);
 
-      // Swipe sideways through the sheet panels (Photo -> About ->
-      // Interests) to reach the full interest list.
-      for (var i = 0; i < 2; i++) {
-        await tester.drag(find.byType(PageView).last, const Offset(-400, 0));
-        await tester.pumpAndSettle();
-      }
+      // The sheet is the same vertical profile page as your own profile:
+      // scroll down (no sideways panels) to reach the full interest list.
+      await tester.scrollUntilVisible(
+        find.text('Vinyl'),
+        250,
+        scrollable: find.byType(Scrollable).last,
+        maxScrolls: 50,
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Ramen'),
+        250,
+        scrollable: find.byType(Scrollable).last,
+        maxScrolls: 50,
+      );
+      await tester.pumpAndSettle();
 
       expect(find.text('Vinyl'), findsOneWidget);
       expect(find.text('Ramen'), findsOneWidget);

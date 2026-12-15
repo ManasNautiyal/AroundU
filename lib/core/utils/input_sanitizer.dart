@@ -52,11 +52,12 @@ void registerTrustedMediaHost(String rawHostOrUrl) {
   }
 }
 
-/// Validates that [url] is an empty string/null or uses a trusted HTTPS storage
-/// or OAuth avatar origin (prevents external tracker URL injection / cleartext HTTP).
+/// Validates that [url] is an empty string/null or uses a trusted HTTPS
+/// storage origin (prevents external tracker URL injection / cleartext HTTP).
+/// OAuth provider photos (Google/Apple avatars) are never trusted media:
+/// a profile picture must be uploaded through AroundU storage.
 bool isSafeNetworkMediaUrl(
   String? url, {
-  bool allowOAuthAvatar = true,
   String? expectedR2Domain,
   String? expectedSupabaseDomain,
 }) {
@@ -101,15 +102,6 @@ bool isSafeNetworkMediaUrl(
       host == configuredSupabaseHost &&
       (uri.path.contains('/storage/v1/object/public/avatars/') ||
           uri.path.contains('/storage/v1/object/sign/avatars/'))) {
-    return true;
-  }
-
-  if (allowOAuthAvatar &&
-      (host == 'lh3.googleusercontent.com' ||
-          host.endsWith('.googleusercontent.com') ||
-          host.endsWith('.ggpht.com') ||
-          host == 'appleid.apple.com' ||
-          host.endsWith('.appleid.apple.com'))) {
     return true;
   }
 

@@ -119,9 +119,12 @@ class OnboardingState {
       name.trim().isNotEmpty &&
       (age == null || UserRepository.isValidAge(age!));
 
-  /// Helper to check if a profile picture is set.
+  /// Helper to check if the mandatory pictures are set: a user-chosen
+  /// profile picture AND at least one photo. Both are required to create
+  /// a profile — there is no default picture to fall back to.
   bool get isPicturesValid =>
-      profilePicture != null && posts.isNotEmpty;
+      (profilePicture?.trim().isNotEmpty ?? false) &&
+      posts.any((p) => p.trim().isNotEmpty);
 }
 
 @riverpod
@@ -146,10 +149,11 @@ class OnboardingController extends _$OnboardingController {
       }
     }
 
+    // Only the user's own saved profile picture seeds the form. An OAuth
+    // provider photo must never silently become the profile picture: the
+    // user must explicitly choose a profile picture and a photo here.
     if (userModel != null && userModel.profilePicture.isNotEmpty) {
       initialPfp = userModel.profilePicture;
-    } else if (user?.photoURL != null && user!.photoURL!.isNotEmpty) {
-      initialPfp = user.photoURL;
     }
 
     // Seed name / avatar asynchronously if currentUserModelProvider resolves later,
@@ -165,6 +169,18 @@ class OnboardingController extends _$OnboardingController {
           loadedName != 'Deleted User';
       final shouldSeedPfp =
           state.profilePicture == null && loaded.profilePicture.isNotEmpty;
+      final shouldSeedPosts =
+          state.posts.isEmpty && loaded.posts.isNotEmpty;
+      // Existing registered users who land here (e.g. genuinely incomplete
+      // profile) must see their saved basic info, not a blank form that
+      // looks like creating a new account — and finishing must not wipe it.
+      final seedBio = state.bio.trim().isEmpty && loaded.bio.trim().isNotEmpty;
+      final seedAge = state.age == null && loaded.age != null;
+      final seedGender =
+          (state.gender == null || state.gender!.trim().isEmpty) &&
+              (loaded.gender?.trim().isNotEmpty ?? false);
+      final seedInterests =
+          state.interests.isEmpty && loaded.interests.isNotEmpty;
       final shouldSeedDeck =
           state.aboutMe.isEmpty &&
           state.promptAnswer.isEmpty &&
@@ -174,10 +190,24 @@ class OnboardingController extends _$OnboardingController {
               loaded.promptAnswer.isNotEmpty ||
               loaded.favoriteSong.isNotEmpty ||
               loaded.currently.isNotEmpty);
-      if (shouldSeedName || shouldSeedPfp || shouldSeedDeck) {
+      if (shouldSeedName ||
+          shouldSeedPfp ||
+          shouldSeedPosts ||
+          shouldSeedDeck ||
+          seedBio ||
+          seedAge ||
+          seedGender ||
+          seedInterests) {
         state = state.copyWith(
           name: shouldSeedName ? loadedName : null,
+          bio: seedBio ? loaded.bio : null,
+          age: seedAge ? loaded.age : null,
+          gender: seedGender
+              ? loaded.gender!.trim().toLowerCase()
+              : null,
+          interests: seedInterests ? loaded.interests : null,
           profilePicture: shouldSeedPfp ? loaded.profilePicture : null,
+          posts: shouldSeedPosts ? loaded.posts : null,
           aboutMe: shouldSeedDeck ? loaded.aboutMe : null,
           promptQuestion: shouldSeedDeck ? loaded.promptQuestion : null,
           promptAnswer: shouldSeedDeck ? loaded.promptAnswer : null,
@@ -193,7 +223,12 @@ class OnboardingController extends _$OnboardingController {
 
     return OnboardingState(
       name: initialName,
+      bio: userModel?.bio ?? '',
+      age: userModel?.age,
+      gender: userModel?.gender?.trim().toLowerCase(),
+      interests: userModel?.interests ?? const [],
       profilePicture: initialPfp,
+      posts: userModel?.posts ?? const [],
       aboutMe: userModel?.aboutMe ?? '',
       promptQuestion: userModel?.promptQuestion ?? '',
       promptAnswer: userModel?.promptAnswer ?? '',
@@ -327,14 +362,14 @@ class OnboardingController extends _$OnboardingController {
       throw UserProfileValidationException(ageError);
     }
 
-    if (state.profilePicture == null) {
+    if ((state.profilePicture?.trim().isNotEmpty ?? false) == false) {
       throw UserProfileValidationException(
-        'Please upload a profile picture before finishing.',
+        'Please add a profile picture before finishing.',
       );
     }
-    if (state.posts.isEmpty) {
+    if (!state.posts.any((p) => p.trim().isNotEmpty)) {
       throw UserProfileValidationException(
-        'Please upload at least one photo before finishing.',
+        'Please add at least one photo before finishing.',
       );
     }
 
@@ -362,6 +397,19 @@ class OnboardingController extends _$OnboardingController {
       final slot0Url = uploadedMedia.profilePictureUrl;
       final uploadedPosts = uploadedMedia.postUrls;
       final finalPictures = uploadedMedia.allPictures;
+
+      // Maintain the mandatory-photo rule through the upload: never save a
+      // completed profile without a profile picture and at least one photo.
+      if ((slot0Url?.trim().isNotEmpty ?? false) == false) {
+        throw UserProfileValidationException(
+          'Please add a profile picture before finishing.',
+        );
+      }
+      if (!uploadedPosts.any((p) => p.trim().isNotEmpty && p != slot0Url)) {
+        throw UserProfileValidationException(
+          'Please add at least one photo before finishing.',
+        );
+      }
 
       final currentUser = authRepo.currentUser;
       final email = currentUser?.email?.trim().toLowerCase();
