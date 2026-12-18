@@ -290,7 +290,6 @@ class AuthRepository {
             'name': profileName,
             'bio': '',
             'gender': 'other',
-            'interests': <String>[],
             // No profile_picture/photos yet: these are mandatory at profile
             // creation and must be chosen by the user in profile setup.
             // This stub row defaults to '{}'/'' and is_profile_completed
@@ -829,3 +828,5 @@ AuthRepository authRepository(AuthRepositoryRef ref) {
 Stream<User?> authStateChanges(AuthStateChangesRef ref) {
   return ref.watch(authRepositoryProvider).authStateChanges;
 }
+
+

@@ -242,3 +242,5 @@ int countUnseenRooms(
       .where((r) => r.creatorId != currentUserId && !seenRoomIds.contains(r.id))
       .length;
 }
+
+

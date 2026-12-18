@@ -6,18 +6,18 @@ import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../data/models/nearby_user.dart';
 
-/// One horizontal “screen” inside a profile deck.
+/// One horizontal "screen" inside a profile deck.
 ///
 /// A deck is built from whatever the user actually filled in:
-/// Photo → About me → Interests & favorites → each post photo.
-/// Legacy users with only a bio/interests/photos still get a sensible
-/// deck (photo, aboutifbio, interestsifany, posts) no panel is
+/// Photo -> About -> each post photo.
+/// Legacy users with only a bio/photos still get a sensible
+/// deck (photo, aboutifbio, posts) no panel is
 /// ever invented for content the user doesn't have.
-enum ProfilePanelKind { photo, about, interests, post }
+enum ProfilePanelKind { photo, about, post }
 
 /// The single aspect ratio for every profile picture/post and every deck
-/// panel frame (photo, about, interests, posts) so panels and pictures
-/// keep exactly the same size while horizontally scrolling — nothing
+/// panel frame (photo, about, posts) so panels and pictures
+/// keep exactly the same size while horizontally scrolling -- nothing
 /// resizes or shifts (header/bottom buttons included) between panels.
 /// Tapping a picture opens it full-screen in its original ratio instead
 /// (see `showFullScreenPhotoViewer`, which uses [BoxFit.contain]).
@@ -45,22 +45,6 @@ List<ProfilePanelData> buildProfilePanels(UserModel user) {
       imageUrl: user.profilePicture,
     ),
   ];
-  if (user.hasAboutContent) {
-    panels.add(
-      ProfilePanelData(
-        kind: ProfilePanelKind.about,
-        label: 'About ${user.firstName}',
-      ),
-    );
-  }
-  if (user.hasInterestsPanelContent) {
-    panels.add(
-      const ProfilePanelData(
-        kind: ProfilePanelKind.interests,
-        label: 'Interests',
-      ),
-    );
-  }
   final posts = user.posts;
   for (var i = 0; i < posts.length; i++) {
     panels.add(
@@ -103,8 +87,8 @@ class ProfileDeckHeader extends StatelessWidget {
         children: [
           TextSpan(
             text: user.displayName,
-            style: AppTheme.inter(
-              color: AppTheme.textPrimary,
+            style: AppTheme.sora(
+              color: AppTheme.textPrimaryColor(context),
               fontSize: 27,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.6,
@@ -113,8 +97,8 @@ class ProfileDeckHeader extends StatelessWidget {
           if (user.age != null)
             TextSpan(
               text: ', ${user.age}',
-              style: AppTheme.inter(
-                color: AppTheme.textSecondary,
+              style: AppTheme.sora(
+                color: AppTheme.textSecondaryColor(context),
                 fontSize: 24,
                 fontWeight: FontWeight.w400,
               ),
@@ -124,10 +108,6 @@ class ProfileDeckHeader extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
-
-    final subtitleParts = <String>[
-      if (user.occupation.trim().isNotEmpty) user.occupation.trim(),
-    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,27 +123,14 @@ class ProfileDeckHeader extends StatelessWidget {
               children: [
                 Flexible(child: nameAge),
                 const SizedBox(width: 4),
-                const Icon(
+                Icon(
                   FLucideIcons.chevronRight,
-                  color: AppTheme.textTertiary,
+                  color: AppTheme.textTertiaryColor(context),
                   size: 20,
                 ),
               ],
             ),
           ),
-        if (subtitleParts.isNotEmpty) ...[
-          const SizedBox(height: 3),
-          Text(
-            subtitleParts.join(' · '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTheme.inter(
-              color: AppTheme.textSecondary,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
         if (panels.length > 1) ...[
           const SizedBox(height: 12),
           Row(
@@ -182,8 +149,8 @@ class ProfileDeckHeader extends StatelessWidget {
                     height: isActive ? 5 : 3,
                     decoration: BoxDecoration(
                       color: isActive
-                          ? AppTheme.white
-                          : AppTheme.white.withValues(alpha: 0.22),
+                          ? AppTheme.textPrimaryColor(context)
+                          : AppTheme.textPrimaryColor(context).withValues(alpha: 0.22),
                       borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                     ),
                   ),
@@ -199,7 +166,7 @@ class ProfileDeckHeader extends StatelessWidget {
 }
 
 /// Staggered fade/slide entrance for panel content when its panel
-/// becomes the active one the “transition” juice between screens.
+/// becomes the active one the "transition" juice between screens.
 class ProfilePanelEntrance extends StatefulWidget {
   final bool isActive;
   final Widget child;
@@ -320,13 +287,13 @@ class _PanelCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Every panel renders as the same rounded card inside the fixed
-    // aspect-ratio frame, so photo/about/interests panels line up
+    // aspect-ratio frame, so photo/about/posts panels line up
     // identically while swiping sideways.
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.darkGray,
+        color: AppTheme.cardBackgroundColor(context),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppTheme.borderGray, width: 0.9),
+        border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(23.5),
@@ -336,7 +303,7 @@ class _PanelCard extends StatelessWidget {
   }
 }
 
-Widget _panelHeading(String title) {
+Widget _panelHeading(BuildContext context, String title) {
   return Row(
     children: [
       Expanded(
@@ -344,8 +311,8 @@ Widget _panelHeading(String title) {
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTheme.inter(
-            color: AppTheme.textPrimary,
+          style: AppTheme.sora(
+            color: AppTheme.textPrimaryColor(context),
             fontSize: 19,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.3,
@@ -356,39 +323,17 @@ Widget _panelHeading(String title) {
   );
 }
 
-/// Small muted heading that labels a profile element (Bio, Work / study,
-/// Currently…) so each item on the panel is identifiable at a glance.
-/// Text only — no icons.
-Widget _sectionHeading(String label) {
+/// Small muted heading that labels a profile element (Bio) so each item
+/// on the panel is identifiable at a glance. Text only -- no icons.
+Widget _sectionHeading(BuildContext context, String label) {
   return Text(
     label.toUpperCase(),
-    style: AppTheme.inter(
-      color: AppTheme.textSecondary,
+    style: AppTheme.sora(
+      color: AppTheme.textSecondaryColor(context),
       fontSize: 11,
       fontWeight: FontWeight.w600,
       letterSpacing: 0.7,
     ),
-  );
-}
-
-// Profile detail with its text heading: heading above the value, as plain
-// stacked text — no decorative icon and no card box around it.
-Widget _infoRow(String label, String value) {
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _sectionHeading(label),
-      const SizedBox(height: 4),
-      Text(
-        value,
-        style: AppTheme.inter(
-          color: AppTheme.textPrimary,
-          fontSize: 14.5,
-          fontWeight: FontWeight.w500,
-          height: 1.4,
-        ),
-      ),
-    ],
   );
 }
 
@@ -427,9 +372,9 @@ class ProfilePhotoPanel extends StatelessWidget {
                           MediaQuery.devicePixelRatioOf(context))
                       .round()
                       .clamp(400, 1080),
-              errorWidget: Container(color: AppTheme.darkGray),
+              errorWidget: Container(color: AppTheme.componentSurfaceColor(context)),
               placeholder: Container(
-                color: AppTheme.darkGray,
+                color: AppTheme.componentSurfaceColor(context),
                 child: const Center(child: FCircularProgress(size: .md)),
               ),
             ),
@@ -444,10 +389,12 @@ class ProfilePhotoPanel extends StatelessWidget {
                     vertical: 11,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
+                    color: Theme.of(context).brightness == Brightness.light
+                        ? AppTheme.lightSurface.withValues(alpha: 0.9)
+                        : AppTheme.scrimColor(context),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.14),
+                      color: AppTheme.borderLightColor(context),
                       width: 0.8,
                     ),
                   ),
@@ -455,8 +402,8 @@ class ProfilePhotoPanel extends StatelessWidget {
                     tagline!.trim(),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTheme.inter(
-                      color: Colors.white,
+                    style: AppTheme.sora(
+                      color: AppTheme.textPrimaryColor(context),
                       fontSize: 14,
                       height: 1.4,
                       fontWeight: FontWeight.w500,
@@ -473,12 +420,12 @@ class ProfilePhotoPanel extends StatelessWidget {
 
 /// An icebreaker/favourite prompt presented as one quiet typographic card:
 /// a small muted prompt line above the person's answer in large type.
-/// Deliberately no icons and no gradient — just spacing, weight and a soft
+/// Deliberately no icons and no gradient -- just spacing, weight and a soft
 /// border, so it reads like part of the profile rather than decoration.
 /// When there is no answer, the prompt itself is shown as the title.
 class ProfilePromptCard extends StatelessWidget {
-  /// Eyebrow prompt text (e.g. “My perfect Sunday looks like…”) or the
-  /// favourite label (e.g. “Song on repeat”).
+  /// Eyebrow prompt text (e.g. "My perfect Sunday looks like...") or the
+  /// favourite label (e.g. "Song on repeat").
   final String prompt;
 
   /// The person's answer. May be empty when the prompt stands alone.
@@ -498,19 +445,19 @@ class ProfilePromptCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       decoration: BoxDecoration(
-        color: AppTheme.darkGray,
+        color: AppTheme.cardBackgroundColor(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.borderGray, width: 0.9),
+        border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             hasAnswer ? promptText.toUpperCase() : promptText,
-            style: AppTheme.inter(
+            style: AppTheme.sora(
               color: hasAnswer
-                  ? AppTheme.textSecondary
-                  : AppTheme.textPrimary,
+                  ? AppTheme.textSecondaryColor(context)
+                  : AppTheme.textPrimaryColor(context),
               fontSize: hasAnswer ? 11 : 16.5,
               height: 1.4,
               fontWeight: FontWeight.w600,
@@ -521,8 +468,8 @@ class ProfilePromptCard extends StatelessWidget {
             const SizedBox(height: 7),
             Text(
               answerText,
-              style: AppTheme.inter(
-                color: AppTheme.textPrimary,
+              style: AppTheme.sora(
+                color: AppTheme.textPrimaryColor(context),
                 fontSize: 17,
                 height: 1.4,
                 fontWeight: FontWeight.w600,
@@ -536,8 +483,7 @@ class ProfilePromptCard extends StatelessWidget {
   }
 }
 
-/// “About me” panel: bio tagline as a quote, the longer about text, the
-/// icebreaker prompt card and quick info rows.
+/// "About me" panel: bio tagline as a quote.
 class ProfileAboutPanel extends StatelessWidget {
   final UserModel user;
   final bool isActive;
@@ -560,6 +506,7 @@ class ProfileAboutPanel extends StatelessWidget {
               isActive: isActive,
               staggerIndex: 0,
               child: _panelHeading(
+                context,
                 'About me',
               ),
             ),
@@ -571,12 +518,12 @@ class ProfileAboutPanel extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _sectionHeading('Bio'),
+                    _sectionHeading(context, 'Bio'),
                     const SizedBox(height: 6),
                     Text(
-                      '“${user.tagline}”',
-                      style: AppTheme.inter(
-                        color: AppTheme.textPrimary,
+                      '"${user.tagline}"',
+                      style: AppTheme.sora(
+                        color: AppTheme.textPrimaryColor(context),
                         fontSize: 18,
                         height: 1.45,
                         fontWeight: FontWeight.w600,
@@ -587,73 +534,6 @@ class ProfileAboutPanel extends StatelessWidget {
                 ),
               ),
             ],
-            if (user.aboutMe.trim().isNotEmpty &&
-                user.aboutMe.trim() != user.tagline) ...[
-              const SizedBox(height: 16),
-              ProfilePanelEntrance(
-                isActive: isActive,
-                staggerIndex: 2,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // The panel title already says “About me” when there is
-                    // no bio above it, so only repeat it as a heading when
-                    // the bio section precedes this paragraph.
-                    if (user.tagline.isNotEmpty) ...[
-                      _sectionHeading('About me'),
-                      const SizedBox(height: 6),
-                    ],
-                    Text(
-                      user.aboutMe.trim(),
-                      style: AppTheme.inter(
-                        color: AppTheme.textSecondary,
-                        fontSize: 14.5,
-                        height: 1.6,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            // Icebreaker prompts: at most three quiet prompt cards.
-            for (
-              var i = 0;
-              i < user.icebreakerPrompts.length && i < 3;
-              i++
-            ) ...[
-              const SizedBox(height: 20),
-              ProfilePanelEntrance(
-                isActive: isActive,
-                staggerIndex: 3 + i,
-                child: ProfilePromptCard(
-                  prompt: user.icebreakerPrompts[i].question,
-                  answer: user.icebreakerPrompts[i].answer,
-                ),
-              ),
-            ],
-            const SizedBox(height: 20),
-            if (user.occupation.trim().isNotEmpty) ...[
-              ProfilePanelEntrance(
-                isActive: isActive,
-                staggerIndex: 4,
-                child: _infoRow('Work / study', user.occupation.trim()),
-              ),
-              const SizedBox(height: 14),
-            ],
-            if (user.currently.trim().isNotEmpty) ...[
-              ProfilePanelEntrance(
-                isActive: isActive,
-                staggerIndex: 5,
-                child: _infoRow('Currently', user.currently.trim()),
-              ),
-              const SizedBox(height: 14),
-            ],
-            if (user.lookingFor.trim().isNotEmpty)
-              ProfilePanelEntrance(
-                isActive: isActive,
-                staggerIndex: 6,
-                child: _infoRow('Here for', user.lookingFor.trim()),
-              ),
           ],
         ),
       ),
@@ -661,99 +541,3 @@ class ProfileAboutPanel extends StatelessWidget {
   }
 }
 
-/// “Interests” panel: interest chips, then up to three favourite
-/// prompt cards (song / movie or show / go-to food). Occupation,
-/// currently and looking-for live on the About panel, so they are not
-/// repeated here.
-class ProfileInterestsPanel extends StatelessWidget {
-  final UserModel user;
-  final bool isActive;
-
-  const ProfileInterestsPanel({
-    super.key,
-    required this.user,
-    required this.isActive,
-  });
-
-  Widget _interestChip(String interest, int index) {
-    final backgrounds = [
-      AppTheme.darkGray,
-      AppTheme.mediumGray,
-      AppTheme.offBlack,
-    ];
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-      decoration: BoxDecoration(
-        color: backgrounds[index % backgrounds.length],
-        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-        border: Border.all(color: AppTheme.borderLight, width: 0.9),
-      ),
-      child: Text(
-        interest,
-        style: AppTheme.inter(
-          color: AppTheme.textPrimary,
-          fontSize: 13.5,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    var stagger = 0;
-    Widget entrance(Widget child) => ProfilePanelEntrance(
-      isActive: isActive,
-      staggerIndex: stagger++,
-      child: child,
-    );
-
-    return _PanelCard(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            entrance(
-              _panelHeading('Interests'),
-            ),
-            if (user.interests.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              entrance(
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (var i = 0; i < user.interests.length; i++)
-                      _interestChip(user.interests[i], i),
-                  ],
-                ),
-              ),
-            ],
-            // Favourites as up to three prompt-style cards — the same
-            // quiet typographic treatment as the icebreaker prompt.
-            for (final favorite in [
-              if (user.favoriteSong.trim().isNotEmpty)
-                (prompt: 'Song on repeat', answer: user.favoriteSong.trim()),
-              if (user.favoriteMovie.trim().isNotEmpty)
-                (
-                  prompt: 'Favourite movie or show',
-                  answer: user.favoriteMovie.trim(),
-                ),
-              if (user.favoriteFood.trim().isNotEmpty)
-                (prompt: 'Go-to food', answer: user.favoriteFood.trim()),
-            ].take(3)) ...[
-              const SizedBox(height: 12),
-              entrance(
-                ProfilePromptCard(
-                  prompt: favorite.prompt,
-                  answer: favorite.answer,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}

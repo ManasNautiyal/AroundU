@@ -151,16 +151,6 @@ class _FakeUserRepository implements UserRepository {
     Map<String, dynamic>? location,
     int? age,
     String? gender,
-    List<String>? interests,
-    String aboutMe = '',
-    String promptQuestion = '',
-    String promptAnswer = '',
-    String favoriteSong = '',
-    String favoriteMovie = '',
-    String favoriteFood = '',
-    String currently = '',
-    String lookingFor = '',
-    String occupation = '',
   }) async {
     if (onCreateProfile != null) {
       await onCreateProfile!();
@@ -290,7 +280,6 @@ void main() {
     name: 'Peer User',
     bio: 'Coffee & code',
     age: 25,
-    interests: const ['Music', 'Tech'],
     profilePictures: const [
       'https://cdn.example.com/pfp.jpg',
       'https://cdn.example.com/post1.jpg',
@@ -456,20 +445,16 @@ void main() {
 
     expect(find.byType(MainLayout), findsOneWidget);
     expect(find.byType(ProfileReelPage), findsOneWidget);
+    // Mobile bottom nav now shows visible labels (custom _MobileBottomNavBar)
+    // Verify bottom nav labels exist (fontSize 11 distinguishes from RadarScreen header fontSize 19)
     for (final label in ['Discover', 'Chats', 'Connections', 'Profile']) {
       expect(
-        find.descendant(
-          of: find.byType(FBottomNavigationBar),
-          matching: find.text(label),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.descendant(
-          of: find.byType(FBottomNavigationBar),
-          matching: find.bySemanticsLabel(RegExp(label)),
-        ),
+        find.byWidgetPredicate((widget) =>
+            widget is Text &&
+            widget.data == label &&
+            widget.style?.fontSize == 11),
         findsOneWidget,
+        reason: 'Bottom nav should show "$label" label',
       );
     }
     await authStream.close();
@@ -602,7 +587,6 @@ void main() {
         bio: 'Hello bio',
         age: 27,
         gender: 'female',
-        interests: const ['Music'],
       );
       final fakeAuth = _FakeAuthRepository(verifiedIncompleteUser);
       await tester.pumpWidget(

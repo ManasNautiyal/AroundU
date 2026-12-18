@@ -172,7 +172,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 580),
               child: Container(
-                decoration: AppDecorations.bottomSheet(),
+                decoration: AppDecorations.bottomSheet(context),
                 child: _buildSheetContent(scrollController),
               ),
             ),
@@ -220,10 +220,6 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
               _buildStatsRow(profile),
               const SizedBox(height: 16),
               _buildBioCard(profile),
-              if (profile.interests.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                _buildInterestsSection(profile),
-              ],
               const SizedBox(height: 16),
               _buildAccountDetailsCard(profile),
               if (profile.posts.isNotEmpty) ...[
@@ -243,7 +239,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
       padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
       child: Column(
         children: [
-          AppDecorations.dragHandle(),
+          AppDecorations.dragHandle(context),
           Row(
             children: [
               if (widget.roleLabel != null)
@@ -266,7 +262,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                   ),
                   child: Text(
                     widget.roleLabel!.toUpperCase(),
-                    style: AppTheme.inter(
+                    style: AppTheme.sora(
                       color: widget.isReportedRole
                           ? AppTheme.heartRed
                           : AppTheme.infoBlue,
@@ -279,8 +275,8 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
               else
                 Text(
                   'User Profile',
-                  style: AppTheme.inter(
-                    color: Colors.white,
+                  style: AppTheme.sora(
+                    color: AppTheme.textPrimaryColor(context),
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
@@ -338,8 +334,8 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
               const SizedBox(height: 12),
               Text(
                 title,
-                style: AppTheme.inter(
-                  color: Colors.white,
+                style: AppTheme.sora(
+                  color: AppTheme.textPrimaryColor(context),
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
@@ -348,8 +344,8 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
-                style: AppTheme.inter(
-                  color: AppTheme.textSecondary,
+                style: AppTheme.sora(
+                  color: AppTheme.textSecondaryColor(context),
                   fontSize: 13,
                   height: 1.45,
                 ),
@@ -357,7 +353,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
               const SizedBox(height: 12),
               SelectableText(
                 'UID: ${widget.userId}',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   color: AppTheme.textTertiary,
                   fontSize: 12,
                 ),
@@ -402,7 +398,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                         const SizedBox(height: 4),
                         Text(
                           _formatGender(profile.gender!),
-                          style: AppTheme.inter(
+                          style: AppTheme.sora(
                             color: AppTheme.textSecondary,
                             fontSize: 13,
                           ),
@@ -411,7 +407,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                       const SizedBox(height: 4),
                       Text(
                         'No profile photo uploaded',
-                        style: AppTheme.inter(
+                        style: AppTheme.sora(
                           color: AppTheme.textTertiary,
                           fontSize: 12,
                         ),
@@ -450,7 +446,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                       initialIndex: 0,
                     ),
                     child: Container(
-                      color: Colors.black,
+                      color: AppTheme.scaffoldBackgroundColor(context),
                       alignment: Alignment.center,
                       child: getUserImageWidget(
                         profile.profilePicture,
@@ -471,25 +467,25 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
+                    color: AppTheme.scrimColor(context),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.15),
+                      color: AppTheme.borderColor(context).withValues(alpha: 0.15),
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        FLucideIcons.zoomIn,
-                        color: Colors.white,
-                        size: 13.5,
-                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            FLucideIcons.zoomIn,
+                            color: AppTheme.textPrimaryColor(context),
+                            size: 13.5,
+                          ),
                       const SizedBox(width: 4),
                       Text(
                         'Tap to zoom',
-                        style: AppTheme.inter(
-                          color: Colors.white,
+                        style: AppTheme.sora(
+                          color: AppTheme.textPrimaryColor(context),
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
                         ),
@@ -511,8 +507,8 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          Colors.black.withValues(alpha: 0.65),
-                          Colors.black.withValues(alpha: 0.92),
+                          AppTheme.scrimColor(context),
+                          AppTheme.scaffoldBackgroundColor(context).withValues(alpha: 0.92),
                         ],
                       ),
                     ),
@@ -536,14 +532,14 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                             Icon(
                               FLucideIcons.user,
                               size: 13.5,
-                              color: Colors.white.withValues(alpha: 0.75),
+                              color: AppTheme.textSecondaryColor(context).withValues(alpha: 0.75),
                             ),
                             const SizedBox(width: 4),
                             Text(
                               _formatGender(profile.gender!),
-                              style: AppTheme.inter(
+                              style: AppTheme.sora(
                                 fontSize: 13,
-                                color: Colors.white.withValues(alpha: 0.8),
+                                color: AppTheme.textSecondaryColor(context).withValues(alpha: 0.8),
                               ),
                             ),
                           ],
@@ -572,20 +568,20 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
               children: [
                 TextSpan(
                   text: profile.displayName,
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     fontWeight: FontWeight.w700,
                     fontSize: fontSize,
-                    color: Colors.white,
+                    color: AppTheme.textPrimaryColor(context),
                     letterSpacing: -0.3,
                   ),
                 ),
                 if (profile.age != null)
                   TextSpan(
                     text: ', ${profile.age}',
-                    style: AppTheme.inter(
+                    style: AppTheme.sora(
                       fontWeight: FontWeight.w400,
                       fontSize: fontSize - 2,
-                      color: Colors.white.withValues(alpha: 0.85),
+                      color: AppTheme.textSecondaryColor(context).withValues(alpha: 0.85),
                     ),
                   ),
               ],
@@ -607,10 +603,10 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
       badges.add(_statusChip('DELETED', AppTheme.textSecondary));
     }
     if (profile.isAdmin) {
-      badges.add(_statusChip('ADMIN', Colors.white));
+      badges.add(_statusChip('ADMIN', AppTheme.textPrimaryColor(context)));
     }
     if (profile.isEmailVerified) {
-      badges.add(_statusChip('VERIFIED', Colors.white));
+      badges.add(_statusChip('VERIFIED', AppTheme.textPrimaryColor(context)));
     }
     if (profile.isGhostMode) {
       badges.add(_statusChip('UNDERCOVER', AppTheme.warningAmber));
@@ -642,7 +638,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
       ),
       child: Text(
         label,
-        style: AppTheme.inter(
+        style: AppTheme.sora(
           color: color,
           fontSize: 11,
           fontWeight: FontWeight.w700,
@@ -687,15 +683,15 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                 children: [
                   Text(
                     value,
-                    style: AppTheme.inter(
-                      color: Colors.white,
+                    style: AppTheme.sora(
+                      color: AppTheme.textPrimaryColor(context),
                       fontWeight: FontWeight.w700,
                       fontSize: 16,
                     ),
                   ),
                   Text(
                     label,
-                    style: AppTheme.inter(
+                    style: AppTheme.sora(
                       color: AppTheme.textSecondary,
                       fontSize: 11.5,
                     ),
@@ -720,7 +716,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
             children: [
               Text(
                 'Bio',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   color: AppTheme.textSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -730,8 +726,8 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
               if (profile.bio.isNotEmpty)
                 SelectableText(
                   profile.bio,
-                  style: AppTheme.inter(
-                    color: Colors.white,
+                  style: AppTheme.sora(
+                    color: AppTheme.textPrimaryColor(context),
                     fontSize: 13.5,
                     height: 1.45,
                   ),
@@ -739,55 +735,11 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
               else
                 Text(
                   'No bio added.',
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     color: AppTheme.textTertiary,
                     fontSize: 13,
                   ).copyWith(fontStyle: FontStyle.italic),
                 ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInterestsSection(AdminUserProfile profile) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: FCard(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Interests',
-                style: AppTheme.inter(
-                  color: AppTheme.textSecondary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: profile.interests
-                    .map(
-                      (interest) => FBadge(
-                        variant: .secondary,
-                        child: Text(
-                          interest,
-                          style: AppTheme.inter(
-                            color: Colors.white.withValues(alpha: 0.92),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
             ],
           ),
         ),
@@ -806,7 +758,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
             children: [
               Text(
                 'Account Metadata',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   color: AppTheme.textSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -852,7 +804,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
           width: 88,
           child: Text(
             label,
-            style: AppTheme.inter(
+            style: AppTheme.sora(
               color: AppTheme.textTertiary,
               fontSize: 12,
             ),
@@ -861,8 +813,8 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
         Expanded(
           child: SelectableText(
             value,
-            style: AppTheme.inter(
-              color: Colors.white,
+            style: AppTheme.sora(
+              color: AppTheme.textPrimaryColor(context),
               fontSize: 12.5,
               fontWeight: FontWeight.w500,
             ),
@@ -897,8 +849,8 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
         children: [
           Text(
             'Posts (${profile.posts.length})',
-            style: AppTheme.inter(
-              color: Colors.white,
+            style: AppTheme.sora(
+              color: AppTheme.textPrimaryColor(context),
               fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
@@ -1029,3 +981,5 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
     return trimmed[0].toUpperCase() + trimmed.substring(1);
   }
 }
+
+

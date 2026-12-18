@@ -18,15 +18,20 @@ import '../../features/discovery/data/models/nearby_user.dart';
 
 /// Global provider for tracking user location dynamically.
 /// Ensures location is present and updated dynamically while respecting Ghost Mode.
-final locationTrackerProvider = Provider<void>((ref) {
-  Position? lastWrittenPosition;
-  DateTime? lastWriteTime;
-  var isDisposed = false;
-  ref.onDispose(() => isDisposed = true);
+/// Must be manually started via [LocationTrackerController.start()] after user grants permission.
+class LocationTrackerController {
+  LocationTrackerController(this._ref);
+
+  final Ref _ref;
+  Position? _lastWrittenPosition;
+  DateTime? _lastWriteTime;
+  var _isDisposed = false;
+  var _isStarted = false;
+  var _positionListenerAdded = false;
 
   Future<void> writeLocation(Position position, {bool force = false}) async {
-    final currentUserId = ref.read(authRepositoryProvider).currentUser?.uid;
-    final userModelAsync = ref.read(currentUserModelProvider);
+    final currentUserId = _ref.read(authRepositoryProvider).currentUser?.uid;
+    final userModelAsync = _ref.read(currentUserModelProvider);
 
     if (currentUserId == null) {
       appLog('LOCATION_TRACKER: No authenticated user, skipping write');
@@ -41,7 +46,7 @@ final locationTrackerProvider = Provider<void>((ref) {
 
     final userModel = userModelAsync.valueOrNull;
     final isGhostMode =
-        (userModel?.isGhostMode ?? false) || ref.read(ghostModeControllerProvider);
+        (userModel?.isGhostMode ?? false) || _ref.read(ghostModeControllerProvider);
     if (isGhostMode) {
       appLog('LOCATION_TRACKER: Ghost mode is ON, skipping write');
       return;
@@ -53,18 +58,18 @@ final locationTrackerProvider = Provider<void>((ref) {
 
     final isLocationMissing =
         (userModel == null || userModel.location == null) &&
-            lastWrittenPosition == null;
+            _lastWrittenPosition == null;
 
-    if (!force && !isLocationMissing && lastWrittenPosition != null) {
+    if (!force && !isLocationMissing && _lastWrittenPosition != null) {
       final distance = Geolocator.distanceBetween(
-        lastWrittenPosition!.latitude,
-        lastWrittenPosition!.longitude,
+        _lastWrittenPosition!.latitude,
+        _lastWrittenPosition!.longitude,
         position.latitude,
         position.longitude,
       );
       final now = DateTime.now();
       final secondsSinceLastWrite =
-          lastWriteTime == null ? 999 : now.difference(lastWriteTime!).inSeconds;
+          _lastWriteTime == null ? 999 : now.difference(_lastWriteTime!).inSeconds;
 
       // Cost & Battery Optimization:
       // High-efficiency location throttling to prevent unnecessary Supabase writes.
@@ -93,87 +98,106 @@ final locationTrackerProvider = Provider<void>((ref) {
     }
 
     try {
-      await ref
+      await _ref
           .read(discoveryRepositoryProvider)
           .updateUserLocation(
             uid: currentUserId,
             latitude: position.latitude,
             longitude: position.longitude,
           );
-      lastWrittenPosition = position;
-      lastWriteTime = DateTime.now();
+      _lastWrittenPosition = position;
+      _lastWriteTime = DateTime.now();
       appLog('LOCATION_TRACKER: Successfully wrote location to Supabase');
-      if (!isDisposed) {
-        ref.invalidate(proximityRoomsProvider);
+      if (!_isDisposed) {
+        _ref.invalidate(proximityRoomsProvider);
       }
     } catch (e) {
       appLog('LOCATION_TRACKER: FAILED to write location: $e');
     }
   }
 
-  // 1. Listen to position stream updates
-  ref.listen<AsyncValue<Position>>(userPositionProvider, (previous, next) {
-    final position = next.valueOrNull;
-    if (position != null) {
-      writeLocation(position);
-    }
-  });
+  void start() {
+    if (_isStarted || _isDisposed) return;
+    _isStarted = true;
+    appLog('LOCATION_TRACKER: Started');
 
-  // 2. Listen to Ghost Mode toggle: when turned off, write location immediately
-  ref.listen<bool>(ghostModeControllerProvider, (previous, isGhost) async {
-    if (!isGhost) {
-      lastWrittenPosition = null;
-      final pos = ref.read(userPositionProvider).valueOrNull;
-      if (pos != null) {
-        writeLocation(pos, force: true);
-      } else {
-        try {
-          final freshPos =
-              await ref.read(locationServiceProvider).getCurrentPosition();
-          writeLocation(freshPos, force: true);
-        } catch (_) {}
-      }
+    // 1. Listen to position stream updates
+    if (!_positionListenerAdded) {
+      _positionListenerAdded = true;
+      _ref.listen<AsyncValue<Position>>(userPositionProvider, (previous, next) {
+        final position = next.valueOrNull;
+        if (position != null) {
+          writeLocation(position);
+        }
+      });
     }
-  });
 
-  // 3. Listen to currentUserModelProvider: heal missing location (or write initial once loaded)
-  ref.listen<AsyncValue<UserModel?>>(currentUserModelProvider, (
-    previous,
-    next,
-  ) async {
-    final user = next.valueOrNull;
-    if (user != null &&
-        !user.isGhostMode &&
-        !user.isAccountRestricted &&
-        (user.location == null || lastWrittenPosition == null)) {
-      final pos = ref.read(userPositionProvider).valueOrNull;
-      if (pos != null) {
-        writeLocation(pos, force: user.location == null);
-      } else {
-        try {
-          final freshPos =
-              await ref.read(locationServiceProvider).getCurrentPosition();
-          writeLocation(freshPos, force: user.location == null);
-        } catch (_) {}
-      }
-    }
-  });
-
-  // 4. Initial check on provider creation
-  final initialPos = ref.read(userPositionProvider).valueOrNull;
-  if (initialPos != null) {
-    writeLocation(initialPos);
-  } else {
-    // Proactively request initial position if location permission is ready
-    ref.read(locationServiceProvider).checkPermission().then((perm) {
-      if (perm == LocationPermission.always ||
-          perm == LocationPermission.whileInUse) {
-        ref.read(locationServiceProvider).getCurrentPosition().then((pos) {
+    // 2. Listen to Ghost Mode toggle: when turned off, write location immediately
+    _ref.listen<bool>(ghostModeControllerProvider, (previous, isGhost) async {
+      if (!isGhost) {
+        _lastWrittenPosition = null;
+        final pos = _ref.read(userPositionProvider).valueOrNull;
+        if (pos != null) {
           writeLocation(pos, force: true);
-        }).catchError((_) {});
+        } else {
+          try {
+            final freshPos =
+                await _ref.read(locationServiceProvider).getCurrentPosition();
+            writeLocation(freshPos, force: true);
+          } catch (_) {}
+        }
       }
-    }).catchError((_) {});
+    });
+
+    // 3. Listen to currentUserModelProvider: heal missing location (or write initial once loaded)
+    _ref.listen<AsyncValue<UserModel?>>(currentUserModelProvider, (
+      previous,
+      next,
+    ) async {
+      final user = next.valueOrNull;
+      if (user != null &&
+          !user.isGhostMode &&
+          !user.isAccountRestricted &&
+          (user.location == null || _lastWrittenPosition == null)) {
+        final pos = _ref.read(userPositionProvider).valueOrNull;
+        if (pos != null) {
+          writeLocation(pos, force: user.location == null);
+        } else {
+          try {
+            final freshPos =
+                await _ref.read(locationServiceProvider).getCurrentPosition();
+            writeLocation(freshPos, force: user.location == null);
+          } catch (_) {}
+        }
+      }
+    });
+
+    // 4. Initial check on provider start
+    final initialPos = _ref.read(userPositionProvider).valueOrNull;
+    if (initialPos != null) {
+      writeLocation(initialPos);
+    } else {
+      // Proactively request initial position if location permission is ready
+      _ref.read(locationServiceProvider).checkPermission().then((perm) {
+        if (perm == LocationPermission.always ||
+            perm == LocationPermission.whileInUse) {
+          _ref.read(locationServiceProvider).getCurrentPosition().then((pos) {
+            writeLocation(pos, force: true);
+          }).catchError((_) {});
+        }
+      }).catchError((_) {});
+    }
   }
+
+  void dispose() {
+    _isDisposed = true;
+  }
+}
+
+final locationTrackerProvider = Provider<LocationTrackerController>((ref) {
+  final controller = LocationTrackerController(ref);
+  ref.onDispose(() => controller.dispose());
+  return controller;
 });
 
 /// Global provider for observing incoming interactions and triggering local notifications.
@@ -275,3 +299,5 @@ final lifecycleObserverProvider = Provider.family<void, String>((ref, uid) {
     listener.dispose();
   });
 });
+
+

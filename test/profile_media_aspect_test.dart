@@ -51,8 +51,6 @@ UserModel _deckUser() => UserModel(
   name: 'Maya',
   age: 23,
   bio: 'Coffee nearby and always up for a walk',
-  aboutMe: 'UX designer by day, film photography by weekend.',
-  interests: const ['Coffee', 'Music', 'Walks'],
   profilePictures: const [
     'https://cdn.example.com/pfp.jpg',
     'https://cdn.example.com/post1.jpg',
@@ -136,16 +134,8 @@ void main() {
       expect(aboutSize, photoSize);
       expect(tester.getCenter(find.text('Like')), likeButtonCenterBefore);
 
-      // About -> Interests
+      // About -> post photo
       await goToPanel(2);
-      final interestsSize = tester.getSize(
-        find.byType(ProfileInterestsPanel).first,
-      );
-      expect(interestsSize, photoSize);
-      expect(tester.getCenter(find.text('Like')), likeButtonCenterBefore);
-
-      // Interests -> post photo
-      await goToPanel(3);
       final postSize = tester.getSize(find.byType(ProfilePhotoPanel).first);
       expect(postSize, photoSize);
       expect(tester.getCenter(find.text('Like')), likeButtonCenterBefore);
@@ -154,7 +144,7 @@ void main() {
   );
 
   testWidgets(
-    'Deck header shows no panel label text (About Maya, Post 1, …) below the segments',
+    'Deck header shows no panel label text (About Maya, Post 1, ...) below the segments',
     (tester) async {
       await _pumpReel(tester, _deckUser());
       await tester.pumpAndSettle();
@@ -233,14 +223,7 @@ void main() {
   testWidgets(
     'UserProfileView shows profile details with text headings and no decorative icons',
     (tester) async {
-      final user = _deckUser().copyWith(
-        occupation: 'Designer',
-        currently: 'Training for a 10k',
-        lookingFor: 'New friends',
-        favoriteSong: 'Lo-fi beats',
-        favoriteMovie: 'Spirited Away',
-        favoriteFood: 'Ramen',
-      );
+      final user = _deckUser();
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(
@@ -258,28 +241,7 @@ void main() {
       await tester.pump();
 
       // Each value still renders.
-      for (final value in [
-        'Designer',
-        'Training for a 10k',
-        'New friends',
-        'Lo-fi beats',
-        'Spirited Away',
-        'Ramen',
-      ]) {
-        expect(find.text(value), findsOneWidget, reason: value);
-      }
-
-      // Each element carries its text heading.
-      for (final label in [
-        'WORK / STUDY',
-        'CURRENTLY',
-        'HERE FOR',
-        'FAVOURITE SONG',
-        'FAVOURITE MOVIE OR SHOW',
-        'GO-TO FOOD',
-      ]) {
-        expect(find.text(label), findsOneWidget, reason: label);
-      }
+      expect(find.text('Coffee nearby and always up for a walk'), findsOneWidget);
 
       // No decorative lucide icons next to the details.
       for (final icon in [
@@ -313,16 +275,12 @@ void main() {
   );
 
   test('deck panels arrange details on About and favourites on Interests', () {
-    // Only single-line details: they belong to the About panel now.
-    final detailsOnly = _deckUser().copyWith(
-      bio: '',
-      aboutMe: '',
-      interests: const [],
-      occupation: 'Designer',
-      currently: 'Training for a 10k',
+    // Only bio: it belongs to the About panel.
+    final bioOnly = _deckUser().copyWith(
+      bio: 'Just a bio',
     );
     expect(
-      buildProfilePanels(detailsOnly).map((p) => p.kind),
+      buildProfilePanels(bioOnly).map((p) => p.kind),
       [
         ProfilePanelKind.photo,
         ProfilePanelKind.about,
@@ -330,41 +288,24 @@ void main() {
       ],
     );
 
-    // Only a favourite: it belongs to the Interests panel.
-    final favouriteOnly = _deckUser().copyWith(
+    final noBioNoPosts = _deckUser().copyWith(
       bio: '',
-      aboutMe: '',
-      interests: const [],
-      favoriteSong: 'Lo-fi beats',
+      profilePictures: const ['https://cdn.example.com/pfp.jpg'],
+      profilePicture: 'https://cdn.example.com/pfp.jpg',
     );
     expect(
-      buildProfilePanels(favouriteOnly).map((p) => p.kind),
+      buildProfilePanels(noBioNoPosts).map((p) => p.kind),
       [
         ProfilePanelKind.photo,
-        ProfilePanelKind.interests,
         ProfilePanelKind.post,
       ],
     );
-
-    // Icebreaker prompts are capped at three.
-    final prompted = _deckUser().copyWith(
-      promptQuestion: 'My perfect Sunday looks like…',
-      promptAnswer: 'Slow mornings and coffee',
-    );
-    expect(prompted.icebreakerPrompts.length, lessThanOrEqualTo(3));
-    expect(prompted.icebreakerPrompts.single.answer, 'Slow mornings and coffee');
   });
 
   testWidgets(
-    'About panel presents elements with text headings and the icebreaker prompt card',
+    'About panel presents bio with text heading',
     (tester) async {
-      final user = _deckUser().copyWith(
-        promptQuestion: 'My perfect Sunday looks like…',
-        promptAnswer: 'Slow mornings and coffee',
-        occupation: 'Designer',
-        currently: 'Training for a 10k',
-        lookingFor: 'New friends',
-      );
+      final user = _deckUser();
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(
@@ -377,65 +318,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(ProfilePromptCard), findsOneWidget);
-      expect(find.text('MY PERFECT SUNDAY LOOKS LIKE…'), findsOneWidget);
-      expect(find.text('Slow mornings and coffee'), findsOneWidget);
-
-      // Text headings label each element on the panel.
+      // Bio heading and text
       expect(find.text('BIO'), findsOneWidget);
-      expect(find.text('ABOUT ME'), findsOneWidget);
-      expect(find.text('WORK / STUDY'), findsOneWidget);
-      expect(find.text('Designer'), findsOneWidget);
-      expect(find.text('CURRENTLY'), findsOneWidget);
-      expect(find.text('Training for a 10k'), findsOneWidget);
-      expect(find.text('HERE FOR'), findsOneWidget);
-      expect(find.text('New friends'), findsOneWidget);
+      expect(find.text('Coffee nearby and always up for a walk'), findsOneWidget);
 
       expect(find.byIcon(FLucideIcons.sparkles), findsNothing);
       expect(find.byIcon(FLucideIcons.lightbulb), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'Interests panel shows favourites as prompt cards without duplicated pills',
-    (tester) async {
-      final user = _deckUser().copyWith(
-        favoriteSong: 'Lo-fi beats',
-        favoriteMovie: 'Spirited Away',
-        favoriteFood: 'Ramen',
-        currently: 'Training for a 10k',
-        lookingFor: 'New friends',
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) => AppTheme.ensureForuiTheme(
-              context,
-              Scaffold(
-                body: ProfileInterestsPanel(user: user, isActive: true),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // At most three favourite prompt cards.
-      expect(find.byType(ProfilePromptCard), findsNWidgets(3));
-      expect(find.text('SONG ON REPEAT'), findsOneWidget);
-      expect(find.text('Lo-fi beats'), findsOneWidget);
-      expect(find.text('FAVOURITE MOVIE OR SHOW'), findsOneWidget);
-      expect(find.text('Spirited Away'), findsOneWidget);
-      expect(find.text('GO-TO FOOD'), findsOneWidget);
-      expect(find.text('Ramen'), findsOneWidget);
-
-      // currently/looking-for live on the About panel — not repeated here.
-      expect(find.textContaining('Currently:'), findsNothing);
-      expect(find.textContaining('Here for:'), findsNothing);
-
-      // Interest chips still render.
-      expect(find.text('Coffee'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

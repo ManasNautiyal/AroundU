@@ -195,7 +195,6 @@ void main() {
         age: 24,
         bio: 'Nearby',
         gender: 'Male',
-        interests: const ['Coffee'],
         profilePictures: const [],
         profilePicture: '',
         isGhostMode: true,

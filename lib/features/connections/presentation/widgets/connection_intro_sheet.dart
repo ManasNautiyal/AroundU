@@ -26,60 +26,60 @@ Future<bool> showConnectionIntroSheet(
   bool isSending = false;
   String? errorText;
 
-  final sent = await showAroundUModalSheet<bool>(
-    context: context,
-    maxWidth: 480,
-    builder: (modalContext) {
-      return StatefulBuilder(
-        builder: (builderContext, setModalState) {
-          final isNarrow = MediaQuery.sizeOf(builderContext).width < 720;
-          return Material(
-            color: AppTheme.offBlack,
-            child: Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(builderContext).bottom,
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                child: SafeArea(
-                  top: false,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (isNarrow) AppDecorations.dragHandle(),
-                      Row(
-                        children: [
-                          AroundUAvatar(
-                            imageUrl: targetUser.profilePicture,
-                            size: 42,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Text ${targetUser.name}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTheme.inter(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 17,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                                Text(
-                                  'Send a friendly intro!',
-                                  style: AppTheme.inter(
-                                    color: AppTheme.textSecondary,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
+    final sent = await showAroundUModalSheet<bool>(
+      context: context,
+      maxWidth: 480,
+      builder: (modalContext) {
+        return StatefulBuilder(
+          builder: (builderContext, setModalState) {
+            final isNarrow = MediaQuery.sizeOf(builderContext).width < 720;
+            return Material(
+              color: AppTheme.bottomSheetBackgroundColor(builderContext),
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(builderContext).bottom,
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                  child: SafeArea(
+                    top: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (isNarrow) AppDecorations.dragHandle(modalContext),
+                        Row(
+                          children: [
+                            AroundUAvatar(
+                              imageUrl: targetUser.profilePicture,
+                              size: 42,
                             ),
-                          ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Text ${targetUser.name}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTheme.sora(
+                                      color: AppTheme.textPrimaryColor(builderContext),
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 17,
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Send a friendly intro!',
+                                    style: AppTheme.sora(
+                                      color: AppTheme.textSecondaryColor(builderContext),
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           Tooltip(
                             message: 'Close',
                             child: FButton.icon(
@@ -133,7 +133,7 @@ Future<bool> showConnectionIntroSheet(
                             Expanded(
                               child: Text(
                                 errorText!,
-                                style: AppTheme.inter(
+                                style: AppTheme.sora(
                                   color: AppTheme.errorRed,
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w500,
@@ -272,7 +272,7 @@ Future<void> showIncomingConnectionRequestSheet(
         builder: (builderContext, setSheetState) {
           final isNarrow = MediaQuery.sizeOf(builderContext).width < 720;
           return Material(
-            color: AppTheme.offBlack,
+            color: AppTheme.bottomSheetBackgroundColor(builderContext),
             child: Padding(
               padding: EdgeInsets.only(
                 bottom: MediaQuery.viewInsetsOf(builderContext).bottom,
@@ -285,7 +285,7 @@ Future<void> showIncomingConnectionRequestSheet(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (isNarrow) AppDecorations.dragHandle(),
+                      if (isNarrow) AppDecorations.dragHandle(sheetContext),
                       Row(
                         children: [
                           AroundUAvatar(
@@ -299,16 +299,16 @@ Future<void> showIncomingConnectionRequestSheet(
                               children: [
                                 Text(
                                   senderUser.name,
-                                  style: AppTheme.inter(
-                                    color: Colors.white,
+                                  style: AppTheme.sora(
+                                    color: AppTheme.textPrimaryColor(builderContext),
                                     fontSize: 18,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
                                   'Sent you a chat request',
-                                  style: AppTheme.inter(
-                                    color: AppTheme.textSecondary,
+                                  style: AppTheme.sora(
+                                    color: AppTheme.textSecondaryColor(builderContext),
                                     fontSize: 13,
                                   ),
                                 ),
@@ -323,8 +323,8 @@ Future<void> showIncomingConnectionRequestSheet(
                           padding: const EdgeInsets.all(14),
                           child: Text(
                             '"${request.introMessage}"',
-                            style: AppTheme.inter(
-                              color: Colors.white,
+                            style: AppTheme.sora(
+                              color: AppTheme.textPrimaryColor(builderContext),
                               fontSize: 14,
                               height: 1.45,
                             ).copyWith(fontStyle: FontStyle.italic),
@@ -440,3 +440,5 @@ Future<void> showIncomingConnectionRequestSheet(
     },
   );
 }
+
+

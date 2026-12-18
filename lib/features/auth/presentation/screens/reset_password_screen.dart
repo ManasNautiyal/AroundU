@@ -127,7 +127,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                         widget.isFromRecovery
                             ? 'Set New Password'
                             : 'Change Password',
-                        style: AppTheme.inter(
+                        style: AppTheme.sora(
                           color: AppTheme.textPrimary,
                           fontWeight: FontWeight.w700,
                           fontSize: 22,
@@ -140,7 +140,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                         widget.isFromRecovery
                             ? 'Your new password must be at least 6 characters and include an uppercase letter, lowercase letter, and a number.'
                             : 'Enter your current password first, then choose a new password (6+ characters with uppercase, lowercase, and a number).',
-                        style: AppTheme.inter(
+                        style: AppTheme.sora(
                           color: AppTheme.textSecondary,
                           fontSize: 13.5,
                           height: 1.45,
@@ -255,3 +255,5 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     );
   }
 }
+
+

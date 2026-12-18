@@ -177,7 +177,6 @@ void main() {
         bio: 'Hello',
         age: 25,
         gender: 'female',
-        interests: const ['Music'],
         profilePictures: const ['https://example.com/a.jpg'],
         isGhostMode: false,
         lastActive: DateTime(2026),

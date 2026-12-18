@@ -22,7 +22,7 @@ import 'profile_panels.dart';
 ///
 /// Layout (deliberately unlike a social-media reel):
 /// • Fixed header on top name, age, distance/likes pills, panel segments.
-/// • Below it, panels swipe sideways: Photo → About → Interests → posts.
+/// • Below it, panels swipe sideways: Photo → Posts.
 ///   Only panels for content the person actually has are built.
 /// • Vertical paging between people lives in the parent ([RadarScreen]).
 /// • Like / Text / More live in a fixed bottom bar.
@@ -255,7 +255,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
     return AppTheme.ensureForuiTheme(
       context,
       FScaffold(
-        scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+        scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
         childPad: false,
         child: Focus(
           autofocus: true,
@@ -441,7 +441,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                                 spreadRadius: 14,
                               ),
                               BoxShadow(
-                                color: Colors.white.withValues(alpha: 0.25),
+                                color: AppTheme.white.withValues(alpha: 0.25),
                                 blurRadius: 25,
                                 spreadRadius: 3,
                               ),
@@ -500,11 +500,9 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
         );
       case ProfilePanelKind.about:
         child = ProfileAboutPanel(user: user, isActive: isActive);
-      case ProfilePanelKind.interests:
-        child = ProfileInterestsPanel(user: user, isActive: isActive);
     }
 
-    // Every panel (photo, about, interests, posts) sits in the same
+    // Every panel (photo, about, posts) sits in the same
     // fixed aspect-ratio frame, centred horizontally in the deck area
     // with slim side insets so the panel fills the width. Panel size and
     // position therefore never change while horizontally scrolling, and
@@ -604,7 +602,6 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
       backgroundColor: Colors.transparent,
       builder: (ctx) => ProfileDetailSheet(
         userModel: user,
-        distanceLabel: widget.nearbyUser.fuzzedDistance,
       ),
     );
   }
@@ -629,8 +626,8 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
         child: Center(
           child: Text(
             'This is your profile',
-            style: AppTheme.inter(
-              color: AppTheme.textTertiary,
+            style: AppTheme.sora(
+              color: AppTheme.textTertiaryColor(context),
               fontSize: 12.5,
               fontWeight: FontWeight.w500,
             ),
@@ -643,16 +640,17 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
     return Container(
       padding: EdgeInsets.fromLTRB(24, 10, 24, bottomPadding + 12),
       decoration: BoxDecoration(
-        color: AppTheme.black,
+        color: AppTheme.scaffoldBackgroundColor(context),
       ),
       child: Row(
         children: [
           Expanded(
             child: _buildActionButton(
+              context: context,
               icon: hasLiked
                   ? Icons.favorite_rounded
                   : Icons.favorite_border_rounded,
-              iconColor: hasLiked ? AppTheme.heartRed : Colors.white,
+              iconColor: hasLiked ? AppTheme.heartRed : AppTheme.textPrimaryColor(context),
               label: hasLiked ? 'Liked' : 'Like',
               tooltip: hasLiked ? 'Unlike (L)' : 'Like profile (L)',
               isLoading: _isLiking,
@@ -661,6 +659,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
           ),
           Expanded(
             child: _buildActionButton(
+              context: context,
               icon: isMatched
                   ? Icons.chat_bubble_rounded
                   : (pendingRequest != null
@@ -669,12 +668,12 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                               : Icons.mark_chat_unread_rounded)
                         : Icons.chat_bubble_outline_rounded),
               iconColor: isMatched
-                  ? Colors.white
+                  ? AppTheme.textPrimaryColor(context)
                   : (pendingRequest != null
                         ? (pendingRequest.senderId == currentUserId
-                              ? AppTheme.textSecondary
+                              ? AppTheme.textSecondaryColor(context)
                               : AppTheme.infoBlue)
-                        : Colors.white),
+                        : AppTheme.textPrimaryColor(context)),
               label: isMatched
                   ? 'Chat'
                   : (pendingRequest != null
@@ -698,8 +697,9 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
           ),
           Expanded(
             child: _buildActionButton(
+              context: context,
               icon: Icons.more_horiz_rounded,
-              iconColor: AppTheme.textSecondary,
+              iconColor: AppTheme.textSecondaryColor(context),
               label: 'More',
               tooltip: 'Safety & profile options',
               onTap: () => _showMoreSheet(context, currentUserId, user),
@@ -711,6 +711,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
   }
 
   Widget _buildActionButton({
+    required BuildContext context,
     required IconData icon,
     required Color iconColor,
     required String label,
@@ -733,8 +734,8 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
               height: 48,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppTheme.offBlack.withValues(alpha: 0.8),
-                border: Border.all(color: AppTheme.borderGray, width: 0.9),
+                color: AppTheme.componentSurfaceColor(context),
+                border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
               ),
               child: Center(
                 child: isLoading
@@ -745,8 +746,8 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
             const SizedBox(height: 4),
             Text(
               label,
-              style: AppTheme.inter(
-                color: Colors.white,
+              style: AppTheme.sora(
+                color: AppTheme.textPrimaryColor(context),
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
                 letterSpacing: 0.1,
@@ -885,7 +886,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
       builder: (sheetContext) {
         final isNarrow = MediaQuery.sizeOf(sheetContext).width < 720;
         return Material(
-          color: AppTheme.offBlack,
+          color: AppTheme.bottomSheetBackgroundColor(sheetContext),
           child: SafeArea(
             top: false,
             child: Padding(
@@ -893,7 +894,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (isNarrow) AppDecorations.dragHandle(),
+                  if (isNarrow) AppDecorations.dragHandle(sheetContext),
                   FTileGroup(
                     children: [
                       FTile(
@@ -901,15 +902,15 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                         prefix: const Icon(FLucideIcons.ban, size: 18),
                         title: Text(
                           'Block ${user.name}',
-                          style: AppTheme.inter(
+                          style: AppTheme.sora(
                             color: AppTheme.errorRed,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         subtitle: Text(
                           'They will not see your profile or interact with you.',
-                          style: AppTheme.inter(
-                            color: AppTheme.textSecondary,
+                          style: AppTheme.sora(
+                            color: AppTheme.textSecondaryColor(sheetContext),
                             fontSize: 12,
                           ),
                         ),
@@ -919,22 +920,22 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                         },
                       ),
                       FTile(
-                        prefix: const Icon(
+                        prefix: Icon(
                           FLucideIcons.flag,
                           size: 18,
-                          color: Colors.white70,
+                          color: AppTheme.textSecondaryColor(sheetContext),
                         ),
                         title: Text(
                           'Report ${user.name}',
-                          style: AppTheme.inter(
-                            color: Colors.white,
+                          style: AppTheme.sora(
+                            color: AppTheme.textPrimaryColor(sheetContext),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         subtitle: Text(
                           'Report inappropriate profile, behavior, or spam.',
-                          style: AppTheme.inter(
-                            color: AppTheme.textSecondary,
+                          style: AppTheme.sora(
+                            color: AppTheme.textSecondaryColor(sheetContext),
                             fontSize: 12,
                           ),
                         ),
@@ -982,3 +983,5 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
     );
   }
 }
+
+

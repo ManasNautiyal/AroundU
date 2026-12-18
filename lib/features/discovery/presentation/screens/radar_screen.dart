@@ -220,7 +220,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       return AppTheme.ensureForuiTheme(
         context,
         FScaffold(
-          scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+          scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
           childPad: false,
           child: const AroundUEmptyState(
             icon: FLucideIcons.radar,
@@ -268,8 +268,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       });
 
       return RefreshIndicator(
-        color: Colors.white,
-        backgroundColor: AppTheme.darkGray,
+        color: AppTheme.textPrimaryColor(context),
+        backgroundColor: AppTheme.cardBackgroundColor(context),
         onRefresh: () async {
           await _refreshDiscovery(currentUserId, resetPage: false);
         },
@@ -346,8 +346,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                       const SizedBox(width: 1),
                       Text(
                         'Discover',
-                        style: AppTheme.inter(
-                          color: Colors.white,
+                        style: AppTheme.sora(
+                          color: AppTheme.textPrimaryColor(context),
                           fontSize: 19,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.4,
@@ -366,88 +366,90 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                   horizontal: 10,
                                   vertical: 5,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.offBlack.withValues(
-                                    alpha: 0.9,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    AppTheme.radiusFull,
-                                  ),
-                                  border: Border.all(
-                                    color: AppTheme.warningAmber.withValues(
-                                      alpha: 0.48,
-                                    ),
-                                    width: 0.9,
-                                  ),
-                                ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerRight,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        FLucideIcons.eyeOff,
-                                        color: AppTheme.warningAmber,
-                                        size: 13,
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        'Undercover',
-                                        maxLines: 1,
-                                        style: AppTheme.inter(
-                                          color: Colors.white,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      Container(
-                                        margin: const EdgeInsets.symmetric(
-                                          horizontal: 7,
-                                        ),
-                                        width: 1,
-                                        height: 11,
-                                        color: AppTheme.borderLight,
-                                      ),
-                                      AroundUPressScale(
-                                        enableHaptics: true,
-                                        onTap: () async {
-                                          try {
-                                            await ref
-                                                .read(
-                                                  ghostModeControllerProvider
-                                                      .notifier,
-                                                )
-                                                .setGhostMode(false);
-                                            if (context.mounted) {
-                                              AppFeedback.showSuccess(
-                                                context,
-                                                'Undercover off. You are now visible nearby.',
-                                              );
-                                            }
-                                          } catch (_) {
-                                            if (context.mounted) {
-                                              AppFeedback.showError(
-                                                context,
-                                                'Could not update visibility right now.',
-                                              );
-                                            }
-                                          }
-                                        },
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 1,
-                                          ),
-                                          child: Text(
-                                            'Go Visible',
-                                            style: AppTheme.inter(
-                                              color: AppTheme.warningAmber,
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
+                                 decoration: BoxDecoration(
+                                   color: AppTheme.cardBackgroundColor(context).withValues(
+                                     alpha: 0.9,
+                                   ),
+                                   borderRadius: BorderRadius.circular(
+                                     AppTheme.radiusFull,
+                                   ),
+                                   border: Border.all(
+                                     color: AppTheme.warningAmber.withValues(
+                                       alpha: 0.48,
+                                     ),
+                                     width: 0.9,
+                                   ),
+                                 ),
+                                 child: FittedBox(
+                                   fit: BoxFit.scaleDown,
+                                   alignment: Alignment.centerRight,
+                                   child: Row(
+                                     mainAxisSize: MainAxisSize.min,
+                                     children: [
+                                       const Icon(
+                                         FLucideIcons.eyeOff,
+                                         color: AppTheme.warningAmber,
+                                         size: 13,
+                                       ),
+                                       const SizedBox(width: 5),
+                                       Text(
+                                         'Undercover',
+                                         maxLines: 1,
+                                         style: AppTheme.sora(
+                                           color: AppTheme.textPrimaryColor(context),
+                                           fontSize: 11,
+                                           fontWeight: FontWeight.w600,
+                                         ),
+                                       ),
+                                       Container(
+                                         margin: const EdgeInsets.symmetric(
+                                           horizontal: 7,
+                                         ),
+                                         width: 1,
+                                         height: 11,
+                                         color: AppTheme.borderColor(context),
+                                       ),
+                                       AroundUPressScale(
+                                         enableHaptics: true,
+                                         onTap: () async {
+                                           try {
+                                             await ref
+                                                 .read(
+                                                   ghostModeControllerProvider
+                                                       .notifier,
+                                                 )
+                                                 .setGhostMode(false);
+                                             if (context.mounted) {
+                                               AppFeedback.showSuccess(
+                                                 context,
+                                                 'Undercover off. You are now visible nearby.',
+                                               );
+                                             }
+                                           } catch (_) {
+                                             if (context.mounted) {
+                                               AppFeedback.showError(
+                                                 context,
+                                                 'Could not update visibility right now.',
+                                               );
+                                             }
+                                           }
+                                         },
+                                         child: Padding(
+                                           padding: const EdgeInsets.symmetric(
+                                             vertical: 1,
+                                           ),
+                                           child: Text(
+                                             'Go Visible',
+                                             style: AppTheme.sora(
+                                               color: Theme.of(context).brightness == Brightness.light
+                                                   ? const Color(0xFFB45309) // darker amber for light theme
+                                                   : AppTheme.warningAmber,
+                                               fontSize: 11,
+                                               fontWeight: FontWeight.w700,
+                                             ),
+                                           ),
+                                         ),
+                                       ),
                                     ],
                                   ),
                                 ),
@@ -458,29 +460,29 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                       else
                         const Spacer(),
                       const SizedBox(width: 8),
-                      // Proximity room shortcut
-                      Tooltip(
-                        message: 'Create Chat Room',
-                        child: AroundUPressScale(
-                          enableHaptics: true,
-                          child: FButton.icon(
-                            variant: .secondary,
-                            size: .sm,
-                            onPress: () {
-                              showAroundUModalSheet(
-                                context: context,
-                                maxWidth: 480,
-                                builder: (context) => const CreateRoomSheet(),
-                              );
-                            },
-                            child: const Icon(
-                              FLucideIcons.plus,
-                              color: Colors.white,
-                              size: 17,
-                            ),
-                          ),
-                        ),
-                      ),
+                       // Proximity room shortcut
+                       Tooltip(
+                         message: 'Create Chat Room',
+                         child: AroundUPressScale(
+                           enableHaptics: true,
+                           child: FButton.icon(
+                             variant: .secondary,
+                             size: .sm,
+                             onPress: () {
+                               showAroundUModalSheet(
+                                 context: context,
+                                 maxWidth: 480,
+                                 builder: (context) => const CreateRoomSheet(),
+                               );
+                             },
+child: Icon(
+                                FLucideIcons.plus,
+                                color: AppTheme.textPrimaryColor(context),
+                                size: 17,
+                              ),
+                           ),
+                         ),
+                       ),
                     ],
                   ),
                 ],
@@ -505,7 +507,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       return AppTheme.ensureForuiTheme(
         context,
         FScaffold(
-          scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+          scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
           childPad: false,
           child: Focus(
             autofocus: true,
@@ -552,32 +554,32 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                   // Balancer for true center when controls are visible
                   if (hasPreviousProfile || hasNextProfile)
                     const SizedBox(width: 72),
-                  // Centered Discovery Reel Stage
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: 440,
-                      maxHeight: min(screenSize.height - 36, 840),
-                    ),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppTheme.black,
-                        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
-                        border: Border.all(
-                          color: AppTheme.borderGray,
-                          width: 0.9,
+                      // Centered Discovery Reel Stage
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: 440,
+                          maxHeight: min(screenSize.height - 36, 840),
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            blurRadius: 20,
-                            offset: const Offset(0, 6),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppTheme.cardBackgroundColor(context),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+                            border: Border.all(
+                              color: AppTheme.borderColor(context),
+                              width: 0.9,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppTheme.scrimColor(context),
+                                blurRadius: 20,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
                           ),
-                        ],
+                          clipBehavior: Clip.antiAlias,
+                          child: stackContent,
+                        ),
                       ),
-                      clipBehavior: Clip.antiAlias,
-                      child: stackContent,
-                    ),
-                  ),
                   if (hasPreviousProfile || hasNextProfile) ...[
                     const SizedBox(width: 20),
                     // Desktop Up/Down Navigation Controls
@@ -654,7 +656,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     return AppTheme.ensureForuiTheme(
       context,
       FScaffold(
-        scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+        scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
         childPad: false,
         child: stackContent,
       ),
@@ -690,7 +692,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.5),
+                              color: AppTheme.borderColor(context).withValues(alpha: 0.5),
                               width: 1.2,
                             ),
                           ),
@@ -706,14 +708,14 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                 height: 58,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppTheme.offBlack,
-                  border: Border.all(color: AppTheme.borderGray, width: 1.0),
+                  color: AppTheme.componentSurfaceColor(context),
+                  border: Border.all(color: AppTheme.borderColor(context), width: 1.0),
                 ),
-                child: const Stack(
+                child: Stack(
                   alignment: Alignment.center,
                   children: [
                     FCircularProgress(size: .lg),
-                    Icon(FLucideIcons.radar, color: Colors.white, size: 18),
+                    Icon(FLucideIcons.radar, color: AppTheme.textPrimaryColor(context), size: 18),
                   ],
                 ),
               ),
@@ -722,8 +724,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           const SizedBox(height: 12),
           Text(
             'Scanning for people nearby',
-            style: AppTheme.inter(
-              color: Colors.white,
+            style: AppTheme.sora(
+              color: AppTheme.textPrimaryColor(context),
               fontSize: 15,
               fontWeight: FontWeight.w600,
               letterSpacing: -0.2,
@@ -732,7 +734,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           const SizedBox(height: 4),
           Text(
             'Finding people in your vicinity',
-            style: AppTheme.inter(color: AppTheme.textSecondary, fontSize: 13),
+            style: AppTheme.sora(color: AppTheme.textSecondaryColor(context), fontSize: 13),
           ),
         ],
       ),
@@ -762,20 +764,20 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                   height: 64,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppTheme.darkGray,
-                    border: Border.all(color: AppTheme.borderGray, width: 0.9),
+                    color: AppTheme.cardBackgroundColor(context),
+                    border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     FLucideIcons.radar,
                     size: 28,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.textSecondaryColor(context),
                   ),
                 ),
                 const SizedBox(height: 18),
                 Text(
                   'No one in range right now',
-                  style: AppTheme.inter(
-                    color: Colors.white,
+                  style: AppTheme.sora(
+                    color: AppTheme.textPrimaryColor(context),
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.3,
@@ -786,8 +788,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                 Text(
                   'Nobody is nearby right now. Start a room or scan again later.',
                   textAlign: TextAlign.center,
-                  style: AppTheme.inter(
-                    color: AppTheme.textSecondary,
+                  style: AppTheme.sora(
+                    color: AppTheme.textSecondaryColor(context),
                     fontSize: 13.5,
                     height: 1.5,
                   ),
@@ -933,8 +935,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
         },
         child: Text(
           'Open App Settings',
-          style: AppTheme.inter(
-            color: AppTheme.textSecondary,
+          style: AppTheme.sora(
+            color: AppTheme.textSecondaryColor(context),
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -976,23 +978,23 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
-                      color: AppTheme.darkGray,
+                      color: AppTheme.cardBackgroundColor(context),
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: AppTheme.borderGray,
+                        color: AppTheme.borderColor(context),
                         width: 0.9,
                       ),
                     ),
-                    child: Icon(iconData, size: 28, color: Colors.white),
+                    child: Icon(iconData, size: 28, color: AppTheme.textPrimaryColor(context)),
                   ),
                 ),
                 const SizedBox(height: 18),
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: AppTheme.textPrimaryColor(context),
                     fontSize: 18,
                     letterSpacing: -0.2,
                   ),
@@ -1001,8 +1003,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                 Text(
                   description,
                   textAlign: TextAlign.center,
-                  style: AppTheme.inter(
-                    color: AppTheme.textSecondary,
+style: AppTheme.sora(
+                    color: AppTheme.textSecondaryColor(context),
                     fontSize: 13,
                     height: 1.5,
                   ),
@@ -1033,3 +1035,5 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     );
   }
 }
+
+

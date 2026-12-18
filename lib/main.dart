@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/supabase_config.dart';
-import 'core/services/app_observers.dart';
+import 'core/providers/theme_provider.dart';
 import 'core/services/location_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/theme/app_theme.dart';
@@ -152,23 +152,32 @@ class _MyAppState extends ConsumerState<MyApp> {
       });
     }
 
+    final themeMode = ref.watch(themeModeProvider);
+    final flutterThemeMode = getFlutterThemeMode(themeMode);
+    final isLight = themeMode == AppThemeMode.light;
+
     return MaterialApp(
       navigatorKey: rootNavigatorKey,
       title: 'AroundU',
       debugShowCheckedModeBanner: false,
       supportedLocales: FLocalizations.supportedLocales,
       localizationsDelegates: const [...FLocalizations.localizationsDelegates],
-      themeMode: ThemeMode.dark,
-      theme: AppTheme.darkTheme,
+      themeMode: flutterThemeMode as ThemeMode?,
+      theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       scrollBehavior: const AppScrollBehavior(),
       builder: (context, child) {
-        final foruiTheme = AppTheme.foruiThemeForContext(context);
-        return FTheme(
-          data: foruiTheme,
-          child: FToaster(
-            child: FTooltipGroup(
-              child: child ?? const SizedBox.shrink(),
+        final foruiTheme = AppTheme.foruiThemeForContext(context, brightness: isLight ? Brightness.light : Brightness.dark);
+        return AnimatedTheme(
+          data: isLight ? AppTheme.lightTheme : AppTheme.darkTheme,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+          child: FTheme(
+            data: foruiTheme,
+            child: FToaster(
+              child: FTooltipGroup(
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         );
@@ -238,11 +247,6 @@ class _OnboardingRouterState extends ConsumerState<OnboardingRouter> {
           return EmailVerificationScreen(email: user.email ?? '');
         }
 
-        // Start tracking and observing if logged in
-        ref.watch(locationTrackerProvider);
-        ref.watch(interactionObserverProvider(user.id));
-        ref.watch(lifecycleObserverProvider(user.id));
-
         // Fetch user profile
         final userModelAsync = ref.watch(currentUserModelProvider);
         final locationStatusAsync = ref.watch(
@@ -262,8 +266,7 @@ class _OnboardingRouterState extends ConsumerState<OnboardingRouter> {
             final isExistingCompletedProfile = userModel != null &&
                 userModel.name.trim().isNotEmpty &&
                 (userModel.age != null ||
-                    userModel.bio.trim().isNotEmpty ||
-                    userModel.interests.isNotEmpty);
+                    userModel.bio.trim().isNotEmpty);
 
             final hasMandatoryPhotos =
                 userModel?.hasMandatoryPhotos ?? false;
@@ -393,7 +396,7 @@ class ProfileLoadErrorScreen extends ConsumerWidget {
                       const SizedBox(height: 20),
                       Text(
                         "Couldn't load your profile",
-                        style: AppTheme.inter(
+                        style: AppTheme.sora(
                           color: AppTheme.textPrimary,
                           fontSize: 21,
                           fontWeight: FontWeight.w700,
@@ -404,7 +407,7 @@ class ProfileLoadErrorScreen extends ConsumerWidget {
                       const SizedBox(height: 10),
                       Text(
                         'Your account already exists — this is a connection problem, not a new account. Please try again.',
-                        style: AppTheme.inter(
+                        style: AppTheme.sora(
                           color: AppTheme.textSecondary,
                           fontSize: 13.5,
                           height: 1.5,
@@ -484,7 +487,7 @@ class AccountRestrictedScreen extends StatelessWidget {
                     const SizedBox(height: 20),
                     Text(
                       title,
-                      style: AppTheme.inter(
+                      style: AppTheme.sora(
                         color: AppTheme.textPrimary,
                         fontSize: 21,
                         fontWeight: FontWeight.w700,
@@ -495,7 +498,7 @@ class AccountRestrictedScreen extends StatelessWidget {
                     const SizedBox(height: 10),
                     Text(
                       description,
-                      style: AppTheme.inter(
+                      style: AppTheme.sora(
                         color: AppTheme.textSecondary,
                         fontSize: 13.5,
                         height: 1.5,
@@ -520,3 +523,5 @@ class AccountRestrictedScreen extends StatelessWidget {
     );
   }
 }
+
+

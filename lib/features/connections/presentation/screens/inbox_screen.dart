@@ -101,22 +101,22 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
           variants,
           const Icon(FLucideIcons.search, size: 16),
         ),
-        suffixBuilder: _searchQuery.isNotEmpty
-            ? (_, _, _) => FButton.icon(
-                variant: .ghost,
-                size: .xs,
-                semanticsLabel: 'Clear search',
-                onPress: () {
-                  _searchController.clear();
-                  setState(() => _searchQuery = '');
-                },
-                child: const Icon(
-                  FLucideIcons.x,
-                  size: 14,
-                  color: AppTheme.textSecondary,
-                ),
-              )
-            : null,
+              suffixBuilder: _searchQuery.isNotEmpty
+                  ? (_, _, _) => FButton.icon(
+                      variant: .ghost,
+                      size: .xs,
+                      semanticsLabel: 'Clear search',
+                      onPress: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                      child: Icon(
+                        FLucideIcons.x,
+                        size: 14,
+                        color: AppTheme.textSecondaryColor(context),
+                      ),
+                    )
+                  : null,
       ),
     );
   }
@@ -176,10 +176,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 6),
             decoration: BoxDecoration(
-              color: isSelected ? AppTheme.darkGray : Colors.transparent,
+              color: isSelected ? AppTheme.componentSurfaceColor(context) : Colors.transparent,
               borderRadius: BorderRadius.circular(AppTheme.radiusSm - 2),
               border: isSelected
-                  ? Border.all(color: AppTheme.borderGray, width: 0.9)
+                  ? Border.all(color: AppTheme.borderColor(context), width: 0.9)
                   : null,
             ),
             child: Row(
@@ -189,7 +189,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                   Icon(
                     icon,
                     size: 14,
-                    color: isSelected ? Colors.white : AppTheme.textSecondary,
+                    color: isSelected ? AppTheme.textPrimaryColor(context) : AppTheme.textSecondaryColor(context),
                   ),
                   const SizedBox(width: 5),
                 ],
@@ -197,10 +197,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                   child: Text(
                     label,
                     maxLines: 1,
-                    style: AppTheme.inter(
+                    style: AppTheme.sora(
                       fontSize: 12,
                       fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                      color: isSelected ? Colors.white : AppTheme.textSecondary,
+                      color: isSelected ? AppTheme.textPrimaryColor(context) : AppTheme.textSecondaryColor(context),
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -221,7 +221,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                     color: AppTheme.heartRed,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: isSelected ? AppTheme.darkGray : AppTheme.offBlack,
+                      color: isSelected ? AppTheme.componentSurfaceColor(context) : AppTheme.scaffoldBackgroundColor(context),
                       width: 1.2,
                     ),
                   ),
@@ -250,9 +250,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
         height: 36,
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          color: AppTheme.offBlack,
+          color: AppTheme.cardBackgroundColor(context),
           borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          border: Border.all(color: AppTheme.borderGray, width: 0.8),
+          border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
         ),
         child: Row(
           children: [
@@ -424,7 +424,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
           return AppTheme.ensureForuiTheme(
             context,
             FScaffold(
-              scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+              scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
               childPad: false,
               child: Row(
                 children: [
@@ -440,10 +440,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                             children: [
                               Text(
                                 'Chats',
-                                style: AppTheme.inter(
+                                style: AppTheme.sora(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 20,
-                                  color: Colors.white,
+                                  color: AppTheme.textPrimaryColor(context),
                                   letterSpacing: -0.3,
                                 ),
                               ),
@@ -496,12 +496,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                             vertical: 4.0,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        const Divider(
-                          color: AppTheme.borderGray,
-                          height: 1,
-                          thickness: 0.8,
-                        ),
+                         const SizedBox(height: 4),
+                         Divider(
+                           color: AppTheme.borderColor(context),
+                           height: 1,
+                           thickness: 0.8,
+                         ),
                         // List of Conversations
                         Expanded(
                           child: _chatsSubTab == 0
@@ -576,15 +576,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
         return AppTheme.ensureForuiTheme(
           context,
           FScaffold(
-            scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+            scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
             childPad: false,
             header: FHeader(
               title: Text(
                 'Chats',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   fontWeight: FontWeight.w700,
                   fontSize: 20,
-                  color: Colors.white,
+                  color: AppTheme.textPrimaryColor(context),
                 ),
               ),
               suffixes: [
@@ -713,15 +713,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
         return AppTheme.ensureForuiTheme(
           context,
           FScaffold(
-            scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+            scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
             childPad: false,
             header: FHeader(
               title: Text(
                 'Likes',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   fontWeight: FontWeight.w700,
                   fontSize: 20,
-                  color: Colors.white,
+                  color: AppTheme.textPrimaryColor(context),
                 ),
               ),
             ),
@@ -740,10 +740,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                         height: 36,
                         padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(
-                          color: AppTheme.offBlack,
+                          color: AppTheme.cardBackgroundColor(context),
                           borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                           border: Border.all(
-                            color: AppTheme.borderGray,
+                            color: AppTheme.borderColor(context),
                             width: 0.8,
                           ),
                         ),
@@ -814,15 +814,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
     return AppTheme.ensureForuiTheme(
       context,
       FScaffold(
-        scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+        scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
         childPad: false,
         header: FHeader(
           title: Text(
             'Inbox',
-            style: AppTheme.inter(
+            style: AppTheme.sora(
               fontWeight: FontWeight.w700,
               fontSize: 20,
-              color: Colors.white,
+              color: AppTheme.textPrimaryColor(context),
             ),
           ),
         ),
@@ -849,7 +849,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                       theme,
                     ),
                     error: (err, _) => ChatStreamErrorView(
-                      message: 'Couldn\'t load your messages right now.',
+                      message: "Couldn't load your messages right now.",
                       onRetry: () => ref.invalidate(
                         matchesStreamProvider(currentUserId: currentUserId),
                       ),
@@ -917,8 +917,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
       );
     }
 
-    return const ColoredBox(
-      color: AppTheme.black,
+    return ColoredBox(
+      color: AppTheme.scaffoldBackgroundColor(context),
       child: AroundUEmptyState(
         icon: FLucideIcons.messageSquare,
         title: 'Your Conversations',
@@ -1046,6 +1046,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
       itemBuilder: (context, index) {
         final room = filtered[index];
         return _buildProximityRoomTile(
+          context,
           room,
           theme,
           borderBg,
@@ -1103,7 +1104,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
           final room = proximityRooms[index];
           return Column(
             children: [
-              _buildProximityRoomTile(room, theme, borderBg, subTextColor),
+              _buildProximityRoomTile(context, room, theme, borderBg, subTextColor),
               if (index < proximityRooms.length - 1 ||
                   startedConnections.isNotEmpty)
                 Divider(color: borderBg, height: 1, thickness: 1.0),
@@ -1128,6 +1129,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
   }
 
   Widget _buildProximityRoomTile(
+    BuildContext context,
     ProximityRoomModel room,
     ThemeData theme,
     Color borderBg,
@@ -1169,10 +1171,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
       },
       child: Container(
         decoration: BoxDecoration(
-          color: isSelected ? AppTheme.darkGray : Colors.transparent,
+          color: isSelected ? AppTheme.componentSurfaceColor(context) : Colors.transparent,
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           border: isSelected
-              ? Border.all(color: AppTheme.borderGray, width: 0.9)
+              ? Border.all(color: AppTheme.borderColor(context), width: 0.9)
               : null,
         ),
         child: Padding(
@@ -1186,13 +1188,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: AppTheme.darkGray,
+                      color: AppTheme.cardBackgroundColor(context),
                       borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                      border: Border.all(color: AppTheme.borderGray, width: 0.9),
+                      border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       FLucideIcons.store,
-                      color: Colors.white70,
+                      color: AppTheme.textSecondaryColor(context),
                       size: 20,
                     ),
                   ),
@@ -1208,7 +1210,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                           color: AppTheme.heartRed,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: AppTheme.black,
+                            color: AppTheme.scaffoldBackgroundColor(context),
                             width: 1.5,
                           ),
                         ),
@@ -1223,10 +1225,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                   children: [
                     Text(
                       room.name,
-                      style: AppTheme.inter(
+                      style: AppTheme.sora(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                        color: AppTheme.textPrimaryColor(context),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1234,10 +1236,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                     const SizedBox(height: 3),
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           FLucideIcons.mapPin,
                           size: 12,
-                          color: AppTheme.textTertiary,
+                          color: AppTheme.textTertiaryColor(context),
                         ),
                         const SizedBox(width: 4),
                         Flexible(
@@ -1245,9 +1247,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                             'Proximity Room',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTheme.inter(
+                            style: AppTheme.sora(
                               fontSize: 12,
-                              color: AppTheme.textSecondary,
+                              color: AppTheme.textSecondaryColor(context),
                             ),
                           ),
                         ),
@@ -1262,16 +1264,16 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       FLucideIcons.navigation,
                       size: 10.5,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.textSecondaryColor(context),
                     ),
                     const SizedBox(width: 4),
                     Text(
                       'Nearby',
-                      style: AppTheme.inter(
-                        color: AppTheme.textSecondary,
+                      style: AppTheme.sora(
+                        color: AppTheme.textSecondaryColor(context),
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1305,7 +1307,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                     child: const Icon(
                       FLucideIcons.trash2,
                       size: 17,
-                      color: Colors.redAccent,
+                      color: AppTheme.errorRed,
                     ),
                   ),
                 ),
@@ -1364,9 +1366,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
               ],
             ),
           ),
-        ),
-        Divider(color: AppTheme.borderGray, height: 1, thickness: 0.8),
-        Expanded(
+         ),
+         Divider(color: AppTheme.borderColor(context), height: 1, thickness: 0.8),
+         Expanded(
           child: _showReceivedRequests
               ? _buildReceivedRequestsList(receivedRequests, theme)
               : _buildSentRequestsList(sentRequests, theme),
@@ -1696,7 +1698,7 @@ class MatchTile extends ConsumerWidget {
               const SizedBox(width: 6),
               Text(
                 'Delete',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   color: AppTheme.heartRed,
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
@@ -1753,95 +1755,95 @@ class MatchTile extends ConsumerWidget {
                             Expanded(
                               child: Text(
                                 displayName,
-                                style: AppTheme.inter(
+                                style: AppTheme.sora(
                                   fontWeight: hasUnread
                                       ? FontWeight.w600
                                       : FontWeight.w500,
-                                  fontSize: 14.5,
-                                  color: isDeleted
-                                      ? AppTheme.textSecondary
-                                      : Colors.white,
-                                ),
+                                   fontSize: 14.5,
+                                   color: isDeleted
+                                       ? AppTheme.textSecondaryColor(context)
+                                       : AppTheme.textPrimaryColor(context),
+                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (formattedTime.isNotEmpty)
-                              Text(
-                                formattedTime,
-                                style: AppTheme.inter(
-                                  color: hasUnread
-                                      ? Colors.white
-                                      : AppTheme.textSecondary,
-                                  fontWeight: hasUnread
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                  fontSize: 11,
-                                ),
-                              ),
+                               ),
+                             ),
+                             if (formattedTime.isNotEmpty)
+                               Text(
+                                 formattedTime,
+                                 style: AppTheme.sora(
+                                   color: hasUnread
+                                       ? AppTheme.textPrimaryColor(context)
+                                       : AppTheme.textSecondaryColor(context),
+                                   fontWeight: hasUnread
+                                       ? FontWeight.w600
+                                       : FontWeight.w400,
+                                   fontSize: 11,
+                                 ),
+                               ),
                           ],
                         ),
                         const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            if (isOutgoing) ...[
-                              Icon(
-                                FLucideIcons.checkCheck,
-                                size: 14,
-                                color: lastMsgIsRead
-                                    ? Colors.white
-                                    : AppTheme.textTertiary,
-                              ),
-                              const SizedBox(width: 4),
-                            ],
-                            Expanded(
-                              child: Text(
-                                () {
-                                  final previewText = lastMsgText;
-                                  if (previewText == null) {
-                                    return 'Start chatting...';
-                                  }
-                                  final rawPreview = lastMsgType == 'image'
-                                      ? (previewText.trim().isNotEmpty &&
-                                              previewText != 'Photo'
-                                          ? 'Photo: $previewText'
-                                          : 'Photo')
-                                      : (lastMsgType == 'voiceNote' ||
-                                              lastMsgType == 'voice_note'
-                                          ? 'Voice Note'
-                                          : previewText);
-                                  return isOutgoing
-                                      ? 'You: $rawPreview'
-                                      : rawPreview;
-                                }(),
-                                style: AppTheme.inter(
-                                  color: hasUnread
-                                      ? Colors.white
-                                      : AppTheme.textSecondary,
-                                  fontWeight: hasUnread
-                                      ? FontWeight.w500
-                                      : FontWeight.w400,
-                                  fontSize: 13,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (hasUnread) ...[
-                              const SizedBox(width: 8),
-                              FBadge(
-                                variant: .primary,
-                                child: Text(
-                                  'NEW',
-                                  style: AppTheme.inter(
-                                    color: Colors.black,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ),
-                            ],
+                         Row(
+                           children: [
+                             if (isOutgoing) ...[
+                               Icon(
+                                 FLucideIcons.checkCheck,
+                                 size: 14,
+                                 color: lastMsgIsRead
+                                     ? AppTheme.textPrimaryColor(context)
+                                     : AppTheme.textTertiaryColor(context),
+                               ),
+                               const SizedBox(width: 4),
+                             ],
+                             Expanded(
+                               child: Text(
+                                 () {
+                                   final previewText = lastMsgText;
+                                   if (previewText == null) {
+                                     return 'Start chatting...';
+                                   }
+                                   final rawPreview = lastMsgType == 'image'
+                                       ? (previewText.trim().isNotEmpty &&
+                                               previewText != 'Photo'
+                                           ? 'Photo: $previewText'
+                                           : 'Photo')
+                                       : (lastMsgType == 'voiceNote' ||
+                                               lastMsgType == 'voice_note'
+                                           ? 'Voice Note'
+                                           : previewText);
+                                   return isOutgoing
+                                       ? 'You: $rawPreview'
+                                       : rawPreview;
+                                 }(),
+                                 style: AppTheme.sora(
+                                   color: hasUnread
+                                       ? AppTheme.textPrimaryColor(context)
+                                       : AppTheme.textSecondaryColor(context),
+                                   fontWeight: hasUnread
+                                       ? FontWeight.w500
+                                       : FontWeight.w400,
+                                   fontSize: 13,
+                                 ),
+                                 maxLines: 1,
+                                 overflow: TextOverflow.ellipsis,
+                               ),
+                             ),
+                             if (hasUnread) ...[
+                               const SizedBox(width: 8),
+                               FBadge(
+                                 variant: .primary,
+                                 child: Text(
+                                   'NEW',
+                                   style: AppTheme.sora(
+                                     color: AppTheme.scaffoldBackgroundColor(context),
+                                     fontSize: 9,
+                                     fontWeight: FontWeight.w800,
+                                     letterSpacing: 0.5,
+                                   ),
+                                 ),
+                               ),
+                             ],
                           ],
                         ),
                       ],
@@ -1863,7 +1865,7 @@ class MatchTile extends ConsumerWidget {
                             ),
                             title: Text(
                               'Delete Chat',
-                              style: AppTheme.inter(
+                              style: AppTheme.sora(
                                 color: AppTheme.heartRed,
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w500,
@@ -2128,23 +2130,23 @@ class _MessageRequestTileState extends ConsumerState<MessageRequestTile> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                user.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTheme.inter(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
+                               Text(
+                                 user.name,
+                                 maxLines: 1,
+                                 overflow: TextOverflow.ellipsis,
+                                 style: AppTheme.sora(
+                                   fontSize: 15.5,
+                                   fontWeight: FontWeight.w700,
+                                   color: AppTheme.textPrimaryColor(context),
+                                 ),
+                               ),
                               Text(
                                 isOutgoing
                                     ? 'Sent text request (Pending response)'
                                     : 'Sent you a message request',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppTheme.inter(
+                                style: AppTheme.sora(
                                   fontSize: 12.5,
                                   color: subTextColor,
                                 ),
@@ -2173,7 +2175,7 @@ class _MessageRequestTileState extends ConsumerState<MessageRequestTile> {
                     ),
                     child: Text(
                       request.introMessage,
-                      style: AppTheme.inter(
+                      style: AppTheme.sora(
                         fontSize: 13.5,
                         height: 1.45,
                         color: AppTheme.textSecondary,
@@ -2456,21 +2458,21 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            sender.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.inter(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
+                           Text(
+                             sender.name,
+                             maxLines: 1,
+                             overflow: TextOverflow.ellipsis,
+                             style: AppTheme.sora(
+                               fontSize: 15.5,
+                               fontWeight: FontWeight.w700,
+                               color: AppTheme.textPrimaryColor(context),
+                             ),
+                           ),
                           Text(
                             'Liked your profile',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTheme.inter(
+                            style: AppTheme.sora(
                               fontSize: 12.5,
                               color: subTextColor,
                             ),
@@ -2663,21 +2665,21 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            receiver.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.inter(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
+                           Text(
+                             receiver.name,
+                             maxLines: 1,
+                             overflow: TextOverflow.ellipsis,
+                             style: AppTheme.sora(
+                               fontSize: 15.5,
+                               fontWeight: FontWeight.w700,
+                               color: AppTheme.textPrimaryColor(context),
+                             ),
+                           ),
                           Text(
                             'You liked their profile',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTheme.inter(
+                            style: AppTheme.sora(
                               fontSize: 12.5,
                               color: subTextColor,
                             ),
@@ -2815,3 +2817,5 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
     );
   }
 }
+
+

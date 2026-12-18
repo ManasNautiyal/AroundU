@@ -10,7 +10,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
     return AppTheme.ensureForuiTheme(
       context,
       FScaffold(
-        scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+        scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
         childPad: false,
         header: FHeader.nested(
           titleAlignment: Alignment.centerLeft,
@@ -19,9 +19,9 @@ class PrivacyPolicyScreen extends StatelessWidget {
           ],
           title: Text(
             'Privacy Policy',
-            style: AppTheme.inter(
+            style: AppTheme.sora(
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: AppTheme.textPrimaryColor(context),
               fontSize: 19,
             ),
           ),
@@ -41,9 +41,9 @@ class PrivacyPolicyScreen extends StatelessWidget {
                       children: [
                         Text(
                           'Privacy Policy',
-                          style: AppTheme.inter(
+                          style: AppTheme.sora(
                             fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                            color: AppTheme.textPrimaryColor(context),
                             fontSize: 22,
                           ),
                         ),
@@ -52,7 +52,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                           'Last updated: November 2026\n\n'
                           'AroundU ("we", "our", or "us") is committed to protecting your privacy and safety. This Privacy Policy explains what information we collect, how we use it, and the controls available to you.\n\n'
                           '1. Information We Collect\n'
-                          '• Account & Profile Information: Your email address, display name, age, bio, optional gender and interests, and the mandatory profile picture and at least one photo you upload when creating your profile (you can change your profile picture anytime in Edit Profile).\n'
+                          '• Account & Profile Information: Your email address, display name, age, bio, optional gender, and the mandatory profile picture and at least one photo you upload when creating your profile (you can change your profile picture anytime in Edit Profile).\n'
                           '• Location Data: Approximate location quantized to an ~150-meter grid before saving or displaying relative distances to nearby users and local proximity rooms. Exact GPS coordinates are never displayed to other users.\n'
                           '• Communications & Safety Records: Direct messages, proximity room messages, likes, connection requests, block lists, and safety reports you submit.\n\n'
                           '2. How We Use Your Information\n'
@@ -65,8 +65,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
                           'AroundU is intended for users aged 13 and older (or the minimum legal age in your region). We do not knowingly allow accounts below this threshold.\n\n'
                           '6. Contact\n'
                           'For privacy questions or data deletion assistance, please reach out via the support contact listed on the AroundU app store page.',
-                          style: AppTheme.inter(
-                            color: AppTheme.textSecondary,
+                          style: AppTheme.sora(
+                            color: AppTheme.textSecondaryColor(context),
                             fontSize: 14.5,
                             height: 1.55,
                           ),
@@ -92,7 +92,7 @@ class TermsOfServiceScreen extends StatelessWidget {
     return AppTheme.ensureForuiTheme(
       context,
       FScaffold(
-        scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+        scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
         childPad: false,
         header: FHeader.nested(
           titleAlignment: Alignment.centerLeft,
@@ -101,9 +101,9 @@ class TermsOfServiceScreen extends StatelessWidget {
           ],
           title: Text(
             'Terms of Service',
-            style: AppTheme.inter(
+            style: AppTheme.sora(
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: AppTheme.textPrimaryColor(context),
               fontSize: 19,
             ),
           ),
@@ -123,9 +123,9 @@ class TermsOfServiceScreen extends StatelessWidget {
                       children: [
                         Text(
                           'Terms of Service',
-                          style: AppTheme.inter(
+                          style: AppTheme.sora(
                             fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                            color: AppTheme.textPrimaryColor(context),
                             fontSize: 22,
                           ),
                         ),
@@ -145,8 +145,8 @@ class TermsOfServiceScreen extends StatelessWidget {
                           'All AroundU branding, software, and interface assets remain the property of AroundU. To the fullest extent permitted by law, AroundU is provided "as is" without liability for indirect, incidental, or consequential damages.\n\n'
                           '6. Contact\n'
                           'For support, abuse reports, or legal inquiries, please reach out via the support contact listed on the AroundU app store page.',
-                          style: AppTheme.inter(
-                            color: AppTheme.textSecondary,
+                          style: AppTheme.sora(
+                            color: AppTheme.textSecondaryColor(context),
                             fontSize: 14.5,
                             height: 1.55,
                           ),
@@ -163,3 +163,5 @@ class TermsOfServiceScreen extends StatelessWidget {
     );
   }
 }
+
+

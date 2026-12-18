@@ -5,6 +5,7 @@ import 'package:forui/forui.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/services/app_observers.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/input_sanitizer.dart';
@@ -95,6 +96,9 @@ class _LocationPermissionScreenState
     }
     ref.invalidate(locationPermissionAndServiceStatusProvider);
     ref.invalidate(userPositionProvider);
+
+    // Start location tracker after user grants permission (user gesture)
+    ref.read(locationTrackerProvider).start();
 
     final uid = ref.read(authRepositoryProvider).currentUser?.uid;
     if (uid != null) {
@@ -290,39 +294,39 @@ class _LocationPermissionScreenState
                                         return Container(
                                           height: 184 * _pulseController.value,
                                           width: 184 * _pulseController.value,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: Colors.white.withValues(
-                                                alpha: 0.16 *
-                                                    (1 - _pulseController.value),
-                                              ),
-                                              width: 1,
-                                            ),
-                                            color: Colors.white.withValues(
-                                              alpha: 0.08 *
-                                                  (1 - _pulseController.value),
-                                            ),
-                                          ),
+                                           decoration: BoxDecoration(
+                                             shape: BoxShape.circle,
+                                             border: Border.all(
+                                               color: AppTheme.white.withValues(
+                                                 alpha: 0.16 *
+                                                     (1 - _pulseController.value),
+                                               ),
+                                               width: 1,
+                                             ),
+                                             color: AppTheme.white.withValues(
+                                               alpha: 0.08 *
+                                                   (1 - _pulseController.value),
+                                             ),
+                                           ),
                                         );
                                       },
                                     ),
                                     AnimatedBuilder(
                                       animation: _pulseController,
-                                      builder: (context, child) {
-                                        final val =
-                                            (_pulseController.value + 0.5) % 1.0;
-                                        return Container(
-                                          height: 184 * val,
-                                          width: 184 * val,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: Colors.white.withValues(
-                                              alpha: 0.12 * (1 - val),
-                                            ),
-                                          ),
-                                        );
-                                      },
+                                       builder: (context, child) {
+                                         final val =
+                                             (_pulseController.value + 0.5) % 1.0;
+                                         return Container(
+                                           height: 184 * val,
+                                           width: 184 * val,
+                                           decoration: BoxDecoration(
+                                             shape: BoxShape.circle,
+                                             color: AppTheme.white.withValues(
+                                               alpha: 0.12 * (1 - val),
+                                             ),
+                                           ),
+                                         );
+                                       },
                                     ),
                                     Container(
                                       height: 76,
@@ -349,7 +353,7 @@ class _LocationPermissionScreenState
                             Text(
                               'Enable Location',
                               textAlign: TextAlign.center,
-                              style: AppTheme.inter(
+                              style: AppTheme.sora(
                                 fontWeight: FontWeight.w700,
                                 color: AppTheme.textPrimary,
                                 fontSize: 23,
@@ -360,7 +364,7 @@ class _LocationPermissionScreenState
                             Text(
                               'We use your general location to help you meet people nearby. Your exact spot is never shown, and you can turn on Undercover mode anytime.',
                               textAlign: TextAlign.center,
-                              style: AppTheme.inter(
+                              style: AppTheme.sora(
                                 color: AppTheme.textSecondary,
                                 fontSize: 14,
                                 height: 1.5,
@@ -396,7 +400,7 @@ class _LocationPermissionScreenState
                               ),
                               child: Text(
                                 'Sign Out / Go to Login',
-                                style: AppTheme.inter(
+                                style: AppTheme.sora(
                                   color: AppTheme.errorRed,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -417,3 +421,5 @@ class _LocationPermissionScreenState
     );
   }
 }
+
+

@@ -752,7 +752,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return AppTheme.ensureForuiTheme(
       context,
       FScaffold(
-        scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+        scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
         childPad: false,
         header: FHeader.nested(
           titleAlignment: Alignment.centerLeft,
@@ -791,37 +791,37 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.inter(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                            color: isDeleted
-                                ? AppTheme.textSecondary
-                                : Colors.white,
-                          ),
-                        ),
-                        if (isDeleted)
-                          Text(
-                            'Account Deleted',
-                            style: AppTheme.inter(
-                              fontSize: 11,
-                              color: AppTheme.textTertiary,
+                       children: [
+                         Text(
+                           displayName,
+                           maxLines: 1,
+                           overflow: TextOverflow.ellipsis,
+style: AppTheme.sora(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              color: isDeleted
+                                  ? AppTheme.textSecondaryColor(context)
+                                  : AppTheme.textPrimaryColor(context),
                             ),
-                          )
-                        else if (isTargetTyping)
-                          Text(
-                            'typing...',
-                            style: AppTheme.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white.withValues(alpha: 0.78),
+                         ),
+if (isDeleted)
+                            Text(
+                              'Account Deleted',
+                              style: AppTheme.sora(
+                                fontSize: 11,
+                                color: AppTheme.textTertiaryColor(context),
+                              ),
+                            )
+else if (isTargetTyping)
+                            Text(
+                              'typing...',
+                              style: AppTheme.sora(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textSecondaryColor(context).withValues(alpha: 0.78),
+                              ),
                             ),
-                          ),
-                      ],
+                       ],
                     ),
                   ),
                 ],
@@ -853,15 +853,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   children: [
                     if (!isDeleted)
                       FTile(
-                        prefix: const Icon(
+                        prefix: Icon(
                           FLucideIcons.userRound,
-                          color: Colors.white,
+                          color: AppTheme.textPrimaryColor(context),
                           size: 17,
                         ),
                         title: Text(
                           'View Profile',
-                          style: AppTheme.inter(
-                            color: Colors.white,
+                          style: AppTheme.sora(
+                            color: AppTheme.textPrimaryColor(context),
                             fontSize: 13.5,
                           ),
                         ),
@@ -877,15 +877,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         },
                       ),
                     FTile(
-                      prefix: const Icon(
+                      prefix: Icon(
                         FLucideIcons.flag,
-                        color: Colors.white70,
+                        color: AppTheme.textSecondaryColor(context),
                         size: 17,
                       ),
                       title: Text(
                         'Report User',
-                        style: AppTheme.inter(
-                          color: Colors.white,
+                        style: AppTheme.sora(
+                          color: AppTheme.textPrimaryColor(context),
                           fontSize: 13.5,
                         ),
                       ),
@@ -903,7 +903,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
                       title: Text(
                         'Block User',
-                        style: AppTheme.inter(
+                        style: AppTheme.sora(
                           color: AppTheme.heartRed,
                           fontSize: 13.5,
                         ),
@@ -922,7 +922,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
                       title: Text(
                         'Delete Chat',
-                        style: AppTheme.inter(
+                        style: AppTheme.sora(
                           color: AppTheme.heartRed,
                           fontSize: 13.5,
                         ),
@@ -1145,7 +1145,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         messagesStreamProvider(matchId: widget.matchId),
                       ),
                     ),
-                    loading: () => const AroundULoadingView(),
+                    loading: () => Container(
+                      color: AppTheme.offBlack,
+                      child: const AroundULoadingView(),
+                    ),
                   ),
                 ),
 
@@ -1204,10 +1207,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-      decoration: const BoxDecoration(
-        color: AppTheme.offBlack,
+      decoration: BoxDecoration(
+        color: AppTheme.cardBackgroundColor(context),
         border: Border(
-          bottom: BorderSide(color: AppTheme.borderGray, width: 0.8),
+          bottom: BorderSide(color: AppTheme.borderColor(context), width: 0.8),
         ),
       ),
       child: Row(
@@ -1258,8 +1261,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               matchingIds.isEmpty
                   ? '0/0'
                   : '${clampedIdx + 1}/${matchingIds.length}',
-              style: AppTheme.inter(
-                color: AppTheme.textSecondary,
+              style: AppTheme.sora(
+                color: AppTheme.textSecondaryColor(context),
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
               ),
@@ -1293,10 +1296,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               variant: .ghost,
               size: .xs,
               onPress: _closeSearch,
-              child: const Icon(
+              child: Icon(
                 FLucideIcons.x,
                 size: 16,
-                color: AppTheme.textSecondary,
+                color: AppTheme.textSecondaryColor(context),
               ),
             ),
           ),
@@ -1360,52 +1363,52 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
           children: [
             bubble,
-            if (isWide && isHovered && canInteract)
-              Positioned(
-                top: 4,
-                right: isMe ? null : 16,
-                left: isMe ? 16 : null,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: AppTheme.offBlack,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (!isDeletedChat)
-                        Tooltip(
-                          message: 'Reply',
-                          child: FButton.icon(
+             if (isWide && isHovered && canInteract)
+               Positioned(
+                 top: 4,
+                 right: isMe ? null : 16,
+                 left: isMe ? 16 : null,
+                 child: Container(
+                   decoration: BoxDecoration(
+                     color: AppTheme.cardBackgroundColor(context),
+                     borderRadius: BorderRadius.circular(18),
+                     border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
+                   ),
+                   child: Row(
+                     mainAxisSize: MainAxisSize.min,
+                     children: [
+                       if (!isDeletedChat)
+                         Tooltip(
+                           message: 'Reply',
+child: FButton.icon(
+                              variant: .ghost,
+                              size: .xs,
+                              onPress: () => _startReply(message, isMe),
+                              child: Icon(
+                                FLucideIcons.reply,
+                                size: 14,
+                                color: AppTheme.textSecondaryColor(context),
+                              ),
+                            ),
+                         ),
+                       Tooltip(
+                         message: 'React',
+child: FButton.icon(
                             variant: .ghost,
                             size: .xs,
-                            onPress: () => _startReply(message, isMe),
-                            child: const Icon(
-                              FLucideIcons.reply,
+                            onPress: () =>
+                                _openReactionSheet(message, isMe, isDeletedChat),
+                            child: Icon(
+                              FLucideIcons.smilePlus,
                               size: 14,
-                              color: Colors.white70,
+                              color: AppTheme.textSecondaryColor(context),
                             ),
                           ),
-                        ),
-                      Tooltip(
-                        message: 'React',
-                        child: FButton.icon(
-                          variant: .ghost,
-                          size: .xs,
-                          onPress: () =>
-                              _openReactionSheet(message, isMe, isDeletedChat),
-                          child: const Icon(
-                            FLucideIcons.smilePlus,
-                            size: 14,
-                            color: Colors.white70,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                       ),
+                     ],
+                   ),
+                 ),
+               ),
           ],
         ),
       ),
@@ -1426,11 +1429,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           child: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: AppTheme.darkGray,
+              color: AppTheme.cardBackgroundColor(context),
               shape: BoxShape.circle,
-              border: Border.all(color: AppTheme.borderGray, width: 0.8),
+              border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
             ),
-            child: const Icon(FLucideIcons.reply, color: Colors.white, size: 16),
+            child: Icon(FLucideIcons.reply, color: AppTheme.textPrimaryColor(context), size: 16),
           ),
         ),
         child: interactive,
@@ -1457,8 +1460,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final isFailed = failedPending != null;
     final isPending = pending != null;
 
-    final bubbleColor = isMe ? Colors.white : AppTheme.darkGray;
-    final textColor = isMe ? Colors.black : Colors.white;
+    final bubbleColor = isMe ? AppTheme.accentWhite : AppTheme.componentSurfaceColor(context);
+    final textColor = isMe ? AppTheme.black : AppTheme.textPrimaryColor(context);
 
     final align = isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start;
     final margin = isMe
@@ -1506,37 +1509,37 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           horizontal: 14,
                           vertical: 10,
                         ),
-                  decoration: isJumbo
-                      ? BoxDecoration(
-                          color: isHighlighted
-                              ? Colors.amber.withValues(alpha: 0.16)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(14),
-                        )
-                      : BoxDecoration(
-                          color: message.isDeleted
-                              ? AppTheme.subtleGray
-                              : bubbleColor,
-                          borderRadius: BorderRadius.only(
-                            topLeft: Radius.circular(topLeftRadius),
-                            topRight: Radius.circular(topRightRadius),
-                            bottomLeft: Radius.circular(bottomLeftRadius),
-                            bottomRight: Radius.circular(bottomRightRadius),
-                          ),
-                          border: isHighlighted
-                              ? Border.all(color: Colors.amberAccent, width: 1.8)
-                              : isFailed
-                                  ? Border.all(
-                                      color: AppTheme.errorRed,
-                                      width: 1.3,
-                                    )
-                                  : (isMe
-                                      ? null
-                                      : Border.all(
-                                          color: AppTheme.borderGray,
-                                          width: 0.8,
-                                        )),
-                        ),
+                   decoration: isJumbo
+                       ? BoxDecoration(
+                           color: isHighlighted
+                               ? AppTheme.warningAmber.withValues(alpha: 0.16)
+                               : Colors.transparent,
+                           borderRadius: BorderRadius.circular(14),
+                         )
+                       : BoxDecoration(
+                           color: message.isDeleted
+                               ? AppTheme.subtleGray
+                               : bubbleColor,
+                           borderRadius: BorderRadius.only(
+                             topLeft: Radius.circular(topLeftRadius),
+                             topRight: Radius.circular(topRightRadius),
+                             bottomLeft: Radius.circular(bottomLeftRadius),
+                             bottomRight: Radius.circular(bottomRightRadius),
+                           ),
+                           border: isHighlighted
+                               ? Border.all(color: AppTheme.warningAmber, width: 1.8)
+                               : isFailed
+                                   ? Border.all(
+                                       color: AppTheme.errorRed,
+                                       width: 1.3,
+                                     )
+                                   : (isMe
+                                       ? null
+                                       : Border.all(
+                                           color: AppTheme.borderColor(context),
+                                           width: 0.8,
+                                         )),
+                         ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
@@ -1562,7 +1565,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             const SizedBox(width: 6),
                             Text(
                               'This message was deleted',
-                              style: AppTheme.inter(
+                              style: AppTheme.sora(
                                 color: textColor.withValues(alpha: 0.6),
                                 fontSize: 13.5,
                               ).copyWith(fontStyle: FontStyle.italic),
@@ -1598,7 +1601,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               const SizedBox(height: 6),
                               buildChatMessageTextWidget(
                                 text: message.text,
-                                style: AppTheme.inter(
+                                style: AppTheme.sora(
                                   color: textColor,
                                   fontSize: 14.5,
                                   height: 1.35,
@@ -1626,7 +1629,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       else
                         buildChatMessageTextWidget(
                           text: message.text,
-                          style: AppTheme.inter(
+                          style: AppTheme.sora(
                             color: textColor,
                             fontSize: 15,
                             height: 1.4,
@@ -1659,7 +1662,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               const SizedBox(width: 4),
                               Text(
                                 'Not sent · Tap to retry',
-                                style: AppTheme.inter(
+                                style: AppTheme.sora(
                                   color: AppTheme.errorRed,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -1673,7 +1676,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           onTap: () => _removePendingMessage(failedPending),
                           child: Text(
                             'Dismiss',
-                            style: AppTheme.inter(
+                            style: AppTheme.sora(
                               color: AppTheme.textTertiary,
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
@@ -1683,36 +1686,36 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ],
                     ),
                   )
-                else
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          formattedTime,
-                          style: AppTheme.inter(
-                            fontSize: 10.5,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        if (isMe) ...[
-                          const SizedBox(width: 4),
-                          Icon(
-                            isPending
-                                ? FLucideIcons.clock
-                                : FLucideIcons.checkCheck,
-                            size: isPending ? 11.5 : 13.5,
-                            color: !isPending && message.isRead
-                                ? Colors.white
-                                : theme.colorScheme.onSurfaceVariant.withValues(
-                                    alpha: 0.5,
-                                  ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+                     else
+                       Padding(
+                         padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                         child: Row(
+                           mainAxisSize: MainAxisSize.min,
+                           children: [
+                             Text(
+                               formattedTime,
+                               style: AppTheme.sora(
+                                 fontSize: 10.5,
+                                 color: AppTheme.textTertiaryColor(context),
+                               ),
+                             ),
+                             if (isMe) ...[
+                               const SizedBox(width: 4),
+                               Icon(
+                                 isPending
+                                     ? FLucideIcons.clock
+                                     : FLucideIcons.checkCheck,
+                                 size: isPending ? 11.5 : 13.5,
+                                 color: !isPending && message.isRead
+                                     ? AppTheme.textPrimaryColor(context)
+                                     : AppTheme.textTertiaryColor(context).withValues(
+                                         alpha: 0.5,
+                                       ),
+                               ),
+                             ],
+                           ],
+                         ),
+                       ),
               ],
             ),
 
@@ -1744,9 +1747,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        decoration: const BoxDecoration(
-          color: AppTheme.darkGray,
-          border: Border(top: BorderSide(color: AppTheme.borderGray, width: 0.8)),
+        decoration: BoxDecoration(
+          color: AppTheme.cardBackgroundColor(context),
+          border: Border(top: BorderSide(color: AppTheme.borderColor(context), width: 0.8)),
         ),
         child: SafeArea(
           child: Row(
@@ -1761,7 +1764,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               Flexible(
                 child: Text(
                   'You blocked this user. Unblock them in Settings to continue chatting.',
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     color: AppTheme.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
@@ -1779,9 +1782,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        decoration: const BoxDecoration(
-          color: AppTheme.darkGray,
-          border: Border(top: BorderSide(color: AppTheme.borderGray, width: 0.8)),
+        decoration: BoxDecoration(
+          color: AppTheme.cardBackgroundColor(context),
+          border: Border(top: BorderSide(color: AppTheme.borderColor(context), width: 0.8)),
         ),
         child: SafeArea(
           child: Row(
@@ -1795,8 +1798,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  'You can\'t reply to a deleted account.',
-                  style: AppTheme.inter(
+                  "You can't reply to a deleted account.",
+                  style: AppTheme.sora(
                     color: AppTheme.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
@@ -1811,125 +1814,127 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-      decoration: const BoxDecoration(
-        color: AppTheme.black,
-        border: Border(top: BorderSide(color: AppTheme.borderGray, width: 0.8)),
+      decoration: BoxDecoration(
+        color: AppTheme.cardBackgroundColor(context),
+        border: Border(top: BorderSide(color: AppTheme.borderColor(context), width: 0.8)),
       ),
       child: SafeArea(
         top: false,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            // Media Attachment Button
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Tooltip(
-                message: 'Attach photo',
-                child: AroundUPressScale(
-                  enableHaptics: true,
-                  child: FButton.icon(
-                    variant: .secondary,
-                    size: .md,
-                    onPress: _isUploadingImage ? null : _pickAndSendImage,
-                    child: _isUploadingImage
-                        ? const FCircularProgress(size: .sm)
-                        : const Icon(
-                            FLucideIcons.imagePlus,
-                            color: AppTheme.textSecondary,
-                            size: 18,
-                          ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              // Media Attachment Button
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Tooltip(
+                  message: 'Attach photo',
+                  child: AroundUPressScale(
+                    enableHaptics: true,
+                    child: FButton.icon(
+                      variant: .secondary,
+                      size: .md,
+                      onPress: _isUploadingImage ? null : _pickAndSendImage,
+                      child: _isUploadingImage
+                          ? const FCircularProgress(size: .sm)
+                          : const Icon(
+                              FLucideIcons.imagePlus,
+                              color: AppTheme.textSecondary,
+                              size: 18,
+                            ),
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
+              const SizedBox(width: 10),
 
-            // Message Input Capsule
-            Expanded(
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 44),
-                decoration: BoxDecoration(
-                  color: AppTheme.darkGray,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: AppTheme.borderGray, width: 0.9),
-                ),
-                padding: const EdgeInsets.only(
-                  left: 16,
-                  right: 6,
-                  top: 2,
-                  bottom: 2,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        focusNode: _composerFocusNode,
-                        controller: _messageController,
-                        textCapitalization: TextCapitalization.sentences,
-                        maxLines: 5,
-                        minLines: 1,
-                        style: AppTheme.inter(
-                          color: Colors.white,
-                          fontSize: 14,
-                          height: 1.4,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'Type a message...',
-                          hintStyle: AppTheme.inter(
-                            color: AppTheme.textTertiary,
+              // Message Input Capsule
+              Expanded(
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  decoration: BoxDecoration(
+                    color: AppTheme.componentSurfaceColor(context),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
+                  ),
+                  padding: const EdgeInsets.only(
+                    left: 16,
+                    right: 6,
+                    top: 2,
+                    bottom: 2,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          focusNode: _composerFocusNode,
+                          controller: _messageController,
+                          textCapitalization: TextCapitalization.sentences,
+                          maxLines: 5,
+                          minLines: 1,
+                          style: AppTheme.sora(
+                            color: AppTheme.textPrimaryColor(context),
                             fontSize: 14,
+                            height: 1.4,
                           ),
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          errorBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 11,
+                          decoration: InputDecoration(
+                            hintText: 'Type a message...',
+                            hintStyle: AppTheme.sora(
+                              color: AppTheme.textTertiaryColor(context),
+                              fontSize: 14,
+                            ),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            errorBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 11,
+                            ),
+                            filled: false,
+                            isDense: true,
                           ),
-                          filled: false,
-                          isDense: true,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
+                      const SizedBox(width: 8),
 
-                    // Circular Send Button
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 5),
-                      child: AroundUPressScale(
-                        enableHaptics: true,
-                        onTap: _hasText ? () => _sendMessage() : null,
-                        child: Tooltip(
-                          message: _hasText ? 'Send' : '',
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: _hasText
-                                  ? Colors.white
-                                  : Colors.white.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              FLucideIcons.arrowUp,
-                              color: _hasText
-                                  ? Colors.black
-                                  : AppTheme.textTertiary,
-                              size: 17,
+                      // Circular Send Button
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 5),
+                        child: AroundUPressScale(
+                          enableHaptics: true,
+                          onTap: _hasText ? () => _sendMessage() : null,
+                          child: Tooltip(
+                            message: _hasText ? 'Send' : '',
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: _hasText
+                                    ? AppTheme.textPrimaryColor(context)
+                                    : AppTheme.textPrimaryColor(context).withValues(alpha: 0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                FLucideIcons.arrowUp,
+                                color: _hasText
+                                    ? AppTheme.scaffoldBackgroundColor(context)
+                                    : AppTheme.textTertiaryColor(context),
+                                size: 17,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1946,17 +1951,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             AroundUAvatar(
               imageUrl: targetUser.profilePicture,
               size: 84,
-              ringColor: Colors.white.withValues(alpha: 0.16),
+              ringColor: AppTheme.borderColor(context).withValues(alpha: 0.16),
               borderWidth: 2,
             ),
             const SizedBox(height: 16),
             Text(
               'Start a conversation with ${targetUser.displayName}',
               textAlign: TextAlign.center,
-              style: AppTheme.inter(
+              style: AppTheme.sora(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
-                color: Colors.white,
+                color: AppTheme.textPrimaryColor(context),
                 letterSpacing: -0.2,
               ),
             ),
@@ -1966,9 +1971,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               child: Text(
                 'Say hello or pick an icebreaker below.',
                 textAlign: TextAlign.center,
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   fontSize: 13,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.textSecondaryColor(context),
                   height: 1.45,
                 ),
               ),
@@ -2006,13 +2011,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         },
         child: Text(
           starter,
-          style: AppTheme.inter(
+          style: AppTheme.sora(
             fontSize: 12.5,
             fontWeight: FontWeight.w500,
-            color: Colors.white,
+            color: AppTheme.textPrimaryColor(context),
           ),
         ),
       ),
     );
   }
 }
+
+

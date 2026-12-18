@@ -19,22 +19,17 @@ import 'user_profile_view.dart';
 //
 // Viewing someone else's profile uses the exact same layout and photo
 // functions as viewing your own profile (see [UserProfileView], also used
-// by the Profile tab): hero picture, name/age, bio, stats, interests,
-// about extras and posts — tap any photo to view it full-screen. The only
-// differences are the Like/Text actions and the Report/Block menu, which
-// replace your own Edit Profile button and settings gear.
+// by the Profile tab): hero picture, name/age, stats, and posts — tap any
+// photo to view it full-screen. The only differences are the Like/Text
+// actions and the Report/Block menu, which replace your own Edit Profile
+// button and settings gear.
 // ─────────────────────────────────────────────
 class ProfileDetailSheet extends ConsumerStatefulWidget {
   final UserModel userModel;
 
-  /// Fuzzed distance shown as a pill next to the name (same slot your own
-  /// profile uses for its Undercover pill). Null when unknown.
-  final String? distanceLabel;
-
   const ProfileDetailSheet({
     super.key,
     required this.userModel,
-    this.distanceLabel,
   });
 
   @override
@@ -85,15 +80,15 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
         FTileGroup(
           children: [
             FTile(
-              prefix: const Icon(
+              prefix: Icon(
                 FLucideIcons.flag,
                 size: 16,
-                color: Colors.white70,
+                color: AppTheme.textSecondaryColor(context),
               ),
               title: Text(
                 'Report User',
-                style: AppTheme.inter(
-                  color: Colors.white,
+                style: AppTheme.sora(
+                  color: AppTheme.textPrimaryColor(context),
                   fontSize: 13.5,
                   fontWeight: FontWeight.w500,
                 ),
@@ -112,7 +107,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
               ),
               title: Text(
                 'Block User',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   color: AppTheme.errorRed,
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
@@ -133,9 +128,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
           size: .sm,
           semanticsLabel: 'User Options',
           onPress: controller.toggle,
-          child: const Icon(
+          child: Icon(
             FLucideIcons.ellipsisVertical,
-            color: AppTheme.textSecondary,
+            color: AppTheme.textSecondaryColor(context),
             size: 18,
           ),
         ),
@@ -178,7 +173,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                     hasLiked
                         ? Icons.favorite_rounded
                         : Icons.favorite_border_rounded,
-                    color: hasLiked ? AppTheme.heartRed : AppTheme.textPrimary,
+                    color: hasLiked ? AppTheme.heartRed : AppTheme.textPrimaryColor(context),
                     size: 18,
                   ),
             onPress: _isLiking
@@ -239,7 +234,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
           child: AroundUProfilePillButton(
             isPrimary: true,
             label: secondaryLabel,
-            icon: Icon(secondaryIcon, size: 16, color: AppTheme.black),
+            icon: Icon(secondaryIcon, size: 16, color: AppTheme.textPrimaryColor(context)),
             onPress: () {
               if (matchedRecord != null) {
                 Navigator.pop(context);
@@ -348,7 +343,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: Container(
-                decoration: AppDecorations.bottomSheet(),
+                decoration: AppDecorations.bottomSheet(context),
                 child: ListView(
                   controller: scrollController,
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
@@ -359,18 +354,18 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                           _buildModerationMenu(context)
                         else
                           const SizedBox(width: 40),
-                        Expanded(child: AppDecorations.dragHandle()),
+                        Expanded(child: AppDecorations.dragHandle(context)),
                         Tooltip(
                           message: 'Close',
                           child: FButton.icon(
                             variant: .ghost,
                             size: .sm,
                             onPress: () => Navigator.pop(context),
-                            child: const Icon(
-                              FLucideIcons.x,
-                              color: AppTheme.textSecondary,
-                              size: 18,
-                            ),
+child: Icon(
+                                FLucideIcons.x,
+                                color: AppTheme.textSecondaryColor(context),
+                                size: 18,
+                              ),
                           ),
                         ),
                       ],
@@ -382,9 +377,6 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                     UserProfileView(
                       user: user,
                       likesCount: user.likesCount,
-                      distanceLabel: isOwnProfile
-                          ? null
-                          : widget.distanceLabel,
                       primaryAction: isOwnProfile
                           ? null
                           : _buildPrimaryActionButtons(
@@ -406,3 +398,5 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
     );
   }
 }
+
+

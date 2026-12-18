@@ -79,14 +79,12 @@ User _createTestUser([String uid = 'u-self']) => User(
 UserModel _createUserModel({
   String uid = 'u-target',
   String name = 'Maya',
-  List<String> interests = const ['Coffee'],
 }) => UserModel(
   uid: uid,
   name: name,
   age: 24,
   bio: 'Checking out local cafes',
   gender: 'Female',
-  interests: interests,
   profilePictures: const [],
   profilePicture: '',
   isGhostMode: false,
@@ -274,7 +272,7 @@ void main() {
   });
 
   testWidgets(
-    'ProfileReelPage deck header name opens ProfileDetailSheet; interests live on a sideways panel',
+    'ProfileReelPage deck header name opens ProfileDetailSheet',
     (tester) async {
       tester.view.physicalSize = const Size(430, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -284,14 +282,6 @@ void main() {
       final target = NearbyUser(
         user: _createUserModel(
           name: 'Elena',
-          interests: const [
-            'Coffee',
-            'Photography',
-            'Design',
-            'Hiking',
-            'Vinyl',
-            'Ramen',
-          ],
         ),
         distanceInMeters: 145,
       );

@@ -187,29 +187,28 @@ void main() {
   Map<String, dynamic> completeUserRow(String uid) => {
         'id': uid,
         'name': 'Alice',
-        'bio': 'Hello world',
-        // Mandatory pictures: profile picture + at least one photo.
-        'profile_picture': 'https://cdn.example.com/pfp.jpg',
-        'photos': [
-          'https://cdn.example.com/pfp.jpg',
-          'https://cdn.example.com/post1.jpg',
-        ],
-        'profile_pictures': <String>[],
-        'posts': ['https://cdn.example.com/post1.jpg'],
-        'interests': <String>['Coffee'],
-        'age': 24,
-        'gender': 'Female',
-        'is_ghost_mode': false,
-        'is_profile_completed': true,
-        'is_banned': false,
-        'is_deleted': false,
-        'is_admin': false,
-        'location': {
-          'type': 'Point',
-          'coordinates': [77.5946, 12.9716],
-        },
-        'last_active': DateTime.now().toIso8601String(),
-      };
+         'bio': 'Hello world',
+         // Mandatory pictures: profile picture + at least one photo.
+         'profile_picture': 'https://cdn.example.com/pfp.jpg',
+         'photos': [
+           'https://cdn.example.com/pfp.jpg',
+           'https://cdn.example.com/post1.jpg',
+         ],
+         'profile_pictures': <String>[],
+         'posts': ['https://cdn.example.com/post1.jpg'],
+         'age': 24,
+         'gender': 'Female',
+         'is_ghost_mode': false,
+         'is_profile_completed': true,
+         'is_banned': false,
+         'is_deleted': false,
+         'is_admin': false,
+         'location': {
+           'type': 'Point',
+           'coordinates': [77.5946, 12.9716],
+         },
+         'last_active': DateTime.now().toIso8601String(),
+       };
 
   testWidgets(
     'Real MyApp flow: email sign in reaches MainLayout without black screen or error (mobile)',
@@ -505,24 +504,23 @@ void main() {
           // Exact RETURNS TABLE columns from get_nearby_users SQL (no is_profile_completed)
           return http.Response(
             jsonEncode([
-              {
-                'id': 'u-nearby-1',
-                'name': 'Maya',
-                'age': 23,
-                'bio': 'Coffee nearby',
-                'gender': 'Female',
-                'interests': ['Coffee', 'Music'],
-                'photos': [
-                  'https://cdn.example.com/pfp.jpg',
-                  'https://cdn.example.com/post1.jpg',
-                ],
-                'profile_picture': 'https://cdn.example.com/pfp.jpg',
-                'likes_count': 4,
-                'lat_val': 12.9720,
-                'lng_val': 77.5950,
-                'distance_meters': 120.0,
-                'last_active': DateTime.now().toIso8601String(),
-              },
+             {
+               'id': 'u-nearby-1',
+               'name': 'Maya',
+               'age': 23,
+               'bio': 'Coffee nearby',
+               'gender': 'Female',
+               'photos': [
+                 'https://cdn.example.com/pfp.jpg',
+                 'https://cdn.example.com/post1.jpg',
+               ],
+               'profile_picture': 'https://cdn.example.com/pfp.jpg',
+               'likes_count': 4,
+               'lat_val': 12.9720,
+               'lng_val': 77.5950,
+               'distance_meters': 120.0,
+               'last_active': DateTime.now().toIso8601String(),
+             },
             ]),
             200,
             headers: {'content-type': 'application/json'},
@@ -609,24 +607,23 @@ void main() {
         if (path.endsWith('/rest/v1/rpc/get_nearby_users')) {
           return http.Response(
             jsonEncode([
-              {
-                'id': 'u-nearby-2',
-                'name': 'Arjun',
-                'age': 26,
-                'bio': 'Exploring city',
-                'gender': 'Male',
-                'interests': ['Photography'],
-                'photos': [
-                  'https://cdn.example.com/pfp.jpg',
-                  'https://cdn.example.com/post1.jpg',
-                ],
-                'profile_picture': 'https://cdn.example.com/pfp.jpg',
-                'likes_count': 2,
-                'lat_val': 12.9718,
-                'lng_val': 77.5948,
-                'distance_meters': 95.0,
-                'last_active': DateTime.now().toIso8601String(),
-              },
+               {
+                 'id': 'u-nearby-2',
+                 'name': 'Arjun',
+                 'age': 26,
+                 'bio': 'Exploring city',
+                 'gender': 'Male',
+                 'photos': [
+                   'https://cdn.example.com/pfp.jpg',
+                   'https://cdn.example.com/post1.jpg',
+                 ],
+                 'profile_picture': 'https://cdn.example.com/pfp.jpg',
+                 'likes_count': 2,
+                 'lat_val': 12.9718,
+                 'lng_val': 77.5948,
+                 'distance_meters': 95.0,
+                 'last_active': DateTime.now().toIso8601String(),
+               },
             ]),
             200,
             headers: {'content-type': 'application/json'},

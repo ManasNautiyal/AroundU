@@ -14,7 +14,6 @@ CREATE TABLE IF NOT EXISTS public.users (
   age INT,
   bio TEXT DEFAULT '',
   gender TEXT DEFAULT 'other',
-  interests TEXT[] DEFAULT '{}',
   photos TEXT[] DEFAULT '{}',
   profile_picture TEXT DEFAULT '',
   about_me TEXT DEFAULT '',
@@ -745,7 +744,6 @@ RETURNS TABLE (
   age INT,
   bio TEXT,
   gender TEXT,
-  interests TEXT[],
   photos TEXT[],
   profile_picture TEXT,
   likes_count INT,
@@ -807,7 +805,6 @@ BEGIN
     u.age,
     u.bio,
     u.gender,
-    u.interests,
     u.photos,
     u.profile_picture,
     COALESCE(u.likes_count, 0) AS likes_count,
@@ -1391,18 +1388,6 @@ BEGIN
   IF (TG_OP = 'INSERT' OR NEW.photos IS DISTINCT FROM OLD.photos)
      AND COALESCE(cardinality(NEW.photos), 0) > 10 THEN
     RAISE EXCEPTION 'Too many profile photos.';
-  END IF;
-
-  IF (TG_OP = 'INSERT' OR NEW.interests IS DISTINCT FROM OLD.interests) THEN
-    IF COALESCE(cardinality(NEW.interests), 0) > 25 THEN
-      RAISE EXCEPTION 'Too many interests.';
-    END IF;
-    IF NEW.interests IS NOT NULL AND EXISTS (
-      SELECT 1 FROM unnest(NEW.interests) AS tag
-      WHERE char_length(COALESCE(tag, '')) > 50
-    ) THEN
-      RAISE EXCEPTION 'Interest tag exceeds maximum allowed length.';
-    END IF;
   END IF;
 
   IF (TG_OP = 'INSERT' OR NEW.discovery_radius IS DISTINCT FROM OLD.discovery_radius)
@@ -2752,7 +2737,6 @@ RETURNS TABLE (
   age INT,
   bio TEXT,
   gender TEXT,
-  interests TEXT[],
   photos TEXT[],
   profile_picture TEXT,
   likes_count INT,
@@ -2802,7 +2786,6 @@ BEGIN
     u.age::INT,
     u.bio::TEXT,
     u.gender::TEXT,
-    u.interests::TEXT[],
     u.photos::TEXT[],
     u.profile_picture::TEXT,
     COALESCE(u.likes_count, 0)::INT AS likes_count,

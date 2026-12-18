@@ -88,7 +88,6 @@ NearbyUser _nearby(String uid, String name, double distance) => NearbyUser(
     age: 24,
     bio: 'Nearby bio',
     gender: 'Female',
-    interests: const ['Coffee'],
     profilePictures: const [],
     profilePicture: '',
     isGhostMode: false,

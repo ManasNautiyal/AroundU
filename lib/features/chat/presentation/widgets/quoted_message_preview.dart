@@ -106,11 +106,11 @@ class QuotedMessageBubbleCard extends StatelessWidget {
 
     final containerBg = isMe
         ? (isDark
-              ? Colors.black.withValues(alpha: 0.2)
-              : Colors.black.withValues(alpha: 0.08))
+              ? AppTheme.black.withValues(alpha: 0.2)
+              : AppTheme.black.withValues(alpha: 0.08))
         : (isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.05));
+              ? AppTheme.white.withValues(alpha: 0.08)
+              : AppTheme.black.withValues(alpha: 0.05));
 
     final textColor = isMe
         ? theme.colorScheme.onPrimary.withValues(alpha: 0.85)
@@ -141,7 +141,7 @@ class QuotedMessageBubbleCard extends StatelessWidget {
             replyTo.text,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: AppTheme.inter(fontSize: 12.5, color: textColor, height: 1.25),
+            style: AppTheme.sora(fontSize: 12.5, color: textColor, height: 1.25),
           ),
         ],
       ),
@@ -155,3 +155,5 @@ class QuotedMessageBubbleCard extends StatelessWidget {
     );
   }
 }
+
+

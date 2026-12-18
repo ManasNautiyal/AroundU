@@ -61,7 +61,7 @@ class MessageReactionBar extends StatelessWidget {
     return AppTheme.ensureForuiTheme(
       context,
       Material(
-        color: AppTheme.offBlack,
+        color: AppTheme.bottomSheetBackgroundColor(context),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -101,12 +101,12 @@ class MessageReactionBar extends StatelessWidget {
                             horizontal: 8,
                             vertical: 4,
                           ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? Colors.white.withValues(alpha: 0.16)
-                                : Colors.transparent,
-                            shape: BoxShape.circle,
-                          ),
+                           decoration: BoxDecoration(
+                             color: isSelected
+                                 ? AppTheme.textPrimaryColor(context).withValues(alpha: 0.16)
+                                 : Colors.transparent,
+                             shape: BoxShape.circle,
+                           ),
                           child: Text(
                             emoji,
                             style: const TextStyle(fontSize: 24),
@@ -123,15 +123,15 @@ class MessageReactionBar extends StatelessWidget {
                 children: [
                   if (canReply && !message.isDeleted)
                     FTile(
-                      prefix: const Icon(
+                      prefix: Icon(
                         FLucideIcons.reply,
-                        color: Colors.white70,
+                        color: AppTheme.textSecondaryColor(context).withValues(alpha: 0.7),
                         size: 18,
                       ),
                       title: Text(
                         'Reply',
-                        style: AppTheme.inter(
-                          color: Colors.white,
+                        style: AppTheme.sora(
+                          color: AppTheme.textPrimaryColor(context),
                           fontWeight: FontWeight.w500,
                           fontSize: 15,
                         ),
@@ -143,15 +143,15 @@ class MessageReactionBar extends StatelessWidget {
                     ),
                   if (!message.isDeleted && message.text.trim().isNotEmpty)
                     FTile(
-                      prefix: const Icon(
+                      prefix: Icon(
                         FLucideIcons.copy,
-                        color: Colors.white70,
+                        color: AppTheme.textSecondaryColor(context).withValues(alpha: 0.7),
                         size: 18,
                       ),
                       title: Text(
                         'Copy Text',
-                        style: AppTheme.inter(
-                          color: Colors.white,
+                        style: AppTheme.sora(
+                          color: AppTheme.textPrimaryColor(context),
                           fontWeight: FontWeight.w500,
                           fontSize: 15,
                         ),
@@ -169,13 +169,13 @@ class MessageReactionBar extends StatelessWidget {
                     FTile(
                       prefix: Icon(
                         FLucideIcons.star,
-                        color: message.isStarred ? Colors.amber : Colors.white70,
+                        color: message.isStarred ? AppTheme.warningAmber : AppTheme.textSecondaryColor(context).withValues(alpha: 0.7),
                         size: 18,
                       ),
                       title: Text(
                         message.isStarred ? 'Unstar Message' : 'Star Message',
-                        style: AppTheme.inter(
-                          color: Colors.white,
+                        style: AppTheme.sora(
+                          color: AppTheme.textPrimaryColor(context),
                           fontWeight: FontWeight.w500,
                           fontSize: 15,
                         ),
@@ -195,7 +195,7 @@ class MessageReactionBar extends StatelessWidget {
                       ),
                       title: Text(
                         'Delete Message',
-                        style: AppTheme.inter(
+                        style: AppTheme.sora(
                           color: AppTheme.errorRed,
                           fontWeight: FontWeight.w500,
                           fontSize: 15,
@@ -240,7 +240,7 @@ class MessageReactionDisplay extends StatelessWidget {
     final badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF263238) : Colors.white,
+        color: isDark ? AppTheme.componentSurfaceColor(context) : AppTheme.cardBackgroundColor(context),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: theme.colorScheme.outline.withValues(alpha: 0.3),
@@ -248,7 +248,7 @@ class MessageReactionDisplay extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
+            color: AppTheme.scrimColor(context).withValues(alpha: 0.1),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -276,3 +276,5 @@ class MessageReactionDisplay extends StatelessWidget {
     return GestureDetector(onTap: onTap, child: badge);
   }
 }
+
+

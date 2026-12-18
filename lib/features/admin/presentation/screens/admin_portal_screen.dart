@@ -10,8 +10,6 @@ import '../../data/repositories/admin_repository.dart';
 import '../controllers/admin_controller.dart';
 import '../widgets/admin_user_profile_sheet.dart';
 
-const Color adminPrimary = AppTheme.white;
-
 class AdminPortalScreen extends ConsumerStatefulWidget {
   const AdminPortalScreen({super.key});
 
@@ -50,7 +48,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         data: (isAdmin) {
           if (!isAdmin) {
             return FScaffold(
-              scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+              scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
               childPad: false,
               header: FHeader.nested(
                 prefixes: [
@@ -69,7 +67,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           }
 
           return FScaffold(
-            scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+            scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
             childPad: false,
             header: FHeader.nested(
               key: const ValueKey('admin_portal_header'),
@@ -83,16 +81,16 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: AppTheme.darkGray,
+                      color: AppTheme.componentSurfaceColor(context),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: AppTheme.borderGray,
+                        color: AppTheme.borderColor(context),
                         width: 0.8,
                       ),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       FLucideIcons.shieldCheck,
-                      color: Colors.white,
+                      color: AppTheme.textPrimaryColor(context),
                       size: 18,
                     ),
                   ),
@@ -101,10 +99,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                     child: Text(
                       'Admin',
                       overflow: TextOverflow.ellipsis,
-                      style: AppTheme.inter(
+                      style: AppTheme.sora(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: AppTheme.textPrimaryColor(context),
                         letterSpacing: -0.3,
                       ),
                     ),
@@ -115,9 +113,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 Tooltip(
                   message: 'Refresh Stats',
                   child: FHeaderAction(
-                    icon: const Icon(
+                    icon: Icon(
                       FLucideIcons.refreshCw,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.textSecondaryColor(context),
                     ),
                     onPress: () {
                       ref.invalidate(adminStatsProvider);
@@ -188,12 +186,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           );
         },
         loading: () => FScaffold(
-          scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+          scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
           childPad: false,
           child: const AroundULoadingView(),
         ),
         error: (err, _) => FScaffold(
-          scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+          scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
           childPad: false,
           child: AroundUEmptyState(
             icon: FLucideIcons.circleAlert,
@@ -217,17 +215,17 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         children: [
           Text(
             'Platform Metrics',
-            style: AppTheme.inter(
+            style: AppTheme.sora(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: AppTheme.textPrimaryColor(context),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             'Overview of platform accounts, reports, and proximity rooms.',
-            style: AppTheme.inter(
-              color: AppTheme.textSecondary,
+            style: AppTheme.sora(
+              color: AppTheme.textSecondaryColor(context),
               fontSize: 14,
             ),
           ),
@@ -291,18 +289,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 children: [
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         FLucideIcons.info,
-                        color: Colors.white,
+                        color: AppTheme.infoBlue,
                         size: 18,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'Admin Guidance & Guidelines',
-                          style: AppTheme.inter(
+                          style: AppTheme.sora(
                             fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            color: AppTheme.textPrimaryColor(context),
                             fontSize: 16,
                           ),
                         ),
@@ -315,8 +313,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                     '• Resolve actionable reports or dismiss invalid ones to clear the queue.\n'
                     '• Remove chat rooms that violate community guidelines.\n'
                     '• Desktop view shows side-by-side moderation tools.',
-                    style: AppTheme.inter(
-                      color: AppTheme.textSecondary,
+                    style: AppTheme.sora(
+                      color: AppTheme.textSecondaryColor(context),
                       height: 1.6,
                       fontSize: 13,
                     ),
@@ -339,12 +337,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppTheme.offBlack,
+        color: AppTheme.cardBackgroundColor(context),
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(
           color: isAlert
               ? AppTheme.heartRed.withValues(alpha: 0.45)
-              : AppTheme.borderGray,
+              : AppTheme.borderColor(context),
           width: 0.9,
         ),
       ),
@@ -361,8 +359,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.inter(
-                    color: AppTheme.textSecondary,
+                  style: AppTheme.sora(
+                    color: AppTheme.textSecondaryColor(context),
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                   ),
@@ -374,12 +372,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 decoration: BoxDecoration(
                   color: isAlert
                       ? AppTheme.heartRed.withValues(alpha: 0.15)
-                      : Colors.white.withValues(alpha: 0.08),
+                      : AppTheme.textPrimaryColor(context).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
                   icon,
-                  color: isAlert ? AppTheme.heartRed : Colors.white,
+                  color: isAlert ? AppTheme.heartRed : AppTheme.textPrimaryColor(context),
                   size: 16,
                 ),
               ),
@@ -387,10 +385,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           ),
           Text(
             value,
-            style: AppTheme.inter(
+            style: AppTheme.sora(
               fontSize: 28,
               fontWeight: FontWeight.w800,
-              color: Colors.white,
+              color: AppTheme.textPrimaryColor(context),
               letterSpacing: -0.5,
             ),
           ),
@@ -423,7 +421,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               ctx,
               style,
               variants,
-              const Icon(FLucideIcons.search, size: 17),
+              Icon(FLucideIcons.search, size: 17),
             ),
             suffixBuilder: _userSearchQuery.isNotEmpty
                 ? (_, _, _) => FButton.icon(
@@ -436,9 +434,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         _userSearchQuery = '';
                       });
                     },
-                    child: const Icon(
+                    child: Icon(
                       FLucideIcons.x,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.textSecondaryColor(context),
                       size: 15,
                     ),
                   )
@@ -505,12 +503,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         vertical: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: AppTheme.offBlack,
+                        color: AppTheme.cardBackgroundColor(context),
                         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                         border: Border.all(
                           color: isBanned
                               ? AppTheme.heartRed.withValues(alpha: 0.5)
-                              : AppTheme.borderGray,
+                              : AppTheme.borderColor(context),
                           width: 0.9,
                         ),
                       ),
@@ -530,9 +528,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                     Flexible(
                                       child: Text(
                                         name,
-                                        style: AppTheme.inter(
+                                        style: AppTheme.sora(
                                           fontWeight: FontWeight.w600,
-                                          color: Colors.white,
+                                          color: AppTheme.textPrimaryColor(context),
                                           fontSize: 15,
                                         ),
                                         overflow: TextOverflow.ellipsis,
@@ -548,7 +546,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                       const SizedBox(width: 8),
                                       _buildInlineBadge(
                                         'DELETED',
-                                        AppTheme.textSecondary,
+                                        AppTheme.textSecondaryColor(context),
                                       ),
                                     ],
                                   ],
@@ -556,8 +554,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                 const SizedBox(height: 2),
                                 Text(
                                   '$email • UID: ${_shortId(uid)}',
-                                  style: AppTheme.inter(
-                                    color: AppTheme.textSecondary,
+                                  style: AppTheme.sora(
+                                    color: AppTheme.textSecondaryColor(context),
                                     fontSize: 12,
                                   ),
                                 ),
@@ -571,15 +569,15 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                               FTileGroup(
                                 children: [
                                   FTile(
-                                    prefix: const Icon(
+                                    prefix: Icon(
                                       FLucideIcons.userRound,
                                       size: 16,
-                                      color: Colors.white,
+                                      color: AppTheme.textPrimaryColor(context),
                                     ),
                                     title: Text(
                                       'View Profile',
-                                      style: AppTheme.inter(
-                                        color: Colors.white,
+                                      style: AppTheme.sora(
+                                        color: AppTheme.textPrimaryColor(context),
                                         fontSize: 13.5,
                                       ),
                                     ),
@@ -593,17 +591,17 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                     },
                                   ),
                                   FTile(
-                                    prefix: const Icon(
+                                    prefix: Icon(
                                       FLucideIcons.check,
                                       size: 16,
-                                      color: Colors.white,
+                                      color: AppTheme.textPrimaryColor(context),
                                     ),
                                     title: Text(
                                       isVerified
                                           ? 'Remove Verification'
                                           : 'Mark Verified',
-                                      style: AppTheme.inter(
-                                        color: Colors.white,
+                                      style: AppTheme.sora(
+                                        color: AppTheme.textPrimaryColor(context),
                                         fontSize: 13.5,
                                       ),
                                     ),
@@ -644,14 +642,14 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                         FLucideIcons.ban,
                                         size: 16,
                                         color: isBanned
-                                            ? Colors.white
+                                            ? AppTheme.textPrimaryColor(context)
                                             : AppTheme.heartRed,
                                       ),
                                       title: Text(
                                         isBanned ? 'Unban User' : 'Ban User',
-                                        style: AppTheme.inter(
+                                        style: AppTheme.sora(
                                           color: isBanned
-                                              ? Colors.white
+                                              ? AppTheme.textPrimaryColor(context)
                                               : AppTheme.heartRed,
                                           fontSize: 13.5,
                                         ),
@@ -692,9 +690,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                               variant: .ghost,
                               size: .sm,
                               onPress: controller.toggle,
-                              child: const Icon(
+                              child: Icon(
                                 FLucideIcons.ellipsisVertical,
-                                color: AppTheme.textSecondary,
+                                color: AppTheme.textSecondaryColor(context),
                                 size: 17,
                               ),
                             ),
@@ -771,8 +769,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         padding: const EdgeInsets.all(24),
                         child: Text(
                           'No $_reportStatusFilter reports found.',
-                          style: AppTheme.inter(
-                            color: AppTheme.textSecondary,
+                          style: AppTheme.sora(
+                            color: AppTheme.textSecondaryColor(context),
                             fontSize: 14,
                           ),
                         ),
@@ -841,17 +839,23 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: isSelected ? Colors.white : AppTheme.darkGray,
+                  color: isSelected
+                      ? AppTheme.surfaceColor(context)
+                      : AppTheme.componentSurfaceColor(context),
                   borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                   border: Border.all(
-                    color: isSelected ? Colors.white : AppTheme.borderGray,
+                    color: isSelected
+                        ? AppTheme.textPrimaryColor(context)
+                        : AppTheme.borderColor(context),
                     width: 0.8,
                   ),
                 ),
                 child: Text(
                   item.label,
-                  style: AppTheme.inter(
-                    color: isSelected ? AppTheme.black : AppTheme.textSecondary,
+                  style: AppTheme.sora(
+                    color: isSelected
+                        ? AppTheme.textPrimaryColor(context)
+                        : AppTheme.textSecondaryColor(context),
                     fontSize: 12.5,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   ),
@@ -913,12 +917,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppTheme.offBlack,
+        color: AppTheme.cardBackgroundColor(context),
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(
           color: status == 'pending'
               ? AppTheme.heartRed.withValues(alpha: 0.45)
-              : AppTheme.borderGray,
+              : AppTheme.borderColor(context),
           width: 0.9,
         ),
       ),
@@ -943,10 +947,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.06),
+                        color: AppTheme.textPrimaryColor(context)
+                            .withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: AppTheme.borderGray,
+                          color: AppTheme.borderColor(context),
                           width: 0.6,
                         ),
                       ),
@@ -955,14 +960,14 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         children: [
                           Icon(
                             _sourceIcon(parsed.sourceLabel!),
-                            color: AppTheme.textSecondary,
+                            color: AppTheme.textSecondaryColor(context),
                             size: 12,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             'Via ${parsed.sourceLabel}',
-                            style: AppTheme.inter(
-                              color: AppTheme.textSecondary,
+                            style: AppTheme.sora(
+                              color: AppTheme.textSecondaryColor(context),
                               fontSize: 10.5,
                               fontWeight: FontWeight.w600,
                             ),
@@ -976,8 +981,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               if (time != null)
                 Text(
                   formatLocalDateTime(time),
-                  style: AppTheme.inter(
-                    color: AppTheme.textTertiary,
+                  style: AppTheme.sora(
+                    color: AppTheme.textTertiaryColor(context),
                     fontSize: 11,
                   ),
                 ),
@@ -986,8 +991,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           const SizedBox(height: 14),
           Text(
             'REASON',
-            style: AppTheme.inter(
-              color: AppTheme.textTertiary,
+            style: AppTheme.sora(
+              color: AppTheme.textTertiaryColor(context),
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.6,
@@ -996,8 +1001,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           const SizedBox(height: 4),
           Text(
             parsed.reason,
-            style: AppTheme.inter(
-              color: Colors.white,
+            style: AppTheme.sora(
+              color: AppTheme.textPrimaryColor(context),
               fontWeight: FontWeight.w700,
               fontSize: 15,
             ),
@@ -1007,17 +1012,17 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppTheme.darkGray,
+              color: AppTheme.componentSurfaceColor(context),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppTheme.borderGray, width: 0.8),
+              border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'EXPLANATION / DETAILS',
-                  style: AppTheme.inter(
-                    color: AppTheme.textTertiary,
+                  style: AppTheme.sora(
+                    color: AppTheme.textTertiaryColor(context),
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.6,
@@ -1027,8 +1032,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 if (parsed.hasExplanation)
                   SelectableText(
                     parsed.explanation,
-                    style: AppTheme.inter(
-                      color: AppTheme.textPrimary,
+                    style: AppTheme.sora(
+                      color: AppTheme.textPrimaryColor(context),
                       fontSize: 13.5,
                       height: 1.45,
                     ),
@@ -1036,8 +1041,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 else
                   Text(
                     'No additional explanation provided by the reporter.',
-                    style: AppTheme.inter(
-                      color: AppTheme.textTertiary,
+                    style: AppTheme.sora(
+                      color: AppTheme.textTertiaryColor(context),
                       fontSize: 12.5,
                     ).copyWith(fontStyle: FontStyle.italic),
                   ),
@@ -1045,17 +1050,17 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         FLucideIcons.messageSquare,
                         size: 13,
-                        color: AppTheme.textTertiary,
+                        color: AppTheme.textTertiaryColor(context),
                       ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: SelectableText(
                           'Chat Match ID: ${parsed.matchId}',
-                          style: AppTheme.inter(
-                            color: AppTheme.textSecondary,
+                          style: AppTheme.sora(
+                            color: AppTheme.textSecondaryColor(context),
                             fontSize: 11.5,
                           ),
                         ),
@@ -1075,10 +1080,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                               'Match ID copied to clipboard',
                             );
                           },
-                          child: const Icon(
+                          child: Icon(
                             FLucideIcons.copy,
                             size: 14,
-                            color: AppTheme.textSecondary,
+                            color: AppTheme.textSecondaryColor(context),
                           ),
                         ),
                       ),
@@ -1220,12 +1225,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: AppTheme.darkGray,
+          color: AppTheme.componentSurfaceColor(context),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isReportedRole && (profile?.isBanned == true)
                 ? AppTheme.heartRed.withValues(alpha: 0.4)
-                : AppTheme.borderGray,
+                : AppTheme.borderColor(context),
             width: 0.8,
           ),
         ),
@@ -1247,7 +1252,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                     children: [
                       Text(
                         roleLabel.toUpperCase(),
-                        style: AppTheme.inter(
+                        style: AppTheme.sora(
                           color: accentColor,
                           fontSize: 9.5,
                           fontWeight: FontWeight.w800,
@@ -1257,7 +1262,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       if (profile?.isBanned == true)
                         _buildInlineBadge('BANNED', AppTheme.heartRed)
                       else if (profile?.isDeleted == true)
-                        _buildInlineBadge('DELETED', AppTheme.textSecondary),
+                        _buildInlineBadge(
+                            'DELETED', AppTheme.textSecondaryColor(context)),
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -1265,8 +1271,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                     displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTheme.inter(
-                      color: Colors.white,
+                    style: AppTheme.sora(
+                      color: AppTheme.textPrimaryColor(context),
                       fontWeight: FontWeight.w600,
                       fontSize: 13.5,
                     ),
@@ -1277,8 +1283,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       subtitleParts.join(' • '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTheme.inter(
-                        color: AppTheme.textSecondary,
+                      style: AppTheme.sora(
+                        color: AppTheme.textSecondaryColor(context),
                         fontSize: 11,
                       ),
                     ),
@@ -1294,10 +1300,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: AppTheme.offBlack,
+                  color: AppTheme.cardBackgroundColor(context),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: AppTheme.borderGray,
+                    color: AppTheme.borderColor(context),
                     width: 0.8,
                   ),
                 ),
@@ -1306,16 +1312,16 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   children: [
                     Text(
                       'Profile',
-                      style: AppTheme.inter(
-                        color: Colors.white,
+                      style: AppTheme.sora(
+                        color: AppTheme.textPrimaryColor(context),
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(width: 2),
-                    const Icon(
+                    Icon(
                       FLucideIcons.chevronRight,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.textSecondaryColor(context),
                       size: 14,
                     ),
                   ],
@@ -1383,11 +1389,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   ({String label, Color color}) _reportStatusStyle(String status) {
     switch (status) {
       case 'dismissed':
-        return (label: 'DISMISSED', color: AppTheme.textSecondary);
+        return (label: 'DISMISSED', color: AppTheme.textSecondaryColor(context));
       case 'resolved':
-        return (label: 'RESOLVED', color: Colors.white);
+        return (label: 'RESOLVED', color: AppTheme.textPrimaryColor(context));
       case 'resolved_banned':
-        return (label: 'RESOLVED • BANNED', color: Colors.white);
+        return (label: 'RESOLVED • BANNED', color: AppTheme.textPrimaryColor(context));
       case 'reviewed':
         return (label: 'REVIEWED', color: AppTheme.infoBlue);
       default:
@@ -1420,7 +1426,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       ),
       child: Text(
         label,
-        style: AppTheme.inter(
+        style: AppTheme.sora(
           color: color,
           fontSize: 10,
           fontWeight: FontWeight.w700,
@@ -1479,12 +1485,13 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
+                        color: AppTheme.textPrimaryColor(context)
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         FLucideIcons.messagesSquare,
-                        color: Colors.white,
+                        color: AppTheme.textPrimaryColor(context),
                         size: 19,
                       ),
                     ),
@@ -1495,9 +1502,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         children: [
                           Text(
                             name,
-                            style: AppTheme.inter(
+                            style: AppTheme.sora(
                               fontWeight: FontWeight.w600,
-                              color: Colors.white,
+                              color: AppTheme.textPrimaryColor(context),
                               fontSize: 14.5,
                             ),
                           ),
@@ -1520,10 +1527,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                     creatorUser != null
                                         ? 'Creator: ${creatorUser.displayName} (${_shortId(creatorId)})'
                                         : 'Creator: $creatorId',
-                                    style: AppTheme.inter(
+                                    style: AppTheme.sora(
                                       color: canOpenCreator
                                           ? AppTheme.infoBlue
-                                          : AppTheme.textSecondary,
+                                          : AppTheme.textSecondaryColor(context),
                                       fontSize: 12,
                                     ),
                                     overflow: TextOverflow.ellipsis,
@@ -1531,7 +1538,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                 ),
                                 if (canOpenCreator) ...[
                                   const SizedBox(width: 4),
-                                  const Icon(
+                                  Icon(
                                     FLucideIcons.externalLink,
                                     size: 12,
                                     color: AppTheme.infoBlue,
@@ -1570,7 +1577,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                             }
                           }
                         },
-                        child: const Icon(
+                        child: Icon(
                           FLucideIcons.trash2,
                           color: AppTheme.heartRed,
                           size: 18,
@@ -1594,3 +1601,5 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     );
   }
 }
+
+

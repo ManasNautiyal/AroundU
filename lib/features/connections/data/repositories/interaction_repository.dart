@@ -947,3 +947,5 @@ Stream<int> userConnectsCount(
   final repo = ref.watch(interactionRepositoryProvider);
   return repo.userConnectsCountStream(userId);
 }
+
+

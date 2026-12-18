@@ -54,7 +54,6 @@ void main() {
           age: 23,
           bio: 'Coffee nearby',
           gender: 'Female',
-          interests: const ['Coffee'],
           profilePictures: const [],
           profilePicture: '',
           isGhostMode: false,

@@ -38,3 +38,5 @@ class SafePathUrlStrategy extends PathUrlStrategy {
 void useSafePathUrlStrategy() {
   setUrlStrategy(SafePathUrlStrategy());
 }
+
+

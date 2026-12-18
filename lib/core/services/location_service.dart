@@ -372,3 +372,5 @@ class GeoQueryCenter extends _$GeoQueryCenter {
     state = position;
   }
 }
+
+

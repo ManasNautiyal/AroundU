@@ -22,10 +22,10 @@ class ChatDateDivider extends StatelessWidget {
           variant: .secondary,
           child: Text(
             text,
-            style: AppTheme.inter(
+            style: AppTheme.sora(
               fontSize: 11,
               fontWeight: FontWeight.w500,
-              color: AppTheme.textSecondary,
+              color: AppTheme.textSecondaryColor(context),
             ),
           ),
         ),
@@ -47,6 +47,7 @@ class ChatScrollToBottomButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
     return AroundUPressScale(
       enableHaptics: true,
       onTap: onPressed,
@@ -56,23 +57,23 @@ class ChatScrollToBottomButton extends StatelessWidget {
           vertical: 9,
         ),
         decoration: BoxDecoration(
-          color: AppTheme.offBlack,
+          color: AppTheme.cardBackgroundColor(context),
           borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-          border: Border.all(color: AppTheme.borderLight, width: 0.9),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.5),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.scrimColor(context),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               FLucideIcons.chevronDown,
-              color: Colors.white,
+              color: AppTheme.textPrimaryColor(context),
               size: 18,
             ),
             if (unseenCount > 0) ...[
@@ -83,13 +84,13 @@ class ChatScrollToBottomButton extends StatelessWidget {
                   vertical: 1.5,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: isLight ? AppTheme.textPrimaryColor(context) : AppTheme.textPrimaryColor(context),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   unseenCount > 99 ? '99+' : '$unseenCount',
-                  style: AppTheme.inter(
-                    color: Colors.black,
+                  style: AppTheme.sora(
+                    color: AppTheme.textPrimaryColor(context),
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
                   ),
@@ -169,14 +170,14 @@ class _ChatTypingBubbleState extends State<ChatTypingBubble>
         margin: const EdgeInsets.only(right: 64, top: 4, bottom: 4),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: AppTheme.darkGray,
+          color: AppTheme.cardBackgroundColor(context),
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(AppTheme.radiusLg),
             topRight: Radius.circular(AppTheme.radiusLg),
             bottomLeft: Radius.circular(AppTheme.radiusXs),
             bottomRight: Radius.circular(AppTheme.radiusLg),
           ),
-          border: Border.all(color: AppTheme.borderGray, width: 0.8),
+          border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
         ),
         child: AnimatedBuilder(
           animation: _controller,
@@ -194,7 +195,7 @@ class _ChatTypingBubbleState extends State<ChatTypingBubble>
                       width: 6.5,
                       height: 6.5,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.45 + 0.45 * pulse),
+                        color: AppTheme.textSecondaryColor(context).withValues(alpha: 0.45 + 0.45 * pulse),
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -266,18 +267,16 @@ Widget buildChatMessageTextWidget({
     if (idx > start) {
       spans.add(TextSpan(text: text.substring(start, idx)));
     }
-    spans.add(
-      TextSpan(
-        text: text.substring(idx, idx + q.length),
-        style: style.copyWith(
-          backgroundColor: isMe
-              ? Colors.amber.withValues(alpha: 0.45)
-              : Colors.amber.withValues(alpha: 0.35),
-          color: isMe ? Colors.black : Colors.white,
-          fontWeight: FontWeight.w700,
+      spans.add(
+        TextSpan(
+          text: text.substring(idx, idx + q.length),
+          style: style.copyWith(
+            backgroundColor: AppTheme.warningAmber.withValues(alpha: isMe ? 0.45 : 0.35),
+            color: isMe ? AppTheme.black : AppTheme.white,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-      ),
-    );
+      );
     start = idx + q.length;
   }
 
@@ -292,7 +291,7 @@ Future<ImageSource?> showChatImageSourceSheet(BuildContext context) {
     builder: (ctx) {
       final isNarrow = MediaQuery.sizeOf(ctx).width < 720;
       return Material(
-        color: AppTheme.offBlack,
+        color: AppTheme.bottomSheetBackgroundColor(ctx),
         child: SafeArea(
           top: false,
           child: Padding(
@@ -300,19 +299,19 @@ Future<ImageSource?> showChatImageSourceSheet(BuildContext context) {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (isNarrow) AppDecorations.dragHandle(),
+                if (isNarrow) AppDecorations.dragHandle(ctx),
                 FTileGroup(
                   children: [
                     FTile(
-                      prefix: const Icon(
+                      prefix: Icon(
                         FLucideIcons.image,
-                        color: Colors.white,
+                        color: AppTheme.textPrimaryColor(ctx),
                         size: 18,
                       ),
                       title: Text(
                         'Photo Library',
-                        style: AppTheme.inter(
-                          color: Colors.white,
+                        style: AppTheme.sora(
+                          color: AppTheme.textPrimaryColor(ctx),
                           fontWeight: FontWeight.w600,
                           fontSize: 15,
                         ),
@@ -320,15 +319,15 @@ Future<ImageSource?> showChatImageSourceSheet(BuildContext context) {
                       onPress: () => Navigator.pop(ctx, ImageSource.gallery),
                     ),
                     FTile(
-                      prefix: const Icon(
+                      prefix: Icon(
                         FLucideIcons.camera,
-                        color: Colors.white,
+                        color: AppTheme.textPrimaryColor(ctx),
                         size: 18,
                       ),
                       title: Text(
                         'Take Photo',
-                        style: AppTheme.inter(
-                          color: Colors.white,
+                        style: AppTheme.sora(
+                          color: AppTheme.textPrimaryColor(ctx),
                           fontWeight: FontWeight.w600,
                           fontSize: 15,
                         ),
@@ -359,7 +358,7 @@ Future<({bool send, String caption})?> showChatPhotoPreviewSheet(
     builder: (ctx) {
       final isNarrow = MediaQuery.sizeOf(ctx).width < 720;
       return Material(
-        color: AppTheme.offBlack,
+        color: AppTheme.bottomSheetBackgroundColor(ctx),
         child: Padding(
           padding: EdgeInsets.only(
             bottom: MediaQuery.viewInsetsOf(ctx).bottom,
@@ -372,7 +371,7 @@ Future<({bool send, String caption})?> showChatPhotoPreviewSheet(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (isNarrow) AppDecorations.dragHandle(),
+                  if (isNarrow) AppDecorations.dragHandle(ctx),
                   Row(
                     children: [
                       FButton.icon(
@@ -380,9 +379,9 @@ Future<({bool send, String caption})?> showChatPhotoPreviewSheet(
                         size: .sm,
                         semanticsLabel: 'Close',
                         onPress: () => Navigator.pop(ctx),
-                        child: const Icon(
+                        child: Icon(
                           FLucideIcons.x,
-                          color: Colors.white70,
+                          color: AppTheme.textSecondaryColor(ctx),
                           size: 18,
                         ),
                       ),
@@ -394,8 +393,8 @@ Future<({bool send, String caption})?> showChatPhotoPreviewSheet(
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTheme.inter(
-                            color: Colors.white,
+                          style: AppTheme.sora(
+                            color: AppTheme.textPrimaryColor(ctx),
                             fontWeight: FontWeight.w700,
                             fontSize: 16,
                           ),
@@ -453,3 +452,5 @@ Future<({bool send, String caption})?> showChatPhotoPreviewSheet(
   Future.delayed(const Duration(milliseconds: 300), captionController.dispose);
   return result;
 }
+
+

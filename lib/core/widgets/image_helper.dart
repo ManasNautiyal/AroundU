@@ -234,7 +234,9 @@ Widget getUserImageWidget(
       memCacheHeight: effectiveMemHeight,
       placeholder: placeholder != null
           ? (context, url) => placeholder
-          : (context, url) => Container(color: Colors.grey.shade900),
+          : (context, url) => Container(
+              color: AppTheme.scaffoldBackgroundColor(context),
+            ),
       errorWidget: errorWidget != null
           ? (context, url, error) => errorWidget
           : (context, url, error) => SizedBox(width: width, height: height),
@@ -403,11 +405,11 @@ class _FullScreenPhotoViewerState extends State<FullScreenPhotoViewer> {
                         variant: .secondary,
                         size: .sm,
                         onPress: () => Navigator.pop(context),
-                        child: const Icon(
-                          FLucideIcons.x,
-                          color: Colors.white,
-                          size: 18,
-                        ),
+                         child: const Icon(
+                           FLucideIcons.x,
+                           color: AppTheme.textPrimary,
+                           size: 18,
+                         ),
                       ),
                     ),
                   ),
@@ -427,12 +429,12 @@ class _FullScreenPhotoViewerState extends State<FullScreenPhotoViewer> {
                         margin: const EdgeInsets.symmetric(horizontal: 3),
                         height: 6,
                         width: i == _currentIndex ? 18 : 6,
-                        decoration: BoxDecoration(
-                          color: i == _currentIndex
-                              ? Colors.white
-                              : Colors.white.withAlpha(100),
-                          borderRadius: BorderRadius.circular(3),
-                        ),
+                         decoration: BoxDecoration(
+                           color: i == _currentIndex
+                               ? AppTheme.textPrimaryColor(context)
+                               : AppTheme.textPrimaryColor(context).withValues(alpha: 0.4),
+                           borderRadius: BorderRadius.circular(3),
+                         ),
                       );
                     }),
                   ),
@@ -449,11 +451,11 @@ class _FullScreenPhotoViewerState extends State<FullScreenPhotoViewer> {
                         variant: .secondary,
                         child: Text(
                           '${_currentIndex + 1} / ${widget.images.length}',
-                          style: AppTheme.inter(
-                            color: Colors.white,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
+                           style: AppTheme.sora(
+                             color: AppTheme.textPrimaryColor(context),
+                             fontSize: 12.5,
+                             fontWeight: FontWeight.w600,
+                           ),
                         ),
                       ),
                     ),
@@ -512,3 +514,5 @@ class _FullScreenPhotoViewerState extends State<FullScreenPhotoViewer> {
     );
   }
 }
+
+

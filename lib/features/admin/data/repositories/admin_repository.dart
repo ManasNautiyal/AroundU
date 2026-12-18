@@ -151,7 +151,6 @@ class AdminUserProfile {
   final String bio;
   final int? age;
   final String? gender;
-  final List<String> interests;
   final String profilePicture;
   final List<String> posts;
   final int likesCount;
@@ -170,7 +169,6 @@ class AdminUserProfile {
     this.bio = '',
     this.age,
     this.gender,
-    this.interests = const [],
     this.profilePicture = '',
     this.posts = const [],
     this.likesCount = 0,
@@ -207,7 +205,6 @@ class AdminUserProfile {
       bio: bio,
       age: age,
       gender: gender,
-      interests: interests,
       profilePicture: profilePicture,
       posts: posts,
       likesCount: likesCount,
@@ -248,25 +245,6 @@ class AdminUserProfile {
 
     final rawGender = map['gender']?.toString().trim() ?? '';
     final gender = rawGender.isEmpty ? null : rawGender;
-
-    final rawInterests = map['interests'];
-    final List<String> interests;
-    if (rawInterests is List) {
-      interests = rawInterests
-          .map((e) => e?.toString().trim() ?? '')
-          .where((s) => s.isNotEmpty)
-          .toList();
-    } else if (rawInterests is String && rawInterests.trim().isNotEmpty) {
-      final cleaned =
-          rawInterests.trim().replaceAll(RegExp(r'^[\{\[]|[\}\]]$'), '');
-      interests = cleaned
-          .split(',')
-          .map((e) => e.replaceAll('"', '').trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
-    } else {
-      interests = const [];
-    }
 
     final hasExplicitPfp =
         map.containsKey('profile_picture') || map.containsKey('profilePicture');
@@ -323,7 +301,6 @@ class AdminUserProfile {
       bio: rawBio,
       age: age,
       gender: gender,
-      interests: interests,
       profilePicture: pfp,
       posts: posts,
       likesCount: likesCount,
@@ -343,7 +320,7 @@ class AdminUserProfile {
 
 class AdminRepository {
   static const String adminUserSelectColumns =
-      'id, name, email, bio, age, gender, interests, photos, '
+      'id, name, email, bio, age, gender, photos, '
       'profile_picture, likes_count, is_profile_completed, '
       'is_ghost_mode, is_banned, is_deleted, is_admin, '
       'is_email_verified, created_at';
@@ -772,3 +749,5 @@ class AdminRepository {
     _notifyAdminChanged();
   }
 }
+
+

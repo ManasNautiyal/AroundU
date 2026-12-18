@@ -575,3 +575,5 @@ final proximityRoomExistsProvider =
   return ref.watch(chatRepositoryProvider).watchProximityRoomExists(roomId);
 });
 
+
+

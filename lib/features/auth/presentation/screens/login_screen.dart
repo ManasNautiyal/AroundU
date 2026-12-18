@@ -90,7 +90,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         const SizedBox(width: 5),
         Text(
           text,
-          style: AppTheme.inter(
+          style: AppTheme.sora(
             fontSize: 11.5,
             color: isMet ? AppTheme.activeGreen : AppTheme.textTertiary,
             fontWeight: isMet ? FontWeight.w600 : FontWeight.w400,
@@ -271,7 +271,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   Widget _buildFieldLabel(String text) {
     return Text(
       text,
-      style: AppTheme.inter(
+      style: AppTheme.sora(
         fontSize: 11,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.7,
@@ -402,7 +402,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     return Center(
       child: Text(
         'or',
-        style: AppTheme.inter(
+        style: AppTheme.sora(
           color: AppTheme.textTertiary,
           fontSize: 13,
           fontWeight: FontWeight.w500,
@@ -419,7 +419,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         Text(
           'Sign in to AroundU',
           textAlign: TextAlign.center,
-          style: AppTheme.inter(
+          style: AppTheme.sora(
             color: AppTheme.textPrimary,
             fontSize: 24,
             fontWeight: FontWeight.w700,
@@ -490,7 +490,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
               child: Text(
                 'Reset password',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w500,
                   color: AppTheme.textSecondary,
@@ -508,7 +508,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
               child: RichText(
                 text: TextSpan(
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     fontSize: 13.5,
                     color: AppTheme.textSecondary,
                   ),
@@ -516,7 +516,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     const TextSpan(text: 'No account? '),
                     TextSpan(
                       text: 'Create one',
-                      style: AppTheme.inter(
+                      style: AppTheme.sora(
                         fontWeight: FontWeight.w600,
                         color: AppTheme.white,
                       ),
@@ -539,7 +539,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         Text(
           'Create your AroundU account',
           textAlign: TextAlign.center,
-          style: AppTheme.inter(
+          style: AppTheme.sora(
             color: AppTheme.textPrimary,
             fontSize: 23,
             fontWeight: FontWeight.w700,
@@ -640,7 +640,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               const SizedBox(width: 10),
               Text(
                 _getStrengthText(_getPasswordStrength()),
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: _getStrengthColor(_getPasswordStrength()),
@@ -693,7 +693,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               children: [
                 Text(
                   'By signing up, you agree to our ',
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     fontSize: 11.5,
                     color: AppTheme.textTertiary,
                   ),
@@ -709,7 +709,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   },
                   child: Text(
                     'Terms of Service',
-                    style: AppTheme.inter(
+                    style: AppTheme.sora(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textSecondary,
@@ -719,7 +719,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 ),
                 Text(
                   ' and ',
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     fontSize: 11.5,
                     color: AppTheme.textTertiary,
                   ),
@@ -735,7 +735,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   },
                   child: Text(
                     'Privacy Policy',
-                    style: AppTheme.inter(
+                    style: AppTheme.sora(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textSecondary,
@@ -745,7 +745,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 ),
                 Text(
                   '.',
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     fontSize: 11.5,
                     color: AppTheme.textTertiary,
                   ),
@@ -764,7 +764,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
               child: RichText(
                 text: TextSpan(
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     fontSize: 13.5,
                     color: AppTheme.textSecondary,
                   ),
@@ -772,7 +772,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     const TextSpan(text: 'Already have an account? '),
                     TextSpan(
                       text: 'Sign In',
-                      style: AppTheme.inter(
+                      style: AppTheme.sora(
                         fontWeight: FontWeight.w600,
                         color: AppTheme.white,
                       ),
@@ -918,10 +918,10 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AppDecorations.dragHandle(),
+              AppDecorations.dragHandle(context),
               Text(
                 'Reset Password',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   color: AppTheme.textPrimary,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -931,7 +931,7 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
               const SizedBox(height: 8),
               Text(
                 'Enter your email address and we\'ll send you a link to reset your password.',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   color: AppTheme.textSecondary,
                   fontSize: 13.5,
                   height: 1.5,
@@ -974,3 +974,5 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
     );
   }
 }
+
+

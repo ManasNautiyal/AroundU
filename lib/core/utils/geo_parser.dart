@@ -129,3 +129,5 @@ Map<String, dynamic> _normalizedPoint(double lat, double lng) {
     'geopoint': <String, dynamic>{'latitude': lat, 'longitude': lng},
   };
 }
+
+

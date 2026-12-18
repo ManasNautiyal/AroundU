@@ -10,7 +10,6 @@ import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
-import '../../../discovery/presentation/widgets/profile_deck_form_section.dart';
 import '../controllers/onboarding_providers.dart';
 
 class ProfileSetupScreen extends ConsumerStatefulWidget {
@@ -26,15 +25,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   final _nameController = TextEditingController();
   final _bioController = TextEditingController();
   final _ageController = TextEditingController();
-  final _interestController = TextEditingController();
-  // Step 2 “Make it yours” (profile-deck extras) controllers.
-  final _aboutMeController = TextEditingController();
-  final _promptAnswerController = TextEditingController();
-  final _favoriteSongController = TextEditingController();
-  final _favoriteMovieController = TextEditingController();
-  final _favoriteFoodController = TextEditingController();
-  final _currentlyController = TextEditingController();
-  final _occupationController = TextEditingController();
   bool _isPickingImage = false;
 
   static const _genderOptions = [
@@ -43,24 +33,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     'Non-binary',
     'Other',
     'Prefer not to say',
-  ];
-
-  static const _interestSuggestions = [
-    'Music',
-    'Sports',
-    'Travel',
-    'Photography',
-    'Gaming',
-    'Cooking',
-    'Reading',
-    'Fitness',
-    'Art',
-    'Movies',
-    'Hiking',
-    'Dancing',
-    'Tech',
-    'Fashion',
-    'Food',
   ];
 
   @override
@@ -80,47 +52,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       if (state.age != null && _ageController.text.isEmpty) {
         _ageController.text = '${state.age}';
       }
-      _seedDeckControllers(state);
     });
-  }
-
-  /// Copy any deck values already in state (seeded from an existing
-  /// profile) into the Step 2 controllers without overwriting typing.
-  void _seedDeckControllers(OnboardingState state) {
-    if (state.aboutMe.isNotEmpty && _aboutMeController.text.isEmpty) {
-      _aboutMeController.text = state.aboutMe;
-    }
-    if (state.promptAnswer.isNotEmpty && _promptAnswerController.text.isEmpty) {
-      _promptAnswerController.text = state.promptAnswer;
-    }
-    if (state.favoriteSong.isNotEmpty && _favoriteSongController.text.isEmpty) {
-      _favoriteSongController.text = state.favoriteSong;
-    }
-    if (state.favoriteMovie.isNotEmpty &&
-        _favoriteMovieController.text.isEmpty) {
-      _favoriteMovieController.text = state.favoriteMovie;
-    }
-    if (state.favoriteFood.isNotEmpty && _favoriteFoodController.text.isEmpty) {
-      _favoriteFoodController.text = state.favoriteFood;
-    }
-    if (state.currently.isNotEmpty && _currentlyController.text.isEmpty) {
-      _currentlyController.text = state.currently;
-    }
-    if (state.occupation.isNotEmpty && _occupationController.text.isEmpty) {
-      _occupationController.text = state.occupation;
-    }
-  }
-
-  /// Mirror the Step 2 controller text into onboarding state.
-  void _syncDeckFields() {
-    final notifier = ref.read(onboardingControllerProvider.notifier);
-    notifier.updateAboutMe(_aboutMeController.text);
-    notifier.updatePromptAnswer(_promptAnswerController.text);
-    notifier.updateFavoriteSong(_favoriteSongController.text);
-    notifier.updateFavoriteMovie(_favoriteMovieController.text);
-    notifier.updateFavoriteFood(_favoriteFoodController.text);
-    notifier.updateCurrently(_currentlyController.text);
-    notifier.updateOccupation(_occupationController.text);
   }
 
   @override
@@ -129,14 +61,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     _nameController.dispose();
     _bioController.dispose();
     _ageController.dispose();
-    _interestController.dispose();
-    _aboutMeController.dispose();
-    _promptAnswerController.dispose();
-    _favoriteSongController.dispose();
-    _favoriteMovieController.dispose();
-    _favoriteFoodController.dispose();
-    _currentlyController.dispose();
-    _occupationController.dispose();
     super.dispose();
   }
 
@@ -241,7 +165,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     }
   }
 
-  /// At least one photo is mandatory, so the last photo cannot be removed —
+  /// At least one photo is mandatory, so the last photo cannot be removed --
   /// it can only be replaced by tapping Add Post / picking another photo.
   void _removePostAt(int index) {
     final posts = ref.read(onboardingControllerProvider).posts;
@@ -258,7 +182,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   Future<void> _submitProfile() async {
     try {
       // Mandatory pictures: a profile picture and at least one photo are
-      // required to create a profile. There is no default picture.
+      // required to create a profile. There is no default picture to fall back to.
       final state = ref.read(onboardingControllerProvider);
       if (!state.isPicturesValid) {
         if (mounted) {
@@ -271,7 +195,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         }
         return;
       }
-      _syncDeckFields();
       await ref.read(onboardingControllerProvider.notifier).finishProfile();
       if (mounted) {
         _showSuccessDialog();
@@ -364,8 +287,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       if (next.age != null && _ageController.text.isEmpty) {
         _ageController.text = '${next.age}';
       }
-      // Async-seeded deck values (existing profile loaded late).
-      _seedDeckControllers(next);
     });
 
     return AppTheme.ensureForuiTheme(
@@ -404,8 +325,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                               physics: const NeverScrollableScrollPhysics(),
                               children: [
                                 _buildStep1BasicInfo(state),
-                                _buildStep2DeckExtras(state),
-                                _buildStep3Pictures(state),
+                                _buildStep2Pictures(state),
                               ],
                             ),
                           ),
@@ -414,9 +334,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                             child: FButton(
                               onPress:
                                   state.currentPage ==
-                                      OnboardingState.pageCount - 1
-                                  ? _submitProfile
-                                  : _nextPage,
+                                          OnboardingState.pageCount - 1
+                                      ? _submitProfile
+                                      : _nextPage,
                               suffix: Icon(
                                 state.currentPage ==
                                         OnboardingState.pageCount - 1
@@ -443,7 +363,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   }
 
   Widget _buildCreatingProfileLoading(OnboardingState state) {
-    final statusText = state.loadingMessage ?? 'Saving your profile details…';
+    final statusText = state.loadingMessage ?? 'Saving your profile details...';
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
@@ -469,8 +389,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 ),
                 const SizedBox(height: 22),
                 Text(
-                  'Creating your profile…',
-                  style: AppTheme.inter(
+                  'Creating your profile...',
+                  style: AppTheme.sora(
                     color: AppTheme.textPrimary,
                     fontSize: 19,
                     fontWeight: FontWeight.w700,
@@ -484,7 +404,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   child: Text(
                     statusText,
                     key: ValueKey<String>(statusText),
-                    style: AppTheme.inter(
+                    style: AppTheme.sora(
                       color: AppTheme.textPrimary,
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
@@ -495,7 +415,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 const SizedBox(height: 10),
                 Text(
                   "Setting up your account. Don't close this screen.",
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     color: AppTheme.textSecondary,
                     fontSize: 13.5,
                     height: 1.5,
@@ -511,7 +431,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   }
 
   Widget _buildProgressIndicator(int currentPage) {
-    const labels = ['Basic Info', 'Make it yours', 'Profile Pictures'];
+    const labels = ['Basic Info', 'Profile Pictures'];
     return Padding(
       padding: const EdgeInsets.fromLTRB(24.0, 12.0, 24.0, 8.0),
       child: Column(
@@ -522,7 +442,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             children: [
               Text(
                 'Step ${currentPage + 1} of ${OnboardingState.pageCount}',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
                   color: AppTheme.textPrimary,
@@ -533,7 +453,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 child: Text(
                   labels[currentPage.clamp(0, labels.length - 1)],
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     color: AppTheme.textSecondary,
                     fontSize: 13,
                   ),
@@ -585,7 +505,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           children: [
             Text(
               'Tell us about yourself',
-              style: AppTheme.inter(
+              style: AppTheme.sora(
                 fontWeight: FontWeight.w700,
                 color: AppTheme.textPrimary,
                 fontSize: 22,
@@ -595,7 +515,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             const SizedBox(height: 6),
             Text(
               'This is the first thing people nearby see.',
-              style: AppTheme.inter(
+              style: AppTheme.sora(
                 color: AppTheme.textSecondary,
                 fontSize: 14,
                 height: 1.45,
@@ -719,163 +639,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               ),
             ),
 
-            const SizedBox(height: 22),
-            Text(
-              'Interests',
-              style: AppTheme.inter(
-                fontWeight: FontWeight.w600,
-                color: AppTheme.textPrimary,
-                fontSize: 15,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'What are you into? Pick a few or add your own (optional)',
-              style: AppTheme.inter(
-                color: AppTheme.textSecondary,
-                fontSize: 13,
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            if (state.interests.isNotEmpty) ...[
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: state.interests
-                    .map(
-                      (interest) => AroundUPressScale(
-                        onTap: () => ref
-                            .read(onboardingControllerProvider.notifier)
-                            .removeInterest(interest),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.white,
-                            borderRadius: BorderRadius.circular(
-                              AppTheme.radiusFull,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                interest,
-                                style: AppTheme.inter(
-                                  color: AppTheme.black,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              const Icon(
-                                FLucideIcons.x,
-                                size: 13,
-                                color: AppTheme.black,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-              const SizedBox(height: 12),
-            ],
-
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _interestSuggestions
-                  .where((s) => !state.interests.contains(s))
-                  .take(10)
-                  .map(
-                    (suggestion) => AroundUPressScale(
-                      onTap: state.interests.length < 10
-                          ? () => ref
-                                .read(onboardingControllerProvider.notifier)
-                                .addInterest(suggestion)
-                          : null,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.darkGray,
-                          borderRadius: BorderRadius.circular(
-                            AppTheme.radiusFull,
-                          ),
-                          border: Border.all(
-                            color: AppTheme.borderGray,
-                            width: 0.9,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              FLucideIcons.plus,
-                              size: 12.5,
-                              color: AppTheme.textSecondary,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              suggestion,
-                              style: AppTheme.inter(
-                                color: AppTheme.textSecondary,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: FTextFormField(
-                    control: .managed(controller: _interestController),
-                    label: const Text('Add custom interest'),
-                    hint: 'e.g. Skateboarding',
-                    textCapitalization: TextCapitalization.sentences,
-                    onSubmit: (val) {
-                      if (val.trim().isNotEmpty) {
-                        ref
-                            .read(onboardingControllerProvider.notifier)
-                            .addInterest(val);
-                        _interestController.clear();
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: 10),
-                FButton.icon(
-                  variant: .outline,
-                  semanticsLabel: 'Add Interest',
-                  onPress: () {
-                    final val = _interestController.text;
-                    if (val.trim().isNotEmpty) {
-                      ref
-                          .read(onboardingControllerProvider.notifier)
-                          .addInterest(val);
-                      _interestController.clear();
-                    }
-                  },
-                  child: const Icon(FLucideIcons.plus, size: 18),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
           ],
         ),
       ),
@@ -886,28 +649,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     return getUserImageWidget(path, fit: BoxFit.cover);
   }
 
-  Widget _buildStep2DeckExtras(OnboardingState state) {
-    final notifier = ref.read(onboardingControllerProvider.notifier);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
-      child: ProfileDeckFormSection(
-        aboutMeController: _aboutMeController,
-        promptAnswerController: _promptAnswerController,
-        favoriteSongController: _favoriteSongController,
-        favoriteMovieController: _favoriteMovieController,
-        favoriteFoodController: _favoriteFoodController,
-        currentlyController: _currentlyController,
-        occupationController: _occupationController,
-        promptQuestion: state.promptQuestion,
-        lookingFor: state.lookingFor,
-        onPromptQuestionChanged: notifier.setPromptQuestion,
-        onLookingForChanged: notifier.setLookingFor,
-        onAnyFieldChanged: _syncDeckFields,
-      ),
-    );
-  }
-
-  Widget _buildStep3Pictures(OnboardingState state) {
+  Widget _buildStep2Pictures(OnboardingState state) {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
       child: Column(
@@ -915,7 +657,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         children: [
           Text(
             'Add your best photos',
-            style: AppTheme.inter(
+            style: AppTheme.sora(
               fontWeight: FontWeight.w700,
               color: AppTheme.textPrimary,
               fontSize: 23,
@@ -925,7 +667,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           const SizedBox(height: 8),
           Text(
             'You must add a profile picture and at least one photo.',
-            style: AppTheme.inter(
+            style: AppTheme.sora(
               color: AppTheme.textSecondary,
               fontSize: 14,
               height: 1.5,
@@ -939,7 +681,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               children: [
                 Text(
                   'Profile Picture *',
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     fontWeight: FontWeight.w600,
                     color: AppTheme.textPrimary,
                     fontSize: 16,
@@ -968,7 +710,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                             boxShadow: state.profilePicture != null
                                 ? [
                                     BoxShadow(
-                                      color: Colors.white.withValues(
+                                      color: AppTheme.white.withValues(
                                         alpha: 0.08,
                                       ),
                                       blurRadius: 24,
@@ -1020,7 +762,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   state.profilePicture != null
                       ? 'Tap to change'
                       : 'Tap to add a photo',
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     color: AppTheme.textSecondary,
                     fontSize: 13,
                   ),
@@ -1036,7 +778,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             children: [
               Text(
                 'Posts',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   fontWeight: FontWeight.w700,
                   color: AppTheme.textPrimary,
                   fontSize: 17,
@@ -1048,9 +790,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           const SizedBox(height: 6),
           Text(
             state.posts.isEmpty
-                ? 'Add at least one photo — it is required'
+                ? 'Add at least one photo -- it is required'
                 : 'Add at least one photo to showcase on your profile',
-            style: AppTheme.inter(
+            style: AppTheme.sora(
               color: state.posts.isEmpty
                   ? AppTheme.errorRed
                   : AppTheme.textSecondary,
@@ -1158,7 +900,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                         const SizedBox(height: 8),
                         Text(
                           'Add Post',
-                          style: AppTheme.inter(
+                          style: AppTheme.sora(
                             color: AppTheme.textSecondary,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -1185,3 +927,4 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     );
   }
 }
+

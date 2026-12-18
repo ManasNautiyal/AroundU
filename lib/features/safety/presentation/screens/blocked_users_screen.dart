@@ -24,7 +24,7 @@ class BlockedUsersScreen extends ConsumerWidget {
     return AppTheme.ensureForuiTheme(
       context,
       FScaffold(
-        scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+        scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
         childPad: false,
         header: FHeader.nested(
           titleAlignment: Alignment.centerLeft,
@@ -33,10 +33,10 @@ class BlockedUsersScreen extends ConsumerWidget {
           ],
           title: Text(
             'Blocked Users',
-            style: AppTheme.inter(
+            style: AppTheme.sora(
               fontWeight: FontWeight.w700,
               fontSize: 18,
-              color: Colors.white,
+              color: AppTheme.textPrimaryColor(context),
             ),
           ),
         ),
@@ -65,8 +65,8 @@ class BlockedUsersScreen extends ConsumerWidget {
                     vertical: 12,
                   ),
                   itemCount: blockedIds.length,
-                  separatorBuilder: (context, index) => const Divider(
-                    color: AppTheme.borderGray,
+                  separatorBuilder: (context, index) => Divider(
+                    color: AppTheme.borderColor(context),
                     height: 1,
                     thickness: 0.8,
                   ),
@@ -184,9 +184,9 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    color: AppTheme.textPrimaryColor(context),
                     fontSize: 15,
                   ),
                 ),
@@ -204,16 +204,16 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
             Container(
               width: 44,
               height: 44,
-              decoration: const BoxDecoration(
-                color: AppTheme.darkGray,
+              decoration: BoxDecoration(
+                color: AppTheme.componentSurfaceColor(context),
                 shape: BoxShape.circle,
               ),
             ),
             const SizedBox(width: 14),
             Text(
               'Loading...',
-              style: AppTheme.inter(
-                color: AppTheme.textSecondary,
+              style: AppTheme.sora(
+                color: AppTheme.textSecondaryColor(context),
                 fontSize: 13.5,
               ),
             ),
@@ -227,8 +227,8 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
             Container(
               width: 44,
               height: 44,
-              decoration: const BoxDecoration(
-                color: AppTheme.darkGray,
+              decoration: BoxDecoration(
+                color: AppTheme.componentSurfaceColor(context),
                 shape: BoxShape.circle,
               ),
             ),
@@ -236,9 +236,9 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
             Expanded(
               child: Text(
                 'Blocked User',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  color: AppTheme.textPrimaryColor(context),
                   fontSize: 15,
                 ),
               ),
@@ -251,3 +251,5 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
     );
   }
 }
+
+

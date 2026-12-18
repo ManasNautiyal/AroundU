@@ -25,126 +25,10 @@ class UserRepository {
   static const int _profileBatchSize = 100;
 
   static const String publicProfileColumns =
-      'id, name, age, bio, gender, interests, photos, profile_picture, '
+      'id, name, age, bio, gender, photos, profile_picture, '
       'likes_count, is_ghost_mode, is_deleted, is_banned, '
       'is_profile_completed, last_active';
   static const String selfProfileColumns = '$publicProfileColumns, location, email';
-
-  /// Optional profile-deck columns (added by the profile-deck migration).
-  /// Until that migration runs, selects using these columns fall back to the
-  /// legacy column lists above and writes strip them (see below), so the app
-  /// keeps working either way.
-  static const String deckProfileColumns =
-      'about_me, prompt_question, prompt_answer, favorite_song, '
-      'favorite_movie, favorite_food, currently, looking_for, occupation';
-  static const String publicProfileColumnsWithDeck =
-      '$publicProfileColumns, $deckProfileColumns';
-  static const String selfProfileColumnsWithDeck =
-      '$selfProfileColumns, $deckProfileColumns';
-
-  /// DB column names for the deck extras, stripped on retry when the
-  /// profile-deck migration has not been applied yet.
-  static const List<String> deckColumnKeys = [
-    'about_me',
-    'prompt_question',
-    'prompt_answer',
-    'favorite_song',
-    'favorite_movie',
-    'favorite_food',
-    'currently',
-    'looking_for',
-    'occupation',
-  ];
-
-  // Length limits for the deck extras (mirrored by DB validation triggers).
-  static const int maxAboutMeLength = 400;
-  static const int maxPromptQuestionLength = 80;
-  static const int maxPromptAnswerLength = 160;
-  static const int maxFavoriteLength = 60;
-  static const int maxCurrentlyLength = 80;
-  static const int maxOccupationLength = 60;
-
-  static bool _isUnknownDeckColumnError(Object error) {
-    if (error is! PostgrestException) return false;
-    final haystack = '${error.code ?? ''} ${error.message}'.toLowerCase();
-    if (error.code == 'PGRST204' || error.code == '42703') return true;
-    return deckColumnKeys.any(haystack.contains) &&
-        (haystack.contains('column') || haystack.contains('schema cache'));
-  }
-
-  static String _cleanDeckField(String? value, int maxLength, String label) {
-    final trimmed = value?.trim() ?? '';
-    if (trimmed.length > maxLength) {
-      throw UserProfileValidationException(
-        '$label cannot exceed $maxLength characters.',
-      );
-    }
-    return trimmed;
-  }
-
-  static String _cleanLookingFor(String? value) {
-    final trimmed = value?.trim() ?? '';
-    if (trimmed.isEmpty) return '';
-    for (final option in ProfileDeckOptions.lookingForOptions) {
-      if (option.toLowerCase() == trimmed.toLowerCase()) return option;
-    }
-    throw UserProfileValidationException(
-      'Please pick what you’re looking for from the list.',
-    );
-  }
-
-  /// Builds the deck-extras payload for a write (all values may be '').
-  static Map<String, dynamic> deckExtrasPayload({
-    String aboutMe = '',
-    String promptQuestion = '',
-    String promptAnswer = '',
-    String favoriteSong = '',
-    String favoriteMovie = '',
-    String favoriteFood = '',
-    String currently = '',
-    String lookingFor = '',
-    String occupation = '',
-  }) {
-    return {
-      'about_me': _cleanDeckField(aboutMe, maxAboutMeLength, 'About me'),
-      'prompt_question': _cleanDeckField(
-        promptQuestion,
-        maxPromptQuestionLength,
-        'Prompt',
-      ),
-      'prompt_answer': _cleanDeckField(
-        promptAnswer,
-        maxPromptAnswerLength,
-        'Prompt answer',
-      ),
-      'favorite_song': _cleanDeckField(
-        favoriteSong,
-        maxFavoriteLength,
-        'Favorite song',
-      ),
-      'favorite_movie': _cleanDeckField(
-        favoriteMovie,
-        maxFavoriteLength,
-        'Favorite movie or show',
-      ),
-      'favorite_food': _cleanDeckField(
-        favoriteFood,
-        maxFavoriteLength,
-        'Favorite food',
-      ),
-      'currently': _cleanDeckField(
-        currently,
-        maxCurrentlyLength,
-        'Currently',
-      ),
-      'looking_for': _cleanLookingFor(lookingFor),
-      'occupation': _cleanDeckField(
-        occupation,
-        maxOccupationLength,
-        'Occupation',
-      ),
-    };
-  }
 
   static bool isValidAge(int age) => age >= minAge && age <= maxAge;
 
@@ -191,14 +75,6 @@ class UserRepository {
       if (lower.contains('interest')) {
         return 'Interests exceed allowed limits. Please shorten or remove tags.';
       }
-      if (lower.contains('about_me') ||
-          lower.contains('prompt') ||
-          lower.contains('favorite') ||
-          lower.contains('currently') ||
-          lower.contains('looking_for') ||
-          lower.contains('occupation')) {
-        return 'One of your profile highlights is too long. Please shorten it and try again.';
-      }
       return 'Could not save your profile right now. Please try again.';
     }
     if (error is AuthApiException) {
@@ -228,16 +104,6 @@ class UserRepository {
     Map<String, dynamic>? location,
     int? age,
     String? gender,
-    List<String>? interests,
-    String aboutMe = '',
-    String promptQuestion = '',
-    String promptAnswer = '',
-    String favoriteSong = '',
-    String favoriteMovie = '',
-    String favoriteFood = '',
-    String currently = '',
-    String lookingFor = '',
-    String occupation = '',
   }) async {
     final sanitizedName = name.trim();
     final sanitizedBio = bio.trim();
@@ -292,7 +158,6 @@ class UserRepository {
     final effectivePictures = [cleanPfp, ...cleanPostList];
 
     final cleanGender = _sanitizeGender(gender);
-    final cleanInterests = _sanitizeInterests(interests) ?? <String>[];
 
     final publicData = <String, dynamic>{
       'id': uid,
@@ -307,18 +172,6 @@ class UserRepository {
       'updated_at': nowUtcIsoString(),
       if (age != null) 'age': age, // ignore: use_null_aware_elements
       if (cleanGender != null) 'gender': cleanGender, // ignore: use_null_aware_elements
-      'interests': cleanInterests,
-      ...deckExtrasPayload(
-        aboutMe: aboutMe,
-        promptQuestion: promptQuestion,
-        promptAnswer: promptAnswer,
-        favoriteSong: favoriteSong,
-        favoriteMovie: favoriteMovie,
-        favoriteFood: favoriteFood,
-        currently: currently,
-        lookingFor: lookingFor,
-        occupation: occupation,
-      ),
     };
 
     if (location != null) {
@@ -344,48 +197,19 @@ class UserRepository {
       await _client.from('users').upsert(publicData);
     } catch (e) {
       appLog('[UserRepository] createUserProfile upsert error: $e');
-      // Pre-migration fallback: strip deck extras (and location) and retry so
-      // profile creation never breaks just because the SQL hasn't run yet.
-      if (_isUnknownDeckColumnError(e)) {
-        for (final key in deckColumnKeys) {
-          publicData.remove(key);
-        }
-        appLog(
-          '[UserRepository] Deck columns missing retrying without them. '
-          'Run supabase/migrations/20261215000000_profile_deck_extras.sql to enable them.',
-        );
-        try {
-          await _client.from('users').upsert(publicData);
-          return;
-        } catch (_) {
-          // fall through to the legacy location/update fallbacks below
-        }
-      }
       if (publicData.containsKey('location')) {
         publicData.remove('location');
         try {
           await _client.from('users').upsert(publicData);
           return;
         } catch (retryErr) {
-          if (!_isUnknownDeckColumnError(retryErr)) {
-            // fall through to the update fallback below
-          } else {
-            for (final key in deckColumnKeys) {
-              publicData.remove(key);
-            }
-          }
+          appLog('[UserRepository] createUserProfile update fallback error: $retryErr');
+          rethrow;
         }
       }
       try {
         await _client.from('users').update(publicData).eq('id', uid);
       } catch (updateErr) {
-        if (_isUnknownDeckColumnError(updateErr)) {
-          for (final key in deckColumnKeys) {
-            publicData.remove(key);
-          }
-          await _client.from('users').update(publicData).eq('id', uid);
-          return;
-        }
         appLog('[UserRepository] createUserProfile update fallback error: $updateErr');
         rethrow;
       }
@@ -402,22 +226,6 @@ class UserRepository {
       );
     }
     return trimmed;
-  }
-
-  static List<String>? _sanitizeInterests(List<String>? interests) {
-    if (interests == null) return null;
-    final seen = <String>{};
-    final result = <String>[];
-    for (final raw in interests) {
-      final clean = raw.trim();
-      if (clean.isEmpty) continue;
-      final clipped = clean.length > 40 ? clean.substring(0, 40) : clean;
-      if (seen.add(clipped.toLowerCase())) {
-        result.add(clipped);
-        if (result.length >= 25) break;
-      }
-    }
-    return result;
   }
 
   static String _validateStoredImageRef(String rawUrl) {
@@ -444,16 +252,6 @@ class UserRepository {
     bool clearAge = false,
     String? gender,
     bool clearGender = false,
-    List<String>? interests,
-    String? aboutMe,
-    String? promptQuestion,
-    String? promptAnswer,
-    String? favoriteSong,
-    String? favoriteMovie,
-    String? favoriteFood,
-    String? currently,
-    String? lookingFor,
-    String? occupation,
   }) async {
     final sanitizedName = name.trim();
     final sanitizedBio = bio.trim();
@@ -472,7 +270,6 @@ class UserRepository {
     }
 
     final cleanGender = _sanitizeGender(gender);
-    final cleanInterests = _sanitizeInterests(interests);
 
     final updateData = <String, dynamic>{
       'name': sanitizedName,
@@ -482,21 +279,6 @@ class UserRepository {
       'updated_at': nowUtcIsoString(),
       if (age != null || clearAge) 'age': age, // ignore: use_null_aware_elements
       if (cleanGender != null || clearGender) 'gender': cleanGender, // ignore: use_null_aware_elements
-      if (cleanInterests != null) 'interests': cleanInterests, // ignore: use_null_aware_elements
-      if (aboutMe != null || promptQuestion != null || promptAnswer != null ||
-          favoriteSong != null || favoriteMovie != null || favoriteFood != null ||
-          currently != null || lookingFor != null || occupation != null)
-        ...deckExtrasPayload(
-          aboutMe: aboutMe ?? '',
-          promptQuestion: promptQuestion ?? '',
-          promptAnswer: promptAnswer ?? '',
-          favoriteSong: favoriteSong ?? '',
-          favoriteMovie: favoriteMovie ?? '',
-          favoriteFood: favoriteFood ?? '',
-          currently: currently ?? '',
-          lookingFor: lookingFor ?? '',
-          occupation: occupation ?? '',
-        ),
     };
 
     String? cleanedPfp;
@@ -556,16 +338,8 @@ class UserRepository {
     try {
       await _client.from('users').update(updateData).eq('id', uid);
     } catch (e) {
-      if (!_isUnknownDeckColumnError(e)) rethrow;
-      // Pre-migration fallback: profile core fields still save; deck extras
-      // start working as soon as the migration SQL is run.
-      appLog(
-        '[UserRepository] Deck columns missing on update retrying without them.',
-      );
-      for (final key in deckColumnKeys) {
-        updateData.remove(key);
-      }
-      await _client.from('users').update(updateData).eq('id', uid);
+      appLog('[UserRepository] updateUserProfile error: $e');
+      rethrow;
     }
   }
 
@@ -614,13 +388,13 @@ class UserRepository {
             .from('users')
             .select(
               isSelf
-                  ? selfProfileColumnsWithDeck
-                  : publicProfileColumnsWithDeck,
+                  ? selfProfileColumns
+                  : publicProfileColumns,
             )
             .eq('id', uid)
             .maybeSingle();
       } catch (deckErr) {
-        if (!_isUnknownDeckColumnError(deckErr)) rethrow;
+        if (!SupabaseConfig.isMissingRpcError(deckErr)) rethrow;
         res = await _client
             .from('users')
             .select(isSelf ? selfProfileColumns : publicProfileColumns)
@@ -688,10 +462,10 @@ class UserRepository {
       try {
         rows = await _client
             .from('users')
-            .select(publicProfileColumnsWithDeck)
+            .select(publicProfileColumns)
             .inFilter('id', chunk);
       } catch (deckErr) {
-        if (!_isUnknownDeckColumnError(deckErr)) rethrow;
+        if (!SupabaseConfig.isMissingRpcError(deckErr)) rethrow;
         rows = await _client
             .from('users')
             .select(publicProfileColumns)
@@ -760,16 +534,6 @@ class UserRepository {
     final scrubData = <String, dynamic>{
       'name': 'Deleted User',
       'bio': 'This account has been deleted.',
-      'about_me': '',
-      'prompt_question': '',
-      'prompt_answer': '',
-      'favorite_song': '',
-      'favorite_movie': '',
-      'favorite_food': '',
-      'currently': '',
-      'looking_for': '',
-      'occupation': '',
-      'interests': <String>[],
       'photos': <String>[],
       'profile_picture': '',
       'is_profile_completed': false,
@@ -780,13 +544,7 @@ class UserRepository {
     try {
       await _client.from('users').update(scrubData).eq('id', uid);
     } catch (e) {
-      if (!_isUnknownDeckColumnError(e)) return;
-      for (final key in deckColumnKeys) {
-        scrubData.remove(key);
-      }
-      try {
-        await _client.from('users').update(scrubData).eq('id', uid);
-      } catch (_) {}
+      appLog('[UserRepository] scrubAndDeactivateAccount error: $e');
     }
   }
 }
@@ -826,3 +584,4 @@ Future<UserModel?> currentUserModel(CurrentUserModelRef ref) async {
     );
   }
 }
+

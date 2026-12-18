@@ -3,25 +3,23 @@ import '../../../../core/utils/geo_parser.dart';
 
 /// Optional "fun" profile-deck fields (all may be empty for legacy users).
 ///
-/// These power the horizontal profile panels in Discover: About Me, a
-/// Hinge-style prompt Q&A, favourite song/movie/food cards, a "currently"
-/// line, a single "looking for" choice and a short occupation label.
+/// These power the horizontal profile panels in Discover: About Me.
 /// They are stored as plain TEXT columns added by
 /// `supabase/migrations/20261215000000_profile_deck_extras.sql`; until that
 /// migration runs every getter simply falls back to ''.
 abstract final class ProfileDeckOptions {
   /// Preset icebreaker prompts a user can pick from when building their deck.
   static const List<String> promptQuestions = [
-    'Two truths and a lie my lie is…',
-    'My perfect Sunday looks like…',
-    'Ask me about…',
-    'An unpopular opinion I’ll happily defend…',
-    'A recent obsession I can’t stop talking about…',
-    'Best way to start a conversation with me…',
-    'A small thing that instantly makes my day…',
-    'Currently bingeing, playing or reading…',
-    'Dream day trip from here…',
-    'A skill I’m trying to learn right now…',
+    "Two truths and a lie my lie is...",
+    "My perfect Sunday looks like...",
+    "Ask me about...",
+    "An unpopular opinion I'll happily defend...",
+    "A recent obsession I can't stop talking about...",
+    "Best way to start a conversation with me...",
+    "A small thing that instantly makes my day...",
+    "Currently bingeing, playing or reading...",
+    "Dream day trip from here...",
+    "A skill I'm trying to learn right now...",
   ];
 
   /// Single-choice "what are you around here for?" options.
@@ -44,34 +42,6 @@ class UserModel {
   final String bio;
   final int? age;
   final String? gender;
-  final List<String> interests;
-
-  /// Longer “About me” text shown on the About panel (bio stays the tagline).
-  final String aboutMe;
-
-  /// Optional icebreaker prompt chosen by the user (see [ProfileDeckOptions]).
-  final String promptQuestion;
-
-  /// The user's answer to [promptQuestion].
-  final String promptAnswer;
-
-  /// Favourite song / artist line, e.g. “Lo-fi beats while studying”.
-  final String favoriteSong;
-
-  /// Favourite movie or show line.
-  final String favoriteMovie;
-
-  /// Go-to food / favourite dish line.
-  final String favoriteFood;
-
-  /// “Currently …” status line, e.g. “training for a 10k”.
-  final String currently;
-
-  /// Single “looking for” choice (see [ProfileDeckOptions.lookingForOptions]).
-  final String lookingFor;
-
-  /// Short occupation/study label, e.g. “Student”, “Designer”.
-  final String occupation;
 
   final List<String> profilePictures;
   final String? _rawProfilePicture;
@@ -93,16 +63,6 @@ class UserModel {
     required this.bio,
     this.age,
     this.gender,
-    this.interests = const [],
-    this.aboutMe = '',
-    this.promptQuestion = '',
-    this.promptAnswer = '',
-    this.favoriteSong = '',
-    this.favoriteMovie = '',
-    this.favoriteFood = '',
-    this.currently = '',
-    this.lookingFor = '',
-    this.occupation = '',
     required this.profilePictures,
     String? profilePicture,
     List<String>? posts,
@@ -208,61 +168,12 @@ class UserModel {
     // Parse gender
     final parsedGender = map['gender']?.toString();
 
-    // Parse interests
-    final rawInterests = map['interests'];
-    final List<String> parsedInterests;
-    if (rawInterests is List) {
-      parsedInterests = rawInterests
-          .map((e) => e?.toString() ?? '')
-          .where((s) => s.trim().isNotEmpty)
-          .toList();
-    } else if (rawInterests is String && rawInterests.trim().isNotEmpty) {
-      final s = rawInterests.trim();
-      final cleaned = s.replaceAll(RegExp(r'^[\{\[]|[\}\]]$'), '');
-      parsedInterests = cleaned
-          .split(',')
-          .map((e) => e.replaceAll('"', '').trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
-    } else {
-      parsedInterests = <String>[];
-    }
-
-    // Optional profile-deck extras (missing columns on legacy rows /
-    // pre-migration RPCs simply yield '').
-    String deckField(String snake, String camel) =>
-        ((map[snake] ?? map[camel]) as dynamic)?.toString().trim() ?? '';
-
     return UserModel(
       uid: uid,
       name: isExplicitDeleted ? 'Deleted User' : rawName,
       bio: bioStr,
       age: isExplicitDeleted ? null : parsedAge,
       gender: isExplicitDeleted ? null : parsedGender,
-      interests: isExplicitDeleted ? const [] : parsedInterests,
-      aboutMe: isExplicitDeleted ? '' : deckField('about_me', 'aboutMe'),
-      promptQuestion: isExplicitDeleted
-          ? ''
-          : deckField('prompt_question', 'promptQuestion'),
-      promptAnswer: isExplicitDeleted
-          ? ''
-          : deckField('prompt_answer', 'promptAnswer'),
-      favoriteSong: isExplicitDeleted
-          ? ''
-          : deckField('favorite_song', 'favoriteSong'),
-      favoriteMovie: isExplicitDeleted
-          ? ''
-          : deckField('favorite_movie', 'favoriteMovie'),
-      favoriteFood: isExplicitDeleted
-          ? ''
-          : deckField('favorite_food', 'favoriteFood'),
-      currently: isExplicitDeleted ? '' : deckField('currently', 'currently'),
-      lookingFor: isExplicitDeleted
-          ? ''
-          : deckField('looking_for', 'lookingFor'),
-      occupation: isExplicitDeleted
-          ? ''
-          : deckField('occupation', 'occupation'),
       profilePictures: isExplicitDeleted ? const [] : pics,
       profilePicture: isExplicitDeleted ? '' : pfp,
       posts: isExplicitDeleted ? const [] : secondaryPosts,
@@ -290,16 +201,6 @@ class UserModel {
       'bio': bio,
       if (age != null) 'age': age,
       if (gender != null) 'gender': gender,
-      'interests': interests,
-      'about_me': isDeleted ? '' : aboutMe,
-      'prompt_question': isDeleted ? '' : promptQuestion,
-      'prompt_answer': isDeleted ? '' : promptAnswer,
-      'favorite_song': isDeleted ? '' : favoriteSong,
-      'favorite_movie': isDeleted ? '' : favoriteMovie,
-      'favorite_food': isDeleted ? '' : favoriteFood,
-      'currently': isDeleted ? '' : currently,
-      'looking_for': isDeleted ? '' : lookingFor,
-      'occupation': isDeleted ? '' : occupation,
       'profile_picture': isDeleted ? '' : profilePicture,
       'photos': isDeleted
           ? <String>[]
@@ -338,47 +239,13 @@ class UserModel {
   /// Short tagline (the legacy bio) shown under the hero photo.
   String get tagline => bio.trim();
 
-  /// Long-form “About me” text, falling back to the tagline when unset.
-  String get aboutText =>
-      aboutMe.trim().isNotEmpty ? aboutMe.trim() : bio.trim();
+  /// Long-form "About me" text, falling back to the tagline when unset.
+  String get aboutText => bio.trim();
 
   /// Whether the About panel has anything beyond the hero photo to show:
   /// bio/about text, an icebreaker prompt, or any single-line detail
   /// (occupation, currently, looking for).
-  bool get hasAboutContent =>
-      aboutText.isNotEmpty ||
-      icebreakerPrompts.isNotEmpty ||
-      occupation.trim().isNotEmpty ||
-      currently.trim().isNotEmpty ||
-      lookingFor.trim().isNotEmpty;
-
-  /// Whether the favourites row has at least one entry.
-  bool get hasFavorites =>
-      favoriteSong.trim().isNotEmpty ||
-      favoriteMovie.trim().isNotEmpty ||
-      favoriteFood.trim().isNotEmpty;
-
-  /// Icebreaker prompts shown on the profile deck, capped at three so the
-  /// panel stays scannable while swiping. Profiles store a single prompt
-  /// today; the cap keeps the deck layout stable if more are ever added.
-  List<({String question, String answer})> get icebreakerPrompts {
-    final prompts = <({String question, String answer})>[
-      if (promptQuestion.trim().isNotEmpty || promptAnswer.trim().isNotEmpty)
-        (
-          question: promptQuestion.trim().isNotEmpty
-              ? promptQuestion.trim()
-              : 'Ask $firstName…',
-          answer: promptAnswer.trim(),
-        ),
-    ];
-    return prompts.take(3).toList();
-  }
-
-  /// Whether the Interests panel has anything to show: interest chips or
-  /// favourite song/movie/food cards. (Occupation/currently/looking-for
-  /// live on the About panel, so they no longer create this panel.)
-  bool get hasInterestsPanelContent =>
-      interests.isNotEmpty || hasFavorites;
+  bool get hasAboutContent => aboutText.isNotEmpty;
 
   /// Whether a (non-deleted) account has its mandatory profile picture.
   ///
@@ -432,16 +299,6 @@ class UserModel {
     bool clearAge = false,
     String? gender,
     bool clearGender = false,
-    List<String>? interests,
-    String? aboutMe,
-    String? promptQuestion,
-    String? promptAnswer,
-    String? favoriteSong,
-    String? favoriteMovie,
-    String? favoriteFood,
-    String? currently,
-    String? lookingFor,
-    String? occupation,
     List<String>? profilePictures,
     String? profilePicture,
     List<String>? posts,
@@ -461,16 +318,6 @@ class UserModel {
       bio: bio ?? this.bio,
       age: clearAge ? null : (age ?? this.age),
       gender: clearGender ? null : (gender ?? this.gender),
-      interests: interests ?? this.interests,
-      aboutMe: aboutMe ?? this.aboutMe,
-      promptQuestion: promptQuestion ?? this.promptQuestion,
-      promptAnswer: promptAnswer ?? this.promptAnswer,
-      favoriteSong: favoriteSong ?? this.favoriteSong,
-      favoriteMovie: favoriteMovie ?? this.favoriteMovie,
-      favoriteFood: favoriteFood ?? this.favoriteFood,
-      currently: currently ?? this.currently,
-      lookingFor: lookingFor ?? this.lookingFor,
-      occupation: occupation ?? this.occupation,
       profilePictures: profilePictures ?? this.profilePictures,
       profilePicture: profilePicture ?? _rawProfilePicture,
       posts: posts ?? _rawPosts,
@@ -514,3 +361,5 @@ class NearbyUser {
     return "Nearby";
   }
 }
+
+

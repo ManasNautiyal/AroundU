@@ -66,7 +66,7 @@ class VoiceNoteBubblePlayer extends StatelessWidget {
               children: [
                 Text(
                   'Voice Note',
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: isMe
@@ -77,7 +77,7 @@ class VoiceNoteBubblePlayer extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   _formatDuration(totalSecs),
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     fontSize: 11,
                     color: subTextColor,
                     fontWeight: FontWeight.w500,
@@ -98,3 +98,5 @@ class VoiceNoteBubblePlayer extends StatelessWidget {
         : theme.colorScheme.primary;
   }
 }
+
+

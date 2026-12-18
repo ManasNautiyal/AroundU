@@ -102,16 +102,16 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (isNarrow) AppDecorations.dragHandle(),
+                    if (isNarrow) AppDecorations.dragHandle(context),
                     Row(
                       children: [
                         const SizedBox(width: 40),
                         Expanded(
                           child: Text(
                             'Create Chat Zone',
-                            style: AppTheme.inter(
+                            style: AppTheme.sora(
                               fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                              color: AppTheme.textPrimaryColor(context),
                               fontSize: 18,
                             ),
                             textAlign: TextAlign.center,
@@ -136,7 +136,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                     const SizedBox(height: 6),
                     Text(
                       'People nearby can see and join this room.',
-                      style: AppTheme.inter(
+                      style: AppTheme.sora(
                         color: AppTheme.textSecondary,
                         fontSize: 13,
                       ),
@@ -172,30 +172,30 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                       },
                     ),
                     const SizedBox(height: 22),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Active Radius',
-                          style: AppTheme.inter(
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                            fontSize: 14,
-                          ),
-                        ),
-                        FBadge(
-                          variant: .secondary,
-                          child: Text(
-                            '${_radius.toInt()} meters',
-                            style: AppTheme.inter(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12.5,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Active Radius',
+                              style: AppTheme.sora(
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textPrimaryColor(context),
+                                fontSize: 14,
+                              ),
                             ),
-                          ),
+                            FBadge(
+                              variant: .secondary,
+                              child: Text(
+                                '${_radius.toInt()} meters',
+                                style: AppTheme.sora(
+                                  color: AppTheme.textPrimaryColor(context),
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
                     const SizedBox(height: 10),
                     FSlider(
                       control: .liftedContinuous(
@@ -252,3 +252,5 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
     );
   }
 }
+
+

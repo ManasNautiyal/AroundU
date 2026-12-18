@@ -6,12 +6,12 @@ import 'package:material_ui/material_ui.dart';
 /// AroundU Design System Obsidian Zinc + Forui Component Foundation
 ///
 /// Built on a disciplined obsidian/zinc dark surface hierarchy with crisp hairline
-/// borders, bundled Inter typography, restrained functional accents, and Forui 0.28+
+/// borders, bundled Epilogue typography, restrained functional accents, and Forui 0.28+
 /// adaptive touch/desktop styles.
 class AppTheme {
   AppTheme._();
 
-  // ── Color Tokens ────────────────────────────────────────────────
+  // ── Color Tokens (Dark) ────────────────────────────────────────────────
   /// Canvas base deep obsidian zinc
   static const Color black = Color(0xFF09090B);
 
@@ -39,15 +39,15 @@ class AppTheme {
   /// Lighter subtle border for interactive elements
   static const Color borderLight = Color(0xFF383844);
 
-  // Typography Tokens
+  // Typography Tokens (Dark)
   /// High-priority primary text
   static const Color textPrimary = Color(0xFFFAFAFA);
 
-  /// Body and secondary text clean readable neutral
-  static const Color textSecondary = Color(0xFFA1A1AA);
+  /// Body and secondary text clean readable neutral (zinc-300 for better contrast)
+  static const Color textSecondary = Color(0xFFD4D4D8);
 
-  /// Metadata, captions, disabled text
-  static const Color textTertiary = Color(0xFF71717A);
+  /// Metadata, captions, disabled text (zinc-400 for better contrast)
+  static const Color textTertiary = Color(0xFFA1A1AA);
 
   /// Shimmer base
   static const Color shimmer = Color(0xFF16161A);
@@ -55,7 +55,42 @@ class AppTheme {
   /// Highcontrast secondary accent
   static const Color accentWhite = Color(0xFFEDEDED);
 
-  // Functional Status Colors (Used strictly for functional meaning)
+  // ── Color Tokens (Light) ───────────────────────────────────────────────
+  /// Light theme canvas background #EEF3F5
+  static const Color lightBackground = Color(0xFFEEF3F5);
+
+  /// Light theme surface (cards, sheets)
+  static const Color lightSurface = Color(0xFFFFFFFF);
+
+  /// Light theme elevated surface
+  static const Color lightSurfaceElevated = Color(0xFFF8FAFC);
+
+  /// Light theme component surface
+  static const Color lightSurfaceComponent = Color(0xFFF1F5F9);
+
+  /// Light theme hover/pressed surface
+  static const Color lightSurfaceHover = Color(0xFFE2E8F0);
+
+  /// Light theme border
+  static const Color lightBorder = Color(0xFFCBD5E1);
+
+  /// Light theme border lighter
+  static const Color lightBorderLight = Color(0xFFE2E8F0);
+
+  // Typography Tokens (Light)
+  /// Light theme primary text
+  static const Color lightTextPrimary = Color(0xFF0F172A);
+
+  /// Light theme secondary text (slate-600 for good contrast)
+  static const Color lightTextSecondary = Color(0xFF475569);
+
+  /// Light theme tertiary text (slate-500 for better contrast on lightBackground)
+  static const Color lightTextTertiary = Color(0xFF64748B);
+
+  /// Light theme shimmer
+  static const Color lightShimmer = Color(0xFFE2E8F0);
+
+  // Functional Status Colors (Shared)
   /// Meaningful like, match, or favorite action
   static const Color heartRed = Color(0xFFFF3B56);
 
@@ -71,8 +106,8 @@ class AppTheme {
   /// Attention/Warning (e.g. ghost mode active)
   static const Color warningAmber = Color(0xFFF59E0B);
 
-  // ── Typography Helper (Bundled Inter via Forui) ──────────────────
-  /// Fallback families for glyphs missing from Inter (emoji, symbols, and
+  // ── Typography Helper (Bundled Epilogue) ──────────────────
+  /// Fallback families for glyphs missing from Epilogue (emoji, symbols, and
   /// nonLatin scripts in user names/bios). Without these, Flutter Web logs
   /// "Could not find a set of Noto fonts to display all missing characters".
   /// The Noto families are loaded via Google Fonts in web/index.html; the
@@ -88,30 +123,30 @@ class AppTheme {
     'Roboto',
   ];
 
-  /// Creates a crisp Inter [TextStyle] using Forui's bundled Inter font asset,
-  /// avoiding async font-loading flicker and test relayout flakes.
-  static TextStyle inter({
-    double? fontSize,
-    FontWeight? fontWeight,
-    Color? color,
-    double? letterSpacing,
-    double? height,
-    FontStyle? fontStyle,
-    TextDecoration? decoration,
-  }) =>
-      TextStyle(
-        fontFamily: FTypeface.defaultFontFamily,
-        fontFamilyFallback: fontFamilyFallback,
-        fontSize: fontSize,
-        fontWeight: fontWeight,
-        color: color,
-        letterSpacing: letterSpacing,
-        height: height,
-        fontStyle: fontStyle,
-        decoration: decoration,
-      );
+/// Creates a crisp Epilogue [TextStyle] using the bundled Epilogue font asset,
+/// avoiding async font-loading flicker and test relayout flakes.
+static TextStyle sora({
+  double? fontSize,
+  FontWeight? fontWeight,
+  Color? color,
+  double? letterSpacing,
+  double? height,
+  FontStyle? fontStyle,
+  TextDecoration? decoration,
+}) =>
+  TextStyle(
+    fontFamily: 'Epilogue',
+    fontFamilyFallback: fontFamilyFallback,
+    fontSize: fontSize,
+    fontWeight: fontWeight,
+    color: color,
+    letterSpacing: letterSpacing,
+    height: height,
+    fontStyle: fontStyle,
+    decoration: decoration,
+  );
 
-  // ── Color Scheme ─────────────────────────────────────────────────
+  // ── Color Scheme (Dark) ─────────────────────────────────────────────────
   static const ColorScheme colorScheme = ColorScheme.dark(
     primary: white,
     onPrimary: black,
@@ -124,6 +159,21 @@ class AppTheme {
     outlineVariant: borderLight,
     error: errorRed,
     onError: white,
+  );
+
+  // ── Color Scheme (Light) ────────────────────────────────────────────────
+  static const ColorScheme lightColorScheme = ColorScheme.light(
+    primary: lightTextPrimary,
+    onPrimary: lightSurface,
+    secondary: lightTextSecondary,
+    onSecondary: lightSurface,
+    surface: lightSurface,
+    onSurface: lightTextPrimary,
+    surfaceContainerHighest: lightSurfaceComponent,
+    outline: lightBorder,
+    outlineVariant: lightBorderLight,
+    error: errorRed,
+    onError: lightSurface,
   );
 
   // ── Spacing Tokens ───────────────────────────────────────────────
@@ -147,7 +197,7 @@ class AppTheme {
   static const double radiusSheet = 24;
   static const double radiusFull = 999;
 
-  // ── Forui Colors & Theme Data ────────────────────────────────────
+  // ── Forui Colors & Theme Data (Dark) ────────────────────────────────────
   static final FColors foruiColors = FColors(
     brightness: Brightness.dark,
     systemOverlayStyle: SystemUiOverlayStyle.light,
@@ -170,6 +220,29 @@ class AppTheme {
     hoverDarken: 0.05,
   );
 
+  // ── Forui Colors & Theme Data (Light) ───────────────────────────────────
+  static final FColors foruiLightColors = FColors(
+    brightness: Brightness.light,
+    systemOverlayStyle: SystemUiOverlayStyle.dark,
+    barrier: Color(0xA6000000),
+    background: lightBackground,
+    foreground: lightTextPrimary,
+    primary: lightTextPrimary,
+    primaryForeground: lightSurface,
+    secondary: lightSurfaceComponent,
+    secondaryForeground: lightTextPrimary,
+    muted: lightSurfaceElevated,
+    mutedForeground: lightTextSecondary,
+    destructive: errorRed,
+    destructiveForeground: lightSurface,
+    error: errorRed,
+    errorForeground: lightSurface,
+    card: lightSurface,
+    border: lightBorder,
+    hoverLighten: 0.05,
+    hoverDarken: 0.08,
+  );
+
   static const FBorderRadius _foruiBorderRadius = FBorderRadius(
     xs2: BorderRadius.all(Radius.circular(4)),
     xs: BorderRadius.all(Radius.circular(radiusXs)),
@@ -187,9 +260,8 @@ class AppTheme {
   static FThemeData _buildForuiTheme({required bool touch}) {
     // FTypography.inherit has no fallback parameter; build the typeface
     // directly so every Forui text style carries the Noto/emoji fallback.
-    final typeface = FTypeface.inherit(
-      colors: foruiColors,
-      touch: touch,
+    final typeface = FTypeface(
+      fontFamily: 'Epilogue',
       fontFamilyFallback: fontFamilyFallback,
     );
     final baseTypography = FTypography(display: typeface, body: typeface);
@@ -261,7 +333,7 @@ class AppTheme {
           const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         ),
         titleTextStyle: TextStyleDelta.value(
-          inter(
+          sora(
             color: textPrimary,
             fontSize: 17,
             fontWeight: FontWeight.w700,
@@ -270,7 +342,7 @@ class AppTheme {
           ),
         ),
         bodyTextStyle: TextStyleDelta.value(
-          inter(
+          sora(
             color: textSecondary,
             fontSize: 13.5,
             height: 1.5,
@@ -315,8 +387,138 @@ class AppTheme {
     );
   }
 
+  static FThemeData _buildForuiLightTheme({required bool touch}) {
+    final typeface = FTypeface(
+      fontFamily: 'Epilogue',
+      fontFamilyFallback: fontFamilyFallback,
+    );
+    final baseTypography = FTypography(display: typeface, body: typeface);
+    final typography = touch
+        ? baseTypography.copyWith(
+            body: baseTypography.body.copyWith(
+              sm: baseTypography.body.sm.copyWith(fontSize: 12.5),
+              md: baseTypography.body.md.copyWith(fontSize: 13.5),
+            ),
+          )
+        : baseTypography;
+    final style = FStyle.inherit(
+      colors: foruiLightColors,
+      typography: typography,
+      touch: touch,
+    ).copyWith(
+      borderRadius: _foruiBorderRadius,
+      borderWidth: 0.9,
+      pagePadding: EdgeInsetsDelta.value(
+        const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+      ),
+      focusedOutlineStyle: FFocusedOutlineStyle(
+        color: lightTextPrimary,
+        borderRadius: _foruiBorderRadius.md,
+        width: 1.4,
+      ),
+    );
+
+    final base = FThemeData(
+      debugLabel: touch ? 'AroundU Light Touch' : 'AroundU Light Desktop',
+      colors: foruiLightColors,
+      typography: typography,
+      icons: _foruiIcons,
+      style: style,
+      touch: touch,
+    );
+
+    return base.copyWith(
+      cardStyle: base.cardStyle.copyWith(
+        decoration: DecorationDelta.value(
+          ShapeDecoration(
+            shape: RoundedSuperellipseBorder(
+              side: const BorderSide(color: lightBorder, width: 0.9),
+              borderRadius: _foruiBorderRadius.lg,
+            ),
+            color: lightSurface,
+          ),
+        ),
+        padding: EdgeInsetsGeometryDelta.value(const EdgeInsets.all(16)),
+      ),
+      dialogStyle: base.dialogStyle.copyWith(
+        decoration: DecorationDelta.value(
+          ShapeDecoration(
+            shape: RoundedSuperellipseBorder(
+              side: const BorderSide(color: lightBorder, width: 0.9),
+              borderRadius: _foruiBorderRadius.xl,
+            ),
+            color: lightSurface,
+            shadows: const [
+              BoxShadow(
+                color: Color(0x44000000),
+                blurRadius: 32,
+                offset: Offset(0, 14),
+              ),
+            ],
+          ),
+        ),
+        insetPadding: EdgeInsetsGeometryDelta.value(
+          const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        ),
+        titleTextStyle: TextStyleDelta.value(
+          sora(
+            color: lightTextPrimary,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+            height: 1.25,
+          ),
+        ),
+        bodyTextStyle: TextStyleDelta.value(
+          sora(
+            color: lightTextSecondary,
+            fontSize: 13.5,
+            height: 1.5,
+          ),
+        ),
+      ),
+      toasterStyle: base.toasterStyle.copyWith(
+        toastAlignment: touch ? FToastAlignment.topCenter : FToastAlignment.bottomEnd,
+        padding: EdgeInsetsGeometryDelta.value(
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        ),
+      ),
+      bottomNavigationBarStyle: base.bottomNavigationBarStyle.copyWith(
+        decoration: DecorationDelta.value(
+          const BoxDecoration(
+            color: lightBackground,
+            border: Border(top: BorderSide(color: lightBorder, width: 0.8)),
+          ),
+        ),
+        padding: EdgeInsetsGeometryDelta.value(
+          const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        ),
+      ),
+      sidebarStyle: base.sidebarStyle.copyWith(
+        decoration: DecorationDelta.value(
+          const BoxDecoration(
+            color: lightSurface,
+            border: Border(right: BorderSide(color: lightBorder, width: 0.8)),
+          ),
+        ),
+      ),
+      switchStyle: base.switchStyle.copyWith(
+        trackColor: FVariants(
+          lightSurfaceComponent,
+          variants: {
+            [FSwitchVariant.selected]: activeGreen,
+            [FSwitchVariant.disabled]: lightSurfaceElevated,
+          },
+        ),
+        thumbColor: FVariants.all(lightTextPrimary),
+      ),
+    );
+  }
+
   static final FThemeData foruiTouchTheme = _buildForuiTheme(touch: true);
   static final FThemeData foruiDesktopTheme = _buildForuiTheme(touch: false);
+  static final FThemeData foruiLightTouchTheme = _buildForuiLightTheme(touch: true);
+  static final FThemeData foruiLightDesktopTheme = _buildForuiLightTheme(touch: false);
 
   /// Viewport width (logical px) at/above which the UI uses the desktop
   /// layout. Matches the `>= 768` checks in the discovery, settings, and
@@ -340,30 +542,39 @@ class AppTheme {
         platform == TargetPlatform.linux;
   }
 
-  /// Selects the appropriate adaptive Forui theme for the current platform/viewport.
-  static FThemeData foruiThemeForPlatform(TargetPlatform platform) {
+  static final ValueNotifier<FThemeData> _fallbackTouchNotifier =
+      ValueNotifier<FThemeData>(foruiTouchTheme);
+  static final ValueNotifier<FThemeData> _fallbackDesktopNotifier =
+      ValueNotifier<FThemeData>(foruiDesktopTheme);
+  static final ValueNotifier<FThemeData> _fallbackLightTouchNotifier =
+      ValueNotifier<FThemeData>(foruiLightTouchTheme);
+  static final ValueNotifier<FThemeData> _fallbackLightDesktopNotifier =
+      ValueNotifier<FThemeData>(foruiLightDesktopTheme);
+
+  /// Selects the appropriate adaptive Forui theme for the current platform/viewport and brightness.
+  static FThemeData foruiThemeForPlatform(TargetPlatform platform, {Brightness brightness = Brightness.dark}) {
     final isTouchPlatform =
         !kIsWeb &&
         (platform == TargetPlatform.android ||
             platform == TargetPlatform.iOS ||
             platform == TargetPlatform.fuchsia);
+    if (brightness == Brightness.light) {
+      return isTouchPlatform ? foruiLightTouchTheme : foruiLightDesktopTheme;
+    }
     return isTouchPlatform ? foruiTouchTheme : foruiDesktopTheme;
   }
 
-  static final ValueNotifier<FThemeData> _fallbackTouchNotifier =
-      ValueNotifier<FThemeData>(foruiTouchTheme);
-  static final ValueNotifier<FThemeData> _fallbackDesktopNotifier =
-      ValueNotifier<FThemeData>(foruiDesktopTheme);
-
-  /// Captures the nearest dark [FTheme] or provides a fallback notifier so Forui
+  /// Captures the nearest [FTheme] or provides a fallback notifier so Forui
   /// dialog/sheet routes and modal barriers always receive [FAccessibilityScope].
   static FCapturedTheme capturedForuiTheme(
     BuildContext context,
-    BuildContext navigatorContext,
-  ) {
+    BuildContext navigatorContext, {
+    Brightness? brightness,
+  }) {
     final hasAccessibility =
         context.findAncestorWidgetOfExactType<FAccessibilityScope>() != null;
-    if (hasAccessibility && context.theme.colors.brightness == Brightness.dark) {
+    final effectiveBrightness = brightness ?? context.theme.colors.brightness;
+    if (hasAccessibility && effectiveBrightness == Brightness.dark) {
       return FTheme.capture(from: context, to: navigatorContext);
     }
     final width = MediaQuery.maybeSizeOf(context)?.width;
@@ -373,18 +584,32 @@ class AppTheme {
             (defaultTargetPlatform == TargetPlatform.android ||
                 defaultTargetPlatform == TargetPlatform.iOS ||
                 defaultTargetPlatform == TargetPlatform.fuchsia));
+    if (effectiveBrightness == Brightness.light) {
+      return FCapturedTheme(
+        theme: isTouch ? _fallbackLightTouchNotifier : _fallbackLightDesktopNotifier,
+      );
+    }
     return FCapturedTheme(
       theme: isTouch ? _fallbackTouchNotifier : _fallbackDesktopNotifier,
     );
   }
 
-  /// Resolves the best Forui theme for [context], honoring touch vs desktop width.
-  static FThemeData foruiThemeForContext(BuildContext context) {
+  /// Resolves the best Forui theme for [context], honoring touch vs desktop width and brightness.
+  static FThemeData foruiThemeForContext(BuildContext context, {Brightness? brightness}) {
     final width = MediaQuery.maybeSizeOf(context)?.width;
-    if (width != null && width < 768) {
-      return foruiTouchTheme;
+    final effectiveBrightness = brightness ?? Brightness.dark;
+    final isTouch = width != null && width < 768;
+    final platform = defaultTargetPlatform;
+    final isTouchPlatform =
+        !kIsWeb &&
+        (platform == TargetPlatform.android ||
+            platform == TargetPlatform.iOS ||
+            platform == TargetPlatform.fuchsia);
+    final useTouch = isTouch || (width == null && isTouchPlatform);
+    if (effectiveBrightness == Brightness.light) {
+      return useTouch ? foruiLightTouchTheme : foruiLightDesktopTheme;
     }
-    return foruiThemeForPlatform(defaultTargetPlatform);
+    return useTouch ? foruiTouchTheme : foruiDesktopTheme;
   }
 
   /// Wraps [child] in [FTheme] (plus [FToaster] and [FTooltipGroup] for full
@@ -394,13 +619,15 @@ class AppTheme {
     BuildContext context,
     Widget child, {
     bool? withToaster,
+    Brightness? brightness,
   }) {
     final isScreen = child is FScaffold;
     final needToaster = withToaster ?? isScreen;
     final hasAccessibility =
         context.findAncestorWidgetOfExactType<FAccessibilityScope>() != null;
-    final hasDarkForui =
-        hasAccessibility && context.theme.colors.brightness == Brightness.dark;
+    final effectiveBrightness = brightness ?? context.theme.colors.brightness;
+    final hasCorrectForui =
+        hasAccessibility && context.theme.colors.brightness == effectiveBrightness;
     final hasToaster =
         !needToaster || context.findAncestorStateOfType<FToasterState>() != null;
     final hasTooltipGroup =
@@ -409,7 +636,7 @@ class AppTheme {
     final hasMaterial =
         !isScreen || context.findAncestorWidgetOfExactType<Material>() != null;
 
-    if (hasDarkForui && hasToaster && hasTooltipGroup && hasMaterial) {
+    if (hasCorrectForui && hasToaster && hasTooltipGroup && hasMaterial) {
       return child;
     }
 
@@ -423,107 +650,107 @@ class AppTheme {
     if (!hasToaster) {
       wrapped = FToaster(child: wrapped);
     }
-    if (!hasDarkForui) {
-      wrapped = FTheme(data: foruiThemeForContext(context), child: wrapped);
+    if (!hasCorrectForui) {
+      wrapped = FTheme(data: foruiThemeForContext(context, brightness: effectiveBrightness), child: wrapped);
     }
     return wrapped;
   }
 
-  // ── Text Theme (Bundled Inter) ───────────────────────────────────
+  // ── Text Theme (Bundled Epilogue) ───────────────────────────────────
   static TextTheme get _textTheme {
     return TextTheme(
-      displayLarge: inter(
+      displayLarge: sora(
         fontSize: 30,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.9,
         height: 1.2,
         color: textPrimary,
       ),
-      displayMedium: inter(
+      displayMedium: sora(
         fontSize: 26,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.7,
         height: 1.25,
         color: textPrimary,
       ),
-      displaySmall: inter(
+      displaySmall: sora(
         fontSize: 22,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.5,
         height: 1.3,
         color: textPrimary,
       ),
-      headlineLarge: inter(
+      headlineLarge: sora(
         fontSize: 20,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.4,
         height: 1.3,
         color: textPrimary,
       ),
-      headlineMedium: inter(
+      headlineMedium: sora(
         fontSize: 18,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.3,
         height: 1.35,
         color: textPrimary,
       ),
-      headlineSmall: inter(
+      headlineSmall: sora(
         fontSize: 16,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.2,
         height: 1.4,
         color: textPrimary,
       ),
-      titleLarge: inter(
+      titleLarge: sora(
         fontSize: 16,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.2,
         color: textPrimary,
       ),
-      titleMedium: inter(
+      titleMedium: sora(
         fontSize: 14,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.1,
         color: textPrimary,
       ),
-      titleSmall: inter(
+      titleSmall: sora(
         fontSize: 13,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.0,
         color: textPrimary,
       ),
-      bodyLarge: inter(
+      bodyLarge: sora(
         fontSize: 15,
         fontWeight: FontWeight.w400,
         height: 1.5,
         letterSpacing: -0.1,
         color: textPrimary,
       ),
-      bodyMedium: inter(
+      bodyMedium: sora(
         fontSize: 13.5,
         fontWeight: FontWeight.w400,
         height: 1.45,
         color: textPrimary,
       ),
-      bodySmall: inter(
+      bodySmall: sora(
         fontSize: 12,
         fontWeight: FontWeight.w400,
         height: 1.4,
         color: textSecondary,
       ),
-      labelLarge: inter(
+      labelLarge: sora(
         fontSize: 13.5,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.1,
         color: textPrimary,
       ),
-      labelMedium: inter(
+      labelMedium: sora(
         fontSize: 12,
         fontWeight: FontWeight.w500,
         letterSpacing: 0.1,
         color: textSecondary,
       ),
-      labelSmall: inter(
+      labelSmall: sora(
         fontSize: 11,
         fontWeight: FontWeight.w500,
         letterSpacing: 0.2,
@@ -547,7 +774,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         iconTheme: const IconThemeData(color: white, size: 20),
-        titleTextStyle: inter(
+        titleTextStyle: sora(
           color: white,
           fontSize: 17,
           fontWeight: FontWeight.w700,
@@ -580,14 +807,14 @@ class AppTheme {
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return inter(
+            return sora(
               fontSize: 11,
               fontWeight: FontWeight.w600,
               color: white,
               letterSpacing: 0.1,
             );
           }
-          return inter(
+          return sora(
             fontSize: 11,
             fontWeight: FontWeight.w500,
             color: textSecondary,
@@ -604,7 +831,7 @@ class AppTheme {
           ),
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 22),
-          textStyle: inter(
+          textStyle: sora(
             fontSize: 14,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.1,
@@ -620,7 +847,7 @@ class AppTheme {
           ),
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 22),
-          textStyle: inter(
+          textStyle: sora(
             fontSize: 14,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.1,
@@ -636,7 +863,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(radiusMd),
           ),
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 22),
-          textStyle: inter(
+          textStyle: sora(
             fontSize: 14,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.1,
@@ -647,7 +874,7 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: textSecondary,
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-          textStyle: inter(
+          textStyle: sora(
             fontSize: 13.5,
             fontWeight: FontWeight.w500,
             letterSpacing: 0.0,
@@ -681,8 +908,8 @@ class AppTheme {
           borderRadius: BorderRadius.circular(radiusMd),
           borderSide: const BorderSide(color: errorRed, width: 1.2),
         ),
-        labelStyle: inter(color: textSecondary, fontSize: 13.5),
-        hintStyle: inter(color: textTertiary, fontSize: 13.5),
+        labelStyle: sora(color: textSecondary, fontSize: 13.5),
+        hintStyle: sora(color: textTertiary, fontSize: 13.5),
         prefixIconColor: textSecondary,
         suffixIconColor: textSecondary,
       ),
@@ -704,13 +931,13 @@ class AppTheme {
           side: const BorderSide(color: borderGray, width: 0.8),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        titleTextStyle: inter(
+        titleTextStyle: sora(
           color: white,
           fontSize: 17,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
         ),
-        contentTextStyle: inter(
+        contentTextStyle: sora(
           color: textSecondary,
           fontSize: 13.5,
           height: 1.5,
@@ -724,7 +951,7 @@ class AppTheme {
           borderRadius: BorderRadius.circular(radiusMd),
           side: const BorderSide(color: borderGray, width: 0.8),
         ),
-        textStyle: inter(
+        textStyle: sora(
           color: white,
           fontSize: 13.5,
           fontWeight: FontWeight.w500,
@@ -732,7 +959,7 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: darkGray,
-        contentTextStyle: inter(
+        contentTextStyle: sora(
           color: white,
           fontSize: 13.5,
           fontWeight: FontWeight.w500,
@@ -749,12 +976,12 @@ class AppTheme {
         backgroundColor: darkGray,
         selectedColor: white,
         disabledColor: darkGray,
-        labelStyle: inter(
+        labelStyle: sora(
           fontSize: 12.5,
           fontWeight: FontWeight.w500,
           color: textSecondary,
         ),
-        secondaryLabelStyle: inter(
+        secondaryLabelStyle: sora(
           fontSize: 12.5,
           fontWeight: FontWeight.w600,
           color: black,
@@ -802,11 +1029,11 @@ class AppTheme {
         indicatorColor: white,
         indicatorSize: TabBarIndicatorSize.tab,
         dividerColor: borderGray,
-        labelStyle: inter(
+        labelStyle: sora(
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
         ),
-        unselectedLabelStyle: inter(
+        unselectedLabelStyle: sora(
           fontSize: 13.5,
           fontWeight: FontWeight.w500,
         ),
@@ -828,6 +1055,529 @@ class AppTheme {
       ),
     );
   }
+
+  // ── Light Text Theme (Bundled Epilogue) ─────────────────────────────────
+  static TextTheme get _lightTextTheme {
+    return TextTheme(
+      displayLarge: sora(
+        fontSize: 30,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.9,
+        height: 1.2,
+        color: lightTextPrimary,
+      ),
+      displayMedium: sora(
+        fontSize: 26,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.7,
+        height: 1.25,
+        color: lightTextPrimary,
+      ),
+      displaySmall: sora(
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.5,
+        height: 1.3,
+        color: lightTextPrimary,
+      ),
+      headlineLarge: sora(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
+        height: 1.3,
+        color: lightTextPrimary,
+      ),
+      headlineMedium: sora(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.3,
+        height: 1.35,
+        color: lightTextPrimary,
+      ),
+      headlineSmall: sora(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.2,
+        height: 1.4,
+        color: lightTextPrimary,
+      ),
+      titleLarge: sora(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.2,
+        color: lightTextPrimary,
+      ),
+      titleMedium: sora(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.1,
+        color: lightTextPrimary,
+      ),
+      titleSmall: sora(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.0,
+        color: lightTextPrimary,
+      ),
+      bodyLarge: sora(
+        fontSize: 15,
+        fontWeight: FontWeight.w400,
+        height: 1.5,
+        letterSpacing: -0.1,
+        color: lightTextPrimary,
+      ),
+      bodyMedium: sora(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w400,
+        height: 1.45,
+        color: lightTextPrimary,
+      ),
+      bodySmall: sora(
+        fontSize: 12,
+        fontWeight: FontWeight.w400,
+        height: 1.4,
+        color: lightTextSecondary,
+      ),
+      labelLarge: sora(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.1,
+        color: lightTextPrimary,
+      ),
+      labelMedium: sora(
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.1,
+        color: lightTextSecondary,
+      ),
+      labelSmall: sora(
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.2,
+        color: lightTextSecondary,
+      ),
+    );
+  }
+
+  // ── Full Material ThemeData Light (Synced with Forui) ────────────────
+  static ThemeData get lightTheme {
+    final approx = foruiLightTouchTheme.toApproximateMaterialTheme();
+    return approx.copyWith(
+      brightness: Brightness.light,
+      colorScheme: lightColorScheme,
+      textTheme: _lightTextTheme,
+      scaffoldBackgroundColor: lightBackground,
+      splashFactory: NoSplash.splashFactory,
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        iconTheme: const IconThemeData(color: lightTextPrimary, size: 20),
+        titleTextStyle: sora(
+          color: lightTextPrimary,
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: lightSurface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusLg),
+          side: const BorderSide(color: lightBorder, width: 0.8),
+        ),
+        margin: EdgeInsets.zero,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: lightBackground,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        height: 62,
+        indicatorColor: lightTextPrimary,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const IconThemeData(color: lightSurface, size: 22);
+          }
+          return const IconThemeData(color: lightTextSecondary, size: 22);
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return sora(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: lightSurface,
+              letterSpacing: 0.1,
+            );
+          }
+          return sora(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: lightTextSecondary,
+            letterSpacing: 0.1,
+          );
+        }),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: lightTextPrimary,
+          foregroundColor: lightSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusMd),
+          ),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 22),
+          textStyle: sora(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.1,
+          ),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: lightTextPrimary,
+          foregroundColor: lightSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusMd),
+          ),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 22),
+          textStyle: sora(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.1,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: lightTextPrimary,
+          backgroundColor: Colors.transparent,
+          side: const BorderSide(color: lightBorder, width: 1.0),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusMd),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 22),
+          textStyle: sora(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.1,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: lightTextSecondary,
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+          textStyle: sora(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.0,
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: lightSurfaceComponent,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+          borderSide: const BorderSide(color: lightBorder, width: 0.8),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+          borderSide: const BorderSide(color: lightBorder, width: 0.8),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+          borderSide: const BorderSide(color: lightTextPrimary, width: 1.0),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+          borderSide: const BorderSide(color: errorRed, width: 1.0),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+          borderSide: const BorderSide(color: errorRed, width: 1.2),
+        ),
+        labelStyle: sora(color: lightTextSecondary, fontSize: 13.5),
+        hintStyle: sora(color: lightTextTertiary, fontSize: 13.5),
+        prefixIconColor: lightTextSecondary,
+        suffixIconColor: lightTextSecondary,
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: lightSurface,
+        surfaceTintColor: Colors.transparent,
+        constraints: BoxConstraints(maxWidth: 640),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(radiusSheet)),
+        ),
+        showDragHandle: false,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: lightSurface,
+        surfaceTintColor: Colors.transparent,
+        constraints: const BoxConstraints(maxWidth: 480),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusXl),
+          side: const BorderSide(color: lightBorder, width: 0.8),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        titleTextStyle: sora(
+          color: lightTextPrimary,
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
+        ),
+        contentTextStyle: sora(
+          color: lightTextSecondary,
+          fontSize: 13.5,
+          height: 1.5,
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: lightSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+          side: const BorderSide(color: lightBorder, width: 0.8),
+        ),
+        textStyle: sora(
+          color: lightTextPrimary,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: lightSurfaceComponent,
+        contentTextStyle: sora(
+          color: lightTextPrimary,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+          side: const BorderSide(color: lightBorder, width: 0.8),
+        ),
+        elevation: 6,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: lightSurfaceComponent,
+        selectedColor: lightTextPrimary,
+        disabledColor: lightSurfaceComponent,
+        labelStyle: sora(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w500,
+          color: lightTextSecondary,
+        ),
+        secondaryLabelStyle: sora(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: lightSurface,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusSm),
+          side: const BorderSide(color: lightBorder, width: 0.8),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: lightBorder,
+        thickness: 0.8,
+        space: 0,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return lightTextPrimary;
+          return lightTextSecondary;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return lightTextPrimary.withValues(alpha: 0.3);
+          }
+          return lightBorder;
+        }),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: lightTextPrimary,
+        inactiveTrackColor: lightBorder,
+        thumbColor: lightTextPrimary,
+        overlayColor: lightTextPrimary.withValues(alpha: 0.1),
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+        trackHeight: 3.0,
+        showValueIndicator: ShowValueIndicator.never,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: lightTextPrimary,
+        strokeWidth: 2.2,
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: lightTextPrimary,
+        unselectedLabelColor: lightTextSecondary,
+        indicatorColor: lightTextPrimary,
+        indicatorSize: TabBarIndicatorSize.tab,
+        dividerColor: lightBorder,
+        labelStyle: sora(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+        ),
+        unselectedLabelStyle: sora(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.hovered) ||
+              states.contains(WidgetState.dragged)) {
+            return lightTextPrimary.withValues(alpha: 0.35);
+          }
+          return lightTextPrimary.withValues(alpha: 0.18);
+        }),
+        trackColor: WidgetStateProperty.all(Colors.transparent),
+        thickness: WidgetStateProperty.all(5.0),
+        radius: const Radius.circular(radiusFull),
+        crossAxisMargin: 2,
+        mainAxisMargin: 2,
+        thumbVisibility: WidgetStateProperty.all(false),
+      ),
+    );
+  }
+
+  // ── Theme-Aware Color Getters ────────────────────────────────────────────
+  /// Returns the appropriate canvas background color for the current theme
+  static Color canvasColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightBackground : black;
+  }
+
+  /// Returns the appropriate surface color for cards/sheets
+  static Color surfaceColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightSurface : offBlack;
+  }
+
+  /// Returns the appropriate elevated surface color
+  static Color elevatedSurfaceColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightSurfaceElevated : darkGray;
+  }
+
+  /// Returns the appropriate component surface color
+  static Color componentSurfaceColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightSurfaceComponent : mediumGray;
+  }
+
+  /// Returns the appropriate hover surface color
+  static Color hoverSurfaceColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightSurfaceHover : subtleGray;
+  }
+
+  /// Returns the appropriate border color
+  static Color borderColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightBorder : borderGray;
+  }
+
+  /// Returns the appropriate lighter border color
+  static Color borderLightColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightBorderLight : borderLight;
+  }
+
+  /// Returns the appropriate primary text color
+  static Color textPrimaryColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightTextPrimary : textPrimary;
+  }
+
+  /// Returns the appropriate secondary text color
+  static Color textSecondaryColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightTextSecondary : textSecondary;
+  }
+
+  /// Returns the appropriate tertiary text color
+  static Color textTertiaryColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightTextTertiary : textTertiary;
+  }
+
+  /// Returns the appropriate shimmer color
+  static Color shimmerColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightShimmer : shimmer;
+  }
+
+  /// Returns the appropriate icon color for on-surface elements
+  static Color iconColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightTextPrimary : white;
+  }
+
+  /// Returns the appropriate divider color
+  static Color dividerColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightBorder : borderGray;
+  }
+
+  /// Returns the appropriate input fill color
+  static Color inputFillColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightSurfaceComponent : darkGray;
+  }
+
+  /// Returns the appropriate scaffold background color
+  static Color scaffoldBackgroundColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightBackground : black;
+  }
+
+  /// Returns the appropriate card background color
+  static Color cardBackgroundColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightSurface : darkGray;
+  }
+
+  /// Returns the appropriate bottom sheet background color
+  static Color bottomSheetBackgroundColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightSurface : offBlack;
+  }
+
+  /// Returns the appropriate dialog background color
+  static Color dialogBackgroundColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightSurface : offBlack;
+  }
+
+  /// Returns the appropriate modal/sheet background color
+  static Color modalBackgroundColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light ? lightSurface : offBlack;
+  }
+
+  /// Returns the appropriate overlay/scrim color
+  static Color scrimColor(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return brightness == Brightness.light
+        ? Colors.black.withValues(alpha: 0.5)
+        : Colors.black.withValues(alpha: 0.7);
+  }
 }
 
 /// Shared decoration helpers adhering to the design system tokens
@@ -835,55 +1585,55 @@ class AppDecorations {
   AppDecorations._();
 
   /// Standard solid card container decoration
-  static BoxDecoration card({double borderRadius = AppTheme.radiusLg}) =>
+  static BoxDecoration card(BuildContext context, {double borderRadius = AppTheme.radiusLg}) =>
       BoxDecoration(
-        color: AppTheme.darkGray,
+        color: AppTheme.cardBackgroundColor(context),
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: AppTheme.borderGray, width: 0.8),
+        border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
       );
 
   /// Elevated surface container (e.g. secondary sections, modal content)
-  static BoxDecoration elevatedSurface({
+  static BoxDecoration elevatedSurface(BuildContext context, {
     double borderRadius = AppTheme.radiusMd,
   }) =>
       BoxDecoration(
-        color: AppTheme.mediumGray,
+        color: AppTheme.componentSurfaceColor(context),
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: AppTheme.borderGray, width: 0.8),
+        border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
       );
 
   /// Subtly bordered outline container
-  static BoxDecoration outline({double borderRadius = AppTheme.radiusMd}) =>
+  static BoxDecoration outline(BuildContext context, {double borderRadius = AppTheme.radiusMd}) =>
       BoxDecoration(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: AppTheme.borderGray, width: 0.8),
+        border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
       );
 
   /// Standard drag handle for bottom sheets
-  static Widget dragHandle() => Center(
+  static Widget dragHandle(BuildContext context) => Center(
         child: Container(
           margin: const EdgeInsets.only(top: 10, bottom: 18),
           height: 4,
           width: 36,
           decoration: BoxDecoration(
-            color: AppTheme.subtleGray,
+            color: AppTheme.hoverSurfaceColor(context),
             borderRadius: BorderRadius.circular(AppTheme.radiusFull),
           ),
         ),
       );
 
   /// Standard bottom sheet container decoration
-  static BoxDecoration bottomSheet() => const BoxDecoration(
-        color: AppTheme.offBlack,
-        borderRadius: BorderRadius.vertical(
+  static BoxDecoration bottomSheet(BuildContext context) => BoxDecoration(
+        color: AppTheme.bottomSheetBackgroundColor(context),
+        borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppTheme.radiusSheet),
         ),
-        border: Border(top: BorderSide(color: AppTheme.borderGray, width: 0.8)),
+        border: Border(top: BorderSide(color: AppTheme.borderColor(context), width: 0.8)),
       );
 
   /// Standard input decoration matching the unified design system
-  static InputDecoration input({
+  static InputDecoration input(BuildContext context, {
     String? label,
     String? hint,
     Widget? prefixIcon,
@@ -895,18 +1645,18 @@ class AppDecorations {
         prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
         filled: true,
-        fillColor: AppTheme.darkGray,
+        fillColor: AppTheme.inputFillColor(context),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          borderSide: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+          borderSide: BorderSide(color: AppTheme.borderColor(context), width: 0.8),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          borderSide: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+          borderSide: BorderSide(color: AppTheme.borderColor(context), width: 0.8),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          borderSide: const BorderSide(color: Colors.white, width: 1.0),
+          borderSide: BorderSide(color: AppTheme.textPrimaryColor(context), width: 1.0),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
@@ -947,7 +1697,10 @@ class AppDialogs {
         context.theme.colors.brightness == Brightness.dark;
     final resolvedTheme = hasDarkForui
         ? context.theme
-        : AppTheme.foruiThemeForContext(context);
+        : AppTheme.foruiThemeForContext(
+            context,
+            brightness: context.theme.colors.brightness,
+          );
     final localizations = FLocalizations.of(context) ?? FDefaultLocalizations();
 
     return navigator.push(
@@ -978,7 +1731,7 @@ class AppDialogs {
     );
   }
 
-  /// Displays a responsive confirmation dialog matching AroundU's Forui dark theme.
+  /// Displays a responsive confirmation dialog matching AroundU's Forui theme.
   static Future<bool?> showConfirmDialog({
     required BuildContext context,
     required String title,
@@ -1046,7 +1799,7 @@ class AppDialogs {
           Text(
             title,
             style: style.titleTextStyle.copyWith(
-              color: isDestructive ? AppTheme.errorRed : AppTheme.textPrimary,
+              color: isDestructive ? AppTheme.errorRed : AppTheme.textPrimaryColor(ctx),
             ),
           ),
           const SizedBox(height: 10),
@@ -1104,13 +1857,13 @@ class AppDialogs {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: (iconColor ?? AppTheme.white)
+                        color: (iconColor ?? AppTheme.iconColor(dialogCtx))
                             .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
                         icon,
-                        color: iconColor ?? AppTheme.white,
+                        color: iconColor ?? AppTheme.iconColor(dialogCtx),
                         size: 18,
                       ),
                     ),
@@ -1183,7 +1936,7 @@ class AppFeedback {
       context,
       message: message,
       icon: FLucideIcons.info,
-      iconColor: AppTheme.textSecondary,
+      iconColor: AppTheme.textSecondaryColor(context),
       duration: duration,
     );
   }
@@ -1268,8 +2021,8 @@ class AppFeedback {
         icon: Icon(icon, color: iconColor, size: 18),
         title: Text(
           message,
-          style: AppTheme.inter(
-            color: AppTheme.textPrimary,
+          style: AppTheme.sora(
+            color: AppTheme.textPrimaryColor(toastTarget),
             fontWeight: FontWeight.w500,
             fontSize: 13.5,
             height: 1.35,
@@ -1282,12 +2035,12 @@ class AppFeedback {
                 side: BorderSide(
                   color: isDestructive
                       ? AppTheme.errorRed.withValues(alpha: 0.45)
-                      : AppTheme.borderLight,
+                      : AppTheme.borderLightColor(toastTarget),
                   width: 0.9,
                 ),
                 borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
-              color: AppTheme.darkGray,
+              color: AppTheme.elevatedSurfaceColor(toastTarget),
               shadows: const [
                 BoxShadow(
                   color: Color(0x66000000),
@@ -1316,8 +2069,8 @@ class AppFeedback {
             Expanded(
               child: Text(
                 message,
-                style: AppTheme.inter(
-                  color: Colors.white,
+                style: AppTheme.sora(
+                  color: AppTheme.textPrimaryColor(context),
                   fontWeight: FontWeight.w500,
                   fontSize: 13,
                   height: 1.35,
@@ -1326,13 +2079,13 @@ class AppFeedback {
             ),
           ],
         ),
-        backgroundColor: AppTheme.darkGray,
+        backgroundColor: AppTheme.cardBackgroundColor(context),
         elevation: 4,
         behavior: SnackBarBehavior.floating,
         width: isWide ? 420 : null,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          side: const BorderSide(color: AppTheme.borderGray, width: 0.8),
+          side: BorderSide(color: AppTheme.borderColor(context), width: 0.8),
         ),
         margin: isWide
             ? null
@@ -1342,3 +2095,6 @@ class AppFeedback {
     );
   }
 }
+
+
+

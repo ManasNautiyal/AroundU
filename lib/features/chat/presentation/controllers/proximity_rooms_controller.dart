@@ -23,3 +23,5 @@ Stream<List<ProximityRoomModel>> proximityRooms(ProximityRoomsRef ref) {
     currentUserId: currentUserId,
   );
 }
+
+

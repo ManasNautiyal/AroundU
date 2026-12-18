@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import 'image_helper.dart';
+export 'aroundu_buttons.dart';
 
 /// Tactile press-scale wrapper giving interactive cards, chips, and buttons
 /// a springy physical feel on tap without interfering with scroll gestures.
@@ -101,9 +102,9 @@ class AroundUAvatar extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: AppTheme.darkGray,
+        color: AppTheme.componentSurfaceColor(context),
         border: Border.all(
-          color: ringColor ?? AppTheme.borderGray,
+          color: ringColor ?? AppTheme.borderColor(context),
           width: borderWidth,
         ),
       ),
@@ -132,7 +133,7 @@ class AroundUAvatar extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: statusColor,
                     shape: BoxShape.circle,
-                    border: Border.all(color: AppTheme.offBlack, width: 2),
+                    border: Border.all(color: AppTheme.scaffoldBackgroundColor(context), width: 2),
                   ),
                 ),
               ),
@@ -144,7 +145,7 @@ class AroundUAvatar extends StatelessWidget {
   }
 }
 
-/// Compact rounded pill badge using AroundU's dark obsidian border language.
+/// Compact rounded pill badge using AroundU's theme-aware border language.
 class AroundUStatusPill extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -165,20 +166,20 @@ class AroundUStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = accentColor ?? AppTheme.textPrimary;
+    final fg = accentColor ?? AppTheme.textPrimaryColor(context);
     final pill = Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
         color: backgroundColor ??
             (accentColor != null
                 ? accentColor!.withValues(alpha: 0.12)
-                : AppTheme.darkGray),
+                : AppTheme.componentSurfaceColor(context)),
         borderRadius: BorderRadius.circular(AppTheme.radiusFull),
         border: Border.all(
           color: borderColor ??
               (accentColor != null
                   ? accentColor!.withValues(alpha: 0.32)
-                  : AppTheme.borderGray),
+                  : AppTheme.borderColor(context)),
           width: 0.9,
         ),
       ),
@@ -194,7 +195,7 @@ class AroundUStatusPill extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTheme.inter(
+              style: AppTheme.sora(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: fg,
@@ -230,8 +231,8 @@ class AroundULoadingView extends StatelessWidget {
               height: 52,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppTheme.darkGray,
-                border: Border.all(color: AppTheme.borderGray, width: 0.9),
+                color: AppTheme.componentSurfaceColor(context),
+                border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
               ),
               child: const Center(
                 child: FCircularProgress(size: .lg),
@@ -241,8 +242,8 @@ class AroundULoadingView extends StatelessWidget {
               const SizedBox(height: 16),
               Text(
                 message!,
-                style: AppTheme.inter(
-                  color: AppTheme.textSecondary,
+                style: AppTheme.sora(
+                  color: AppTheme.textSecondaryColor(context),
                   fontSize: 13.5,
                   fontWeight: FontWeight.w500,
                 ),
@@ -290,10 +291,10 @@ class AroundUEmptyState extends StatelessWidget {
                     width: 60,
                     height: 60,
                     decoration: BoxDecoration(
-                      color: AppTheme.darkGray,
+                      color: AppTheme.componentSurfaceColor(context),
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: (iconColor ?? AppTheme.borderLight)
+                        color: (iconColor ?? AppTheme.borderLightColor(context))
                             .withValues(alpha: 0.45),
                         width: 0.9,
                       ),
@@ -301,15 +302,15 @@ class AroundUEmptyState extends StatelessWidget {
                     child: Icon(
                       icon,
                       size: 26,
-                      color: iconColor ?? AppTheme.textSecondary,
+                      color: iconColor ?? AppTheme.textSecondaryColor(context),
                     ),
                   ),
                   const SizedBox(height: 18),
                   Text(
                     title,
                     textAlign: TextAlign.center,
-                    style: AppTheme.inter(
-                      color: AppTheme.textPrimary,
+                    style: AppTheme.sora(
+                      color: AppTheme.textPrimaryColor(context),
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.3,
@@ -319,8 +320,8 @@ class AroundUEmptyState extends StatelessWidget {
                   Text(
                     description,
                     textAlign: TextAlign.center,
-                    style: AppTheme.inter(
-                      color: AppTheme.textSecondary,
+                    style: AppTheme.sora(
+                      color: AppTheme.textSecondaryColor(context),
                       fontSize: 13.5,
                       height: 1.5,
                     ),
@@ -395,12 +396,12 @@ Future<T?> showAroundUModalSheet<T>({
         sheetCtx,
         withToaster: false,
         Material(
-          color: AppTheme.offBlack,
-          shape: const RoundedRectangleBorder(
+          color: AppTheme.bottomSheetBackgroundColor(sheetCtx),
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(
               top: Radius.circular(AppTheme.radiusSheet),
             ),
-            side: BorderSide(color: AppTheme.borderGray, width: 0.9),
+            side: BorderSide(color: AppTheme.borderColor(sheetCtx), width: 0.9),
           ),
           clipBehavior: Clip.antiAlias,
           child: ConstrainedBox(
@@ -440,20 +441,20 @@ class AroundUProfileStat extends StatelessWidget {
       children: [
         Text(
           '$value',
-          style: AppTheme.inter(
+          style: AppTheme.sora(
             fontWeight: FontWeight.w700,
             fontSize: 15.5,
-            color: AppTheme.textPrimary,
+            color: AppTheme.textPrimaryColor(context),
             letterSpacing: -0.2,
           ),
         ),
         const SizedBox(width: 6),
         Text(
           label,
-          style: AppTheme.inter(
+          style: AppTheme.sora(
             fontSize: 14.5,
             fontWeight: FontWeight.w400,
-            color: AppTheme.textSecondary,
+            color: AppTheme.textSecondaryColor(context),
           ),
         ),
       ],
@@ -509,14 +510,14 @@ class AroundUProfilePillButton extends StatelessWidget {
           decoration: .delta([
             .all(
               .boxDelta(
-                color: isPrimary ? AppTheme.white : AppTheme.darkGray,
+                color: isPrimary ? AppTheme.accentWhite : AppTheme.componentSurfaceColor(context),
                 border: isPrimary
                     ? null
-                    : Border.all(color: AppTheme.borderLight, width: 0.9),
+                    : Border.all(color: AppTheme.borderColor(context), width: 0.9),
                 borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.32),
+                    color: AppTheme.scrimColor(context),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   ),
@@ -526,7 +527,7 @@ class AroundUProfilePillButton extends StatelessWidget {
             .exact(
               {.hovered, .pressed},
               .boxDelta(
-                color: isPrimary ? AppTheme.accentWhite : AppTheme.mediumGray,
+                color: isPrimary ? AppTheme.accentWhite : AppTheme.hoverSurfaceColor(context),
               ),
             ),
           ]),
@@ -539,10 +540,10 @@ class AroundUProfilePillButton extends StatelessWidget {
             child: Text(
               label,
               maxLines: 1,
-              style: AppTheme.inter(
+              style: AppTheme.sora(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w600,
-                color: isPrimary ? AppTheme.black : AppTheme.textPrimary,
+                color: isPrimary ? AppTheme.black : AppTheme.textPrimaryColor(context),
                 letterSpacing: -0.1,
               ),
             ),
@@ -584,6 +585,10 @@ class AroundUHorizontalScrollButton extends StatelessWidget {
     if (!AppTheme.isDesktopLayout(context)) {
       return const SizedBox.shrink();
     }
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final bgColor = isLight ? AppTheme.lightSurfaceHover : AppTheme.black.withValues(alpha: 0.55);
+    final borderColor = isLight ? AppTheme.lightBorderLight : AppTheme.white.withValues(alpha: 0.18);
+    final iconColor = isLight ? AppTheme.textPrimaryColor(context) : AppTheme.white;
     return Tooltip(
       message: tooltip,
       child: Semantics(
@@ -598,9 +603,9 @@ class AroundUHorizontalScrollButton extends StatelessWidget {
             height: 30,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.black.withValues(alpha: 0.55),
+              color: bgColor,
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.18),
+                color: borderColor,
                 width: 0.8,
               ),
             ),
@@ -610,7 +615,7 @@ class AroundUHorizontalScrollButton extends StatelessWidget {
                     ? FLucideIcons.chevronLeft
                     : FLucideIcons.chevronRight,
                 size: 15,
-                color: Colors.white,
+                color: iconColor,
               ),
             ),
           ),
@@ -619,3 +624,5 @@ class AroundUHorizontalScrollButton extends StatelessWidget {
     );
   }
 }
+
+

@@ -252,7 +252,7 @@ class _EmailVerificationScreenState
         Expanded(
           child: Text(
             text,
-            style: AppTheme.inter(
+            style: AppTheme.sora(
               color: color,
               fontSize: 13,
               height: 1.45,
@@ -327,7 +327,7 @@ class _EmailVerificationScreenState
                       // Title
                       Text(
                         _isVerified ? 'Email Verified' : 'Check your inbox',
-                        style: AppTheme.inter(
+                        style: AppTheme.sora(
                           color: AppTheme.textPrimary,
                           fontWeight: FontWeight.w700,
                           fontSize: 22,
@@ -344,7 +344,7 @@ class _EmailVerificationScreenState
                             ? Text(
                                 'Your email has been verified. Continuing to profile setup…',
                                 key: const ValueKey('verified_desc'),
-                                style: AppTheme.inter(
+                                style: AppTheme.sora(
                                   color: AppTheme.activeGreen,
                                   fontSize: 14,
                                   height: 1.5,
@@ -354,7 +354,7 @@ class _EmailVerificationScreenState
                             : Text(
                                 'We sent a verification link to\n${widget.email}\n\nOpen it to confirm your account.',
                                 key: const ValueKey('pending_desc'),
-                                style: AppTheme.inter(
+                                style: AppTheme.sora(
                                   color: AppTheme.textSecondary,
                                   fontSize: 14,
                                   height: 1.5,
@@ -434,7 +434,7 @@ class _EmailVerificationScreenState
                           Text(
                             'Check Spam or Junk, or change your email below.',
                             textAlign: TextAlign.center,
-                            style: AppTheme.inter(
+                            style: AppTheme.sora(
                               color: AppTheme.textSecondary,
                               fontSize: 12,
                               height: 1.4,
@@ -451,7 +451,7 @@ class _EmailVerificationScreenState
                               Flexible(
                                 child: Text(
                                   'Checking automatically for verification…',
-                                  style: AppTheme.inter(
+                                  style: AppTheme.sora(
                                     color: AppTheme.textTertiary,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w400,
@@ -487,3 +487,5 @@ class _EmailVerificationScreenState
     );
   }
 }
+
+

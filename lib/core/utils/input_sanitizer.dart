@@ -117,3 +117,5 @@ bool isSafeRasterDataUrl(String url) {
       lower.startsWith('data:image/webp;base64,') ||
       lower.startsWith('data:image/gif;base64,');
 }
+
+

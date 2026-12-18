@@ -12,3 +12,5 @@ Stream<List<MessageModel>> proximityRoomMessages(
   final repo = ref.watch(chatRepositoryProvider);
   return repo.getProximityRoomMessagesStream(roomId);
 }
+
+

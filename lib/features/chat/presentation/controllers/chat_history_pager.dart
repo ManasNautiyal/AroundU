@@ -132,7 +132,7 @@ class ChatHistoryPager extends ChangeNotifier {
                 ),
                 child: Text(
                   'Load earlier messages',
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     fontSize: 12.5,
                     color: AppTheme.textSecondary,
                     fontWeight: FontWeight.w500,
@@ -143,3 +143,5 @@ class ChatHistoryPager extends ChangeNotifier {
     );
   }
 }
+
+

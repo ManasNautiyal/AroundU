@@ -152,16 +152,15 @@ void main() {
         }
         if (req.url.path.endsWith('/rest/v1/users')) {
           return _jsonResponse([
-            {
-              'id': reportedUuid,
-              'name': 'Alex Trouble',
-              'email': 'alex@example.com',
-              'bio': 'Troublesome bio',
-              'age': 27,
-              'gender': 'male',
-              'interests': ['Music'],
-              'photos': <String>[],
-              'profile_picture': '',
+             {
+               'id': reportedUuid,
+               'name': 'Alex Trouble',
+               'email': 'alex@example.com',
+               'bio': 'Troublesome bio',
+               'age': 27,
+               'gender': 'male',
+               'photos': <String>[],
+               'profile_picture': '',
               'likes_count': 4,
               'is_profile_completed': true,
               'is_ghost_mode': false,
@@ -172,16 +171,15 @@ void main() {
               'last_active': '2026-12-10T09:00:00Z',
               'created_at': '2026-12-01T09:00:00Z',
             },
-            {
-              'id': reporterUuid,
-              'name': 'Sam Reporter',
-              'email': 'sam@example.com',
-              'bio': 'Friendly user',
-              'age': 24,
-              'gender': 'female',
-              'interests': ['Coffee'],
-              'photos': <String>[],
-              'profile_picture': '',
+             {
+               'id': reporterUuid,
+               'name': 'Sam Reporter',
+               'email': 'sam@example.com',
+               'bio': 'Friendly user',
+               'age': 24,
+               'gender': 'female',
+               'photos': <String>[],
+               'profile_picture': '',
               'likes_count': 12,
               'is_profile_completed': true,
               'is_ghost_mode': false,
@@ -216,15 +214,14 @@ void main() {
         }
         if (req.url.path.endsWith('/rest/v1/rpc/get_profiles_summary')) {
           return _jsonResponse([
-            {
-              'id': targetUuid,
-              'name': 'Fallback User',
-              'age': 22,
-              'bio': 'Loaded via RPC',
-              'gender': 'other',
-              'interests': ['Hiking'],
-              'photos': <String>[],
-              'profile_picture': '',
+             {
+               'id': targetUuid,
+               'name': 'Fallback User',
+               'age': 22,
+               'bio': 'Loaded via RPC',
+               'gender': 'other',
+               'photos': <String>[],
+               'profile_picture': '',
               'likes_count': 3,
               'is_ghost_mode': false,
               'is_deleted': false,
@@ -243,7 +240,6 @@ void main() {
       expect(profile, isNotNull);
       expect(profile!.name, 'Fallback User');
       expect(profile.bio, 'Loaded via RPC');
-      expect(profile.interests, ['Hiking']);
     });
 
     test('streamReports still emits reports if user hydration fails', () async {
@@ -384,7 +380,6 @@ void main() {
               'bio': 'Jordan profile bio for admin inspection',
               'age': 28,
               'gender': 'male',
-              'interests': ['Gaming', 'Nightlife'],
               'photos': <String>[],
               'profile_picture': '',
               'likes_count': 7,
@@ -402,7 +397,6 @@ void main() {
               'bio': 'Casey profile bio',
               'age': 25,
               'gender': 'female',
-              'interests': ['Art'],
               'photos': <String>[],
               'profile_picture': '',
               'likes_count': 15,
@@ -512,7 +506,6 @@ void main() {
               email: 'ondemand@example.com',
               bio: 'Fetched live by ID',
               age: 30,
-              interests: ['Travel'],
             ),
           };
 
@@ -599,13 +592,12 @@ void main() {
           AdminDocSnapshot('u-1', {
             'id': 'u-1',
             'name': 'Maya Lin',
-            'email': 'maya@example.com',
-            'bio': 'Coffee & design enthusiast',
-            'age': 26,
-            'gender': 'female',
-            'interests': ['Coffee', 'Design'],
-            'photos': <String>[],
-            'profile_picture': '',
+             'email': 'maya@example.com',
+             'bio': 'Coffee & design enthusiast',
+             'age': 26,
+             'gender': 'female',
+             'photos': <String>[],
+             'profile_picture': '',
             'likes_count': 21,
             'is_profile_completed': true,
             'is_ghost_mode': false,
@@ -660,14 +652,13 @@ void main() {
               'name': 'Mobile Target',
               'email': 'target@example.com',
               'bio': 'Mobile bio text',
-              'age': 23,
-              'interests': ['Photography'],
-              'photos': <String>[],
-              'profile_picture': '',
-              'is_email_verified': true,
-              'is_banned': true,
-              'is_ghost_mode': true,
-            },
+               'age': 23,
+               'photos': <String>[],
+               'profile_picture': '',
+               'is_email_verified': true,
+               'is_banned': true,
+               'is_ghost_mode': true,
+             },
           }),
         ];
 

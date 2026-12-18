@@ -19,41 +19,41 @@ class MatchOverlay extends ConsumerStatefulWidget {
     required this.onKeepLooking,
   });
 
-  /// Static helper to launch the celebration modal
-  static void show({
-    required BuildContext context,
-    required UserModel matchedUser,
-    required VoidCallback onSendMessage,
-    required VoidCallback onKeepLooking,
-  }) {
-    showGeneralDialog(
-      context: context,
-      barrierDismissible: false,
-      barrierColor: Colors.black.withValues(alpha: 0.8),
-      transitionDuration: const Duration(milliseconds: 250),
-      pageBuilder: (context, anim1, anim2) {
-        return MatchOverlay(
-          matchedUser: matchedUser,
-          onSendMessage: onSendMessage,
-          onKeepLooking: onKeepLooking,
-        );
-      },
-      transitionBuilder: (context, anim1, anim2, child) {
-        final scale = Tween<double>(
-          begin: 0.95,
-          end: 1.0,
-        ).animate(CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic));
-        final opacity = Tween<double>(
-          begin: 0.0,
-          end: 1.0,
-        ).animate(CurvedAnimation(parent: anim1, curve: Curves.easeOut));
-        return Opacity(
-          opacity: opacity.value,
-          child: Transform.scale(scale: scale.value, child: child),
-        );
-      },
-    );
-  }
+    /// Static helper to launch the celebration modal
+    static void show({
+      required BuildContext context,
+      required UserModel matchedUser,
+      required VoidCallback onSendMessage,
+      required VoidCallback onKeepLooking,
+    }) {
+      showGeneralDialog(
+        context: context,
+        barrierDismissible: false,
+        barrierColor: AppTheme.scrimColor(context),
+        transitionDuration: const Duration(milliseconds: 250),
+        pageBuilder: (context, anim1, anim2) {
+          return MatchOverlay(
+            matchedUser: matchedUser,
+            onSendMessage: onSendMessage,
+            onKeepLooking: onKeepLooking,
+          );
+        },
+        transitionBuilder: (context, anim1, anim2, child) {
+          final scale = Tween<double>(
+            begin: 0.95,
+            end: 1.0,
+          ).animate(CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic));
+          final opacity = Tween<double>(
+            begin: 0.0,
+            end: 1.0,
+          ).animate(CurvedAnimation(parent: anim1, curve: Curves.easeOut));
+          return Opacity(
+            opacity: opacity.value,
+            child: Transform.scale(scale: scale.value, child: child),
+          );
+        },
+      );
+    }
 
   @override
   ConsumerState<MatchOverlay> createState() => _MatchOverlayState();
@@ -76,13 +76,13 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Subtle blurred backdrop
-            Positioned.fill(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                child: Container(color: AppTheme.black.withValues(alpha: 0.88)),
-              ),
-            ),
+             // Subtle blurred backdrop
+             Positioned.fill(
+               child: BackdropFilter(
+                 filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                 child: Container(color: AppTheme.scrimColor(context)),
+               ),
+             ),
 
             // Content
             SafeArea(
@@ -125,28 +125,28 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> {
                             ),
                             const SizedBox(height: 22),
 
-                            // Celebration Header
-                            Text(
-                              'You\'re Connected',
-                              textAlign: TextAlign.center,
-                              style: AppTheme.inter(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 27,
-                                letterSpacing: -0.6,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'You and ${matchedUser.name} liked each other nearby.',
-                              textAlign: TextAlign.center,
-                              style: AppTheme.inter(
-                                color: AppTheme.textSecondary,
-                                fontWeight: FontWeight.w400,
-                                fontSize: 14,
-                                height: 1.45,
-                              ),
-                            ),
+                             // Celebration Header
+                             Text(
+                               'You\'re Connected',
+                               textAlign: TextAlign.center,
+                               style: AppTheme.sora(
+                                 color: AppTheme.textPrimaryColor(context),
+                                 fontWeight: FontWeight.w700,
+                                 fontSize: 27,
+                                 letterSpacing: -0.6,
+                               ),
+                             ),
+                             const SizedBox(height: 8),
+                             Text(
+                               'You and ${matchedUser.name} liked each other nearby.',
+                               textAlign: TextAlign.center,
+                               style: AppTheme.sora(
+                                 color: AppTheme.textSecondaryColor(context),
+                                 fontWeight: FontWeight.w400,
+                                 fontSize: 14,
+                                 height: 1.45,
+                               ),
+                             ),
 
                             const SizedBox(height: 36),
 
@@ -248,3 +248,5 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> {
     );
   }
 }
+
+

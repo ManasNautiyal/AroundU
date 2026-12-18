@@ -60,3 +60,5 @@ class DiscoveryRangeFilter extends _$DiscoveryRangeFilter {
     state = meters.clamp(50.0, 500.0);
   }
 }
+
+

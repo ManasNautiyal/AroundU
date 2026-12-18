@@ -120,7 +120,7 @@ Future<bool> showReportUserDialog(
                         children: [
                           Text(
                             'Select a reason for reporting this user:',
-                            style: AppTheme.inter(
+                            style: AppTheme.sora(
                               color: AppTheme.textSecondary,
                               fontSize: 13,
                             ),
@@ -151,41 +151,41 @@ Future<bool> showReportUserDialog(
                                   borderRadius: BorderRadius.circular(
                                     AppTheme.radiusSm,
                                   ),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? Colors.white.withValues(alpha: 0.35)
-                                        : AppTheme.borderGray,
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      isSelected
-                                          ? FLucideIcons.circleCheck
-                                          : FLucideIcons.circle,
-                                      size: 16,
-                                      color: isSelected
-                                          ? Colors.white
-                                          : AppTheme.textTertiary,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        reason,
-                                        style: AppTheme.inter(
-                                          color: isSelected
-                                              ? Colors.white
-                                              : AppTheme.textSecondary,
-                                          fontSize: 13,
-                                          fontWeight: isSelected
-                                              ? FontWeight.w600
-                                              : FontWeight.w400,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                   border: Border.all(
+                                     color: isSelected
+                                         ? AppTheme.textPrimaryColor(dialogCtx).withValues(alpha: 0.35)
+                                         : AppTheme.borderColor(dialogCtx),
+                                     width: 0.8,
+                                   ),
+                                 ),
+                                 child: Row(
+                                   children: [
+                                     Icon(
+                                       isSelected
+                                           ? FLucideIcons.circleCheck
+                                           : FLucideIcons.circle,
+                                       size: 16,
+                                       color: isSelected
+                                           ? AppTheme.textPrimaryColor(dialogCtx)
+                                           : AppTheme.textTertiaryColor(dialogCtx),
+                                     ),
+                                     const SizedBox(width: 10),
+                                     Expanded(
+                                       child: Text(
+                                         reason,
+                                         style: AppTheme.sora(
+                                           color: isSelected
+                                               ? AppTheme.textPrimaryColor(dialogCtx)
+                                               : AppTheme.textSecondaryColor(dialogCtx),
+                                           fontSize: 13,
+                                           fontWeight: isSelected
+                                               ? FontWeight.w600
+                                               : FontWeight.w400,
+                                         ),
+                                       ),
+                                     ),
+                                   ],
+                                 ),
                               ),
                             );
                           }),
@@ -204,7 +204,7 @@ Future<bool> showReportUserDialog(
                             const SizedBox(height: 8),
                             Text(
                               'Submitting will also block $targetName.',
-                              style: AppTheme.inter(
+                              style: AppTheme.sora(
                                 color: AppTheme.textTertiary,
                                 fontSize: 11.5,
                                 height: 1.4,
@@ -318,3 +318,5 @@ Future<bool> showReportUserDialog(
   }
   return false;
 }
+
+

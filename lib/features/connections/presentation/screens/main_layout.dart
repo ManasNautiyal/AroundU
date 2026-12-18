@@ -280,7 +280,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 constraints: BoxConstraints.tightFor(width: sidebarWidth),
                 decoration: DecorationDelta.value(
                   const BoxDecoration(
-                    color: AppTheme.black,
+                    color: AppTheme.offBlack,
                     border: Border(
                       right: BorderSide(color: AppTheme.borderGray, width: 0.7),
                     ),
@@ -376,7 +376,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // MOBILE LAYOUT (Icon-only Forui FScaffold + FBottomNavigationBar)
+    // MOBILE LAYOUT (Custom bottom nav with icons + labels)
     // ─────────────────────────────────────────────────────────────────────────
     final mobileIndex = currentTabIndex.clamp(0, _baseTabs.length - 1);
     return AppTheme.ensureForuiTheme(
@@ -386,44 +386,21 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
         scaffoldStyle: .delta(
           footerDecoration: DecorationDelta.value(const BoxDecoration()),
         ),
-        footer: FBottomNavigationBar(
-          index: mobileIndex,
-          safeAreaBottom: true,
-          style: .delta(
-            itemStyle: .delta(
-              padding: EdgeInsetsGeometryDelta.value(
-                const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              ),
-            ),
-          ),
-          onChange: (index) {
+        footer: _MobileBottomNavBar(
+          currentIndex: mobileIndex,
+          totalChatBadgeCount: totalChatBadgeCount,
+          onTap: (index) {
             HapticFeedback.selectionClick();
             ref.read(mainNavTabProvider.notifier).setTab(index);
           },
-          children: [
-            const FBottomNavigationBarItem(
-              icon: Icon(FLucideIcons.compass, size: 23),
-              semanticsLabel: 'Discover',
-            ),
-            FBottomNavigationBarItem(
-              icon: _ChatNavIconWithBadge(
-                icon: FLucideIcons.messageCircle,
-                count: totalChatBadgeCount,
-                size: 23,
-              ),
-              semanticsLabel: 'Chats',
-            ),
-            const FBottomNavigationBarItem(
-              icon: Icon(FLucideIcons.heart, size: 23),
-              semanticsLabel: 'Connections',
-            ),
-            const FBottomNavigationBarItem(
-              icon: Icon(FLucideIcons.userRound, size: 23),
-              semanticsLabel: 'Profile',
-            ),
-          ],
         ),
-        child: IndexedStack(index: mobileIndex, children: _baseTabs),
+        child: SafeArea(
+          bottom: true,
+          top: false,
+          left: false,
+          right: false,
+          child: IndexedStack(index: mobileIndex, children: _baseTabs),
+        ),
       ),
     );
   }
@@ -530,12 +507,12 @@ class _ChatNavIconWithBadge extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppTheme.heartRed,
                 borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                border: Border.all(color: AppTheme.black, width: 1.5),
+                border: Border.all(color: AppTheme.white, width: 1.5),
               ),
               child: Center(
                 child: Text(
                   count > 99 ? '99+' : '$count',
-                  style: AppTheme.inter(
+                  style: AppTheme.sora(
                     color: AppTheme.white,
                     fontSize: 9.5,
                     fontWeight: FontWeight.w700,
@@ -592,7 +569,7 @@ class _SidebarNavRowState extends State<_SidebarNavRow> {
                 color: _hovered
                     ? AppTheme.darkGray
                     : (widget.selected
-                        ? Colors.white.withValues(alpha: 0.05)
+                        ? AppTheme.textPrimaryColor(context).withValues(alpha: 0.05)
                         : Colors.transparent),
                 borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
@@ -719,13 +696,167 @@ class _SidebarMoreMenu extends ConsumerWidget {
           label: 'More',
           selected: false,
           onTap: controller.toggle,
-          iconBuilder: (_) => const Icon(
+          iconBuilder: (_) => Icon(
             FLucideIcons.menu,
             size: 22,
-            color: Color(0xFFD4D4D8),
+            color: AppTheme.textSecondaryColor(btnCtx),
           ),
         ),
       ),
     );
   }
 }
+
+class _MobileBottomNavBar extends StatelessWidget {
+  final int currentIndex;
+  final int totalChatBadgeCount;
+  final ValueChanged<int> onTap;
+
+  const _MobileBottomNavBar({
+    required this.currentIndex,
+    required this.totalChatBadgeCount,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final backgroundColor = isLight ? AppTheme.lightBackground : AppTheme.black;
+    final borderColor = isLight ? AppTheme.lightBorder : AppTheme.borderGray;
+    final activeColor = isLight ? AppTheme.lightTextPrimary : AppTheme.white;
+    final inactiveColor = isLight ? AppTheme.lightTextTertiary : AppTheme.textSecondary;
+
+    final items = [
+      _MobileNavItemData(
+        icon: FLucideIcons.compass,
+        label: 'Discover',
+        index: 0,
+      ),
+      _MobileNavItemData(
+        icon: FLucideIcons.messageCircle,
+        label: 'Chats',
+        index: 1,
+        badgeCount: totalChatBadgeCount,
+      ),
+      _MobileNavItemData(
+        icon: FLucideIcons.heart,
+        label: 'Connections',
+        index: 2,
+      ),
+      _MobileNavItemData(
+        icon: FLucideIcons.userRound,
+        label: 'Profile',
+        index: 3,
+      ),
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        border: Border(top: BorderSide(color: borderColor, width: 0.8)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: items.map((item) {
+            final isSelected = currentIndex == item.index;
+            return Expanded(
+              child: _MobileNavItem(
+                item: item,
+                isSelected: isSelected,
+                activeColor: activeColor,
+                inactiveColor: inactiveColor,
+                onTap: () => onTap(item.index),
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+}
+
+class _MobileNavItemData {
+  final IconData icon;
+  final String label;
+  final int index;
+  final int? badgeCount;
+
+  const _MobileNavItemData({
+    required this.icon,
+    required this.label,
+    required this.index,
+    this.badgeCount,
+  });
+}
+
+class _MobileNavItem extends StatelessWidget {
+  final _MobileNavItemData item;
+  final bool isSelected;
+  final Color activeColor;
+  final Color inactiveColor;
+  final VoidCallback onTap;
+
+  const _MobileNavItem({
+    required this.item,
+    required this.isSelected,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isSelected ? activeColor : inactiveColor;
+    final showBadge = item.badgeCount != null && item.badgeCount! > 0;
+
+    return Semantics(
+      label: item.label,
+      button: true,
+      selected: isSelected,
+      child: AroundUPressScale(
+        onTap: onTap,
+        pressedScale: 0.95,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          child: Center(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(item.icon, size: 23, color: color),
+                if (showBadge)
+                  Positioned(
+                    top: -6,
+                    right: -8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                      decoration: BoxDecoration(
+                        color: AppTheme.heartRed,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                        border: Border.all(color: AppTheme.white, width: 1.5),
+                      ),
+                      child: Center(
+                        child: Text(
+                          item.badgeCount! > 99 ? '99+' : '${item.badgeCount!}',
+                          style: AppTheme.sora(
+                            color: AppTheme.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+

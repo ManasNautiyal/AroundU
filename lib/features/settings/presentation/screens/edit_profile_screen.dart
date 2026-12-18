@@ -7,7 +7,6 @@ import 'package:forui/forui.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../discovery/data/models/nearby_user.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
-import '../../../discovery/presentation/widgets/profile_deck_form_section.dart';
 import '../../../discovery/presentation/widgets/profile_detail_sheet.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/storage_service.dart';
@@ -27,22 +26,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _nameController = TextEditingController();
   final _bioController = TextEditingController();
   final _ageController = TextEditingController();
-  final _interestController = TextEditingController();
-  // Profile-deck extras (“Make it yours”) controllers.
-  final _aboutMeController = TextEditingController();
-  final _promptAnswerController = TextEditingController();
-  final _favoriteSongController = TextEditingController();
-  final _favoriteMovieController = TextEditingController();
-  final _favoriteFoodController = TextEditingController();
-  final _currentlyController = TextEditingController();
-  final _occupationController = TextEditingController();
-  String _promptQuestion = '';
-  String _lookingFor = '';
   String? _profilePicture;
   List<String> _posts = [];
   int? _age;
   String? _gender;
-  List<String> _interests = [];
   bool _isSaving = false;
   bool _isPickingImage = false;
   bool _hasPopulated = false;
@@ -53,24 +40,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     'Non-binary',
     'Other',
     'Prefer not to say',
-  ];
-
-  static const _interestSuggestions = [
-    'Music',
-    'Sports',
-    'Travel',
-    'Photography',
-    'Gaming',
-    'Cooking',
-    'Reading',
-    'Fitness',
-    'Art',
-    'Movies',
-    'Hiking',
-    'Dancing',
-    'Tech',
-    'Fashion',
-    'Food',
   ];
 
   String? _normalizeGender(String? raw) {
@@ -106,16 +75,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     );
     _age = user.age;
     _gender = _normalizeGender(user.gender);
-    _interests = List<String>.from(user.interests);
-    _aboutMeController.text = user.aboutMe;
-    _promptAnswerController.text = user.promptAnswer;
-    _favoriteSongController.text = user.favoriteSong;
-    _favoriteMovieController.text = user.favoriteMovie;
-    _favoriteFoodController.text = user.favoriteFood;
-    _currentlyController.text = user.currently;
-    _occupationController.text = user.occupation;
-    _promptQuestion = user.promptQuestion;
-    _lookingFor = user.lookingFor;
     if (_age != null) {
       _ageController.text = _age.toString();
     }
@@ -135,14 +94,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _nameController.dispose();
     _bioController.dispose();
     _ageController.dispose();
-    _interestController.dispose();
-    _aboutMeController.dispose();
-    _promptAnswerController.dispose();
-    _favoriteSongController.dispose();
-    _favoriteMovieController.dispose();
-    _favoriteFoodController.dispose();
-    _currentlyController.dispose();
-    _occupationController.dispose();
     super.dispose();
   }
 
@@ -307,16 +258,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             clearAge: _age == null,
             gender: _gender,
             clearGender: _gender == null,
-            interests: _interests,
-            aboutMe: _aboutMeController.text.trim(),
-            promptQuestion: _promptQuestion.trim(),
-            promptAnswer: _promptAnswerController.text.trim(),
-            favoriteSong: _favoriteSongController.text.trim(),
-            favoriteMovie: _favoriteMovieController.text.trim(),
-            favoriteFood: _favoriteFoodController.text.trim(),
-            currently: _currentlyController.text.trim(),
-            lookingFor: _lookingFor.trim(),
-            occupation: _occupationController.text.trim(),
           )
           .timeout(
             const Duration(seconds: 10),
@@ -364,8 +305,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       }
     });
 
-    final cardBg = AppTheme.darkGray;
-    final borderBg = AppTheme.borderGray;
+    final cardBg = AppTheme.componentSurfaceColor(context);
+    final borderBg = AppTheme.borderColor(context);
 
     return AppTheme.ensureForuiTheme(
       context,
@@ -396,7 +337,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             return KeyEventResult.ignored;
           },
           child: FScaffold(
-            scaffoldStyle: .delta(backgroundColor: AppTheme.black),
+            scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
             childPad: false,
             header: FHeader.nested(
               titleAlignment: Alignment.center,
@@ -405,9 +346,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               ],
               title: Text(
                 'Edit Profile',
-                style: AppTheme.inter(
+                style: AppTheme.sora(
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: AppTheme.textPrimaryColor(context),
                   fontSize: 19,
                 ),
               ),
@@ -415,7 +356,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 Tooltip(
                   message: 'Preview profile',
                   child: FHeaderAction(
-                    icon: const Icon(FLucideIcons.eye),
+                    icon: Icon(FLucideIcons.eye),
                     onPress: () {
                       final user = ref
                           .read(currentUserModelProvider)
@@ -431,16 +372,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         clearAge: _age == null,
                         gender: _gender,
                         clearGender: _gender == null,
-                        interests: List<String>.from(_interests),
-                        aboutMe: _aboutMeController.text.trim(),
-                        promptQuestion: _promptQuestion.trim(),
-                        promptAnswer: _promptAnswerController.text.trim(),
-                        favoriteSong: _favoriteSongController.text.trim(),
-                        favoriteMovie: _favoriteMovieController.text.trim(),
-                        favoriteFood: _favoriteFoodController.text.trim(),
-                        currently: _currentlyController.text.trim(),
-                        lookingFor: _lookingFor.trim(),
-                        occupation: _occupationController.text.trim(),
                         profilePicture: previewPfp,
                         posts: List<String>.from(_posts),
                         profilePictures: [
@@ -472,13 +403,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         variant: .ghost,
                         size: .sm,
                         mainAxisSize: .min,
-                        prefix: const Icon(FLucideIcons.check, size: 15),
+                        prefix: Icon(FLucideIcons.check, size: 15),
                         onPress: _saveProfile,
                         child: Text(
                           'Save',
-                          style: AppTheme.inter(
+                          style: AppTheme.sora(
                             fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            color: AppTheme.textPrimaryColor(context),
                             fontSize: 14,
                           ),
                         ),
@@ -501,15 +432,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // ── 1. Profile Picture ──────────────────────────
+                            // 1. Profile Picture
                             Center(
                               child: Column(
                                 children: [
                                   Text(
                                     'Profile Picture *',
-                                    style: AppTheme.inter(
+                                    style: AppTheme.sora(
                                       fontWeight: FontWeight.w700,
-                                      color: Colors.white,
+                                      color: AppTheme.textPrimaryColor(context),
                                       fontSize: 16,
                                       letterSpacing: -0.2,
                                     ),
@@ -531,7 +462,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                               decoration: BoxDecoration(
                                                 shape: BoxShape.circle,
                                                 border: Border.all(
-                                                  color: AppTheme.borderGray,
+                                                  color: AppTheme.borderColor(context),
                                                   width: 1.0,
                                                 ),
                                               ),
@@ -541,10 +472,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                                         _profilePicture!,
                                                       )
                                                     : Container(
-                                                        color: AppTheme.darkGray,
-                                                        child: const Icon(
+                                                        color: AppTheme.componentSurfaceColor(context),
+                                                        child: Icon(
                                                           FLucideIcons.camera,
-                                                          color: AppTheme.textSecondary,
+                                                          color: AppTheme.textSecondaryColor(context),
                                                           size: 34,
                                                         ),
                                                       ),
@@ -558,16 +489,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                                 width: 34,
                                                 height: 34,
                                                 decoration: BoxDecoration(
-                                                  color: Colors.white,
+                                                  color: AppTheme.surfaceColor(context),
                                                   shape: BoxShape.circle,
                                                   border: Border.all(
-                                                    color: AppTheme.offBlack,
+                                                    color: AppTheme.borderColor(context),
                                                     width: 2.0,
                                                   ),
                                                 ),
-                                                child: const Icon(
+                                                child: Icon(
                                                   FLucideIcons.camera,
-                                                  color: Colors.black,
+                                                  color: AppTheme.textPrimaryColor(context),
                                                   size: 16,
                                                 ),
                                               ),
@@ -582,8 +513,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                     _profilePicture != null
                                         ? 'Tap to change'
                                         : 'Tap to add a photo',
-                                    style: AppTheme.inter(
-                                      color: AppTheme.textSecondary,
+                                    style: AppTheme.sora(
+                                      color: AppTheme.textSecondaryColor(context),
                                       fontSize: 13,
                                     ),
                                   ),
@@ -592,15 +523,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             ),
                             const SizedBox(height: 36),
 
-                            // ── 2. Posts ──────────────────────────────────────
+                            // 2. Posts
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
                                   'Posts',
-                                  style: AppTheme.inter(
+                                  style: AppTheme.sora(
                                     fontWeight: FontWeight.w800,
-                                    color: Colors.white,
+                                    color: AppTheme.textPrimaryColor(context),
                                     fontSize: 21,
                                   ),
                                 ),
@@ -608,8 +539,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                   variant: .secondary,
                                   child: Text(
                                     '${_posts.length}/6',
-                                    style: AppTheme.inter(
-                                      color: AppTheme.textSecondary,
+                                    style: AppTheme.sora(
+                                      color: AppTheme.textSecondaryColor(context),
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -620,12 +551,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             const SizedBox(height: 6),
                             Text(
                               _posts.isEmpty
-                                  ? 'Add up to 6 photos — at least one is required'
+                                  ? 'Add up to 6 photos -- at least one is required'
                                   : 'Add up to 6 photos to showcase on your profile',
-                              style: AppTheme.inter(
+                              style: AppTheme.sora(
                                 color: _posts.isEmpty
                                     ? AppTheme.errorRed
-                                    : AppTheme.textSecondary,
+                                    : AppTheme.textSecondaryColor(context),
                                 fontSize: 14,
                               ),
                             ),
@@ -651,8 +582,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                               borderRadius:
                                                   BorderRadius.circular(16),
                                               border: Border.all(
-                                                color: Colors.white.withValues(
-                                                  alpha: 0.12,
+                                                color: AppTheme.borderColor(context).withValues(
+                                                  alpha: 0.5,
                                                 ),
                                                 width: 1.2,
                                               ),
@@ -676,18 +607,18 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                                 width: 28,
                                                 height: 28,
                                                 decoration: BoxDecoration(
-                                                  color: Colors.black
-                                                      .withValues(alpha: 0.85),
+                                                  color: AppTheme.textPrimaryColor(context)
+                                                      .withValues(alpha: 0.8),
                                                   shape: BoxShape.circle,
                                                   border: Border.all(
-                                                    color: Colors.white
-                                                        .withValues(alpha: 0.3),
+                                                    color: AppTheme.borderColor(context)
+                                                        .withValues(alpha: 0.5),
                                                     width: 1,
                                                   ),
                                                 ),
-                                                child: const Icon(
+                                                child: Icon(
                                                   FLucideIcons.x,
-                                                  color: Colors.white,
+                                                  color: AppTheme.scaffoldBackgroundColor(context),
                                                   size: 14,
                                                 ),
                                               ),
@@ -714,26 +645,26 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                                     child: Container(
                                                       padding:
                                                           const EdgeInsets.all(
-                                                            5,
-                                                          ),
+                                                        5,
+                                                      ),
                                                       decoration: BoxDecoration(
-                                                        color: Colors.black
+                                                        color: AppTheme.textPrimaryColor(context)
                                                             .withValues(
-                                                              alpha: 0.78,
+                                                              alpha: 0.75,
                                                             ),
                                                         shape: BoxShape.circle,
                                                         border: Border.all(
-                                                          color: Colors.white
+                                                          color: AppTheme.borderColor(context)
                                                               .withValues(
-                                                                alpha: 0.25,
+                                                                alpha: 0.35,
                                                               ),
                                                           width: 0.8,
                                                         ),
                                                       ),
-                                                      child: const Icon(
+                                                      child: Icon(
                                                         FLucideIcons.arrowLeft,
                                                         size: 12,
-                                                        color: Colors.white,
+                                                        color: AppTheme.scaffoldBackgroundColor(context),
                                                       ),
                                                     ),
                                                   )
@@ -748,26 +679,26 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                                     child: Container(
                                                       padding:
                                                           const EdgeInsets.all(
-                                                            5,
-                                                          ),
+                                                        5,
+                                                      ),
                                                       decoration: BoxDecoration(
-                                                        color: Colors.black
+                                                        color: AppTheme.textPrimaryColor(context)
                                                             .withValues(
-                                                              alpha: 0.78,
+                                                              alpha: 0.75,
                                                             ),
                                                         shape: BoxShape.circle,
                                                         border: Border.all(
-                                                          color: Colors.white
+                                                          color: AppTheme.borderColor(context)
                                                               .withValues(
-                                                                alpha: 0.25,
+                                                                alpha: 0.35,
                                                               ),
                                                           width: 0.8,
                                                         ),
                                                       ),
-                                                      child: const Icon(
+                                                      child: Icon(
                                                         FLucideIcons.arrowRight,
                                                         size: 12,
-                                                        color: Colors.white,
+                                                        color: AppTheme.scaffoldBackgroundColor(context),
                                                       ),
                                                     ),
                                                   )
@@ -808,22 +739,21 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                               width: 36,
                                               height: 36,
                                               decoration: BoxDecoration(
-                                                color: Colors.white.withValues(
-                                                  alpha: 0.08,
-                                                ),
+                                                color: AppTheme.textPrimaryColor(context)
+                                                    .withValues(alpha: 0.1),
                                                 shape: BoxShape.circle,
                                               ),
-                                              child: const Icon(
+                                              child: Icon(
                                                 FLucideIcons.plus,
-                                                color: Colors.white,
+                                                color: AppTheme.textPrimaryColor(context),
                                                 size: 19,
                                               ),
                                             ),
                                             const SizedBox(height: 8),
                                             Text(
                                               'Add Post',
-                                              style: AppTheme.inter(
-                                                color: Colors.white70,
+                                              style: AppTheme.sora(
+                                                color: AppTheme.textSecondaryColor(context),
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w600,
                                               ),
@@ -848,12 +778,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             ),
                             const SizedBox(height: 36),
 
-                            // 2. Profile Details Fields
+                            // 3. Profile Details Fields
                             Text(
                               'About You',
-                              style: AppTheme.inter(
+                              style: AppTheme.sora(
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                                color: AppTheme.textPrimaryColor(context),
                                 fontSize: 16,
                                 letterSpacing: -0.2,
                               ),
@@ -870,7 +800,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                     ctx,
                                     style,
                                     variants,
-                                    const Icon(
+                                    Icon(
                                       FLucideIcons.userRound,
                                       size: 17,
                                     ),
@@ -924,7 +854,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                           ctx,
                                           style,
                                           variants,
-                                          const Icon(
+                                          Icon(
                                             FLucideIcons.cake,
                                             size: 17,
                                           ),
@@ -935,7 +865,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                         final age = int.tryParse(value.trim());
                                         if (age == null ||
                                             !UserRepository.isValidAge(age)) {
-                                          return '${UserRepository.minAge}-${UserRepository.maxAge}';
+                                          return
+                                              '${UserRepository.minAge}-${UserRepository.maxAge}';
                                         }
                                       }
                                       return null;
@@ -973,183 +904,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             ),
                             const SizedBox(height: 20),
 
-                            // Interests
-                            Text(
-                              'Interests',
-                              style: AppTheme.inter(
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                                fontSize: 16,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'What are you into? Pick a few or add your own',
-                              style: AppTheme.inter(
-                                color: AppTheme.textSecondary,
-                                fontSize: 13,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            // Selected interest chips
-                            if (_interests.isNotEmpty) ...[
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: _interests
-                                    .map(
-                                      (interest) => AroundUPressScale(
-                                        enableHaptics: true,
-                                        onTap: () {
-                                          setState(() {
-                                            _interests.remove(interest);
-                                          });
-                                        },
-                                        child: FBadge(
-                                          variant: .secondary,
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                interest,
-                                                style: AppTheme.inter(
-                                                  color: Colors.white,
-                                                  fontSize: 12.5,
-                                                  fontWeight: FontWeight.w500,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              const Icon(
-                                                FLucideIcons.x,
-                                                size: 12,
-                                                color: Colors.white70,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                              ),
-                              const SizedBox(height: 12),
-                            ],
-                            // Suggestions
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: _interestSuggestions
-                                  .where((s) => !_interests.contains(s))
-                                  .take(10)
-                                  .map(
-                                    (suggestion) => AroundUPressScale(
-                                      enableHaptics: true,
-                                      child: FButton(
-                                        variant: .outline,
-                                        size: .xs,
-                                        mainAxisSize: .min,
-                                        prefix: const Icon(
-                                          FLucideIcons.plus,
-                                          size: 12,
-                                        ),
-                                        onPress: _interests.length < 10
-                                            ? () {
-                                                setState(() {
-                                                  _interests.add(suggestion);
-                                                });
-                                              }
-                                            : null,
-                                        child: Text(suggestion),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
-                            const SizedBox(height: 12),
-                            // Custom interest input
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                  child: FTextFormField(
-                                    control: .managed(
-                                      controller: _interestController,
-                                    ),
-                                    hint: 'Add custom interest',
-                                    textCapitalization: TextCapitalization.sentences,
-                                    prefixBuilder: (ctx, style, variants) =>
-                                        FTextField.prefixIconBuilder(
-                                          ctx,
-                                          style,
-                                          variants,
-                                          const Icon(
-                                            FLucideIcons.sparkles,
-                                            size: 16,
-                                          ),
-                                        ),
-                                    onSubmit: (val) {
-                                      if (val.trim().isNotEmpty &&
-                                          _interests.length < 10) {
-                                        setState(() {
-                                          _interests.add(val.trim());
-                                        });
-                                        _interestController.clear();
-                                      }
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                AroundUPressScale(
-                                  enableHaptics: true,
-                                  child: FButton.icon(
-                                    variant: .secondary,
-                                    size: .md,
-                                    onPress: () {
-                                      final val = _interestController.text;
-                                      if (val.trim().isNotEmpty &&
-                                          _interests.length < 10) {
-                                        setState(() {
-                                          _interests.add(val.trim());
-                                        });
-                                        _interestController.clear();
-                                      }
-                                    },
-                                    child: const Icon(
-                                      FLucideIcons.plus,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 36),
-
-                            // ── Make it yours (profile-deck extras) ───────
-                            ProfileDeckFormSection(
-                              aboutMeController: _aboutMeController,
-                              promptAnswerController: _promptAnswerController,
-                              favoriteSongController: _favoriteSongController,
-                              favoriteMovieController: _favoriteMovieController,
-                              favoriteFoodController: _favoriteFoodController,
-                              currentlyController: _currentlyController,
-                              occupationController: _occupationController,
-                              promptQuestion: _promptQuestion,
-                              lookingFor: _lookingFor,
-                              onPromptQuestionChanged: (value) {
-                                setState(() {
-                                  _promptQuestion = value?.trim() ?? '';
-                                });
-                              },
-                              onLookingForChanged: (value) {
-                                setState(() {
-                                  _lookingFor = value?.trim() ?? '';
-                                });
-                              },
-                            ),
-                            const SizedBox(height: 36),
-
-                            // 3. Save Button
+                            // 4. Save Button
                             Tooltip(
                               message: kIsWeb
                                   ? 'Save changes (Ctrl+S)'
@@ -1162,7 +917,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                   onPress: _isSaving ? null : _saveProfile,
                                   prefix: _isSaving
                                       ? const FCircularProgress(size: .sm)
-                                      : const Icon(
+                                      : Icon(
                                           FLucideIcons.check,
                                           size: 17,
                                         ),
@@ -1191,3 +946,4 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     return getUserImageWidget(path, fit: BoxFit.cover);
   }
 }
+
