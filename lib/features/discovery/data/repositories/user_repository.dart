@@ -28,9 +28,53 @@ class UserRepository {
       'id, name, age, bio, gender, photos, profile_picture, '
       'likes_count, is_ghost_mode, is_deleted, is_banned, '
       'is_profile_completed, last_active';
-  static const String selfProfileColumns = '$publicProfileColumns, location, email';
+  static const String selfProfileColumns =
+      '$publicProfileColumns, location, email, date_of_birth';
+
+  /// Gender is limited to Male or Female.
+  static const List<String> genderOptions = ['Male', 'Female'];
 
   static bool isValidAge(int age) => age >= minAge && age <= maxAge;
+
+  /// Returns `'male'` or `'female'` for a valid value, or `null` otherwise.
+  static String? normalizeGender(String? raw) {
+    final trimmed = raw?.trim().toLowerCase();
+    if (trimmed == 'male' || trimmed == 'female') return trimmed;
+    return null;
+  }
+
+  /// Calculates age in full years from [dateOfBirth].
+  static int calculateAge(DateTime dateOfBirth, {DateTime? now}) {
+    final today = now ?? DateTime.now();
+    var age = today.year - dateOfBirth.year;
+    final hadBirthday =
+        today.month > dateOfBirth.month ||
+        (today.month == dateOfBirth.month && today.day >= dateOfBirth.day);
+    if (!hadBirthday) age--;
+    return age;
+  }
+
+  static String? validateDateOfBirth(DateTime? dateOfBirth, {DateTime? now}) {
+    if (dateOfBirth == null) return 'Date of birth is required.';
+    final today = now ?? DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+    final dob = DateTime(
+      dateOfBirth.year,
+      dateOfBirth.month,
+      dateOfBirth.day,
+    );
+    if (dob.isAfter(todayDate)) {
+      return 'Date of birth cannot be in the future.';
+    }
+    final age = calculateAge(dob, now: todayDate);
+    if (age < minAge) {
+      return 'You must be at least $minAge years old to join AroundU.';
+    }
+    if (age > maxAge) {
+      return 'Please enter a valid date of birth.';
+    }
+    return null;
+  }
 
   static String? validateAge(int? age) {
     if (age == null) return null;
@@ -56,6 +100,12 @@ class UserRepository {
       final lower = error.message.toLowerCase();
       if (lower.contains('bio')) {
         return 'Bio cannot exceed 150 characters.';
+      }
+      if (lower.contains('date of birth')) {
+        return 'Date of birth cannot be changed once entered.';
+      }
+      if (lower.contains('gender')) {
+        return 'Gender must be Male or Female.';
       }
       if (lower.contains('age')) {
         return 'Please enter a valid age between $minAge and $maxAge.';
@@ -103,6 +153,7 @@ class UserRepository {
     String? authProvider,
     Map<String, dynamic>? location,
     int? age,
+    DateTime? dateOfBirth,
     String? gender,
   }) async {
     final sanitizedName = name.trim();
@@ -116,7 +167,16 @@ class UserRepository {
     if (sanitizedBio.length > 150) {
       throw UserProfileValidationException('Bio cannot exceed 150 characters.');
     }
-    final ageError = validateAge(age);
+    final dobError = dateOfBirth == null
+        ? null
+        : validateDateOfBirth(dateOfBirth);
+    if (dobError != null) {
+      throw UserProfileValidationException(dobError);
+    }
+    final effectiveAge = dateOfBirth != null
+        ? calculateAge(dateOfBirth)
+        : age;
+    final ageError = validateAge(effectiveAge);
     if (ageError != null) {
       throw UserProfileValidationException(ageError);
     }
@@ -170,7 +230,9 @@ class UserRepository {
       'email': cleanEmail,
       'last_active': nowUtcIsoString(),
       'updated_at': nowUtcIsoString(),
-      if (age != null) 'age': age, // ignore: use_null_aware_elements
+      if (effectiveAge != null) 'age': effectiveAge, // ignore: use_null_aware_elements
+      if (dateOfBirth != null)
+        'date_of_birth': formatIsoDateOnly(dateOfBirth),
       if (cleanGender != null) 'gender': cleanGender, // ignore: use_null_aware_elements
     };
 
@@ -219,13 +281,12 @@ class UserRepository {
   static String? _sanitizeGender(String? gender) {
     if (gender == null) return null;
     final trimmed = gender.trim();
-    if (trimmed.isEmpty) return '';
-    if (trimmed.length > 40) {
-      throw UserProfileValidationException(
-        'Gender must be 40 characters or less.',
-      );
+    if (trimmed.isEmpty) return null;
+    final normalized = normalizeGender(trimmed);
+    if (normalized == null) {
+      throw UserProfileValidationException('Gender must be Male or Female.');
     }
-    return trimmed;
+    return normalized;
   }
 
   static String _validateStoredImageRef(String rawUrl) {
@@ -264,6 +325,9 @@ class UserRepository {
     if (sanitizedBio.length > 150) {
       throw UserProfileValidationException('Bio cannot exceed 150 characters.');
     }
+    // Date of birth is entered only at profile creation and cannot be changed.
+    // Age is stored in whole years (recalculated from date of birth in the DB
+    // trigger on every write when date_of_birth is set).
     final ageError = validateAge(age);
     if (ageError != null) {
       throw UserProfileValidationException(ageError);

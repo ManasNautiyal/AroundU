@@ -307,7 +307,7 @@ static TextStyle sora({
               side: const BorderSide(color: borderGray, width: 0.9),
               borderRadius: _foruiBorderRadius.lg,
             ),
-            color: offBlack,
+            color: Colors.transparent,
           ),
         ),
         padding: EdgeInsetsGeometryDelta.value(const EdgeInsets.all(16)),
@@ -374,6 +374,9 @@ static TextStyle sora({
           ),
         ),
       ),
+      textFieldStyles: .delta([
+        .all(.delta(color: .delta([.all(Colors.transparent)]))),
+      ]),
       switchStyle: base.switchStyle.copyWith(
         trackColor: FVariants(
           mediumGray,
@@ -435,7 +438,7 @@ static TextStyle sora({
               side: const BorderSide(color: lightBorder, width: 0.9),
               borderRadius: _foruiBorderRadius.lg,
             ),
-            color: lightSurface,
+            color: Colors.transparent,
           ),
         ),
         padding: EdgeInsetsGeometryDelta.value(const EdgeInsets.all(16)),
@@ -502,6 +505,9 @@ static TextStyle sora({
           ),
         ),
       ),
+      textFieldStyles: .delta([
+        .all(.delta(color: .delta([.all(Colors.transparent)]))),
+      ]),
       switchStyle: base.switchStyle.copyWith(
         trackColor: FVariants(
           lightSurfaceComponent,
@@ -882,8 +888,8 @@ static TextStyle sora({
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: darkGray,
+        filled: false,
+        fillColor: Colors.transparent,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
@@ -1282,8 +1288,8 @@ static TextStyle sora({
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: lightSurfaceComponent,
+        filled: false,
+        fillColor: Colors.transparent,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
@@ -1537,8 +1543,7 @@ static TextStyle sora({
 
   /// Returns the appropriate input fill color
   static Color inputFillColor(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return brightness == Brightness.light ? lightSurfaceComponent : darkGray;
+    return Colors.transparent;
   }
 
   /// Returns the appropriate scaffold background color
@@ -1644,7 +1649,7 @@ class AppDecorations {
         hintText: hint,
         prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
-        filled: true,
+        filled: false,
         fillColor: AppTheme.inputFillColor(context),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),

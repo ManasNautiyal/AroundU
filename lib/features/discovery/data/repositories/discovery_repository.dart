@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/utils/input_sanitizer.dart';
+import '../../../../core/utils/min_heap.dart';
 import '../../../../core/utils/scoped_realtime_stream.dart';
 import '../../../safety/data/repositories/block_service.dart';
 import '../models/nearby_user.dart';
@@ -98,10 +99,13 @@ class DiscoveryRepository {
     bool allowLegacyFallback = false;
     try {
       // 1. High-Performance PostGIS RPC call
+      // Request the full discovery range the server allows (5 km, matching the
+      // default users.discovery_radius). A smaller radius here silently hid
+      // nearby profiles that are inside the user's discovery range.
       final rpcResult = await _client.rpc('get_nearby_users', params: {
         'lat': currentPosition.latitude,
         'lng': currentPosition.longitude,
-        'radius_in_km': 1.0,
+        'radius_in_km': 5.0,
         'requesting_user_id': currentUserId,
       });
 
@@ -131,15 +135,18 @@ class DiscoveryRepository {
             }
             final userLat = (user.location?['latitude'] as num?)?.toDouble();
             final userLng = (user.location?['longitude'] as num?)?.toDouble();
-            final distance = (map['distance_meters'] as num?)?.toDouble() ??
-                (userLat != null && userLng != null
-                    ? Geolocator.distanceBetween(
-                        currentPosition.latitude,
-                        currentPosition.longitude,
-                        userLat,
-                        userLng,
-                      )
-                    : null);
+            // Distance is measured from the device position, not the server
+            // anchor (which may be the stored location). This keeps the
+            // range filter and nearest-first order correct.
+            final serverDistance = (map['distance_meters'] as num?)?.toDouble();
+            final distance = (userLat != null && userLng != null)
+                ? Geolocator.distanceBetween(
+                    currentPosition.latitude,
+                    currentPosition.longitude,
+                    userLat,
+                    userLng,
+                  )
+                : serverDistance;
             if (distance == null) continue;
             rpcList.add(NearbyUser(user: user, distanceInMeters: distance));
           }
@@ -149,43 +156,50 @@ class DiscoveryRepository {
     } catch (e) {
       allowLegacyFallback = SupabaseConfig.isMissingRpcError(e);
       appLog('[DiscoveryRepository] get_nearby_users RPC error: $e');
+      if (!allowLegacyFallback) {
+        // Let the stream keep the last loaded list on a temporary error
+        // (for example a rate limit) instead of replacing it with empty.
+        rethrow;
+      }
     }
 
-    if (!allowLegacyFallback) {
-      return const <NearbyUser>[];
-    }
-
-    // 2. Direct Table Query Fallback with explicit public columns + 30d window + limit
-    final thirtyDaysAgoIso = DateTime.now()
-        .toUtc()
-        .subtract(const Duration(days: 30))
-        .toIso8601String();
+    // 2. Direct Table Query Fallback with explicit public columns.
+    // Fetches every matching row in pages; no row limit and no activity
+    // cutoff, so every user in range is returned.
     const legacyColumns =
         'id, name, age, bio, gender, photos, profile_picture, '
         'likes_count, location, last_active, is_ghost_mode, is_deleted, '
         'is_banned, is_profile_completed';
 
-    Future<List<dynamic>> fetchRows(String columns) => _client
-        .from('users')
-        .select(columns)
-        .neq('id', currentUserId)
-        .eq('is_ghost_mode', false)
-        .eq('is_deleted', false)
-        .eq('is_banned', false)
-        .eq('is_profile_completed', true)
-        .not('location', 'is', null)
-        .gte('last_active', thirtyDaysAgoIso)
-        .order('last_active', ascending: false)
-        .limit(100);
+    Future<List<dynamic>> fetchAllRows(String columns) async {
+      const pageSize = 1000;
+      final allRows = <dynamic>[];
+      while (true) {
+        final page = await _client
+            .from('users')
+            .select(columns)
+            .neq('id', currentUserId)
+            .eq('is_ghost_mode', false)
+            .eq('is_deleted', false)
+            .eq('is_banned', false)
+            .eq('is_profile_completed', true)
+            .not('location', 'is', null)
+            .order('id', ascending: true)
+            .range(allRows.length, allRows.length + pageSize - 1);
+        allRows.addAll(page);
+        if (page.length < pageSize) break;
+      }
+      return allRows;
+    }
 
     List<dynamic> rows;
     try {
-      rows = await fetchRows(legacyColumns);
+      rows = await fetchAllRows(legacyColumns);
     } catch (deckErr) {
       if (!(deckErr is PostgrestException && deckErr.code == 'PGRST204')) {
         rethrow;
       }
-      rows = await fetchRows(legacyColumns);
+      rows = await fetchAllRows(legacyColumns);
     }
 
     final List<NearbyUser> list = [];
@@ -214,7 +228,7 @@ class DiscoveryRepository {
         userLat,
         userLng,
       );
-      if (distance > 1000.0) continue;
+      if (distance > 5000.0) continue;
 
       list.add(NearbyUser(user: user, distanceInMeters: distance));
     }
@@ -307,10 +321,16 @@ AsyncValue<List<NearbyUser>> nearbyUsers(
       return false;
     }
     return true;
-  }).toList()
-    ..sort((a, b) => a.distanceInMeters.compareTo(b.distanceInMeters));
+  });
 
-  return AsyncData(filteredList);
+  // Order nearest-first on the device with a min-heap: O(n) heapify then
+  // O(n log n) pops, with no server-side ordering work.
+  final sortedList = MinHeap<NearbyUser>.fromIterable(
+    filteredList,
+    compare: (a, b) => a.distanceInMeters.compareTo(b.distanceInMeters),
+  ).toSortedList();
+
+  return AsyncData(sortedList);
 }
 
 

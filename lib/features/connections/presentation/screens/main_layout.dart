@@ -413,20 +413,17 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   }
 
   Widget _buildBrandHeader() {
-    final logoIcon = Container(
-      width: 28,
-      height: 28,
-      decoration: BoxDecoration(
-        color: AppTheme.darkGray,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.borderGray, width: 0.8),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(7),
-        child: Image.asset(
-          'assets/logo/app_icon.png',
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const Icon(
+    final logoIcon = ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Image.asset(
+        'assets/logo/app_icon.png',
+        width: 28,
+        height: 28,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const SizedBox(
+          width: 28,
+          height: 28,
+          child: Icon(
             FLucideIcons.radar,
             color: AppTheme.white,
             size: 16,
@@ -759,6 +756,7 @@ class _MobileBottomNavBar extends StatelessWidget {
         top: false,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: items.map((item) {
             final isSelected = currentIndex == item.index;
             return Expanded(
@@ -819,12 +817,13 @@ class _MobileNavItem extends StatelessWidget {
         onTap: onTap,
         pressedScale: 0.95,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-          child: Center(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+          child: SizedBox(
+            height: 24,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                Icon(item.icon, size: 23, color: color),
+                Icon(item.icon, size: 24, color: color),
                 if (showBadge)
                   Positioned(
                     top: -6,

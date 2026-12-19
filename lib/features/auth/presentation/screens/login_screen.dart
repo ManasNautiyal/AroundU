@@ -295,23 +295,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 padding: const EdgeInsets.fromLTRB(22, 16, 22, 4),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppTheme.darkGray,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppTheme.borderGray,
-                        width: 0.9,
-                      ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(9),
-                      child: Image.asset(
-                        'assets/logo/app_icon.png',
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const Icon(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.asset(
+                      'assets/logo/app_icon.png',
+                      width: 36,
+                      height: 36,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Icon(
                           FLucideIcons.radar,
                           color: AppTheme.white,
                           size: 18,

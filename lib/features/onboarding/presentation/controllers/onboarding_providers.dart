@@ -21,6 +21,7 @@ class OnboardingState {
   final String name;
   final String bio;
   final int? age;
+  final DateTime? dateOfBirth;
   final String? gender;
   final String? profilePicture;
   final List<String> posts; // Maximum 6 posts
@@ -32,6 +33,7 @@ class OnboardingState {
     this.name = '',
     this.bio = '',
     this.age,
+    this.dateOfBirth,
     this.gender,
     this.profilePicture,
     this.posts = const [],
@@ -45,6 +47,8 @@ class OnboardingState {
     String? bio,
     int? age,
     bool clearAge = false,
+    DateTime? dateOfBirth,
+    bool clearDateOfBirth = false,
     String? gender,
     bool clearGender = false,
     String? profilePicture,
@@ -59,6 +63,8 @@ class OnboardingState {
       name: name ?? this.name,
       bio: bio ?? this.bio,
       age: clearAge ? null : (age ?? this.age),
+      dateOfBirth:
+          clearDateOfBirth ? null : (dateOfBirth ?? this.dateOfBirth),
       gender: clearGender ? null : (gender ?? this.gender),
       profilePicture: clearProfilePicture
           ? null
@@ -71,12 +77,17 @@ class OnboardingState {
     );
   }
 
+  /// Age shown in setup is always calculated from the date of birth.
+  int? get calculatedAge => dateOfBirth == null
+      ? age
+      : UserRepository.calculateAge(dateOfBirth!);
+
   /// Helper to check if step 1 (Basic Info) is valid and complete.
-  /// Only name is required; bio, age, gender are optional.
-  /// If age is provided, user must be between [UserRepository.minAge] and [UserRepository.maxAge].
+  /// Name and a valid date of birth are required; gender is optional.
   bool get isBasicInfoValid =>
       name.trim().isNotEmpty &&
-      (age == null || UserRepository.isValidAge(age!));
+      dateOfBirth != null &&
+      UserRepository.validateDateOfBirth(dateOfBirth) == null;
 
   /// Helper to check if the mandatory pictures are set: a user-chosen
   /// profile picture AND at least one photo. Both are required to create
@@ -134,22 +145,28 @@ class OnboardingController extends _$OnboardingController {
       // profile) must see their saved basic info, not a blank form that
       // looks like creating a new account -- and finishing must not wipe it.
       final seedBio = state.bio.trim().isEmpty && loaded.bio.trim().isNotEmpty;
+      final seedDateOfBirth =
+          state.dateOfBirth == null && loaded.dateOfBirth != null;
       final seedAge = state.age == null && loaded.age != null;
       final seedGender =
           (state.gender == null || state.gender!.trim().isEmpty) &&
-              (loaded.gender?.trim().isNotEmpty ?? false);
+              (UserRepository.normalizeGender(loaded.gender) != null);
       if (shouldSeedName ||
           shouldSeedPfp ||
           shouldSeedPosts ||
           seedBio ||
+          seedDateOfBirth ||
           seedAge ||
           seedGender) {
         state = state.copyWith(
           name: shouldSeedName ? loadedName : null,
           bio: seedBio ? loaded.bio : null,
-          age: seedAge ? loaded.age : null,
+          dateOfBirth: seedDateOfBirth ? loaded.dateOfBirth : null,
+          age: seedDateOfBirth
+              ? UserRepository.calculateAge(loaded.dateOfBirth!)
+              : (seedAge ? loaded.age : null),
           gender: seedGender
-              ? loaded.gender!.trim().toLowerCase()
+              ? UserRepository.normalizeGender(loaded.gender)
               : null,
           profilePicture: shouldSeedPfp ? loaded.profilePicture : null,
           posts: shouldSeedPosts ? loaded.posts : null,
@@ -157,11 +174,15 @@ class OnboardingController extends _$OnboardingController {
       }
     });
 
+    final initialDob = userModel?.dateOfBirth;
     return OnboardingState(
       name: initialName,
       bio: userModel?.bio ?? '',
-      age: userModel?.age,
-      gender: userModel?.gender?.trim().toLowerCase(),
+      dateOfBirth: initialDob,
+      age: initialDob != null
+          ? UserRepository.calculateAge(initialDob)
+          : userModel?.age,
+      gender: UserRepository.normalizeGender(userModel?.gender),
       profilePicture: initialPfp,
       posts: userModel?.posts ?? const [],
     );
@@ -205,11 +226,29 @@ class OnboardingController extends _$OnboardingController {
     }
   }
 
+  /// Sets the date of birth and automatically calculates the age from it.
+  void updateDateOfBirth(DateTime? dateOfBirth) {
+    if (dateOfBirth == null) {
+      state = state.copyWith(clearDateOfBirth: true, clearAge: true);
+      return;
+    }
+    final normalized = DateTime(
+      dateOfBirth.year,
+      dateOfBirth.month,
+      dateOfBirth.day,
+    );
+    state = state.copyWith(
+      dateOfBirth: normalized,
+      age: UserRepository.calculateAge(normalized),
+    );
+  }
+
   void updateGender(String? gender) {
-    if (gender == null) {
+    final normalized = UserRepository.normalizeGender(gender);
+    if (normalized == null) {
       state = state.copyWith(clearGender: true);
     } else {
-      state = state.copyWith(gender: gender);
+      state = state.copyWith(gender: normalized);
     }
   }
 
@@ -241,7 +280,12 @@ class OnboardingController extends _$OnboardingController {
         'Please enter your name before finishing.',
       );
     }
-    final ageError = UserRepository.validateAge(state.age);
+    final dobError = UserRepository.validateDateOfBirth(state.dateOfBirth);
+    if (dobError != null) {
+      throw UserProfileValidationException(dobError);
+    }
+    final computedAge = UserRepository.calculateAge(state.dateOfBirth!);
+    final ageError = UserRepository.validateAge(computedAge);
     if (ageError != null) {
       throw UserProfileValidationException(ageError);
     }
@@ -333,7 +377,8 @@ class OnboardingController extends _$OnboardingController {
             email: email,
             authProvider: providerId,
             location: locationData,
-            age: state.age,
+            age: computedAge,
+            dateOfBirth: state.dateOfBirth,
             gender: state.gender,
           )
           .timeout(

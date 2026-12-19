@@ -251,12 +251,27 @@ void main() {
       expect(UserRepository.validateAge(101), contains('13 and 100'));
     });
 
-    test('OnboardingState.isBasicInfoValid allows optional age or 13..100', () {
-      expect(OnboardingState(name: 'Alex', age: null).isBasicInfoValid, isTrue);
-      expect(OnboardingState(name: 'Alex', age: 12).isBasicInfoValid, isFalse);
-      expect(OnboardingState(name: 'Alex', age: 13).isBasicInfoValid, isTrue);
-      expect(OnboardingState(name: 'Alex', age: 100).isBasicInfoValid, isTrue);
-      expect(OnboardingState(name: 'Alex', age: 101).isBasicInfoValid, isFalse);
+    test('OnboardingState.isBasicInfoValid requires a valid date of birth', () {
+      final now = DateTime.now();
+      DateTime yearsAgo(int years) =>
+          DateTime(now.year - years, now.month, now.day);
+
+      expect(OnboardingState(name: 'Alex').isBasicInfoValid, isFalse);
+      expect(
+        OnboardingState(name: 'Alex', dateOfBirth: yearsAgo(12))
+            .isBasicInfoValid,
+        isFalse,
+      );
+      expect(
+        OnboardingState(name: 'Alex', dateOfBirth: yearsAgo(13))
+            .isBasicInfoValid,
+        isTrue,
+      );
+      expect(
+        OnboardingState(name: 'Alex', dateOfBirth: yearsAgo(40))
+            .isBasicInfoValid,
+        isTrue,
+      );
     });
   });
 

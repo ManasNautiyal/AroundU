@@ -42,6 +42,7 @@ class UserModel {
   final String bio;
   final int? age;
   final String? gender;
+  final DateTime? dateOfBirth;
 
   final List<String> profilePictures;
   final String? _rawProfilePicture;
@@ -63,6 +64,7 @@ class UserModel {
     required this.bio,
     this.age,
     this.gender,
+    this.dateOfBirth,
     required this.profilePictures,
     String? profilePicture,
     List<String>? posts,
@@ -168,12 +170,18 @@ class UserModel {
     // Parse gender
     final parsedGender = map['gender']?.toString();
 
+    // Parse date of birth (private, only returned on the user's own profile).
+    final parsedDateOfBirth = isExplicitDeleted
+        ? null
+        : tryParseDateOnly(map['date_of_birth'] ?? map['dateOfBirth']);
+
     return UserModel(
       uid: uid,
       name: isExplicitDeleted ? 'Deleted User' : rawName,
       bio: bioStr,
       age: isExplicitDeleted ? null : parsedAge,
       gender: isExplicitDeleted ? null : parsedGender,
+      dateOfBirth: parsedDateOfBirth,
       profilePictures: isExplicitDeleted ? const [] : pics,
       profilePicture: isExplicitDeleted ? '' : pfp,
       posts: isExplicitDeleted ? const [] : secondaryPosts,
@@ -201,6 +209,8 @@ class UserModel {
       'bio': bio,
       if (age != null) 'age': age,
       if (gender != null) 'gender': gender,
+      if (dateOfBirth != null)
+        'date_of_birth': formatIsoDateOnly(dateOfBirth!),
       'profile_picture': isDeleted ? '' : profilePicture,
       'photos': isDeleted
           ? <String>[]
@@ -299,6 +309,8 @@ class UserModel {
     bool clearAge = false,
     String? gender,
     bool clearGender = false,
+    DateTime? dateOfBirth,
+    bool clearDateOfBirth = false,
     List<String>? profilePictures,
     String? profilePicture,
     List<String>? posts,
@@ -318,6 +330,8 @@ class UserModel {
       bio: bio ?? this.bio,
       age: clearAge ? null : (age ?? this.age),
       gender: clearGender ? null : (gender ?? this.gender),
+      dateOfBirth:
+          clearDateOfBirth ? null : (dateOfBirth ?? this.dateOfBirth),
       profilePictures: profilePictures ?? this.profilePictures,
       profilePicture: profilePicture ?? _rawProfilePicture,
       posts: posts ?? _rawPosts,

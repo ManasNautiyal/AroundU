@@ -289,7 +289,6 @@ class AuthRepository {
             'email': cleanEmail,
             'name': profileName,
             'bio': '',
-            'gender': 'other',
             // No profile_picture/photos yet: these are mandatory at profile
             // creation and must be chosen by the user in profile setup.
             // This stub row defaults to '{}'/'' and is_profile_completed

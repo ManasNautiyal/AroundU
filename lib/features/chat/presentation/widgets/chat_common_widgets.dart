@@ -300,6 +300,22 @@ Future<ImageSource?> showChatImageSourceSheet(BuildContext context) {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (isNarrow) AppDecorations.dragHandle(ctx),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Tooltip(
+                    message: 'Close',
+                    child: FButton.icon(
+                      variant: .ghost,
+                      size: .sm,
+                      onPress: () => Navigator.pop(ctx),
+                      child: Icon(
+                        FLucideIcons.x,
+                        color: AppTheme.textSecondaryColor(ctx),
+                        size: 18,
+                      ),
+                    ),
+                  ),
+                ),
                 FTileGroup(
                   children: [
                     FTile(

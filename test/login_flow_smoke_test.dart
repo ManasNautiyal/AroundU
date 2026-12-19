@@ -150,6 +150,7 @@ class _FakeUserRepository implements UserRepository {
     String? authProvider,
     Map<String, dynamic>? location,
     int? age,
+    DateTime? dateOfBirth,
     String? gender,
   }) async {
     if (onCreateProfile != null) {
@@ -445,16 +446,20 @@ void main() {
 
     expect(find.byType(MainLayout), findsOneWidget);
     expect(find.byType(ProfileReelPage), findsOneWidget);
-    // Mobile bottom nav now shows visible labels (custom _MobileBottomNavBar)
-    // Verify bottom nav labels exist (fontSize 11 distinguishes from RadarScreen header fontSize 19)
+    // Mobile bottom nav is icon-only: no visible labels, but semantics remain.
     for (final label in ['Discover', 'Chats', 'Connections', 'Profile']) {
       expect(
         find.byWidgetPredicate((widget) =>
             widget is Text &&
             widget.data == label &&
             widget.style?.fontSize == 11),
+        findsNothing,
+        reason: 'Bottom nav should not show "$label" label',
+      );
+      expect(
+        find.byWidgetPredicate((widget) =>
+            widget is Semantics && widget.properties.label == label),
         findsOneWidget,
-        reason: 'Bottom nav should show "$label" label',
       );
     }
     await authStream.close();
@@ -608,7 +613,7 @@ void main() {
           .widgetList<EditableText>(find.byType(EditableText))
           .any((w) => w.controller.text == text);
       expect(editableTextIs('Hello bio'), isTrue);
-      expect(editableTextIs('27'), isTrue);
+      expect(find.text('Date of Birth'), findsOneWidget);
     },
   );
 
@@ -885,7 +890,7 @@ void main() {
   );
 
   testWidgets(
-    'ProfileSetupScreen and EditProfileScreen validate age range 13 to 100',
+    'ProfileSetupScreen asks for date of birth and EditProfileScreen shows locked DOB and calculated age',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -914,63 +919,42 @@ void main() {
         find.widgetWithText(FTextFormField, 'Name *'),
         'Sam',
       );
-      final setupAgeField = find.widgetWithText(FTextFormField, 'Age');
-      await tester.ensureVisible(setupAgeField);
-      await tester.enterText(setupAgeField, '12');
       await tester.tap(find.text('Next Step'));
       await tester.pumpAndSettle();
-      expect(find.text('Must be 13+'), findsOneWidget);
-
-      ScaffoldMessenger.of(
-        tester.element(find.byType(ProfileSetupScreen)),
-      ).clearSnackBars();
-      await tester.pumpAndSettle();
-
-      await tester.enterText(setupAgeField, '101');
-      await tester.tap(find.text('Next Step'));
-      await tester.pumpAndSettle();
-      expect(find.text('Invalid age'), findsOneWidget);
-
-      ScaffoldMessenger.of(
-        tester.element(find.byType(ProfileSetupScreen)),
-      ).clearSnackBars();
-      await tester.pumpAndSettle();
-
-      await tester.enterText(setupAgeField, '13');
-      await tester.tap(find.text('Next Step'));
-      await tester.pumpAndSettle();
-      expect(find.text('Must be 13+'), findsNothing);
-      expect(find.text('Step 2 of 3'), findsOneWidget);
+      expect(find.text('Date of Birth'), findsOneWidget);
+      expect(find.text('Select your date of birth'), findsOneWidget);
 
       final fakeAuthCompleted = _FakeAuthRepository(verifiedCompletedUser);
       await tester.pumpWidget(
         ProviderScope(
           key: const ValueKey('edit_profile_age_scope'),
           overrides: [
-            ...commonOverrides(fakeAuthCompleted, completedProfile, 'user-1'),
+            ...commonOverrides(
+              fakeAuthCompleted,
+              completedProfile.copyWith(
+                dateOfBirth: DateTime(2000, 1, 1),
+                gender: 'female',
+              ),
+              'user-1',
+            ),
           ],
           child: const MaterialApp(home: EditProfileScreen()),
         ),
       );
       await tester.pumpAndSettle();
 
-      final editAgeField = find.widgetWithText(FTextFormField, 'Age');
-      await tester.ensureVisible(editAgeField);
-      await tester.enterText(editAgeField, '12');
-      await tester.ensureVisible(find.text('Save Profile'));
-      await tester.tap(find.text('Save Profile'));
-      await tester.pumpAndSettle();
-      expect(find.text('13-100'), findsOneWidget);
-
-      await tester.ensureVisible(editAgeField);
-      await tester.enterText(editAgeField, '100');
-      final editForm = tester.widget<Form>(find.byType(Form));
       expect(
-        (editForm.key as GlobalKey<FormState>).currentState!.validate(),
-        isTrue,
+        find.text(
+          'Your date of birth was entered when you created your profile and cannot be changed.',
+        ),
+        findsOneWidget,
       );
-      await tester.pumpAndSettle();
-      expect(find.text('13-100'), findsNothing);
+      // Age and date of birth are read-only on Edit Profile.
+      expect(find.widgetWithText(FTextFormField, 'Age'), findsNothing);
+      expect(find.widgetWithText(FTextFormField, 'Date of Birth'), findsNothing);
+      final expectedAge = UserRepository.calculateAge(DateTime(2000, 1, 1));
+      expect(find.text('$expectedAge years'), findsOneWidget);
+      expect(find.text('Save Profile'), findsOneWidget);
     },
   );
 
@@ -989,6 +973,9 @@ void main() {
       // Mandatory pictures are seeded from the existing profile so the
       // Finish Profile flow can proceed (PFP + at least one photo).
       final seededProfile = incompleteProfile.copyWith(
+        dateOfBirth: DateTime(2000, 1, 1),
+        age: 26,
+        gender: 'female',
         profilePictures: const [
           'https://cdn.example.com/pfp.jpg',
           'https://cdn.example.com/post1.jpg',
@@ -1027,12 +1014,8 @@ void main() {
       await tester.tap(find.text('Next Step'));
       await tester.pumpAndSettle();
 
-      // Step 2 of 3 is the optional “Make it yours” page — advance again
-      // to reach the pictures page where Finish Profile lives.
-      expect(find.text('Step 2 of 3'), findsOneWidget);
-      await tester.tap(find.text('Next Step'));
-      await tester.pumpAndSettle();
-
+      // Step 2 of 2 is the pictures page where Finish Profile lives.
+      expect(find.text('Step 2 of 2'), findsOneWidget);
       expect(find.text('Finish Profile'), findsOneWidget);
       await tester.tap(find.text('Finish Profile'));
       for (int i = 0; i < 4; i++) {
@@ -1040,8 +1023,8 @@ void main() {
       }
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Creating your profile…'), findsOneWidget);
-      expect(find.text('Saving your profile…'), findsOneWidget);
+      expect(find.text('Creating your profile...'), findsOneWidget);
+      expect(find.text('Saving your profile...'), findsOneWidget);
       expect(find.textContaining('Setting up your account.'), findsOneWidget);
 
       createCompleter.complete();

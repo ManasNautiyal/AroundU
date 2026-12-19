@@ -188,11 +188,23 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         loading: () => FScaffold(
           scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
           childPad: false,
+          header: FHeader.nested(
+            prefixes: [
+              FHeaderAction.back(onPress: () => Navigator.maybePop(context)),
+            ],
+            title: const SizedBox.shrink(),
+          ),
           child: const AroundULoadingView(),
         ),
         error: (err, _) => FScaffold(
           scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
           childPad: false,
+          header: FHeader.nested(
+            prefixes: [
+              FHeaderAction.back(onPress: () => Navigator.maybePop(context)),
+            ],
+            title: const SizedBox.shrink(),
+          ),
           child: AroundUEmptyState(
             icon: FLucideIcons.circleAlert,
             iconColor: AppTheme.heartRed,

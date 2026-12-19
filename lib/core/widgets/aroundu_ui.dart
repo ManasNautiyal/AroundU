@@ -226,15 +226,10 @@ class AroundULoadingView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
+            const SizedBox(
               width: 52,
               height: 52,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppTheme.componentSurfaceColor(context),
-                border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
-              ),
-              child: const Center(
+              child: Center(
                 child: FCircularProgress(size: .lg),
               ),
             ),
@@ -287,21 +282,12 @@ class AroundUEmptyState extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
+                  SizedBox(
                     width: 60,
                     height: 60,
-                    decoration: BoxDecoration(
-                      color: AppTheme.componentSurfaceColor(context),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: (iconColor ?? AppTheme.borderLightColor(context))
-                            .withValues(alpha: 0.45),
-                        width: 0.9,
-                      ),
-                    ),
                     child: Icon(
                       icon,
-                      size: 26,
+                      size: 28,
                       color: iconColor ?? AppTheme.textSecondaryColor(context),
                     ),
                   ),

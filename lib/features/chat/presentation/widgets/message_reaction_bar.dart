@@ -69,6 +69,24 @@ class MessageReactionBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Tooltip(
+                    message: 'Close',
+                    child: FButton.icon(
+                      variant: .ghost,
+                      size: .sm,
+                      onPress: () => Navigator.pop(context),
+                      child: Icon(
+                        FLucideIcons.x,
+                        color: AppTheme.textSecondaryColor(context),
+                        size: 18,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               if (defaultEmojis.isNotEmpty && !message.isDeleted) ...[
                 // Emoji Reaction Bar Floating Pill
                 Container(

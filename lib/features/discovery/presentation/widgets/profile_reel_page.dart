@@ -895,6 +895,22 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (isNarrow) AppDecorations.dragHandle(sheetContext),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Tooltip(
+                      message: 'Close',
+                      child: FButton.icon(
+                        variant: .ghost,
+                        size: .sm,
+                        onPress: () => Navigator.pop(sheetContext),
+                        child: Icon(
+                          FLucideIcons.x,
+                          color: AppTheme.textSecondaryColor(sheetContext),
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                  ),
                   FTileGroup(
                     children: [
                       FTile(

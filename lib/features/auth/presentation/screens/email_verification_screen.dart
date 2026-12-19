@@ -304,22 +304,11 @@ class _EmailVerificationScreenState
                                 color: AppTheme.activeGreen,
                                 size: 70,
                               )
-                            : Container(
-                                key: const ValueKey('pending'),
-                                padding: const EdgeInsets.all(22),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: AppTheme.darkGray,
-                                  border: Border.all(
-                                    color: AppTheme.borderGray,
-                                    width: 0.9,
-                                  ),
-                                ),
-                                child: const Icon(
-                                  FLucideIcons.mailOpen,
-                                  color: AppTheme.white,
-                                  size: 36,
-                                ),
+                            : const Icon(
+                                key: ValueKey('pending'),
+                                FLucideIcons.mailOpen,
+                                color: AppTheme.white,
+                                size: 56,
                               ),
                       ),
                       const SizedBox(height: 24),

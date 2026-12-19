@@ -724,6 +724,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                   color: AppTheme.textPrimaryColor(context),
                 ),
               ),
+              suffixes: [
+                if (Navigator.of(context).canPop())
+                  Tooltip(
+                    message: 'Close',
+                    child: FHeaderAction.x(
+                      onPress: () => Navigator.maybePop(context),
+                    ),
+                  ),
+              ],
             ),
             child: Center(
               child: ConstrainedBox(

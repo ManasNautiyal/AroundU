@@ -315,6 +315,21 @@ Future<void> showIncomingConnectionRequestSheet(
                               ],
                             ),
                           ),
+                          Tooltip(
+                            message: 'Close',
+                            child: FButton.icon(
+                              variant: .ghost,
+                              size: .sm,
+                              onPress: isProcessing
+                                  ? null
+                                  : () => Navigator.pop(sheetContext),
+                              child: Icon(
+                                FLucideIcons.x,
+                                color: AppTheme.textSecondaryColor(builderContext),
+                                size: 18,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 16),

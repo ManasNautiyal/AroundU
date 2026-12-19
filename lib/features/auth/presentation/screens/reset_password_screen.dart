@@ -104,22 +104,11 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Center(
-                        child: Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppTheme.darkGray,
-                            border: Border.all(
-                              color: AppTheme.borderGray,
-                              width: 0.9,
-                            ),
-                          ),
-                          child: const Icon(
-                            FLucideIcons.keyRound,
-                            color: AppTheme.white,
-                            size: 34,
-                          ),
+                      const Center(
+                        child: Icon(
+                          FLucideIcons.keyRound,
+                          color: AppTheme.white,
+                          size: 34,
                         ),
                       ),
                       const SizedBox(height: 22),

@@ -575,20 +575,12 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Container(
+                                      SizedBox(
                                         width: 68,
                                         height: 68,
-                                        decoration: BoxDecoration(
-                                          color: AppTheme.darkGray,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: AppTheme.borderGray,
-                                            width: 0.9,
-                                          ),
-                                        ),
                                         child: Icon(
                                           FLucideIcons.messagesSquare,
-                                          size: 30,
+                                          size: 36,
                                           color: AppTheme.textTertiaryColor(context),
                                         ),
                                       ),
@@ -871,14 +863,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
             background: Container(
               alignment: Alignment.centerLeft,
               padding: const EdgeInsets.only(left: 16),
-              child: Container(
+              child: Padding(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppTheme.darkGray,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppTheme.borderGray, width: 0.8),
-                ),
-                child: Icon(FLucideIcons.reply, color: AppTheme.textPrimaryColor(context), size: 16),
+                child: Icon(FLucideIcons.reply, color: AppTheme.textPrimaryColor(context), size: 18),
               ),
             ),
             child: GestureDetector(

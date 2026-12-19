@@ -303,10 +303,6 @@ class _LocationPermissionScreenState
                                                ),
                                                width: 1,
                                              ),
-                                             color: AppTheme.white.withValues(
-                                               alpha: 0.08 *
-                                                   (1 - _pulseController.value),
-                                             ),
                                            ),
                                         );
                                       },
@@ -319,11 +315,8 @@ class _LocationPermissionScreenState
                                          return Container(
                                            height: 184 * val,
                                            width: 184 * val,
-                                           decoration: BoxDecoration(
+                                           decoration: const BoxDecoration(
                                              shape: BoxShape.circle,
-                                             color: AppTheme.white.withValues(
-                                               alpha: 0.12 * (1 - val),
-                                             ),
                                            ),
                                          );
                                        },
@@ -332,7 +325,6 @@ class _LocationPermissionScreenState
                                       height: 76,
                                       width: 76,
                                       decoration: BoxDecoration(
-                                        color: AppTheme.darkGray,
                                         shape: BoxShape.circle,
                                         border: Border.all(
                                           color: AppTheme.borderLight,

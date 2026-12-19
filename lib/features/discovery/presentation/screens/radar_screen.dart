@@ -703,14 +703,9 @@ child: Icon(
                   ],
                 );
               },
-              child: Container(
+              child: SizedBox(
                 width: 58,
                 height: 58,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppTheme.componentSurfaceColor(context),
-                  border: Border.all(color: AppTheme.borderColor(context), width: 1.0),
-                ),
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
@@ -742,7 +737,7 @@ child: Icon(
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Empty State (No users within 500m)
+  // Empty State (No users in discovery range)
   // ─────────────────────────────────────────────────────────────────────────
 
   Widget _buildEmptyState(String currentUserId) {
@@ -759,17 +754,12 @@ child: Icon(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
+                SizedBox(
                   width: 64,
                   height: 64,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppTheme.cardBackgroundColor(context),
-                    border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
-                  ),
                   child: Icon(
                     FLucideIcons.radar,
-                    size: 28,
+                    size: 30,
                     color: AppTheme.textSecondaryColor(context),
                   ),
                 ),
@@ -974,18 +964,10 @@ child: Icon(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
-                  child: Container(
+                  child: SizedBox(
                     width: 64,
                     height: 64,
-                    decoration: BoxDecoration(
-                      color: AppTheme.cardBackgroundColor(context),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppTheme.borderColor(context),
-                        width: 0.9,
-                      ),
-                    ),
-                    child: Icon(iconData, size: 28, color: AppTheme.textPrimaryColor(context)),
+                    child: Icon(iconData, size: 30, color: AppTheme.textPrimaryColor(context)),
                   ),
                 ),
                 const SizedBox(height: 18),

@@ -12,19 +12,11 @@ CREATE TABLE IF NOT EXISTS public.users (
   email TEXT,
   name TEXT NOT NULL DEFAULT '',
   age INT,
+  date_of_birth DATE,
   bio TEXT DEFAULT '',
-  gender TEXT DEFAULT 'other',
+  gender TEXT,
   photos TEXT[] DEFAULT '{}',
   profile_picture TEXT DEFAULT '',
-  about_me TEXT DEFAULT '',
-  prompt_question TEXT DEFAULT '',
-  prompt_answer TEXT DEFAULT '',
-  favorite_song TEXT DEFAULT '',
-  favorite_movie TEXT DEFAULT '',
-  favorite_food TEXT DEFAULT '',
-  currently TEXT DEFAULT '',
-  looking_for TEXT DEFAULT '',
-  occupation TEXT DEFAULT '',
   is_profile_completed BOOLEAN DEFAULT FALSE,
   is_ghost_mode BOOLEAN DEFAULT FALSE,
   is_deleted BOOLEAN DEFAULT FALSE,
@@ -40,23 +32,22 @@ CREATE TABLE IF NOT EXISTS public.users (
 );
 
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_banned BOOLEAN DEFAULT FALSE;
--- Profile-deck extras (also in supabase/migrations/20261215000000_profile_deck_extras.sql)
-ALTER TABLE public.users ADD COLUMN IF NOT EXISTS about_me TEXT DEFAULT '';
-ALTER TABLE public.users ADD COLUMN IF NOT EXISTS prompt_question TEXT DEFAULT '';
-ALTER TABLE public.users ADD COLUMN IF NOT EXISTS prompt_answer TEXT DEFAULT '';
-ALTER TABLE public.users ADD COLUMN IF NOT EXISTS favorite_song TEXT DEFAULT '';
-ALTER TABLE public.users ADD COLUMN IF NOT EXISTS favorite_movie TEXT DEFAULT '';
-ALTER TABLE public.users ADD COLUMN IF NOT EXISTS favorite_food TEXT DEFAULT '';
-ALTER TABLE public.users ADD COLUMN IF NOT EXISTS currently TEXT DEFAULT '';
-ALTER TABLE public.users ADD COLUMN IF NOT EXISTS looking_for TEXT DEFAULT '';
-ALTER TABLE public.users ADD COLUMN IF NOT EXISTS occupation TEXT DEFAULT '';
+-- Date of birth is set once at profile creation and never changed afterwards.
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS date_of_birth DATE;
+ALTER TABLE public.users DROP COLUMN IF EXISTS interests;
+-- Gender is only 'male' or 'female' (NULL for legacy rows until set).
+ALTER TABLE public.users ALTER COLUMN gender DROP DEFAULT;
+-- Profile-deck extras were removed (also in supabase/migrations/20261217000000_remove_profile_deck_extras.sql).
 ALTER TABLE public.users DROP CONSTRAINT IF EXISTS users_looking_for_check;
-ALTER TABLE public.users ADD CONSTRAINT users_looking_for_check CHECK (
-  COALESCE(looking_for, '') IN (
-    '', 'New friends', 'Good chat', 'Explore nearby', 'Events & hangouts',
-    'Sports & games', 'Study together', 'Food spots', 'Just browsing'
-  )
-);
+ALTER TABLE public.users DROP COLUMN IF EXISTS about_me;
+ALTER TABLE public.users DROP COLUMN IF EXISTS prompt_question;
+ALTER TABLE public.users DROP COLUMN IF EXISTS prompt_answer;
+ALTER TABLE public.users DROP COLUMN IF EXISTS favorite_song;
+ALTER TABLE public.users DROP COLUMN IF EXISTS favorite_movie;
+ALTER TABLE public.users DROP COLUMN IF EXISTS favorite_food;
+ALTER TABLE public.users DROP COLUMN IF EXISTS currently;
+ALTER TABLE public.users DROP COLUMN IF EXISTS looking_for;
+ALTER TABLE public.users DROP COLUMN IF EXISTS occupation;
 CREATE INDEX IF NOT EXISTS users_location_gist ON public.users USING GIST (location);
 CREATE INDEX IF NOT EXISTS users_last_active_idx ON public.users (last_active DESC);
 CREATE INDEX IF NOT EXISTS users_discoverable_location_gist
@@ -750,16 +741,7 @@ RETURNS TABLE (
   lat_val DOUBLE PRECISION,
   lng_val DOUBLE PRECISION,
   distance_meters DOUBLE PRECISION,
-  last_active TIMESTAMPTZ,
-  about_me TEXT,
-  prompt_question TEXT,
-  prompt_answer TEXT,
-  favorite_song TEXT,
-  favorite_movie TEXT,
-  favorite_food TEXT,
-  currently TEXT,
-  looking_for TEXT,
-  occupation TEXT
+  last_active TIMESTAMPTZ
 )
 LANGUAGE plpgsql
 VOLATILE
@@ -811,16 +793,7 @@ BEGIN
     extensions.ST_Y(u.location::extensions.geometry) AS lat_val,
     extensions.ST_X(u.location::extensions.geometry) AS lng_val,
     extensions.ST_Distance(u.location, v_anchor) AS distance_meters,
-    u.last_active,
-    COALESCE(u.about_me, '') AS about_me,
-    COALESCE(u.prompt_question, '') AS prompt_question,
-    COALESCE(u.prompt_answer, '') AS prompt_answer,
-    COALESCE(u.favorite_song, '') AS favorite_song,
-    COALESCE(u.favorite_movie, '') AS favorite_movie,
-    COALESCE(u.favorite_food, '') AS favorite_food,
-    COALESCE(u.currently, '') AS currently,
-    COALESCE(u.looking_for, '') AS looking_for,
-    COALESCE(u.occupation, '') AS occupation
+    u.last_active
   FROM public.users u
   WHERE u.id <> v_uid
     AND u.is_profile_completed = TRUE
@@ -832,15 +805,15 @@ BEGIN
     AND u.is_deleted = FALSE
     AND COALESCE(u.is_banned, FALSE) = FALSE
     AND u.location IS NOT NULL
-    AND u.last_active > (NOW() - INTERVAL '30 days')
-    AND extensions.ST_DWithin(u.location, v_anchor, v_radius_km * 1000.0)
+    -- No ORDER BY, no LIMIT, no activity cutoff: the client sorts with a
+    -- min-heap and filters the exact range from the device position. The
+    -- extra 2500 m margin covers the anchor offset above.
+    AND extensions.ST_DWithin(u.location, v_anchor, v_radius_km * 1000.0 + 2500.0)
     AND NOT EXISTS (
       SELECT 1 FROM public.blocks b
       WHERE (b.blocker_id = v_uid AND b.blocked_id = u.id)
          OR (b.blocker_id = u.id AND b.blocked_id = v_uid)
-    )
-  ORDER BY distance_meters ASC
-  LIMIT 100;
+    );
 END;
 $$;
 
@@ -1357,6 +1330,7 @@ SET search_path = public, auth, extensions
 AS $$
 DECLARE
   v_photo TEXT;
+  v_age INT;
 BEGIN
   IF COALESCE(NEW.is_ghost_mode, FALSE) = TRUE THEN
     NEW.location := NULL;
@@ -1364,9 +1338,35 @@ BEGIN
     NEW.location := public.fuzz_geography_point(NEW.location);
   END IF;
 
+  -- Age is always stored in whole years, calculated from date of birth.
+  IF NEW.date_of_birth IS NOT NULL THEN
+    NEW.age := date_part('year', age(CURRENT_DATE, NEW.date_of_birth))::INT;
+  END IF;
+
   IF (TG_OP = 'INSERT' OR NEW.age IS DISTINCT FROM OLD.age) AND NEW.age IS NOT NULL THEN
     IF NEW.age < 13 OR NEW.age > 100 THEN
       RAISE EXCEPTION 'Age must be between 13 and 100.';
+    END IF;
+  END IF;
+
+  -- Date of birth can be set once (while empty) and never changed afterwards.
+  IF TG_OP = 'UPDATE'
+     AND OLD.date_of_birth IS NOT NULL
+     AND NEW.date_of_birth IS DISTINCT FROM OLD.date_of_birth THEN
+    RAISE EXCEPTION 'Date of birth cannot be changed once entered.';
+  END IF;
+
+  IF NEW.date_of_birth IS NOT NULL
+     AND (TG_OP = 'INSERT' OR NEW.date_of_birth IS DISTINCT FROM OLD.date_of_birth) THEN
+    IF NEW.date_of_birth > CURRENT_DATE THEN
+      RAISE EXCEPTION 'Date of birth cannot be in the future.';
+    END IF;
+    v_age := date_part('year', age(CURRENT_DATE, NEW.date_of_birth))::INT;
+    IF v_age < 13 THEN
+      RAISE EXCEPTION 'You must be at least 13 years old to join AroundU.';
+    END IF;
+    IF v_age > 100 THEN
+      RAISE EXCEPTION 'Please enter a valid date of birth.';
     END IF;
   END IF;
 
@@ -1380,9 +1380,16 @@ BEGIN
     RAISE EXCEPTION 'Bio cannot exceed 150 characters.';
   END IF;
 
-  IF (TG_OP = 'INSERT' OR NEW.gender IS DISTINCT FROM OLD.gender)
-     AND char_length(COALESCE(NEW.gender, '')) > 40 THEN
-    RAISE EXCEPTION 'Gender exceeds maximum allowed length.';
+  -- Gender is only Male or Female (NULL allowed for legacy rows until set).
+  IF (TG_OP = 'INSERT' OR NEW.gender IS DISTINCT FROM OLD.gender) THEN
+    IF NEW.gender IS NOT NULL AND trim(NEW.gender) = '' THEN
+      NEW.gender := NULL;
+    ELSIF NEW.gender IS NOT NULL THEN
+      NEW.gender := lower(trim(NEW.gender));
+      IF NEW.gender NOT IN ('male', 'female') THEN
+        RAISE EXCEPTION 'Gender must be Male or Female.';
+      END IF;
+    END IF;
   END IF;
 
   IF (TG_OP = 'INSERT' OR NEW.photos IS DISTINCT FROM OLD.photos)
@@ -1413,52 +1420,6 @@ BEGIN
         END IF;
       END IF;
     END LOOP;
-  END IF;
-
-  -- Profile-deck extras length limits (mirrored in UserRepository).
-  IF (TG_OP = 'INSERT' OR NEW.about_me IS DISTINCT FROM OLD.about_me)
-     AND char_length(COALESCE(NEW.about_me, '')) > 400 THEN
-    RAISE EXCEPTION 'About me cannot exceed 400 characters.';
-  END IF;
-
-  IF (TG_OP = 'INSERT' OR NEW.prompt_question IS DISTINCT FROM OLD.prompt_question)
-     AND char_length(COALESCE(NEW.prompt_question, '')) > 80 THEN
-    RAISE EXCEPTION 'Prompt cannot exceed 80 characters.';
-  END IF;
-
-  IF (TG_OP = 'INSERT' OR NEW.prompt_answer IS DISTINCT FROM OLD.prompt_answer)
-     AND char_length(COALESCE(NEW.prompt_answer, '')) > 160 THEN
-    RAISE EXCEPTION 'Prompt answer cannot exceed 160 characters.';
-  END IF;
-
-  IF (TG_OP = 'INSERT' OR NEW.favorite_song IS DISTINCT FROM OLD.favorite_song)
-     AND char_length(COALESCE(NEW.favorite_song, '')) > 60 THEN
-    RAISE EXCEPTION 'Favorite song cannot exceed 60 characters.';
-  END IF;
-
-  IF (TG_OP = 'INSERT' OR NEW.favorite_movie IS DISTINCT FROM OLD.favorite_movie)
-     AND char_length(COALESCE(NEW.favorite_movie, '')) > 60 THEN
-    RAISE EXCEPTION 'Favorite movie or show cannot exceed 60 characters.';
-  END IF;
-
-  IF (TG_OP = 'INSERT' OR NEW.favorite_food IS DISTINCT FROM OLD.favorite_food)
-     AND char_length(COALESCE(NEW.favorite_food, '')) > 60 THEN
-    RAISE EXCEPTION 'Favorite food cannot exceed 60 characters.';
-  END IF;
-
-  IF (TG_OP = 'INSERT' OR NEW.currently IS DISTINCT FROM OLD.currently)
-     AND char_length(COALESCE(NEW.currently, '')) > 80 THEN
-    RAISE EXCEPTION 'Currently cannot exceed 80 characters.';
-  END IF;
-
-  IF (TG_OP = 'INSERT' OR NEW.looking_for IS DISTINCT FROM OLD.looking_for)
-     AND char_length(COALESCE(NEW.looking_for, '')) > 40 THEN
-    RAISE EXCEPTION 'Looking for cannot exceed 40 characters.';
-  END IF;
-
-  IF (TG_OP = 'INSERT' OR NEW.occupation IS DISTINCT FROM OLD.occupation)
-     AND char_length(COALESCE(NEW.occupation, '')) > 60 THEN
-    RAISE EXCEPTION 'Occupation cannot exceed 60 characters.';
   END IF;
 
   -- Mandatory pictures for a completed profile: a non-empty, user-chosen
@@ -2744,16 +2705,7 @@ RETURNS TABLE (
   is_deleted BOOLEAN,
   is_banned BOOLEAN,
   is_profile_completed BOOLEAN,
-  last_active TIMESTAMPTZ,
-  about_me TEXT,
-  prompt_question TEXT,
-  prompt_answer TEXT,
-  favorite_song TEXT,
-  favorite_movie TEXT,
-  favorite_food TEXT,
-  currently TEXT,
-  looking_for TEXT,
-  occupation TEXT
+  last_active TIMESTAMPTZ
 )
 LANGUAGE plpgsql
 VOLATILE
@@ -2811,16 +2763,7 @@ BEGIN
       WHEN COALESCE(u.is_ghost_mode, FALSE) = TRUE AND u.id <> v_uid AND NOT v_is_admin
         THEN TIMESTAMPTZ '1970-01-01T00:00:00Z'
       ELSE u.last_active
-    END::TIMESTAMPTZ AS last_active,
-    COALESCE(u.about_me, '')::TEXT AS about_me,
-    COALESCE(u.prompt_question, '')::TEXT AS prompt_question,
-    COALESCE(u.prompt_answer, '')::TEXT AS prompt_answer,
-    COALESCE(u.favorite_song, '')::TEXT AS favorite_song,
-    COALESCE(u.favorite_movie, '')::TEXT AS favorite_movie,
-    COALESCE(u.favorite_food, '')::TEXT AS favorite_food,
-    COALESCE(u.currently, '')::TEXT AS currently,
-    COALESCE(u.looking_for, '')::TEXT AS looking_for,
-    COALESCE(u.occupation, '')::TEXT AS occupation
+    END::TIMESTAMPTZ AS last_active
   FROM public.users u
   WHERE v_ids IS NOT NULL
     AND u.id = ANY(v_ids)

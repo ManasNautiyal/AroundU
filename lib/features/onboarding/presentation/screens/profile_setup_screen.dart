@@ -8,6 +8,7 @@ import '../../../../core/services/storage_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/aroundu_ui.dart';
+import '../../../../core/widgets/date_of_birth_field.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
 import '../controllers/onboarding_providers.dart';
@@ -24,16 +25,11 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   final _step1FormKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _bioController = TextEditingController();
-  final _ageController = TextEditingController();
   bool _isPickingImage = false;
+  bool _showDobError = false;
+  bool _showGenderError = false;
 
-  static const _genderOptions = [
-    'Male',
-    'Female',
-    'Non-binary',
-    'Other',
-    'Prefer not to say',
-  ];
+  static const _genderOptions = UserRepository.genderOptions;
 
   @override
   void initState() {
@@ -49,10 +45,20 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       if (state.bio.isNotEmpty && _bioController.text.isEmpty) {
         _bioController.text = state.bio;
       }
-      if (state.age != null && _ageController.text.isEmpty) {
-        _ageController.text = '${state.age}';
-      }
     });
+  }
+
+  Future<void> _pickDateOfBirth() async {
+    final state = ref.read(onboardingControllerProvider);
+    final picked = await showDateOfBirthPicker(
+      context,
+      initialDate: state.dateOfBirth,
+    );
+    if (picked == null) return;
+    ref.read(onboardingControllerProvider.notifier).updateDateOfBirth(picked);
+    if (mounted) {
+      setState(() => _showDobError = true);
+    }
   }
 
   @override
@@ -60,7 +66,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     _pageController.dispose();
     _nameController.dispose();
     _bioController.dispose();
-    _ageController.dispose();
     super.dispose();
   }
 
@@ -72,10 +77,19 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     final state = ref.read(onboardingControllerProvider);
     if (state.currentPage == 0) {
       final isFormValid = _step1FormKey.currentState?.validate() ?? true;
-      if (!isFormValid || !state.isBasicInfoValid) {
+      if (!isFormValid || !state.isBasicInfoValid || state.gender == null) {
+        setState(() {
+          _showDobError = true;
+          _showGenderError = state.gender == null;
+        });
         final msg = state.name.trim().isEmpty
             ? 'Please fill in your name to continue.'
-            : 'Please enter a valid age between ${UserRepository.minAge} and ${UserRepository.maxAge} (or leave it blank).';
+            : state.dateOfBirth == null
+            ? 'Please select your date of birth to continue.'
+            : !state.isBasicInfoValid
+            ? (UserRepository.validateDateOfBirth(state.dateOfBirth) ??
+                  'Please select a valid date of birth.')
+            : 'Please select your gender to continue.';
         AppFeedback.showInfo(context, msg);
         return;
       }
@@ -284,9 +298,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       if (next.bio.isNotEmpty && _bioController.text.isEmpty) {
         _bioController.text = next.bio;
       }
-      if (next.age != null && _ageController.text.isEmpty) {
-        _ageController.text = '${next.age}';
-      }
     });
 
     return AppTheme.ensureForuiTheme(
@@ -377,15 +388,10 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
+                const SizedBox(
                   width: 56,
                   height: 56,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppTheme.darkGray,
-                    border: Border.all(color: AppTheme.borderGray, width: 0.9),
-                  ),
-                  child: const Center(child: FCircularProgress(size: .lg)),
+                  child: Center(child: FCircularProgress(size: .lg)),
                 ),
                 const SizedBox(height: 22),
                 Text(
@@ -490,10 +496,16 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   }
 
   Widget _buildStep1BasicInfo(OnboardingState state) {
-    final validGenders = _genderOptions.map((g) => g.toLowerCase()).toSet();
-    final selectedGender = validGenders.contains(state.gender)
-        ? state.gender!
-        : '';
+    final selectedGender = UserRepository.normalizeGender(state.gender) ?? '';
+    final dobError =
+        _showDobError && state.dateOfBirth != null
+        ? UserRepository.validateDateOfBirth(state.dateOfBirth)
+        : (_showDobError && state.dateOfBirth == null
+              ? 'Date of birth is required'
+              : null);
+    final displayAge = state.dateOfBirth != null
+        ? UserRepository.calculateAge(state.dateOfBirth!)
+        : null;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
@@ -566,74 +578,54 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                       maxLength: 150,
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: FTextFormField(
-                            control: .managed(
-                              controller: _ageController,
-                              onChange: (val) {
-                                final age = int.tryParse(val.text.trim());
-                                ref
-                                    .read(onboardingControllerProvider.notifier)
-                                    .updateAge(age);
-                              },
-                            ),
-                            label: const Text('Age'),
-                            hint:
-                                '${UserRepository.minAge}-${UserRepository.maxAge}',
-                            keyboardType: TextInputType.number,
-                            prefixBuilder: (ctx, style, variants) =>
-                                FTextField.prefixIconBuilder(
-                                  ctx,
-                                  style,
-                                  variants,
-                                  const Icon(FLucideIcons.cake, size: 16),
-                                ),
-                            validator: (val) {
-                              if (val == null || val.trim().isEmpty) {
-                                return null;
-                              }
-                              final age = int.tryParse(val.trim());
-                              if (age == null) return 'Invalid age';
-                              if (age < UserRepository.minAge) {
-                                return 'Must be ${UserRepository.minAge}+';
-                              }
-                              if (age > UserRepository.maxAge) {
-                                return 'Invalid age';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          flex: 2,
-                          child: FSelect<String>(
-                            label: const Text('Gender'),
-                            hint: 'Prefer not to say',
-                            control: .lifted(
-                              value: selectedGender,
-                              onChange: (val) {
-                                final normalized = (val == null || val.isEmpty)
-                                    ? null
-                                    : val;
-                                ref
-                                    .read(onboardingControllerProvider.notifier)
-                                    .updateGender(normalized);
-                              },
-                            ),
-                            items: {
-                              for (final g in _genderOptions)
-                                g: g == 'Prefer not to say'
-                                    ? ''
-                                    : g.toLowerCase(),
-                            },
-                          ),
-                        ),
-                      ],
+                    DateOfBirthField(
+                      value: state.dateOfBirth,
+                      onTap: _pickDateOfBirth,
+                      errorText: dobError,
+                      helperText:
+                          'Your age is calculated from your date of birth. Once saved, it cannot be changed.',
                     ),
+                    if (displayAge != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        'Age: $displayAge',
+                        style: AppTheme.sora(
+                          color: AppTheme.textPrimary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    FSelect<String>(
+                      label: const Text('Gender'),
+                      hint: 'Select gender',
+                      control: .lifted(
+                        value: selectedGender.isEmpty ? null : selectedGender,
+                        onChange: (val) {
+                          ref
+                              .read(onboardingControllerProvider.notifier)
+                              .updateGender(val);
+                          if (_showGenderError) {
+                            setState(() => _showGenderError = false);
+                          }
+                        },
+                      ),
+                      items: {
+                        for (final g in _genderOptions) g: g.toLowerCase(),
+                      },
+                    ),
+                    if (_showGenderError && state.gender == null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Please select Male or Female',
+                        style: AppTheme.sora(
+                          color: AppTheme.errorRed,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -790,7 +782,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           const SizedBox(height: 6),
           Text(
             state.posts.isEmpty
-                ? 'Add at least one photo -- it is required'
+                ? 'Add at least one photo it is required'
                 : 'Add at least one photo to showcase on your profile',
             style: AppTheme.sora(
               color: state.posts.isEmpty

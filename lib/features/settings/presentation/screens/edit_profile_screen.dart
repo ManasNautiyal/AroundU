@@ -12,6 +12,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/aroundu_ui.dart';
+import '../../../../core/widgets/date_of_birth_field.dart';
 import '../../../../core/widgets/image_helper.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -25,35 +26,19 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _bioController = TextEditingController();
-  final _ageController = TextEditingController();
   String? _profilePicture;
   List<String> _posts = [];
   int? _age;
   String? _gender;
+  DateTime? _dateOfBirth;
+  bool _showGenderError = false;
   bool _isSaving = false;
   bool _isPickingImage = false;
   bool _hasPopulated = false;
 
-  static const _genderOptions = [
-    'Male',
-    'Female',
-    'Non-binary',
-    'Other',
-    'Prefer not to say',
-  ];
+  static const _genderOptions = UserRepository.genderOptions;
 
-  String? _normalizeGender(String? raw) {
-    final trimmed = raw?.trim().toLowerCase();
-    if (trimmed == null || trimmed.isEmpty || trimmed == 'prefer not to say') {
-      return null;
-    }
-    for (final opt in _genderOptions) {
-      if (opt.toLowerCase() == trimmed) {
-        return opt.toLowerCase();
-      }
-    }
-    return null;
-  }
+  String? _normalizeGender(String? raw) => UserRepository.normalizeGender(raw);
 
   void _populateFromUser(UserModel user) {
     if (_hasPopulated) return;
@@ -73,11 +58,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _posts = List<String>.from(
       user.posts.where((p) => p.isNotEmpty && p != _profilePicture).take(6),
     );
-    _age = user.age;
+    _dateOfBirth = user.dateOfBirth;
+    // Age is always calculated from the date of birth (stored in whole years).
+    _age = _dateOfBirth != null
+        ? UserRepository.calculateAge(_dateOfBirth!)
+        : user.age;
     _gender = _normalizeGender(user.gender);
-    if (_age != null) {
-      _ageController.text = _age.toString();
-    }
   }
 
   @override
@@ -93,7 +79,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   void dispose() {
     _nameController.dispose();
     _bioController.dispose();
-    _ageController.dispose();
     super.dispose();
   }
 
@@ -196,6 +181,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
 
+    // Age is calculated from date of birth, never edited by the user.
+    final calculatedAge = _dateOfBirth != null
+        ? UserRepository.calculateAge(_dateOfBirth!)
+        : _age;
+    if (_gender == null) {
+      setState(() => _showGenderError = true);
+      AppFeedback.showError(context, 'Please select Male or Female.');
+      return;
+    }
+
     // Mandatory pictures must be maintained: a profile picture (changeable
     // anytime by tapping it) and at least one photo are always required.
     if ((_profilePicture?.trim().isNotEmpty ?? false) == false) {
@@ -254,8 +249,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             profilePicture: uploadedProfilePic ?? '',
             posts: uploadedPosts,
             profilePictures: finalPictures,
-            age: _age,
-            clearAge: _age == null,
+            age: calculatedAge,
+            clearAge: calculatedAge == null,
             gender: _gender,
             clearGender: _gender == null,
           )
@@ -831,77 +826,108 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             ),
                             const SizedBox(height: 16),
 
-                            // Age & Gender row
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Age
-                                Expanded(
-                                  child: FTextFormField(
-                                    control: .managed(
-                                      controller: _ageController,
-                                      onChange: (val) {
-                                        setState(() {
-                                          _age = int.tryParse(val.text.trim());
-                                        });
-                                      },
-                                    ),
-                                    keyboardType: TextInputType.number,
-                                    label: const Text('Age'),
-                                    hint: '18+',
-                                    prefixBuilder: (ctx, style, variants) =>
-                                        FTextField.prefixIconBuilder(
-                                          ctx,
-                                          style,
-                                          variants,
-                                          Icon(
-                                            FLucideIcons.cake,
-                                            size: 17,
-                                          ),
-                                        ),
-                                    validator: (value) {
-                                      if (value != null &&
-                                          value.trim().isNotEmpty) {
-                                        final age = int.tryParse(value.trim());
-                                        if (age == null ||
-                                            !UserRepository.isValidAge(age)) {
-                                          return
-                                              '${UserRepository.minAge}-${UserRepository.maxAge}';
-                                        }
-                                      }
-                                      return null;
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                // Gender
-                                Expanded(
-                                  flex: 2,
-                                  child: FSelect<String>(
-                                    key: ValueKey('gender_$_hasPopulated'),
-                                    label: const Text('Gender'),
-                                    hint: 'Prefer not to say',
-                                    items: {
-                                      'Prefer not to say': '',
-                                      for (final g in _genderOptions.where(
-                                        (o) => o != 'Prefer not to say',
-                                      ))
-                                        g: g.toLowerCase(),
-                                    },
-                                    control: .lifted(
-                                      value: _normalizeGender(_gender) ?? '',
-                                      onChange: (val) {
-                                        setState(() {
-                                          _gender = (val == null || val.isEmpty)
-                                              ? null
-                                              : val;
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            // Date of Birth (entered at profile creation, read-only here)
+                            DateOfBirthField(
+                              value: _dateOfBirth,
+                              locked: true,
+                              hint: 'Not set',
+                              helperText:
+                                  'Your date of birth was entered when you created your profile and cannot be changed.',
                             ),
+                            const SizedBox(height: 16),
+
+                            // Age (calculated from date of birth, read-only)
+                            Text(
+                              'Age',
+                              style: AppTheme.sora(
+                                color: AppTheme.textSecondaryColor(context),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 15,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.componentSurfaceColor(context),
+                                borderRadius:
+                                    BorderRadius.circular(AppTheme.radiusMd),
+                                border: Border.all(
+                                  color: AppTheme.borderColor(context),
+                                  width: 1.0,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    FLucideIcons.cake,
+                                    size: 17,
+                                    color: AppTheme.textSecondaryColor(context),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      _age != null ? '$_age years' : 'Not set',
+                                      style: AppTheme.sora(
+                                        color: AppTheme.textPrimaryColor(context),
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    FLucideIcons.lock,
+                                    size: 16,
+                                    color: AppTheme.textSecondaryColor(context),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Your age is calculated automatically from your date of birth.',
+                              style: AppTheme.sora(
+                                color: AppTheme.textSecondaryColor(context),
+                                fontSize: 12.5,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Gender (Male or Female only)
+                            FSelect<String>(
+                              key: ValueKey('gender_$_hasPopulated'),
+                              label: const Text('Gender'),
+                              hint: 'Select gender',
+                              items: {
+                                for (final g in _genderOptions)
+                                  g: g.toLowerCase(),
+                              },
+                              control: .lifted(
+                                value: _normalizeGender(_gender),
+                                onChange: (val) {
+                                  setState(() {
+                                    _gender = (val == null || val.isEmpty)
+                                        ? null
+                                        : val;
+                                    _showGenderError = false;
+                                  });
+                                },
+                              ),
+                            ),
+                            if (_showGenderError && _gender == null) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Please select Male or Female',
+                                style: AppTheme.sora(
+                                  color: AppTheme.errorRed,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 20),
 
                             // 4. Save Button
