@@ -45,6 +45,14 @@ List<ProfilePanelData> buildProfilePanels(UserModel user) {
       imageUrl: user.profilePicture,
     ),
   ];
+  if (user.hasAboutContent) {
+    panels.add(
+      ProfilePanelData(
+        kind: ProfilePanelKind.about,
+        label: 'About',
+      ),
+    );
+  }
   final posts = user.posts;
   for (var i = 0; i < posts.length; i++) {
     panels.add(

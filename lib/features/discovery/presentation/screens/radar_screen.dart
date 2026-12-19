@@ -305,6 +305,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     final isDesktop = screenSize.width >= 768;
 
     final stackContent = Stack(
+      fit: StackFit.expand,
       children: [
         // ── Main Content ──────────────────────────────────────────
         nearbyUsersAsync.when(

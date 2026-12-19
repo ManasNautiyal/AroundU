@@ -351,17 +351,28 @@ class OnboardingController extends _$OnboardingController {
         final permission = await locService.checkPermission();
         if (permission == LocationPermission.always ||
             permission == LocationPermission.whileInUse) {
-          final pos = await locService.getCurrentPosition().timeout(
-            kIsWeb ? const Duration(seconds: 25) : const Duration(seconds: 10),
+          Position? pos;
+          try {
+            pos = await locService.getCurrentPosition().timeout(
+              kIsWeb ? const Duration(seconds: 8) : const Duration(seconds: 5),
+            );
+          } catch (_) {}
+          // Fall back to the cached/fast position so a slow GPS lock does not
+          // create the account with a NULL location.
+          pos ??= await locService.getFastInitialPosition().timeout(
+            const Duration(seconds: 3),
+            onTimeout: () => null,
           );
-          final fuzzedPoint = DiscoveryRepository.fuzzCoordinates(
-            pos.latitude,
-            pos.longitude,
-          );
-          locationData = {
-            'latitude': fuzzedPoint.latitude,
-            'longitude': fuzzedPoint.longitude,
-          };
+          if (pos != null) {
+            final fuzzedPoint = DiscoveryRepository.fuzzCoordinates(
+              pos.latitude,
+              pos.longitude,
+            );
+            locationData = {
+              'latitude': fuzzedPoint.latitude,
+              'longitude': fuzzedPoint.longitude,
+            };
+          }
         }
       } catch (_) {}
 

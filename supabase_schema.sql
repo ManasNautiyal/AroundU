@@ -346,7 +346,10 @@ AS $$
     WHERE u.id = (select auth.uid())
       AND COALESCE(u.is_banned, FALSE) = FALSE
       AND COALESCE(u.is_deleted, FALSE) = FALSE
-      AND au.email_confirmed_at IS NOT NULL
+      AND (
+        au.email_confirmed_at IS NOT NULL
+        OR COALESCE(u.is_email_verified, FALSE) = TRUE
+      )
   );
 $$;
 
@@ -751,8 +754,6 @@ AS $$
 DECLARE
   v_uid UUID := (select auth.uid());
   v_radius_km DOUBLE PRECISION := LEAST(GREATEST(COALESCE(radius_in_km, 1.0), 0.1), 5.0);
-  v_req_point extensions.geography;
-  v_self_loc extensions.geography;
   v_anchor extensions.geography;
 BEGIN
   IF v_uid IS NULL OR NOT private.is_active_user() THEN
@@ -766,19 +767,9 @@ BEGIN
     RAISE EXCEPTION 'Rate limit exceeded. Please wait before refreshing nearby radar.';
   END IF;
 
-  v_req_point := extensions.ST_SetSRID(extensions.ST_MakePoint(lng, lat), 4326)::extensions.geography;
-
-  SELECT u.location INTO v_self_loc
-  FROM public.users u
-  WHERE u.id = v_uid
-  LIMIT 1;
-
-  -- Prevent arbitrary remote coordinate scraping when user has an established server location
-  IF v_self_loc IS NOT NULL AND extensions.ST_Distance(v_self_loc, v_req_point) > 2500.0 THEN
-    v_anchor := v_self_loc;
-  ELSE
-    v_anchor := v_req_point;
-  END IF;
+  -- Always anchor on the requested device position so a stale stored
+  -- location cannot hide users who are actually nearby.
+  v_anchor := extensions.ST_SetSRID(extensions.ST_MakePoint(lng, lat), 4326)::extensions.geography;
 
   RETURN QUERY
   SELECT
@@ -806,9 +797,8 @@ BEGIN
     AND COALESCE(u.is_banned, FALSE) = FALSE
     AND u.location IS NOT NULL
     -- No ORDER BY, no LIMIT, no activity cutoff: the client sorts with a
-    -- min-heap and filters the exact range from the device position. The
-    -- extra 2500 m margin covers the anchor offset above.
-    AND extensions.ST_DWithin(u.location, v_anchor, v_radius_km * 1000.0 + 2500.0)
+    -- min-heap and filters the exact range from the device position.
+    AND extensions.ST_DWithin(u.location, v_anchor, v_radius_km * 1000.0)
     AND NOT EXISTS (
       SELECT 1 FROM public.blocks b
       WHERE (b.blocker_id = v_uid AND b.blocked_id = u.id)

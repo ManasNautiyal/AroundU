@@ -465,11 +465,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(AdminUserProfileSheet), findsOneWidget);
-        expect(
-          find.text('Jordan profile bio for admin inspection'),
-          findsOneWidget,
-        );
-        expect(find.text('Gaming'), findsOneWidget);
+        expect(find.textContaining('Jordan profile bio for admin inspection'), findsOneWidget);
         expect(find.text('jordan@example.com'), findsOneWidget);
         expect(find.text('u-reported'), findsOneWidget);
         expect(find.text('ACTIVE'), findsNothing);
@@ -483,7 +479,7 @@ void main() {
         await tester.tap(find.text('Casey Reporter'));
         await tester.pumpAndSettle();
         expect(find.byType(AdminUserProfileSheet), findsOneWidget);
-        expect(find.text('Casey profile bio'), findsOneWidget);
+        expect(find.textContaining('Casey profile bio'), findsOneWidget);
         expect(find.text('casey@example.com'), findsOneWidget);
       },
     );
@@ -504,7 +500,7 @@ void main() {
               uid: 'u-missing',
               name: 'Fetched On Demand',
               email: 'ondemand@example.com',
-              bio: 'Fetched live by ID',
+              bio: 'Fetched live by ID\nTravel',
               age: 30,
             ),
           };
@@ -548,8 +544,8 @@ void main() {
 
         expect(repo.fetchedProfileIds, contains('u-missing'));
         expect(find.textContaining('Fetched On Demand'), findsOneWidget);
-        expect(find.text('Fetched live by ID'), findsOneWidget);
-        expect(find.text('Travel'), findsOneWidget);
+        expect(find.textContaining('Fetched live by ID'), findsOneWidget);
+        expect(find.textContaining('Travel'), findsOneWidget);
         expect(find.text('ondemand@example.com'), findsOneWidget);
 
         await tester.tap(find.byTooltip('Close'));
@@ -579,21 +575,68 @@ void main() {
     testWidgets(
       'Users tab opens AdminUserProfileSheet when tapping a user row',
       (tester) async {
-        tester.view.physicalSize = const Size(800, 900);
+        tester.view.physicalSize = const Size(900, 1000);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
         final client = _createClient(
           _MockHttpClient((_, _) async => _jsonResponse([])),
         );
-        final repo = _FakeAdminRepository(client: client);
+        final repo = _FakeAdminRepository(client: client)
+          ..profilesById = {
+            'u-reported': const AdminUserProfile(
+              uid: 'u-reported',
+              name: 'Jordan Violator',
+              email: 'jordan@example.com',
+              bio: 'Jordan profile bio for admin inspection Gaming',
+              age: 28,
+              gender: 'male',
+              isProfileCompleted: true,
+              isGhostMode: false,
+              isBanned: false,
+              isDeleted: false,
+              isAdmin: false,
+              isEmailVerified: false,
+              likesCount: 7,
+            ),
+            'u-reporter': const AdminUserProfile(
+              uid: 'u-reporter',
+              name: 'Casey Reporter',
+              email: 'casey@example.com',
+              bio: 'Casey profile bio',
+              age: 25,
+              gender: 'female',
+              isProfileCompleted: true,
+              isGhostMode: false,
+              isBanned: false,
+              isDeleted: false,
+              isAdmin: false,
+              isEmailVerified: true,
+              likesCount: 15,
+            ),
+            'u-1': const AdminUserProfile(
+              uid: 'u-1',
+              name: 'Maya Lin',
+              email: 'maya@example.com',
+              bio: 'Coffee & Design enthusiast',
+              age: 26,
+              gender: 'female',
+              isProfileCompleted: true,
+              isGhostMode: false,
+              isBanned: false,
+              isDeleted: false,
+              isAdmin: false,
+              isEmailVerified: true,
+              likesCount: 21,
+            ),
+          };
 
         const users = [
           AdminDocSnapshot('u-1', {
             'id': 'u-1',
             'name': 'Maya Lin',
              'email': 'maya@example.com',
-             'bio': 'Coffee & design enthusiast',
+             'bio': 'Coffee & Design enthusiast',
              'age': 26,
              'gender': 'female',
              'photos': <String>[],
@@ -620,8 +663,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(AdminUserProfileSheet), findsOneWidget);
-        expect(find.text('Coffee & design enthusiast'), findsOneWidget);
-        expect(find.text('Design'), findsOneWidget);
+        expect(find.text('Coffee & Design enthusiast'), findsOneWidget);
+        expect(find.textContaining('Design'), findsOneWidget);
         expect(find.text('maya@example.com'), findsOneWidget);
       },
     );

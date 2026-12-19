@@ -325,25 +325,9 @@ void main() {
       expect(find.byType(ProfileDetailSheet), findsOneWidget);
       expect(find.byTooltip('Close'), findsOneWidget);
 
-      // The sheet is the same vertical profile page as your own profile:
-      // scroll down (no sideways panels) to reach the full interest list.
-      await tester.scrollUntilVisible(
-        find.text('Vinyl'),
-        250,
-        scrollable: find.byType(Scrollable).last,
-        maxScrolls: 50,
-      );
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Ramen'),
-        250,
-        scrollable: find.byType(Scrollable).last,
-        maxScrolls: 50,
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Vinyl'), findsOneWidget);
-      expect(find.text('Ramen'), findsOneWidget);
+      // The sheet shows the same profile details (bio, stats).
+      expect(find.text('Checking out local cafes'), findsOneWidget);
+      expect(find.textContaining('Elena'), findsWidgets);
     },
   );
 

@@ -4,6 +4,7 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/services/app_observers.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../../core/widgets/aroundu_ui.dart';
@@ -61,6 +62,16 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     InboxScreen(selectedTabOverride: 1),
     SettingsScreen(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Returning users whose location permission is already granted go straight
+    // to MainLayout without passing through LocationPermissionScreen, so start
+    // the location tracker here too. Without this their stored location was
+    // never written and stayed NULL.
+    ref.read(locationTrackerProvider).start();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -818,38 +829,41 @@ class _MobileNavItem extends StatelessWidget {
         pressedScale: 0.95,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-          child: SizedBox(
-            height: 24,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(item.icon, size: 24, color: color),
-                if (showBadge)
-                  Positioned(
-                    top: -6,
-                    right: -8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                      decoration: BoxDecoration(
-                        color: AppTheme.heartRed,
-                        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                        border: Border.all(color: AppTheme.white, width: 1.5),
-                      ),
-                      child: Center(
-                        child: Text(
-                          item.badgeCount! > 99 ? '99+' : '${item.badgeCount!}',
-                          style: AppTheme.sora(
-                            color: AppTheme.white,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            height: 1.1,
+          child: Center(
+            child: SizedBox(
+              width: 24,
+              height: 24,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(item.icon, size: 24, color: color),
+                  if (showBadge)
+                    Positioned(
+                      top: -6,
+                      right: -8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                        decoration: BoxDecoration(
+                          color: AppTheme.heartRed,
+                          borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                          border: Border.all(color: AppTheme.white, width: 1.5),
+                        ),
+                        child: Center(
+                          child: Text(
+                            item.badgeCount! > 99 ? '99+' : '${item.badgeCount!}',
+                            style: AppTheme.sora(
+                              color: AppTheme.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              height: 1.1,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

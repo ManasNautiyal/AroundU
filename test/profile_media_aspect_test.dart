@@ -162,7 +162,7 @@ void main() {
       expect(find.text('About me'), findsOneWidget);
       expect(find.text('About Maya'), findsNothing);
 
-      await tester.tapAt(tester.getCenter(segments.at(3)));
+      await tester.tapAt(tester.getCenter(segments.at(2)));
       await tester.pumpAndSettle();
       expect(find.text('Post 1'), findsNothing);
       expect(find.text('Post 2'), findsNothing);
@@ -297,7 +297,6 @@ void main() {
       buildProfilePanels(noBioNoPosts).map((p) => p.kind),
       [
         ProfilePanelKind.photo,
-        ProfilePanelKind.post,
       ],
     );
   });
@@ -320,7 +319,7 @@ void main() {
 
       // Bio heading and text
       expect(find.text('BIO'), findsOneWidget);
-      expect(find.text('Coffee nearby and always up for a walk'), findsOneWidget);
+      expect(find.textContaining('Coffee nearby and always up for a walk'), findsOneWidget);
 
       expect(find.byIcon(FLucideIcons.sparkles), findsNothing);
       expect(find.byIcon(FLucideIcons.lightbulb), findsNothing);

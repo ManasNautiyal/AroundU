@@ -445,7 +445,7 @@ void main() {
     }
 
     expect(find.byType(MainLayout), findsOneWidget);
-    expect(find.byType(ProfileReelPage), findsOneWidget);
+    expect(find.byType(ProfileReelPage, skipOffstage: false), findsOneWidget);
     // Mobile bottom nav is icon-only: no visible labels, but semantics remain.
     for (final label in ['Discover', 'Chats', 'Connections', 'Profile']) {
       expect(

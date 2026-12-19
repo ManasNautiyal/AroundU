@@ -335,6 +335,27 @@ class AdminRepository {
   })  : _client = client ?? SupabaseConfig.client,
         _storageService = storageService ?? StorageService(client: client);
 
+  /// Checks if an error is an authentication/permission error.
+  bool _isAuthOrPermissionError(Object error) {
+    if (error is PostgrestException) {
+      // 42501 = permission denied (function requires authenticated role)
+      // 401 = unauthorized (invalid/missing auth token)
+      // P0001 = requesting_user_id mismatch (custom error code from our RPC)
+      return error.code == '42501' ||
+          error.code == '401' ||
+          error.code == 'P0001' ||
+          error.message.toLowerCase().contains('unauthorized') ||
+          error.message.toLowerCase().contains('permission denied') ||
+          error.message.toLowerCase().contains('requesting_user_id mismatch');
+    }
+    final msg = error.toString().toLowerCase();
+    return msg.contains('unauthorized') ||
+        msg.contains('permission denied') ||
+        msg.contains('requesting_user_id mismatch') ||
+        msg.contains('42501') ||
+        msg.contains('401');
+  }
+
   void _notifyAdminChanged() {
     if (!_adminChangedController.isClosed) {
       _adminChangedController.add(null);
@@ -465,9 +486,17 @@ class AdminRepository {
               }
             }
           } catch (rpcErr) {
-            appLog(
-              '[AdminRepository] fetchUsersByIds RPC fallback warning: $rpcErr',
-            );
+            // Handle auth/permission errors gracefully - these are expected in some
+            // environments (e.g., service role, unauthenticated admin access)
+            if (!_isAuthOrPermissionError(rpcErr)) {
+              appLog(
+                '[AdminRepository] fetchUsersByIds RPC fallback warning: $rpcErr',
+              );
+            } else {
+              appLog(
+                '[AdminRepository] fetchUsersByIds RPC auth/permission error (expected in some cases): $rpcErr',
+              );
+            }
           }
         }
       }

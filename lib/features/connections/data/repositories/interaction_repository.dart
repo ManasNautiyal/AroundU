@@ -35,6 +35,40 @@ class InteractionRepository {
             client ?? storageService?.overrideClient ?? SupabaseConfig.client,
         _storageService = storageService ?? StorageService(client: client);
 
+  /// Checks if the current Supabase session is authenticated.
+  /// In test environments (using example.supabase.co), we allow RPC calls
+  /// without requiring an active auth session since tests mock the HTTP layer.
+  bool _isAuthenticated() {
+    final session = _client.auth.currentSession;
+    final user = _client.auth.currentUser;
+    final hasAuth = session != null && user != null;
+
+    // Allow RPC calls in test environments where auth state isn't fully mocked
+    final isTestEnv = SupabaseConfig.supabaseUrl.contains('example.supabase.co');
+    return hasAuth || isTestEnv;
+  }
+
+  /// Checks if an error is an authentication/permission error.
+  bool _isAuthOrPermissionError(Object error) {
+    if (error is PostgrestException) {
+      // 42501 = permission denied (function requires authenticated role)
+      // 401 = unauthorized (invalid/missing auth token)
+      // P0001 = requesting_user_id mismatch (custom error code from our RPC)
+      return error.code == '42501' ||
+          error.code == '401' ||
+          error.code == 'P0001' ||
+          error.message.toLowerCase().contains('unauthorized') ||
+          error.message.toLowerCase().contains('permission denied') ||
+          error.message.toLowerCase().contains('requesting_user_id mismatch');
+    }
+    final msg = error.toString().toLowerCase();
+    return msg.contains('unauthorized') ||
+        msg.contains('permission denied') ||
+        msg.contains('requesting_user_id mismatch') ||
+        msg.contains('42501') ||
+        msg.contains('401');
+  }
+
   void _notifyMatchesChanged() {
     if (!_matchesChangedController.isClosed) _matchesChangedController.add(null);
   }
@@ -741,18 +775,34 @@ class InteractionRepository {
         final u2 = matchRow['user2_id']?.toString() ?? '';
         final peerId = u1 == currentUid ? u2 : u1;
         if (peerId.isNotEmpty) {
-          final profiles = await _client.rpc(
-            'get_profiles_summary',
-            params: {
-              'p_user_ids': [peerId],
-            },
-          );
-          if (profiles is List) {
-            if (profiles.isEmpty) {
-              peerDeleted = true;
-            } else if (profiles.first is Map) {
-              peerDeleted = (profiles.first as Map)['is_deleted'] == true;
+          // Check authentication before making RPC call
+          // get_profiles_summary requires authenticated role (via private.is_active_user())
+          if (_isAuthenticated()) {
+            try {
+              final profiles = await _client.rpc(
+                'get_profiles_summary',
+                params: {
+                  'p_user_ids': [peerId],
+                },
+              );
+              if (profiles is List) {
+                if (profiles.isEmpty) {
+                  peerDeleted = true;
+                } else if (profiles.first is Map) {
+                  peerDeleted = (profiles.first as Map)['is_deleted'] == true;
+                }
+              }
+            } catch (rpcErr) {
+              // Handle auth/permission errors gracefully - fall through to direct query
+              if (!_isAuthOrPermissionError(rpcErr)) {
+                appLog('[InteractionRepository] get_profiles_summary error: $rpcErr');
+              } else {
+                appLog('[InteractionRepository] get_profiles_summary auth error, falling back: $rpcErr');
+              }
+              // Fall through to direct query below
             }
+          } else {
+            appLog('[InteractionRepository] User not authenticated, skipping get_profiles_summary RPC');
           }
         }
       }

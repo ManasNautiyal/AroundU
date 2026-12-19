@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -24,10 +26,24 @@ class LocationTrackerController {
 
   final Ref _ref;
   Position? _lastWrittenPosition;
+  String? _lastWrittenUid;
   DateTime? _lastWriteTime;
+  Timer? _retryTimer;
   var _isDisposed = false;
   var _isStarted = false;
   var _positionListenerAdded = false;
+
+  /// Retries a failed location write so an account is never left with a NULL
+  /// location just because one write failed (network blip, stale session).
+  void _scheduleRetry(Position position) {
+    if (_isDisposed || !_isStarted) return;
+    _retryTimer?.cancel();
+    _retryTimer = Timer(const Duration(seconds: 15), () {
+      if (_isDisposed || !_isStarted) return;
+      final latest = _ref.read(userPositionProvider).valueOrNull ?? position;
+      writeLocation(latest, force: true);
+    });
+  }
 
   Future<void> writeLocation(Position position, {bool force = false}) async {
     final currentUserId = _ref.read(authRepositoryProvider).currentUser?.uid;
@@ -41,6 +57,7 @@ class LocationTrackerController {
     // Wait for profile load before writing so Ghost Mode / ban status is known
     if (userModelAsync.isLoading && !userModelAsync.hasValue) {
       appLog('LOCATION_TRACKER: Profile still loading, deferring location write');
+      _scheduleRetry(position);
       return;
     }
 
@@ -57,8 +74,9 @@ class LocationTrackerController {
     }
 
     final isLocationMissing =
-        (userModel == null || userModel.location == null) &&
-            _lastWrittenPosition == null;
+        (_lastWrittenUid != currentUserId) ||
+            ((userModel == null || userModel.location == null) &&
+                _lastWrittenPosition == null);
 
     if (!force && !isLocationMissing && _lastWrittenPosition != null) {
       final distance = Geolocator.distanceBetween(
@@ -106,13 +124,17 @@ class LocationTrackerController {
             longitude: position.longitude,
           );
       _lastWrittenPosition = position;
+      _lastWrittenUid = currentUserId;
       _lastWriteTime = DateTime.now();
+      _retryTimer?.cancel();
+      _retryTimer = null;
       appLog('LOCATION_TRACKER: Successfully wrote location to Supabase');
       if (!_isDisposed) {
         _ref.invalidate(proximityRoomsProvider);
       }
     } catch (e) {
       appLog('LOCATION_TRACKER: FAILED to write location: $e');
+      _scheduleRetry(position);
     }
   }
 
@@ -191,6 +213,8 @@ class LocationTrackerController {
 
   void dispose() {
     _isDisposed = true;
+    _retryTimer?.cancel();
+    _retryTimer = null;
   }
 }
 
