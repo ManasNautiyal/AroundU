@@ -107,8 +107,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         AppFeedback.showError(
           context,
           kIsWeb
-              ? 'Unable to load selected photo. Please try again.'
-              : 'Unable to open your photo gallery. Please check app permissions in Settings.',
+              ? 'Could not load the photo. Please try again.'
+              : 'Could not open your photos. Check photo access in Settings.',
         );
       }
     } finally {
@@ -145,8 +145,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         AppFeedback.showError(
           context,
           kIsWeb
-              ? 'Unable to load selected photo. Please try again.'
-              : 'Unable to open your photo gallery. Please check app permissions in Settings.',
+              ? 'Could not load the photo. Please try again.'
+              : 'Could not open your photos. Check photo access in Settings.',
         );
       }
     } finally {
@@ -161,7 +161,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (_posts.length <= 1) {
       AppFeedback.showInfo(
         context,
-        'At least one photo is required. Add another photo to replace this one.',
+        'Add another photo before removing this one.',
       );
       return;
     }
@@ -196,14 +196,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if ((_profilePicture?.trim().isNotEmpty ?? false) == false) {
       AppFeedback.showError(
         context,
-        'Please add a profile picture. Tap it to choose one.',
+        'Please add a profile picture.',
       );
       return;
     }
     if (!_posts.any((p) => p.trim().isNotEmpty)) {
       AppFeedback.showError(
         context,
-        'Please add at least one photo before saving.',
+        'Please add at least one photo.',
       );
       return;
     }
@@ -215,7 +215,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       final user = ref.read(currentUserModelProvider).valueOrNull;
       if (user == null) {
         throw Exception(
-          'Your profile could not be found. Please sign out and sign back in.',
+          'Could not find your profile. Sign in again.',
         );
       }
 
@@ -257,7 +257,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           .timeout(
             const Duration(seconds: 10),
             onTimeout: () => throw Exception(
-              'Saving is taking too long. Please check your internet connection and try again.',
+              'Saving took too long. Please try again.',
             ),
           );
 
@@ -271,7 +271,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       ref.invalidate(currentUserModelProvider);
 
       if (mounted) {
-        AppFeedback.showSuccess(context, 'Profile updated successfully.');
+        AppFeedback.showSuccess(context, 'Profile saved.');
         Navigator.pop(context);
       }
     } catch (e, stackTrace) {
@@ -311,7 +311,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           if (!didPop && _isSaving) {
             AppFeedback.showInfo(
               context,
-              'Please wait while your profile is being saved...',
+              'Saving your profile...',
             );
           }
         },
@@ -546,8 +546,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             const SizedBox(height: 6),
                             Text(
                               _posts.isEmpty
-                                  ? 'Add up to 6 photos -- at least one is required'
-                                  : 'Add up to 6 photos to showcase on your profile',
+                                  ? 'Add up to 6 photos'
+                                  : 'Add photos for your profile',
                               style: AppTheme.sora(
                                 color: _posts.isEmpty
                                     ? AppTheme.errorRed
@@ -819,7 +819,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                               validator: (value) {
                                 if (value != null &&
                                     value.trim().length > 150) {
-                                  return 'Bio cannot exceed 150 characters';
+                                  return 'Bio must be 150 characters or less';
                                 }
                                 return null;
                               },
@@ -832,7 +832,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                               locked: true,
                               hint: 'Not set',
                               helperText:
-                                  'Your date of birth was entered when you created your profile and cannot be changed.',
+                                  'Your birth date cannot be changed.',
                             ),
                             const SizedBox(height: 16),
 
@@ -888,7 +888,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Your age is calculated automatically from your date of birth.',
+                              'Your age comes from your birth date.',
                               style: AppTheme.sora(
                                 color: AppTheme.textSecondaryColor(context),
                                 fontSize: 12.5,

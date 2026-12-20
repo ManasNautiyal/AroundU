@@ -260,7 +260,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
         }
         AppFeedback.showError(
           context,
-          'Your message couldn\'t be sent. Please check your connection and try again.',
+          'Your message was not sent. Please try again.',
         );
       }
     } finally {
@@ -322,7 +322,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
           context,
           e is StorageUploadException
               ? e.message
-              : 'Failed to upload image. Please try again.',
+              : 'Could not send the photo. Please try again.',
         );
       }
     } finally {
@@ -667,12 +667,6 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                           );
                                         }
                                         final message = combined[index];
-                                        final currentUserId =
-                                            ref
-                                                .watch(authRepositoryProvider)
-                                                .currentUser
-                                                ?.uid ??
-                                            '';
                                         final isMe =
                                             message.senderId == currentUserId;
 
@@ -701,6 +695,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                           message,
                                           isMe,
                                           message.senderId,
+                                          currentUserId,
                                           theme,
                                           isConsecutive: isConsecutive,
                                           onTapQuote: message.replyTo != null
@@ -793,6 +788,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     MessageModel message,
     bool isMe,
     String senderId,
+    String currentUserId,
     ThemeData theme, {
     bool isConsecutive = false,
     VoidCallback? onTapQuote,
@@ -802,8 +798,6 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
         final senderAsync = ref.watch(userProfileProvider(senderId));
         final sender = senderAsync.valueOrNull;
         final senderName = isMe ? 'You' : (sender?.name ?? 'Member');
-        final currentUserId =
-            ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
 
         void openSheet() {
           MessageReactionBar.show(

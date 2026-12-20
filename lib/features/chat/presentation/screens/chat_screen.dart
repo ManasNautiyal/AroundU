@@ -535,6 +535,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         remaining.add(p);
       }
     }
+    // Drop reconciled entries so the pending list stays bounded and future
+    // builds do not re-scan messages that are already on the server.
+    if (remaining.length != _pendingMessages.length) {
+      _pendingMessages
+        ..clear()
+        ..addAll(remaining);
+    }
     return remaining;
   }
 
@@ -591,7 +598,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           context,
           e is StorageUploadException
               ? e.message
-              : 'Failed to upload image. Please try again.',
+              : 'Could not send the photo. Please try again.',
         );
       }
     } finally {
@@ -630,7 +637,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         );
         AppFeedback.showInfo(context, 'Loading earlier messages...');
       } else {
-        AppFeedback.showInfo(context, 'Original message is no longer here.');
+        AppFeedback.showInfo(context, 'That message is gone.');
       }
       return;
     }
@@ -1763,7 +1770,7 @@ child: FButton.icon(
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  'You blocked this user. Unblock them in Settings to continue chatting.',
+                  'You blocked this user. Unblock them in Settings to chat.',
                   style: AppTheme.sora(
                     color: AppTheme.textSecondary,
                     fontSize: 12,
@@ -1969,7 +1976,7 @@ child: FButton.icon(
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 320),
               child: Text(
-                'Say hello or pick an icebreaker below.',
+                'Say hello or pick a starter below.',
                 textAlign: TextAlign.center,
                 style: AppTheme.sora(
                   fontSize: 13,

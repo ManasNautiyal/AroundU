@@ -58,13 +58,15 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       if (mounted) {
         AppFeedback.showSuccess(
           context,
-          'Password updated successfully!',
+          'Password updated.',
         );
         Navigator.of(context).pop(true);
       }
     } catch (e) {
       if (mounted) {
-        String msg = e is AuthException ? e.message : e.toString();
+        String msg = e is AuthException
+            ? e.message
+            : 'Could not update password. Please try again.';
         if (msg.contains(']')) {
           msg = msg.substring(msg.indexOf(']') + 1).trim();
         }
@@ -127,8 +129,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                       const SizedBox(height: 10),
                       Text(
                         widget.isFromRecovery
-                            ? 'Your new password must be at least 6 characters and include an uppercase letter, lowercase letter, and a number.'
-                            : 'Enter your current password first, then choose a new password (6+ characters with uppercase, lowercase, and a number).',
+                            ? 'Use at least 6 characters with a capital letter, a lowercase letter, and a number.'
+                            : 'Enter your current password, then choose a new one. Use 6+ characters with letters and a number.',
                         style: AppTheme.sora(
                           color: AppTheme.textSecondary,
                           fontSize: 13.5,

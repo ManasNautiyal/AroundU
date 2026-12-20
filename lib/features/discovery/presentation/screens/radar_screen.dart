@@ -12,7 +12,6 @@ import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
-import '../../../chat/presentation/widgets/create_room_sheet.dart';
 import '../../../connections/presentation/screens/main_layout.dart';
 import '../../data/models/nearby_user.dart';
 import '../../data/repositories/discovery_repository.dart';
@@ -225,7 +224,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           child: const AroundUEmptyState(
             icon: FLucideIcons.radar,
             title: 'Discover Nearby',
-            description: 'Please sign in to discover people nearby.',
+            description: 'Sign in to see people nearby.',
           ),
         ),
       );
@@ -460,30 +459,6 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                         )
                       else
                         const Spacer(),
-                      const SizedBox(width: 8),
-                       // Proximity room shortcut
-                       Tooltip(
-                         message: 'Create Chat Room',
-                         child: AroundUPressScale(
-                           enableHaptics: true,
-                           child: FButton.icon(
-                             variant: .secondary,
-                             size: .sm,
-                             onPress: () {
-                               showAroundUModalSheet(
-                                 context: context,
-                                 maxWidth: 480,
-                                 builder: (context) => const CreateRoomSheet(),
-                               );
-                             },
-child: Icon(
-                                FLucideIcons.plus,
-                                color: AppTheme.textPrimaryColor(context),
-                                size: 17,
-                              ),
-                           ),
-                         ),
-                       ),
                     ],
                   ),
                 ],
@@ -729,7 +704,7 @@ child: Icon(
           ),
           const SizedBox(height: 4),
           Text(
-            'Finding people in your vicinity',
+            'Finding people nearby',
             style: AppTheme.sora(color: AppTheme.textSecondaryColor(context), fontSize: 13),
           ),
         ],
@@ -777,7 +752,7 @@ child: Icon(
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Nobody is nearby right now. Start a room or scan again later.',
+                  'No one is nearby right now. Try again later.',
                   textAlign: TextAlign.center,
                   style: AppTheme.sora(
                     color: AppTheme.textSecondaryColor(context),
@@ -791,34 +766,18 @@ child: Icon(
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    AroundUPressScale(
-                      enableHaptics: true,
-                      child: FButton(
-                        variant: .primary,
-                        mainAxisSize: .min,
-                        prefix: const Icon(FLucideIcons.plus, size: 16),
-                        onPress: () {
-                          showAroundUModalSheet(
-                            context: context,
-                            maxWidth: 480,
-                            builder: (context) => const CreateRoomSheet(),
-                          );
-                        },
-                        child: const Text('Create Room'),
-                      ),
-                    ),
                     if (nearbyRooms.isNotEmpty)
                       AroundUPressScale(
                         enableHaptics: true,
                         child: FButton(
-                          variant: .outline,
+                          variant: .primary,
                           mainAxisSize: .min,
                           prefix: const Icon(
                             FLucideIcons.messagesSquare,
                             size: 16,
                           ),
                           onPress: () {
-                            ref.read(mainNavTabProvider.notifier).setTab(1);
+                            ref.read(mainNavTabProvider.notifier).setTab(2);
                           },
                           child: Text('Browse Rooms (${nearbyRooms.length})'),
                         ),
@@ -856,7 +815,7 @@ child: Icon(
 
     IconData iconData = FLucideIcons.mapPinOff;
     String title = 'Location Error';
-    String description = 'Turn on location and try again.';
+    String description = 'Turn on Location and try again.';
     String primaryBtnLabel = 'Retry';
     VoidCallback primaryBtnAction = () => _refreshDiscovery(currentUserId);
     Widget? secondaryBtn;
@@ -864,7 +823,7 @@ child: Icon(
     if (isPermissionDenied) {
       iconData = FLucideIcons.shieldAlert;
       title = 'Location Access Required';
-      description = 'Allow location access to see people around you.';
+      description = 'Allow Location to see people nearby.';
       primaryBtnLabel = 'Grant Permission';
       primaryBtnAction = () async {
         if (_isGrantingPermission) return;
@@ -901,7 +860,7 @@ child: Icon(
             if (mounted) {
               AppFeedback.showInfo(
                 context,
-                'Location access is required to find people near you.',
+                'Allow Location to see people nearby.',
               );
             }
           }
@@ -935,7 +894,7 @@ child: Icon(
     } else if (isServiceDisabled) {
       iconData = FLucideIcons.locateOff;
       title = 'Location Services Disabled';
-      description = 'Turn on location services to find people nearby.';
+      description = 'Turn on Location to see people nearby.';
       primaryBtnLabel = 'Open Location Settings';
       primaryBtnAction = () async {
         if (_isGrantingPermission) return;

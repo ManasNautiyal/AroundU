@@ -196,7 +196,7 @@ void main() {
         findsNothing,
       );
       expect(
-        find.text('Your account has been permanently deleted.'),
+        find.text('Your account was deleted.'),
         findsOneWidget,
       );
     },
@@ -257,7 +257,7 @@ void main() {
         findsNothing,
       );
       expect(
-        find.text('Your account has been permanently deleted.'),
+        find.text('Your account was deleted.'),
         findsOneWidget,
       );
     },

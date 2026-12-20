@@ -99,7 +99,7 @@ class UserRepository {
     if (error is PostgrestException) {
       final lower = error.message.toLowerCase();
       if (lower.contains('bio')) {
-        return 'Bio cannot exceed 150 characters.';
+        return 'Bio must be 150 characters or less.';
       }
       if (lower.contains('date of birth')) {
         return 'Date of birth cannot be changed once entered.';
@@ -111,26 +111,26 @@ class UserRepository {
         return 'Please enter a valid age between $minAge and $maxAge.';
       }
       if (lower.contains('name')) {
-        return 'Please check your profile name and try again.';
+        return 'Please check your name.';
       }
       if (lower.contains('profile picture is required')) {
-        return 'A profile picture is required. Please choose one.';
+        return 'Please add a profile picture.';
       }
       if (lower.contains('at least one photo')) {
-        return 'At least one photo is required in addition to your profile picture.';
+        return 'Please add at least one photo.';
       }
       if (lower.contains('photo') || lower.contains('url')) {
-        return 'One or more uploaded photos could not be verified. Please try again.';
+        return 'Some photos could not be uploaded. Please pick them again.';
       }
       if (lower.contains('interest')) {
-        return 'Interests exceed allowed limits. Please shorten or remove tags.';
+        return 'Too many interests. Remove some.';
       }
-      return 'Could not save your profile right now. Please try again.';
+      return 'Could not save your profile. Please try again.';
     }
     if (error is AuthApiException) {
-      return 'Authentication session expired. Please sign in again.';
+      return 'Please sign in again.';
     }
-    return 'Could not save your changes. Please check your connection and try again.';
+    return 'Could not save your changes. Please try again.';
   }
 
   final SupabaseClient _client;
@@ -141,19 +141,6 @@ class UserRepository {
     StorageService? storageService,
   })  : _client = client ?? SupabaseConfig.client,
         _storageService = storageService ?? StorageService(client: client);
-
-  /// Checks if the current Supabase session is authenticated.
-  /// In test environments (using example.supabase.co), we allow RPC calls
-  /// without requiring an active auth session since tests mock the HTTP layer.
-  bool _isAuthenticated() {
-    final session = _client.auth.currentSession;
-    final user = _client.auth.currentUser;
-    final hasAuth = session != null && user != null;
-
-    // Allow RPC calls in test environments where auth state isn't fully mocked
-    final isTestEnv = SupabaseConfig.supabaseUrl.contains('example.supabase.co');
-    return hasAuth || isTestEnv;
-  }
 
   /// Checks if an error is an authentication/permission error.
   bool _isAuthOrPermissionError(Object error) {
@@ -195,11 +182,11 @@ class UserRepository {
 
     if (sanitizedName.isEmpty) {
       throw UserProfileValidationException(
-        'Name cannot be empty. Please enter your first name.',
+        'Please enter your name.',
       );
     }
     if (sanitizedBio.length > 150) {
-      throw UserProfileValidationException('Bio cannot exceed 150 characters.');
+      throw UserProfileValidationException('Bio must be 150 characters or less.');
     }
     final dobError = dateOfBirth == null
         ? null
@@ -229,7 +216,7 @@ class UserRepository {
     // profile picture to fall back to.
     if (cleanPfp.isEmpty) {
       throw UserProfileValidationException(
-        'Please add a profile picture to create your profile.',
+        'Please add a profile picture.',
       );
     }
     final validatedPassedPictures = profilePictures
@@ -246,7 +233,7 @@ class UserRepository {
         .toList();
     if (cleanPostList.isEmpty) {
       throw UserProfileValidationException(
-        'Please add at least one photo to create your profile.',
+        'Please add at least one photo.',
       );
     }
     final effectivePictures = [cleanPfp, ...cleanPostList];
@@ -341,7 +328,7 @@ class UserRepository {
       return trimmed;
     }
     throw UserProfileValidationException(
-      'Profile images must be uploaded securely through AroundU storage.',
+      'Could not upload your photo. Please try again.',
     );
   }
 
@@ -362,11 +349,11 @@ class UserRepository {
 
     if (sanitizedName.isEmpty) {
       throw UserProfileValidationException(
-        'Name cannot be empty. Please enter your name.',
+        'Please enter your name.',
       );
     }
     if (sanitizedBio.length > 150) {
-      throw UserProfileValidationException('Bio cannot exceed 150 characters.');
+      throw UserProfileValidationException('Bio must be 150 characters or less.');
     }
     // Date of birth is entered only at profile creation and cannot be changed.
     // Age is stored in whole years (recalculated from date of birth in the DB
@@ -396,7 +383,7 @@ class UserRepository {
       cleanedPfp = _validateStoredImageRef(profilePicture.trim());
       if (cleanedPfp.isEmpty) {
         throw UserProfileValidationException(
-          'A profile picture is required. Please choose one.',
+          'Please add a profile picture.',
         );
       }
       updateData['profile_picture'] = cleanedPfp;
@@ -411,12 +398,12 @@ class UserRepository {
       if ((cleanedPfp?.isNotEmpty ?? false) &&
           (entries.isEmpty || entries.first != cleanedPfp)) {
         throw UserProfileValidationException(
-          'Your profile picture and photos are out of sync. Please re-pick your profile picture.',
+          'Please pick your profile picture again.',
         );
       }
       if (entries.length < 2) {
         throw UserProfileValidationException(
-          'At least one photo is required in addition to your profile picture.',
+          'Please add at least one photo.',
         );
       }
       updateData['photos'] = entries;
@@ -425,7 +412,7 @@ class UserRepository {
           _validateStoredImageRef((profilePicture ?? '').trim());
       if (pfp.isEmpty) {
         throw UserProfileValidationException(
-          'A profile picture is required. Please choose one.',
+          'Please add a profile picture.',
         );
       }
       final postList = posts
@@ -436,7 +423,7 @@ class UserRepository {
           <String>[];
       if (posts != null && postList.isEmpty) {
         throw UserProfileValidationException(
-          'At least one photo is required in addition to your profile picture.',
+          'Please add at least one photo.',
         );
       }
       updateData['photos'] = [pfp, ...postList];
@@ -491,27 +478,15 @@ class UserRepository {
         }
       }
 
-      // Try the deck-extended column list first; before the deck migration
-      // runs PostgREST rejects unknown columns, so fall back to legacy.
-      Map<String, dynamic>? res;
-      try {
-        res = await _client
-            .from('users')
-            .select(
-              isSelf
-                  ? selfProfileColumns
-                  : publicProfileColumns,
-            )
-            .eq('id', uid)
-            .maybeSingle();
-      } catch (deckErr) {
-        if (!SupabaseConfig.isMissingRpcError(deckErr)) rethrow;
-        res = await _client
-            .from('users')
-            .select(isSelf ? selfProfileColumns : publicProfileColumns)
-            .eq('id', uid)
-            .maybeSingle();
-      }
+      final res = await _client
+          .from('users')
+          .select(
+            isSelf
+                ? selfProfileColumns
+                : publicProfileColumns,
+          )
+          .eq('id', uid)
+          .maybeSingle();
       if (res != null) {
         return UserModel.fromMap(Map<String, dynamic>.from(res), uid);
       }
@@ -580,19 +555,10 @@ class UserRepository {
         i,
         (i + _profileBatchSize).clamp(0, uniqueIds.length),
       );
-      List<dynamic> rows;
-      try {
-        rows = await _client
-            .from('users')
-            .select(publicProfileColumns)
-            .inFilter('id', chunk);
-      } catch (deckErr) {
-        if (!SupabaseConfig.isMissingRpcError(deckErr)) rethrow;
-        rows = await _client
-            .from('users')
-            .select(publicProfileColumns)
-            .inFilter('id', chunk);
-      }
+      final rows = await _client
+          .from('users')
+          .select(publicProfileColumns)
+          .inFilter('id', chunk);
       for (final row in rows) {
         final map = Map<String, dynamic>.from(row);
         final id = map['id']?.toString() ?? '';

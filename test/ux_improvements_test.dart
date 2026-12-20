@@ -386,7 +386,7 @@ void main() {
 
       await tester.tap(find.text('Browse Rooms (1)'));
       await tester.pump();
-      expect(container.read(mainNavTabProvider), 1);
+      expect(container.read(mainNavTabProvider), 2);
 
       await tester.tap(find.text('Go Visible'));
       await tester.pump();

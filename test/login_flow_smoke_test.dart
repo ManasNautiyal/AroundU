@@ -447,7 +447,13 @@ void main() {
     expect(find.byType(MainLayout), findsOneWidget);
     expect(find.byType(ProfileReelPage, skipOffstage: false), findsOneWidget);
     // Mobile bottom nav is icon-only: no visible labels, but semantics remain.
-    for (final label in ['Discover', 'Chats', 'Connections', 'Profile']) {
+    for (final label in [
+      'Discover',
+      'Chats',
+      'Group Chats',
+      'Likes',
+      'Profile',
+    ]) {
       expect(
         find.byWidgetPredicate((widget) =>
             widget is Text &&
@@ -792,7 +798,8 @@ void main() {
       for (final label in [
         'Discover',
         'Chats',
-        'Connections',
+        'Group Chats',
+        'Likes',
         'Profile',
         'Admin',
         'More',
@@ -945,7 +952,7 @@ void main() {
 
       expect(
         find.text(
-          'Your date of birth was entered when you created your profile and cannot be changed.',
+          'Your birth date cannot be changed.',
         ),
         findsOneWidget,
       );

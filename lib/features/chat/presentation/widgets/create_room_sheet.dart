@@ -42,7 +42,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
 
       final position = positionAsync.valueOrNull;
       if (position == null) {
-        throw Exception('Still finding your location. Try again in a moment.');
+        throw Exception('Finding your location. Try again in a moment.');
       }
 
       await ref
@@ -59,15 +59,15 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
         Navigator.pop(context);
         AppFeedback.showSuccess(
           context,
-          '"${_nameController.text.trim()}" room created!',
+          '"${_nameController.text.trim()}" room created.',
         );
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _errorMessage = e.toString().contains('location')
-              ? 'Still finding your location. Try again in a moment.'
-              : 'Couldn\'t create the room. Please try again.';
+              ? 'Finding your location. Try again in a moment.'
+              : 'Could not create the room. Please try again.';
         });
       }
     } finally {
@@ -108,7 +108,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                         const SizedBox(width: 40),
                         Expanded(
                           child: Text(
-                            'Create Chat Zone',
+                            'Create Chat Room',
                             style: AppTheme.sora(
                               fontWeight: FontWeight.w700,
                               color: AppTheme.textPrimaryColor(context),
@@ -135,7 +135,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'People nearby can see and join this room.',
+                      'People nearby can join this room.',
                       style: AppTheme.sora(
                         color: AppTheme.textSecondary,
                         fontSize: 13,
@@ -156,7 +156,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                       enabled: !_isLoading,
                       maxLength: 50,
                       label: const Text('Room Name'),
-                      hint: 'e.g., Library Study Desk, Table 5',
+                      hint: 'e.g. Study Table',
                       prefixBuilder: (ctx, style, variants) =>
                           FTextField.prefixIconBuilder(
                         ctx,
@@ -166,7 +166,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                       ),
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) {
-                          return 'Please enter a name for the chat zone';
+                          return 'Enter a room name';
                         }
                         return null;
                       },
@@ -238,7 +238,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                             ? const FCircularProgress(size: .sm)
                             : const Icon(FLucideIcons.plus, size: 17),
                         child: Text(
-                          _isLoading ? 'Creating...' : 'Create Zone',
+                          _isLoading ? 'Creating...' : 'Create Room',
                         ),
                       ),
                     ),

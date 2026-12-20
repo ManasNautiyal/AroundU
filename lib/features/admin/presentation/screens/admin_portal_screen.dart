@@ -209,7 +209,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             icon: FLucideIcons.circleAlert,
             iconColor: AppTheme.heartRed,
             title: 'Admin Validation Error',
-            description: 'Error validating admin rights: $err',
+            description: 'Could not check admin access. Please try again.',
           ),
         ),
       ),
@@ -235,7 +235,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           ),
           const SizedBox(height: 6),
           Text(
-            'Overview of platform accounts, reports, and proximity rooms.',
+            'Overview of accounts, reports, and rooms.',
             style: AppTheme.sora(
               color: AppTheme.textSecondaryColor(context),
               fontSize: 14,
@@ -269,7 +269,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         isAlert: stats.totalReports > 0,
                       ),
                       _buildMetricCard(
-                        title: 'Proximity Rooms',
+                        title: 'Chat Rooms',
                         value: stats.activeProximityRooms.toString(),
                         icon: FLucideIcons.messagesSquare,
                       ),
@@ -289,7 +289,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             ),
             error: (err, _) => FAlert(
               variant: .destructive,
-              title: Text('Error loading stats: $err'),
+              title: Text('Could not load stats. Please try again.'),
             ),
           ),
           const SizedBox(height: 28),
@@ -639,7 +639,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                         if (context.mounted) {
                                           AppFeedback.showError(
                                             context,
-                                            'Action failed: $e',
+                                            'Could not complete the action. Please try again.',
                                           );
                                         }
                                       }
@@ -689,7 +689,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                           if (context.mounted) {
                                             AppFeedback.showError(
                                               context,
-                                              'Action failed: $e',
+                                              'Could not complete the action. Please try again.',
                                             );
                                           }
                                         }
@@ -721,7 +721,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               icon: FLucideIcons.circleAlert,
               iconColor: AppTheme.heartRed,
               title: 'Failed to Load Users',
-              description: 'Error loading users: $err',
+              description: 'Could not load users. Please try again.',
             ),
           ),
         ),
@@ -806,7 +806,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         icon: FLucideIcons.circleAlert,
         iconColor: AppTheme.heartRed,
         title: 'Failed to Load Reports',
-        description: 'Error loading reports: $err',
+        description: 'Could not load reports. Please try again.',
       ),
     );
   }
@@ -1363,7 +1363,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       }
     } catch (e) {
       if (mounted) {
-        AppFeedback.showError(context, 'Failed to update report: $e');
+        AppFeedback.showError(context, 'Could not update the report. Please try again.');
       }
     }
   }
@@ -1377,7 +1377,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       context: context,
       title: 'Ban $targetName?',
       content:
-          'This will immediately revoke their sessions, ban their account, and mark this report resolved.',
+          'This will ban the account and close this report.',
       confirmText: 'Ban User',
       isDestructive: true,
     );
@@ -1393,7 +1393,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
       }
     } catch (e) {
       if (mounted) {
-        AppFeedback.showError(context, 'Failed to ban user: $e');
+        AppFeedback.showError(context, 'Could not update this user. Please try again.');
       }
     }
   }
@@ -1608,7 +1608,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         icon: FLucideIcons.circleAlert,
         iconColor: AppTheme.heartRed,
         title: 'Failed to Load Rooms',
-        description: 'Error loading rooms: $err',
+        description: 'Could not load rooms. Please try again.',
       ),
     );
   }

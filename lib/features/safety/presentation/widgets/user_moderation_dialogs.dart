@@ -198,7 +198,7 @@ Future<bool> showReportUserDialog(
                             maxLength: 300,
                             textCapitalization: .sentences,
                             label: const Text('Additional details (optional)'),
-                            hint: 'Share helpful context for moderators...',
+                            hint: 'Tell us what happened...',
                           ),
                           if (blockAfterReport) ...[
                             const SizedBox(height: 8),
@@ -312,7 +312,7 @@ Future<bool> showReportUserDialog(
       context,
       blockAfterReport
           ? 'Report submitted. $targetName has been reported and blocked.'
-          : 'Report submitted. Thank you for helping keep AroundU safe.',
+          : 'Thanks. We will review your report.',
     );
     return true;
   }

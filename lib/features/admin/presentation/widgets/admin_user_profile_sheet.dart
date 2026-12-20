@@ -88,7 +88,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _loadError = 'Could not load user profile: $e';
+        _loadError = 'Could not load this profile.';
       });
     }
   }
@@ -133,7 +133,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isMutating = false);
-      AppFeedback.showError(context, 'Action failed: $e');
+      AppFeedback.showError(context, 'Could not complete the action. Please try again.');
     }
   }
 
@@ -155,7 +155,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isMutating = false);
-      AppFeedback.showError(context, 'Action failed: $e');
+      AppFeedback.showError(context, 'Could not complete the action. Please try again.');
     }
   }
 

@@ -13,6 +13,7 @@ import '../../../admin/presentation/controllers/admin_controller.dart';
 import '../../../admin/presentation/screens/admin_portal_screen.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
+import '../../../chat/presentation/screens/chat_rooms_screen.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
 import '../../../discovery/data/repositories/user_repository.dart';
 import '../../../discovery/presentation/controllers/discovery_providers.dart';
@@ -22,23 +23,11 @@ import '../../../settings/presentation/screens/settings_screen.dart';
 import '../../data/models/interaction_model.dart';
 import '../../data/repositories/interaction_repository.dart';
 import '../controllers/chat_indicators_provider.dart';
+import '../controllers/main_nav_controller.dart';
 import '../widgets/match_overlay.dart';
 import 'inbox_screen.dart';
 
-/// Shared active navigation tab index for [MainLayout] so child views (such
-/// as empty radar states) can navigate directly to Chats/Rooms or Connections.
-class MainNavTabController extends Notifier<int> {
-  @override
-  int build() => 0;
-
-  void setTab(int index) {
-    state = index;
-  }
-}
-
-final mainNavTabProvider = NotifierProvider<MainNavTabController, int>(
-  MainNavTabController.new,
-);
+export '../controllers/main_nav_controller.dart';
 
 class MainLayout extends ConsumerStatefulWidget {
   const MainLayout({super.key});
@@ -59,6 +48,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   final List<Widget> _baseTabs = const [
     RadarScreen(),
     InboxScreen(selectedTabOverride: 0),
+    ChatRoomsScreen(),
     InboxScreen(selectedTabOverride: 1),
     SettingsScreen(),
   ];
@@ -111,9 +101,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     // Unread Primary chats, incoming requests, and unseen newly-created rooms
     final rawMatches = currentUser != null
         ? (ref
-                .watch(matchesStreamProvider(currentUserId: currentUser.uid))
-                .valueOrNull ??
-            [])
+                  .watch(matchesStreamProvider(currentUserId: currentUser.uid))
+                  .valueOrNull ??
+              [])
         : <MatchModel>[];
     final hiddenChats = currentUser != null
         ? ref.watch(hiddenChatsProvider(currentUser.uid))
@@ -136,13 +126,13 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
 
     final rawRequests = currentUser != null
         ? (ref
-                .watch(
-                  connectionRequestsStreamProvider(
-                    currentUserId: currentUser.uid,
-                  ),
-                )
-                .valueOrNull ??
-            [])
+                  .watch(
+                    connectionRequestsStreamProvider(
+                      currentUserId: currentUser.uid,
+                    ),
+                  )
+                  .valueOrNull ??
+              [])
         : [];
     final pendingCount = currentUser != null
         ? countIncomingRequests(
@@ -169,8 +159,8 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
           )
         : 0;
 
-    final totalChatBadgeCount =
-        unreadChatsCount + pendingCount + unseenRoomsCount;
+    final chatBadgeCount = unreadChatsCount + pendingCount;
+    final roomsBadgeCount = unseenRoomsCount;
 
     // Track unblocked peer IDs so restored pre-existing matches do not re-trigger MatchOverlay
     if (currentUser != null) {
@@ -187,8 +177,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
           final now = DateTime.now();
           for (final prevBlocked in _knownBlockedIds) {
             if (!currentSet.contains(prevBlocked)) {
-              _suppressedOverlayUntilByUserId[prevBlocked] =
-                  now.add(const Duration(seconds: 30));
+              _suppressedOverlayUntilByUserId[prevBlocked] = now.add(
+                const Duration(seconds: 30),
+              );
             }
           }
           _knownBlockedIds = currentSet;
@@ -202,7 +193,8 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
         matchesStreamProvider(currentUserId: currentUser.uid),
         (previous, next) {
           if (!next.hasValue) return;
-          final currentBlocked = ref
+          final currentBlocked =
+              ref
                   .read(
                     blockedUsersStreamProvider(currentUserId: currentUser.uid),
                   )
@@ -217,16 +209,16 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
             _isFirstMatchesLoad = false;
           } else {
             final now = DateTime.now();
-            _suppressedOverlayUntilByUserId
-                .removeWhere((_, until) => until.isBefore(now));
+            _suppressedOverlayUntilByUserId.removeWhere(
+              (_, until) => until.isBefore(now),
+            );
             final newMatches = incomingMatches
                 .where((m) => !_knownMatchIds.contains(m.id))
                 .toList();
             for (final m in newMatches) {
               _knownMatchIds.add(m.id);
               final otherId = m.otherUserId(currentUser.uid);
-              final suppressedUntil =
-                  _suppressedOverlayUntilByUserId[otherId];
+              final suppressedUntil = _suppressedOverlayUntilByUserId[otherId];
               final isRecentlyUnblocked =
                   suppressedUntil != null && suppressedUntil.isAfter(now);
               final isPreExistingMatch = m.timestamp.isBefore(
@@ -241,10 +233,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
       );
     }
 
-    final allTabs = [
-      ..._baseTabs,
-      if (isAdmin) const AdminPortalScreen(),
-    ];
+    final allTabs = [..._baseTabs, if (isAdmin) const AdminPortalScreen()];
 
     final activeIndex = currentTabIndex.clamp(0, allTabs.length - 1);
 
@@ -279,6 +268,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 } else if (event.logicalKey == LogicalKeyboardKey.digit4) {
                   ref.read(mainNavTabProvider.notifier).setTab(3);
                   return KeyEventResult.handled;
+                } else if (event.logicalKey == LogicalKeyboardKey.digit5) {
+                  ref.read(mainNavTabProvider.notifier).setTab(4);
+                  return KeyEventResult.handled;
                 }
               }
             }
@@ -297,20 +289,16 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                     ),
                   ),
                 ),
-                headerPadding: EdgeInsetsGeometryDelta.value(
-                  EdgeInsets.zero,
-                ),
+                headerPadding: EdgeInsetsGeometryDelta.value(EdgeInsets.zero),
                 contentPadding: EdgeInsetsGeometryDelta.value(
                   const EdgeInsets.symmetric(vertical: 4),
                 ),
-                footerPadding: EdgeInsetsGeometryDelta.value(
-                  EdgeInsets.zero,
-                ),
+                footerPadding: EdgeInsetsGeometryDelta.value(EdgeInsets.zero),
               ),
               header: _buildBrandHeader(),
               footer: _SidebarMoreMenu(
                 onSelectProfile: () =>
-                    ref.read(mainNavTabProvider.notifier).setTab(3),
+                    ref.read(mainNavTabProvider.notifier).setTab(4),
               ),
               children: [
                 _SidebarNavRow(
@@ -320,9 +308,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                   iconBuilder: (selected) => Icon(
                     FLucideIcons.compass,
                     size: 22,
-                    color: selected
-                        ? AppTheme.white
-                        : const Color(0xFFD4D4D8),
+                    color: selected ? AppTheme.white : const Color(0xFFD4D4D8),
                   ),
                 ),
                 _SidebarNavRow(
@@ -331,29 +317,36 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                   onTap: () => ref.read(mainNavTabProvider.notifier).setTab(1),
                   iconBuilder: (selected) => _ChatNavIconWithBadge(
                     icon: FLucideIcons.messageCircle,
-                    count: totalChatBadgeCount,
+                    count: chatBadgeCount,
                     size: 22,
-                    color: selected
-                        ? AppTheme.white
-                        : const Color(0xFFD4D4D8),
+                    color: selected ? AppTheme.white : const Color(0xFFD4D4D8),
                   ),
                 ),
                 _SidebarNavRow(
-                  label: 'Connections',
+                  label: 'Group Chats',
                   selected: activeIndex == 2,
                   onTap: () => ref.read(mainNavTabProvider.notifier).setTab(2),
+                  iconBuilder: (selected) => _ChatNavIconWithBadge(
+                    icon: FLucideIcons.messagesSquare,
+                    count: roomsBadgeCount,
+                    size: 22,
+                    color: selected ? AppTheme.white : const Color(0xFFD4D4D8),
+                  ),
+                ),
+                _SidebarNavRow(
+                  label: 'Likes',
+                  selected: activeIndex == 3,
+                  onTap: () => ref.read(mainNavTabProvider.notifier).setTab(3),
                   iconBuilder: (selected) => Icon(
                     FLucideIcons.heart,
                     size: 22,
-                    color: selected
-                        ? AppTheme.white
-                        : const Color(0xFFD4D4D8),
+                    color: selected ? AppTheme.white : const Color(0xFFD4D4D8),
                   ),
                 ),
                 _SidebarNavRow(
                   label: 'Profile',
-                  selected: activeIndex == 3,
-                  onTap: () => ref.read(mainNavTabProvider.notifier).setTab(3),
+                  selected: activeIndex == 4,
+                  onTap: () => ref.read(mainNavTabProvider.notifier).setTab(4),
                   iconBuilder: (selected) => AroundUAvatar(
                     imageUrl: photoUrl,
                     size: 24,
@@ -364,9 +357,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 if (isAdmin)
                   _SidebarNavRow(
                     label: 'Admin',
-                    selected: activeIndex == 4,
+                    selected: activeIndex == 5,
                     onTap: () =>
-                        ref.read(mainNavTabProvider.notifier).setTab(4),
+                        ref.read(mainNavTabProvider.notifier).setTab(5),
                     iconBuilder: (selected) => Icon(
                       FLucideIcons.shieldCheck,
                       size: 22,
@@ -377,10 +370,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                   ),
               ],
             ),
-            child: IndexedStack(
-              index: activeIndex,
-              children: allTabs,
-            ),
+            child: IndexedStack(index: activeIndex, children: allTabs),
           ),
         ),
       );
@@ -394,23 +384,29 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
       context,
       FScaffold(
         childPad: false,
-        scaffoldStyle: .delta(
-          footerDecoration: DecorationDelta.value(const BoxDecoration()),
-        ),
-        footer: _MobileBottomNavBar(
-          currentIndex: mobileIndex,
-          totalChatBadgeCount: totalChatBadgeCount,
-          onTap: (index) {
-            HapticFeedback.selectionClick();
-            ref.read(mainNavTabProvider.notifier).setTab(index);
-          },
-        ),
-        child: SafeArea(
-          bottom: true,
-          top: false,
-          left: false,
-          right: false,
-          child: IndexedStack(index: mobileIndex, children: _baseTabs),
+        // The bar is part of a Column (not the FScaffold footer) so it always
+        // stays a fixed strip at the bottom of the screen.
+        child: Column(
+          children: [
+            Expanded(
+              child: SafeArea(
+                bottom: false,
+                top: false,
+                left: false,
+                right: false,
+                child: IndexedStack(index: mobileIndex, children: _baseTabs),
+              ),
+            ),
+            _MobileBottomNavBar(
+              currentIndex: mobileIndex,
+              chatBadgeCount: chatBadgeCount,
+              roomsBadgeCount: roomsBadgeCount,
+              onTap: (index) {
+                HapticFeedback.selectionClick();
+                ref.read(mainNavTabProvider.notifier).setTab(index);
+              },
+            ),
+          ],
         ),
       ),
     );
@@ -434,11 +430,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
         errorBuilder: (_, _, _) => const SizedBox(
           width: 28,
           height: 28,
-          child: Icon(
-            FLucideIcons.radar,
-            color: AppTheme.white,
-            size: 16,
-          ),
+          child: Icon(FLucideIcons.radar, color: AppTheme.white, size: 16),
         ),
       ),
     );
@@ -448,10 +440,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
       child: Center(
         child: AroundUPressScale(
           onTap: () => ref.read(mainNavTabProvider.notifier).setTab(0),
-          child: Semantics(
-            label: 'AroundU',
-            child: logoIcon,
-          ),
+          child: Semantics(label: 'AroundU', child: logoIcon),
         ),
       ),
     );
@@ -577,8 +566,10 @@ class _SidebarNavRowState extends State<_SidebarNavRow> {
                 color: _hovered
                     ? AppTheme.darkGray
                     : (widget.selected
-                        ? AppTheme.textPrimaryColor(context).withValues(alpha: 0.05)
-                        : Colors.transparent),
+                          ? AppTheme.textPrimaryColor(
+                              context,
+                            ).withValues(alpha: 0.05)
+                          : Colors.transparent),
                 borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
               child: Center(child: widget.iconBuilder(widget.selected)),
@@ -602,9 +593,7 @@ class _SidebarNavRowState extends State<_SidebarNavRow> {
 class _SidebarMoreMenu extends ConsumerWidget {
   final VoidCallback onSelectProfile;
 
-  const _SidebarMoreMenu({
-    required this.onSelectProfile,
-  });
+  const _SidebarMoreMenu({required this.onSelectProfile});
 
   Future<void> _toggleGhostMode(
     BuildContext context,
@@ -639,9 +628,7 @@ class _SidebarMoreMenu extends ConsumerWidget {
       try {
         await ref.read(authRepositoryProvider).signOut();
         rootNavigatorKey.currentState?.pushAndRemoveUntil(
-          MaterialPageRoute(
-            builder: (context) => const OnboardingRouter(),
-          ),
+          MaterialPageRoute(builder: (context) => const OnboardingRouter()),
           (route) => false,
         );
       } catch (e) {
@@ -679,8 +666,7 @@ class _SidebarMoreMenu extends ConsumerWidget {
                 title: Text(
                   isGhostMode ? 'Turn Visible' : 'Go Undercover',
                   style: TextStyle(
-                    color:
-                        isGhostMode ? AppTheme.white : AppTheme.warningAmber,
+                    color: isGhostMode ? AppTheme.white : AppTheme.warningAmber,
                   ),
                 ),
                 onPress: () {
@@ -717,12 +703,14 @@ class _SidebarMoreMenu extends ConsumerWidget {
 
 class _MobileBottomNavBar extends StatelessWidget {
   final int currentIndex;
-  final int totalChatBadgeCount;
+  final int chatBadgeCount;
+  final int roomsBadgeCount;
   final ValueChanged<int> onTap;
 
   const _MobileBottomNavBar({
     required this.currentIndex,
-    required this.totalChatBadgeCount,
+    required this.chatBadgeCount,
+    required this.roomsBadgeCount,
     required this.onTap,
   });
 
@@ -732,7 +720,9 @@ class _MobileBottomNavBar extends StatelessWidget {
     final backgroundColor = isLight ? AppTheme.lightBackground : AppTheme.black;
     final borderColor = isLight ? AppTheme.lightBorder : AppTheme.borderGray;
     final activeColor = isLight ? AppTheme.lightTextPrimary : AppTheme.white;
-    final inactiveColor = isLight ? AppTheme.lightTextTertiary : AppTheme.textSecondary;
+    final inactiveColor = isLight
+        ? AppTheme.lightTextTertiary
+        : AppTheme.textSecondary;
 
     final items = [
       _MobileNavItemData(
@@ -744,17 +734,23 @@ class _MobileBottomNavBar extends StatelessWidget {
         icon: FLucideIcons.messageCircle,
         label: 'Chats',
         index: 1,
-        badgeCount: totalChatBadgeCount,
+        badgeCount: chatBadgeCount,
+      ),
+      _MobileNavItemData(
+        icon: FLucideIcons.messagesSquare,
+        label: 'Group Chats',
+        index: 2,
+        badgeCount: roomsBadgeCount,
       ),
       _MobileNavItemData(
         icon: FLucideIcons.heart,
-        label: 'Connections',
-        index: 2,
+        label: 'Likes',
+        index: 3,
       ),
       _MobileNavItemData(
         icon: FLucideIcons.userRound,
         label: 'Profile',
-        index: 3,
+        index: 4,
       ),
     ];
 
@@ -765,21 +761,24 @@ class _MobileBottomNavBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: items.map((item) {
-            final isSelected = currentIndex == item.index;
-            return Expanded(
-              child: _MobileNavItem(
-                item: item,
-                isSelected: isSelected,
-                activeColor: activeColor,
-                inactiveColor: inactiveColor,
-                onTap: () => onTap(item.index),
-              ),
-            );
-          }).toList(),
+        child: SizedBox(
+          height: 56,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: items.map((item) {
+              final isSelected = currentIndex == item.index;
+              return Expanded(
+                child: _MobileNavItem(
+                  item: item,
+                  isSelected: isSelected,
+                  activeColor: activeColor,
+                  inactiveColor: inactiveColor,
+                  onTap: () => onTap(item.index),
+                ),
+              );
+            }).toList(),
+          ),
         ),
       ),
     );
@@ -828,7 +827,7 @@ class _MobileNavItem extends StatelessWidget {
         onTap: onTap,
         pressedScale: 0.95,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Center(
             child: SizedBox(
               width: 24,
@@ -842,16 +841,26 @@ class _MobileNavItem extends StatelessWidget {
                       top: -6,
                       right: -8,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 16,
+                        ),
                         decoration: BoxDecoration(
                           color: AppTheme.heartRed,
-                          borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusFull,
+                          ),
                           border: Border.all(color: AppTheme.white, width: 1.5),
                         ),
                         child: Center(
                           child: Text(
-                            item.badgeCount! > 99 ? '99+' : '${item.badgeCount!}',
+                            item.badgeCount! > 99
+                                ? '99+'
+                                : '${item.badgeCount!}',
                             style: AppTheme.sora(
                               color: AppTheme.white,
                               fontSize: 9.5,
@@ -871,5 +880,3 @@ class _MobileNavItem extends StatelessWidget {
     );
   }
 }
-
-

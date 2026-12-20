@@ -138,7 +138,7 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> {
                              ),
                              const SizedBox(height: 8),
                              Text(
-                               'You and ${matchedUser.name} liked each other nearby.',
+                               'You and ${matchedUser.name} liked each other.',
                                textAlign: TextAlign.center,
                                style: AppTheme.sora(
                                  color: AppTheme.textSecondaryColor(context),

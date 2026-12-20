@@ -41,15 +41,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
-    _shakeAnimation = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 0.0, end: -10.0), weight: 1),
-      TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
-      TweenSequenceItem(tween: Tween(begin: 10.0, end: -10.0), weight: 2),
-      TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
-      TweenSequenceItem(tween: Tween(begin: 10.0, end: 0.0), weight: 1),
-    ]).animate(
-      CurvedAnimation(parent: _shakeController, curve: Curves.easeInOut),
-    );
+    _shakeAnimation =
+        TweenSequence<double>([
+          TweenSequenceItem(tween: Tween(begin: 0.0, end: -10.0), weight: 1),
+          TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
+          TweenSequenceItem(tween: Tween(begin: 10.0, end: -10.0), weight: 2),
+          TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
+          TweenSequenceItem(tween: Tween(begin: 10.0, end: 0.0), weight: 1),
+        ]).animate(
+          CurvedAnimation(parent: _shakeController, curve: Curves.easeInOut),
+        );
   }
 
   @override
@@ -124,9 +125,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   Future<void> _showForgotPasswordSheet() async {
     final sentEmail = await showAroundUModalSheet<String>(
       context: context,
-      builder: (_) => _ForgotPasswordSheet(
-        initialEmail: _emailController.text.trim(),
-      ),
+      builder: (_) =>
+          _ForgotPasswordSheet(initialEmail: _emailController.text.trim()),
     );
     if (sentEmail != null && mounted) {
       _showSnack('Password reset link sent to $sentEmail!');
@@ -196,17 +196,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
       _showSnack(
         _authMode == AuthMode.signUp
-            ? 'Account created successfully! Welcome to AroundU.'
-            : 'Logged in successfully! Welcome back.',
+            ? 'Account created! Welcome to AroundU.'
+            : 'Welcome back!',
       );
     } on EmailNotConfirmedException catch (e) {
       _showSnack(e.message, isError: true);
       if (mounted) {
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => EmailVerificationScreen(
-              email: _emailController.text.trim(),
-            ),
+            builder: (_) =>
+                EmailVerificationScreen(email: _emailController.text.trim()),
           ),
         );
       }
@@ -214,7 +213,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       _shakeForm();
       String errorMsg = e is AuthException
           ? e.message
-          : 'Unable to sign in. Please check your connection and try again.';
+          : 'Could not sign in. Please check your connection and try again.';
       if (errorMsg.contains(']')) {
         errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
       }
@@ -239,13 +238,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       final didSignIn = await authRepo.signInWithGoogle();
 
       if (didSignIn && mounted && authRepo.currentUser != null) {
-        _showSnack('Signed in successfully with Google! Welcome.');
+        _showSnack('Signed in with Google.');
       }
     } catch (e) {
       _shakeForm();
       String errorMsg = e is AuthException
           ? e.message
-          : 'Google sign-in could not be completed. Please try again.';
+          : 'Could not sign in with Google. Please try again.';
       if (errorMsg.contains(']')) {
         errorMsg = errorMsg.substring(errorMsg.indexOf(']') + 1).trim();
       }
@@ -287,81 +286,76 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       FScaffold(
         childPad: false,
         child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Minimal top-left logo only
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 16, 22, 4),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.asset(
-                      'assets/logo/app_icon.png',
-                      width: 36,
-                      height: 36,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: Icon(
-                          FLucideIcons.radar,
-                          color: AppTheme.white,
-                          size: 18,
+          // The page scrolls, so a small or short screen never overflows.
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: math.max(0, constraints.maxHeight - 32),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Minimal top-left logo only
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.asset(
+                          'assets/logo/app_icon.png',
+                          width: 36,
+                          height: 36,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: Icon(
+                              FLucideIcons.radar,
+                              color: AppTheme.white,
+                              size: 18,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) => SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 16,
-                    ),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: math.max(0, constraints.maxHeight - 32),
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 380),
-                          child: AnimatedBuilder(
-                            animation: _shakeAnimation,
-                            builder: (context, child) => Transform.translate(
-                              offset: Offset(_shakeAnimation.value, 0.0),
-                              child: child,
-                            ),
-                            child: Form(
-                              key: _formKey,
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 240),
-                                switchInCurve: Curves.easeOutCubic,
-                                switchOutCurve: Curves.easeInCubic,
-                                transitionBuilder: (child, animation) =>
-                                    FadeTransition(
-                                  opacity: animation,
-                                  child: child,
-                                ),
-                                child: KeyedSubtree(
-                                  key: ValueKey<AuthMode>(_authMode),
-                                  child: _authMode == AuthMode.signUp
-                                      ? _buildSignUpContent()
-                                      : _buildSignInContent(),
-                                ),
+                    const SizedBox(height: 24),
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 380),
+                        child: AnimatedBuilder(
+                          animation: _shakeAnimation,
+                          builder: (context, child) => Transform.translate(
+                            offset: Offset(_shakeAnimation.value, 0.0),
+                            child: child,
+                          ),
+                          child: Form(
+                            key: _formKey,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 240),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, animation) =>
+                                  FadeTransition(
+                                    opacity: animation,
+                                    child: child,
+                                  ),
+                              child: KeyedSubtree(
+                                key: ValueKey<AuthMode>(_authMode),
+                                child: _authMode == AuthMode.signUp
+                                    ? _buildSignUpContent()
+                                    : _buildSignInContent(),
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -877,9 +871,7 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
 
     try {
       final cleanEmail = _emailController.text.trim();
-      await ref
-          .read(authRepositoryProvider)
-          .sendPasswordResetEmail(cleanEmail);
+      await ref.read(authRepositoryProvider).sendPasswordResetEmail(cleanEmail);
       if (!mounted) return;
       if (route?.isActive == true) {
         Navigator.of(context).pop(cleanEmail);
@@ -888,7 +880,7 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
       if (!mounted) return;
       final msg = e is AuthException
           ? e.message
-          : 'Could not send reset link. Please check your email and try again.';
+          : 'Could not send the reset link. Please try again.';
       setState(() {
         _isLoading = false;
         _errorMessage = msg;
@@ -948,11 +940,11 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
                 onSubmit: (_) => _submitReset(),
                 prefixBuilder: (ctx, style, variants) =>
                     FTextField.prefixIconBuilder(
-                  ctx,
-                  style,
-                  variants,
-                  const Icon(FLucideIcons.mail, size: 17),
-                ),
+                      ctx,
+                      style,
+                      variants,
+                      const Icon(FLucideIcons.mail, size: 17),
+                    ),
                 validator: (value) => EmailValidator.validateFormat(value),
               ),
               const SizedBox(height: 22),
@@ -968,5 +960,3 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
     );
   }
 }
-
-

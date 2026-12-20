@@ -395,7 +395,7 @@ class OnboardingController extends _$OnboardingController {
           .timeout(
             const Duration(seconds: 20),
             onTimeout: () => throw Exception(
-              'Save timed out. Please check your internet connection and try again.',
+              'Saving took too long. Please try again.',
             ),
           );
 

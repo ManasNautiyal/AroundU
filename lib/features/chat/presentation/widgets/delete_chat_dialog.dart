@@ -23,8 +23,8 @@ Future<bool> confirmAndDeleteChat(
     context: context,
     title: 'Delete Chat?',
     content: isPeerDeleted
-        ? 'Remove this chat with Deleted User from your inbox?'
-        : 'Delete your chat with $peerLabel? This removes the chat on your side only.',
+        ? 'Delete this chat?'
+        : 'Delete your chat with $peerLabel? This deletes the chat only for you.',
     cancelText: 'Cancel',
     confirmText: 'Delete',
     isDestructive: true,

@@ -25,7 +25,7 @@ class AuthException implements Exception {
 class EmailNotConfirmedException extends AuthException {
   EmailNotConfirmedException([
     super.message =
-        'Please verify your email address before signing in. Click the verification link sent to your inbox or request a new one.',
+        'Please verify your email first. Open the verification link in your inbox.',
   ]);
 }
 
@@ -35,7 +35,7 @@ class RequiresRecentLoginException implements Exception {
 
   @override
   String toString() =>
-      'For security reasons, please re-authenticate before deleting your account.';
+      'Please sign in again before deleting your account.';
 }
 
 /// Compatibility extension so existing UI code (e.g. user.uid, user.emailVerified) continues to work.
@@ -59,7 +59,7 @@ extension SupabaseUserCompat on User {
   Future<void> sendEmailVerification() async {
     final userEmail = email?.trim().toLowerCase();
     if (userEmail == null || userEmail.isEmpty) {
-      throw AuthException('No email address is associated with this account.');
+      throw AuthException('No email found for this account.');
     }
     final deliveryError = await EmailValidator.verifyDeliverable(userEmail);
     if (deliveryError != null) {
@@ -162,14 +162,14 @@ class AuthRepository {
   static String alreadyRegisteredMessage(String provider) {
     switch (provider.toLowerCase()) {
       case 'google':
-        return 'An account already exists with Google for this email address. Please sign in with Google.';
+        return 'This email already exists. Please sign in with Google.';
       case 'apple':
-        return 'An account already exists with Apple for this email address. Please sign in with Apple.';
+        return 'This email already exists. Please sign in with Apple.';
       case 'email':
       case '':
-        return 'An account already exists with this email address. Please sign in.';
+        return 'This email already exists. Please sign in.';
       default:
-        return 'An account already exists with this email address using $provider. Please sign in.';
+        return 'This email already exists. Please sign in with $provider.';
     }
   }
 
@@ -217,7 +217,7 @@ class AuthRepository {
     } catch (e) {
       if (e is AuthException) rethrow;
       throw AuthException(
-        'Unable to sign in right now. Please check your connection and try again.',
+        'Could not sign in. Please check your connection and try again.',
       );
     }
   }
@@ -315,7 +315,7 @@ class AuthRepository {
     } catch (e) {
       if (e is AuthException) rethrow;
       throw AuthException(
-        'Unable to create your account right now. Please check your connection and try again.',
+        'Could not create your account. Please check your connection and try again.',
       );
     }
   }
@@ -374,7 +374,7 @@ class AuthRepository {
     final user = currentUser;
     final email = user?.email;
     if (user == null || email == null || email.isEmpty) {
-      throw AuthException('No account email found for verification.');
+      throw AuthException('No email found for this account.');
     }
     try {
       await _client.auth.signInWithPassword(
@@ -405,7 +405,7 @@ class AuthRepository {
   Future<void> deleteCurrentUser() async {
     final user = currentUser;
     if (user == null) {
-      throw AuthException('No active user to delete.');
+      throw AuthException('Please sign in again.');
     }
 
     try {
@@ -422,7 +422,7 @@ class AuthRepository {
         if (!SupabaseConfig.isMissingRpcError(rpcErr)) {
           appLog('[AuthRepository] RPC delete_user_account failed: $rpcErr');
           throw AuthException(
-            'Unable to delete your account cleanly right now. Please try again shortly.',
+            'Could not delete your account. Please try again.',
           );
         }
         appLog(
@@ -526,7 +526,7 @@ class AuthRepository {
       if (elapsed < emailActionCooldown) {
         final remaining = (emailActionCooldown - elapsed).inSeconds.clamp(1, 60);
         throw AuthException(
-          'Please wait ${remaining}s before requesting another password reset email.',
+          'Please wait ${remaining}s before trying again.',
         );
       }
     }
@@ -553,7 +553,7 @@ class AuthRepository {
     } catch (e) {
       if (e is AuthException) rethrow;
       throw AuthException(
-        'Unable to send password reset email. Please try again later.',
+        'Could not send the reset email. Please try again.',
       );
     }
   }
@@ -576,7 +576,7 @@ class AuthRepository {
     } catch (e) {
       if (e is AuthException) rethrow;
       throw AuthException(
-        'Could not resend verification email right now. Please wait a moment and try again.',
+        'Could not resend the email. Please try again shortly.',
       );
     }
   }
@@ -669,15 +669,15 @@ class AuthRepository {
               await googleSignIn.signOut();
               if (existingProvider == 'email') {
                 throw AuthException(
-                  'An account already exists with this email address using email and password. Please sign in with your email and password.',
+                  'This email already exists. Please sign in with your email and password.',
                 );
               } else if (existingProvider == 'apple') {
                 throw AuthException(
-                  'An account already exists with this email address using Apple. Please sign in with Apple.',
+                  'This email already exists. Please sign in with Apple.',
                 );
               } else {
                 throw AuthException(
-                  'An account already exists with this email address using $existingProvider. Please sign in using $existingProvider.',
+                  'This email already exists. Please sign in with $existingProvider.',
                 );
               }
             }
@@ -707,7 +707,7 @@ class AuthRepository {
     } catch (e) {
       if (e is AuthException) rethrow;
       appLog('[AuthRepository] Google sign-in error: $e');
-      throw AuthException('Google sign-in could not be completed. Please try again.');
+      throw AuthException('Could not sign in with Google. Please try again.');
     }
   }
 
@@ -735,15 +735,15 @@ class AuthRepository {
             if (existingProvider != null && existingProvider != 'apple') {
               if (existingProvider == 'email') {
                 throw AuthException(
-                  'An account already exists with this email address using email and password. Please sign in with your email and password.',
+                  'This email already exists. Please sign in with your email and password.',
                 );
               } else if (existingProvider == 'google') {
                 throw AuthException(
-                  'An account already exists with this email address using Google. Please sign in with Google.',
+                  'This email already exists. Please sign in with Google.',
                 );
               } else {
                 throw AuthException(
-                  'An account already exists with this email address using $existingProvider. Please sign in with $existingProvider.',
+                  'This email already exists. Please sign in with $existingProvider.',
                 );
               }
             }
@@ -777,7 +777,7 @@ class AuthRepository {
     } catch (e) {
       if (e is AuthException) rethrow;
       appLog('[AuthRepository] Apple sign-in error: $e');
-      throw AuthException('Apple sign-in could not be completed. Please try again.');
+      throw AuthException('Could not sign in with Apple. Please try again.');
     }
   }
 
@@ -785,36 +785,36 @@ class AuthRepository {
     final lower = rawMessage.toLowerCase();
     if (lower.contains('email not confirmed') ||
         lower.contains('not confirmed')) {
-      return 'Please verify your email address before signing in. Check your inbox and click the verification link.';
+      return 'Please verify your email first. Check your inbox.';
     }
     if (lower.contains('invalid email') ||
         lower.contains('unable to validate email') ||
         lower.contains('email address') && lower.contains('invalid')) {
-      return 'Please enter a valid, active email address.';
+      return 'Please enter a valid email address.';
     }
     if (lower.contains('invalid login credentials') ||
         lower.contains('invalid grant')) {
       return 'Incorrect email or password. Please try again.';
     }
     if (lower.contains('user not found')) {
-      return 'No account found with this email. Please check the email or sign up.';
+      return 'No account found with this email.';
     }
     if (lower.contains('already registered') ||
         lower.contains('already in use')) {
-      return 'An account already exists with this email address.';
+      return 'An account already exists with this email.';
     }
     if (lower.contains('password should be at least') ||
         lower.contains('password should contain') ||
         lower.contains('password is too weak')) {
-      return 'Password must be at least 6 characters and include an uppercase letter, lowercase letter, and a number.';
+      return 'Use at least 6 characters with a capital letter, a lowercase letter, and a number.';
     }
     if (lower.contains('rate limit') || lower.contains('too many requests')) {
-      return 'Too many attempts. Please wait a moment and try again.';
+      return 'Too many attempts. Please wait a moment.';
     }
     if (rawMessage.isNotEmpty) {
       appLog('[AuthRepository] Unmapped auth error: $rawMessage');
     }
-    return 'Unable to complete authentication. Please check your details and try again.';
+    return 'Could not sign you in. Please check your details and try again.';
   }
 }
 

@@ -9,7 +9,7 @@ void main() {
       expect(ex.providerId, equals('password'));
       expect(
         ex.toString(),
-        equals('For security reasons, please re-authenticate before deleting your account.'),
+        equals('Please sign in again before deleting your account.'),
       );
     });
 

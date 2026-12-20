@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import 'package:geolocator/geolocator.dart';
 
-import '../../../../core/providers/theme_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../discovery/presentation/controllers/discovery_providers.dart';
 import '../../../discovery/presentation/widgets/user_profile_view.dart';
@@ -78,7 +77,7 @@ class SettingsScreen extends ConsumerWidget {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'Settings & Preferences',
+                            'Settings',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTheme.sora(
@@ -110,7 +109,6 @@ class SettingsScreen extends ConsumerWidget {
                       child: _SettingsBody(
                         parentContext: context,
                         modalContext: modalContext,
-                        onThemeTap: () => _showThemeSelector(context, modalContext, ref),
                       ),
                     ),
                   ),
@@ -140,7 +138,7 @@ class SettingsScreen extends ConsumerWidget {
                         const SizedBox(width: 40),
                         Expanded(
                           child: Text(
-                            'Settings & Preferences',
+                            'Settings',
                             style: AppTheme.sora(
                               fontWeight: FontWeight.w700,
                               color: textPrimary,
@@ -170,7 +168,6 @@ class SettingsScreen extends ConsumerWidget {
                         child: _SettingsBody(
                           parentContext: context,
                           modalContext: modalContext,
-                          onThemeTap: () => _showThemeSelector(context, modalContext, ref),
                         ),
                       ),
                     ),
@@ -182,23 +179,6 @@ class SettingsScreen extends ConsumerWidget {
         },
       );
     }
-  }
-
-  void _showThemeSelector(BuildContext parentContext, BuildContext modalContext, WidgetRef ref) {
-    final currentThemeMode = ref.read(themeModeProvider);
-    Navigator.of(modalContext).push(
-      MaterialPageRoute(
-        builder: (context) => _ThemeSelectorScreen(
-          currentMode: currentThemeMode,
-          onSelect: (mode) async {
-            await ref.read(themeModeProvider.notifier).setThemeMode(mode);
-            if (modalContext.mounted) {
-              Navigator.pop(modalContext);
-            }
-          },
-        ),
-      ),
-    );
   }
 
   @override
@@ -290,7 +270,7 @@ class SettingsScreen extends ConsumerWidget {
                 icon: FLucideIcons.wifiOff,
                 title: 'Couldn\'t Load Profile',
                 description:
-                    'We couldn\'t load your profile. Pull down to try again.',
+                    'We could not load your profile. Try again.',
               ),
             ),
             Positioned(
@@ -331,12 +311,10 @@ class SettingsScreen extends ConsumerWidget {
 class _SettingsBody extends ConsumerWidget {
   final BuildContext parentContext;
   final BuildContext modalContext;
-  final VoidCallback onThemeTap;
 
   const _SettingsBody({
     required this.parentContext,
     required this.modalContext,
-    required this.onThemeTap,
   });
 
   @override
@@ -416,7 +394,7 @@ class _SettingsBody extends ConsumerWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Disappear from nearby radars while keeping chats',
+                        'Hide your profile from people nearby.',
                         style: AppTheme.sora(
                           fontSize: 11,
                           color: textSecondary,
@@ -451,15 +429,6 @@ class _SettingsBody extends ConsumerWidget {
         ),
         const SizedBox(height: 14),
 
-        // Theme Toggle
-        _SettingsMenuItem(
-          icon: FLucideIcons.sun,
-          label: 'Appearance',
-          onTap: onThemeTap,
-
-        ),
-        const SizedBox(height: 14),
-
         // Settings menu items (push onto modal Navigator so Back returns to Settings)
         _SettingsMenuItem(
           icon: FLucideIcons.userRound,
@@ -480,9 +449,9 @@ class _SettingsBody extends ConsumerWidget {
             if (kIsWeb) {
               AppDialogs.showInfoDialog(
                 modalContext,
-                title: 'Browser Location Permissions',
+                title: 'Location Permission',
                 message:
-                    'Click the icon next to the address bar to allow Location.',
+                    'Allow location from your browser address bar.',
               );
             } else {
               await Geolocator.openLocationSettings();
@@ -497,9 +466,9 @@ class _SettingsBody extends ConsumerWidget {
             if (kIsWeb) {
               AppDialogs.showInfoDialog(
                 modalContext,
-                title: 'Browser Notifications',
+                title: 'Notifications',
                 message:
-                    'Click the icon next to the address bar to allow Notifications.',
+                    'Allow notifications from your browser address bar.',
               );
             } else {
               await Geolocator.openAppSettings();
@@ -606,7 +575,7 @@ class _SettingsBody extends ConsumerWidget {
                 if (navCtx.mounted) {
                   AppFeedback.showError(
                     navCtx,
-                    'Unable to log out: $e',
+                    'Could not log out. Please try again.',
                   );
                 }
               }
@@ -633,7 +602,7 @@ class _SettingsBody extends ConsumerWidget {
             if (currentUid == null) {
               AppFeedback.showError(
                 parentContext,
-                'No signed-in account found.',
+                'Please sign in again.',
               );
               return;
             }
@@ -711,7 +680,7 @@ class _SettingsBody extends ConsumerWidget {
                   (parentContext.mounted ? parentContext : null);
               if (activeCtx != null && activeCtx.mounted) {
                 final errorMsg = e is RequiresRecentLoginException
-                    ? 'For security reasons, please log out and sign in again before deleting your account.'
+                    ? 'Please sign in again before deleting your account.'
                     : (e is AuthException
                         ? e.message
                         : 'Something went wrong while deleting your account. Please try again.');
@@ -739,7 +708,7 @@ class _SettingsBody extends ConsumerWidget {
             if (finalCtx.mounted) {
               AppFeedback.showSuccess(
                 finalCtx,
-                'Your account has been permanently deleted.',
+                'Your account was deleted.',
               );
             }
           },
@@ -955,7 +924,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                     children: [
                       if (_step == 0) ...[
                         Text(
-                          'Are you sure you want to delete your account? The following will be permanently erased:',
+                          'Are you sure you want to delete your account? This will delete:',
                           style: AppTheme.sora(
                             color: AppTheme.textPrimaryColor(dialogCtx),
                             fontSize: 13.5,
@@ -993,7 +962,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    'Taking a break? Turn on Go Undercover in Settings to stay hidden without losing your chats.',
+                                    'Want a break? Turn on Go Undercover to stay hidden.',
                                     style: AppTheme.sora(
                                       color: AppTheme.textSecondaryColor(dialogCtx),
                                       fontSize: 12,
@@ -1007,7 +976,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                         ),
                       ] else if (_step == 1) ...[
                         Text(
-                          'Tell us why you\'re leaving (optional):',
+                          'Why are you leaving? (optional)',
                           style: AppTheme.sora(
                             color: AppTheme.textPrimaryColor(dialogCtx),
                             fontSize: 13.5,
@@ -1122,7 +1091,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                         ),
                       ] else ...[
                         Text(
-                          'Confirm your identity to permanently delete your AroundU account:',
+                          'Confirm it is you:',
                           style: AppTheme.sora(
                             color: AppTheme.textSecondaryColor(dialogCtx),
                             fontSize: 13,
@@ -1358,242 +1327,3 @@ class _SettingsMenuItemState extends State<_SettingsMenuItem> {
     );
   }
 }
-
-// ─────────────────────────────────────────────
-// Theme Selector Screen
-// ─────────────────────────────────────────────
-class _ThemeSelectorScreen extends ConsumerWidget {
-  final AppThemeMode currentMode;
-  final ValueChanged<AppThemeMode> onSelect;
-
-  const _ThemeSelectorScreen({
-    required this.currentMode,
-    required this.onSelect,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final bgColor = AppTheme.scaffoldBackgroundColor(context);
-    final borderColor = AppTheme.borderColor(context);
-    final textPrimary = AppTheme.textPrimaryColor(context);
-    final textSecondary = AppTheme.textSecondaryColor(context);
-    final iconBgColor = AppTheme.componentSurfaceColor(context);
-    final iconColor = AppTheme.textPrimaryColor(context);
-
-    return AppTheme.ensureForuiTheme(
-      context,
-      FScaffold(
-        scaffoldStyle: .delta(backgroundColor: bgColor),
-        childPad: false,
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Header
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: borderColor, width: 0.8),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: iconBgColor,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        FLucideIcons.sun,
-                        color: iconColor,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Appearance',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.sora(
-                          fontWeight: FontWeight.w700,
-                          color: textPrimary,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                    Tooltip(
-                      message: 'Close',
-                      child: FButton.icon(
-                        variant: .ghost,
-                        size: .sm,
-                        onPress: () => Navigator.pop(context),
-                        child: Icon(
-                          FLucideIcons.x,
-                          color: textSecondary,
-                          size: 18,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Theme Options
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _ThemeOption(
-                        icon: FLucideIcons.sun,
-                        label: 'Light',
-                        description: 'Light theme with #EEF3F5 background',
-                        isSelected: currentMode == AppThemeMode.light,
-                        onTap: () => onSelect(AppThemeMode.light),
-                      ),
-                      const SizedBox(height: 10),
-                      _ThemeOption(
-                        icon: FLucideIcons.moon,
-                        label: 'Dark',
-                        description: 'Dark obsidian theme',
-                        isSelected: currentMode == AppThemeMode.dark,
-                        onTap: () => onSelect(AppThemeMode.dark),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ThemeOption extends StatefulWidget {
-  final IconData icon;
-  final String label;
-  final String description;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _ThemeOption({
-    required this.icon,
-    required this.label,
-    required this.description,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  State<_ThemeOption> createState() => _ThemeOptionState();
-}
-
-class _ThemeOptionState extends State<_ThemeOption> {
-  bool _isHovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final textPrimary = AppTheme.textPrimaryColor(context);
-    final textSecondary = AppTheme.textSecondaryColor(context);
-    final cardSelectedColor = AppTheme.componentSurfaceColor(context);
-    final cardHoverColor = AppTheme.hoverSurfaceColor(context);
-    final cardBorderSelected = AppTheme.borderColor(context);
-    final cardBorderHover = AppTheme.borderColor(context);
-    final iconContainerBg = AppTheme.componentSurfaceColor(context);
-    final iconContainerBorder = AppTheme.borderColor(context);
-    final iconColorSelected = AppTheme.textPrimaryColor(context);
-    final iconColorUnselected = AppTheme.textSecondaryColor(context);
-    final checkColor = AppTheme.textPrimaryColor(context);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
-        child: AroundUPressScale(
-          enableHaptics: true,
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: widget.isSelected
-                  ? cardSelectedColor
-                  : (_isHovered ? cardHoverColor : Colors.transparent),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: widget.isSelected
-                    ? cardBorderSelected
-                    : (_isHovered ? cardBorderHover : Colors.transparent),
-                width: 0.9,
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    color: widget.isSelected
-                        ? iconContainerBg
-                        : iconContainerBg,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                    border: Border.all(
-                      color: widget.isSelected
-                          ? iconContainerBorder
-                          : iconContainerBorder,
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Icon(
-                    widget.icon,
-                    color: widget.isSelected ? iconColorSelected : iconColorUnselected,
-                    size: 17,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.label,
-                        style: AppTheme.sora(
-                          fontWeight: FontWeight.w600,
-                          color: textPrimary,
-                          fontSize: 13.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.description,
-                        style: AppTheme.sora(
-                          fontSize: 11,
-                          color: textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (widget.isSelected)
-                  Icon(
-                    FLucideIcons.check,
-                    color: checkColor,
-                    size: 18,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-

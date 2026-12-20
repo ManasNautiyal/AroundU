@@ -59,13 +59,12 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
   UserModel get _user => widget.nearbyUser.user;
 
   /// Horizontal panels for this person (photo hero always first).
-  late final List<ProfilePanelData> _panels = buildProfilePanels(
-    widget.nearbyUser.user,
-  );
+  late List<ProfilePanelData> _panels;
 
   @override
   void initState() {
     super.initState();
+    _panels = buildProfilePanels(widget.nearbyUser.user);
     _horizontalPageController = PageController();
     _heartAnimController = AnimationController(
       vsync: this,
@@ -160,6 +159,32 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
         }
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfileReelPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final prev = oldWidget.nearbyUser.user;
+    final next = widget.nearbyUser.user;
+    final changed = prev.uid != next.uid ||
+        prev.profilePicture != next.profilePicture ||
+        prev.bio != next.bio ||
+        prev.posts.length != next.posts.length ||
+        !List<String>.from(prev.posts).every(
+          (p) => next.posts.contains(p),
+        );
+    if (!changed) return;
+    _panels = buildProfilePanels(next);
+    if (_currentSlideIndex >= _panels.length) {
+      _currentSlideIndex = _panels.length - 1;
+      if (_horizontalPageController.hasClients) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _horizontalPageController.hasClients) {
+            _horizontalPageController.jumpToPage(_currentSlideIndex);
+          }
+        });
+      }
+    }
   }
 
   @override

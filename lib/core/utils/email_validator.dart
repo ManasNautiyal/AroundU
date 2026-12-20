@@ -139,17 +139,17 @@ class EmailValidator {
     final tld = domain.split('.').last;
     if (_reservedTlds.contains(tld) ||
         _blockedPlaceholderDomains.contains(domain)) {
-      return 'Please use a real, active email address rather than a test domain.';
+      return 'Please enter your real email address.';
     }
 
     if (checkTyposAndDisposable) {
       if (_disposableDomains.contains(domain)) {
-        return 'Temporary or disposable email addresses are not supported.';
+        return 'Please use your regular email address.';
       }
 
       final suggestedDomain = _commonDomainTypos[domain];
       if (suggestedDomain != null) {
-        return 'Did you mean $localPart@$suggestedDomain? Please check your email address.';
+        return 'Did you mean $localPart@$suggestedDomain?';
       }
     }
 
@@ -187,7 +187,7 @@ class EmailValidator {
 
       final status = mxResponse['Status'];
       if (status == 3) {
-        return 'The domain "$domain" does not exist. Please check your email for typos.';
+        return 'This email does not exist. Check it for typos.';
       }
 
       if (status == 0) {
@@ -202,7 +202,7 @@ class EmailValidator {
               return data == '0 .' || data == '0.';
             });
             if (allNullMx) {
-              return 'This email domain does not accept incoming emails. Please use a valid email address.';
+              return 'This email does not accept incoming emails. Please use a valid email address.';
             }
             return null;
           }
@@ -220,7 +220,7 @@ class EmailValidator {
           final hasA = _hasRecordType(aResponse, 1);
           final hasAaaa = _hasRecordType(aaaaResponse, 28);
           if (!hasA && !hasAaaa) {
-            return 'The domain "$domain" cannot receive emails. Please check your email address.';
+            return 'This email cannot receive emails. Please check the address.';
           }
         }
       }

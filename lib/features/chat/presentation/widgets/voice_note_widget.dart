@@ -36,7 +36,7 @@ class VoiceNoteBubblePlayer extends StatelessWidget {
       onTap: () {
         AppFeedback.showInfo(
           context,
-          'Voice message playback is currently not supported.',
+          'Voice messages cannot play right now.',
         );
       },
       child: Padding(

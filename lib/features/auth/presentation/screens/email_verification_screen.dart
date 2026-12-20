@@ -134,7 +134,7 @@ class _EmailVerificationScreenState
       if (hadSession) {
         AppFeedback.showInfo(
           context,
-          'Not verified yet. Open the link in your email or resend it below.',
+          'Not verified yet. Open the link in your email.',
         );
       } else {
         final navigator = Navigator.of(context);
@@ -183,7 +183,7 @@ class _EmailVerificationScreenState
       if (mounted) {
         AppFeedback.showError(
           context,
-          'No email address found. Please log out and sign up again.',
+          'No email found. Please sign up again.',
         );
       }
       return;
@@ -198,7 +198,7 @@ class _EmailVerificationScreenState
         setState(() => _resendCount++);
         AppFeedback.showSuccess(
           context,
-          'Verification email resent to $targetEmail',
+          'Email sent to $targetEmail.',
         );
         _startResendCooldown();
       }
@@ -206,7 +206,7 @@ class _EmailVerificationScreenState
       if (mounted) {
         final msg = e is AuthException
             ? e.message
-            : 'Could not resend verification email right now. Please wait a moment and try again.';
+            : 'Could not resend the email. Please try again shortly.';
         AppFeedback.showError(context, msg);
       }
     } finally {
@@ -457,7 +457,7 @@ class _EmailVerificationScreenState
                           onPress: _handleSignOutAndBack,
                           child: const Flexible(
                             child: Text(
-                              'Wrong email or typo? Go back',
+                              'Wrong email? Go back',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),

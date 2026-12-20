@@ -271,15 +271,7 @@ class DiscoveryRepository {
       return allRows;
     }
 
-    List<dynamic> rows;
-    try {
-      rows = await fetchAllRows(legacyColumns);
-    } catch (deckErr) {
-      if (!(deckErr is PostgrestException && deckErr.code == 'PGRST204')) {
-        rethrow;
-      }
-      rows = await fetchAllRows(legacyColumns);
-    }
+    final rows = await fetchAllRows(legacyColumns);
 
     final List<NearbyUser> list = [];
     for (final row in rows) {

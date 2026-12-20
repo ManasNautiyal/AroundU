@@ -71,7 +71,7 @@ Future<bool> showConnectionIntroSheet(
                                     ),
                                   ),
                                   Text(
-                                    'Send a friendly intro!',
+                                    'Say hello first.',
                                     style: AppTheme.sora(
                                       color: AppTheme.textSecondaryColor(builderContext),
                                       fontSize: 13,
@@ -113,8 +113,8 @@ Future<bool> showConnectionIntroSheet(
                         minLines: 2,
                         maxLength: 500,
                         textCapitalization: .sentences,
-                        label: const Text('Intro Message'),
-                        hint: 'Say something nice to break the ice...',
+                        label: const Text('Message'),
+                        hint: 'Write a short message...',
                       ),
                       if (errorText != null) ...[
                         const SizedBox(height: 8),
@@ -197,7 +197,7 @@ Future<bool> showConnectionIntroSheet(
                                           msg = 'Couldn\'t send your request right now. Please try again.';
                                         }
                                       } else if (e is ArgumentError) {
-                                        msg = 'Please enter a valid intro message.';
+                                        msg = 'Please write a message.';
                                       } else if (e is Exception) {
                                         final raw = e
                                             .toString()

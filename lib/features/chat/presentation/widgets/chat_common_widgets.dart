@@ -47,7 +47,6 @@ class ChatScrollToBottomButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
     return AroundUPressScale(
       enableHaptics: true,
       onTap: onPressed,
@@ -84,13 +83,13 @@ class ChatScrollToBottomButton extends StatelessWidget {
                   vertical: 1.5,
                 ),
                 decoration: BoxDecoration(
-                  color: isLight ? AppTheme.textPrimaryColor(context) : AppTheme.textPrimaryColor(context),
+                  color: AppTheme.heartRed,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   unseenCount > 99 ? '99+' : '$unseenCount',
                   style: AppTheme.sora(
-                    color: AppTheme.textPrimaryColor(context),
+                    color: AppTheme.white,
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
                   ),

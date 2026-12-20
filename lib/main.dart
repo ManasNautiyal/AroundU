@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/supabase_config.dart';
-import 'core/providers/theme_provider.dart';
 import 'core/services/location_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/theme/app_theme.dart';
@@ -152,24 +151,23 @@ class _MyAppState extends ConsumerState<MyApp> {
       });
     }
 
-    final themeMode = ref.watch(themeModeProvider);
-    final flutterThemeMode = getFlutterThemeMode(themeMode);
-    final isLight = themeMode == AppThemeMode.light;
-
     return MaterialApp(
       navigatorKey: rootNavigatorKey,
       title: 'AroundU',
       debugShowCheckedModeBanner: false,
       supportedLocales: FLocalizations.supportedLocales,
       localizationsDelegates: const [...FLocalizations.localizationsDelegates],
-      themeMode: flutterThemeMode as ThemeMode?,
-      theme: AppTheme.lightTheme,
+      themeMode: ThemeMode.dark,
+      theme: AppTheme.darkTheme,
       darkTheme: AppTheme.darkTheme,
       scrollBehavior: const AppScrollBehavior(),
       builder: (context, child) {
-        final foruiTheme = AppTheme.foruiThemeForContext(context, brightness: isLight ? Brightness.light : Brightness.dark);
+        final foruiTheme = AppTheme.foruiThemeForContext(
+          context,
+          brightness: Brightness.dark,
+        );
         return AnimatedTheme(
-          data: isLight ? AppTheme.lightTheme : AppTheme.darkTheme,
+          data: AppTheme.darkTheme,
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeInOut,
           child: FTheme(
@@ -406,7 +404,7 @@ class ProfileLoadErrorScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Your account already exists — this is a connection problem, not a new account. Please try again.',
+                        'We could not load your profile. Please check your connection and try again.',
                         style: AppTheme.sora(
                           color: AppTheme.textSecondary,
                           fontSize: 13.5,
@@ -449,8 +447,8 @@ class AccountRestrictedScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = isBanned ? 'Account Suspended' : 'Account Deleted';
     final description = isBanned
-        ? 'Your account has been suspended for violating community guidelines.'
-        : 'This account has been deleted or deactivated.';
+        ? 'Your account was suspended for breaking our rules.'
+        : 'This account was deleted.';
 
     return AppTheme.ensureForuiTheme(
       context,

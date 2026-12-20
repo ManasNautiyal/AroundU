@@ -2761,10 +2761,10 @@ BEGIN
       u.id = v_uid
       OR v_is_admin
       OR (
+        -- Only hide profiles when the other user blocked the viewer.
         NOT EXISTS (
           SELECT 1 FROM public.blocks b
-          WHERE (b.blocker_id = v_uid AND b.blocked_id = u.id)
-             OR (b.blocker_id = u.id AND b.blocked_id = v_uid)
+          WHERE b.blocker_id = u.id AND b.blocked_id = v_uid
         )
         AND (
           EXISTS (

@@ -170,7 +170,8 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
 
     return userAsync.when(
       data: (user) {
-        final name = user?.name ?? 'Blocked User';
+        final loadedName = user?.name.trim() ?? '';
+        final name = loadedName.isEmpty ? 'Blocked User' : loadedName;
         final avatarUrl = user?.profilePicture ?? '';
 
         return Padding(
@@ -180,15 +181,28 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
               AroundUAvatar(imageUrl: avatarUrl, size: 44),
               const SizedBox(width: 14),
               Expanded(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.sora(
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimaryColor(context),
-                    fontSize: 15,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.sora(
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textPrimaryColor(context),
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    SelectableText(
+                      'ID: ${widget.blockedId}',
+                      style: AppTheme.sora(
+                        color: AppTheme.textSecondaryColor(context),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 12),
@@ -234,13 +248,26 @@ class _BlockedUserTileState extends ConsumerState<_BlockedUserTile> {
             ),
             const SizedBox(width: 14),
             Expanded(
-              child: Text(
-                'Blocked User',
-                style: AppTheme.sora(
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.textPrimaryColor(context),
-                  fontSize: 15,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Blocked User',
+                    style: AppTheme.sora(
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimaryColor(context),
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  SelectableText(
+                    'ID: ${widget.blockedId}',
+                    style: AppTheme.sora(
+                      color: AppTheme.textSecondaryColor(context),
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 12),

@@ -270,8 +270,8 @@ final interactionObserverProvider = Provider.family<void, String>((ref, uid) {
             : request.introMessage;
         NotificationService.showNotification(
           id: request.id.hashCode,
-          title: 'Connection Request!',
-          body: 'You received a new connection request: "$preview"',
+          title: 'New Chat Request',
+          body: 'New chat request: "$preview"',
         );
       }
     }

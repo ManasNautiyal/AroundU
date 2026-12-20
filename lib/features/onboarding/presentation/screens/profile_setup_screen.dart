@@ -83,13 +83,13 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           _showGenderError = state.gender == null;
         });
         final msg = state.name.trim().isEmpty
-            ? 'Please fill in your name to continue.'
+            ? 'Please enter your name.'
             : state.dateOfBirth == null
-            ? 'Please select your date of birth to continue.'
+            ? 'Please select your birth date.'
             : !state.isBasicInfoValid
             ? (UserRepository.validateDateOfBirth(state.dateOfBirth) ??
                   'Please select a valid date of birth.')
-            : 'Please select your gender to continue.';
+            : 'Please select your gender.';
         AppFeedback.showInfo(context, msg);
         return;
       }
@@ -133,8 +133,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         AppFeedback.showError(
           context,
           kIsWeb
-              ? 'Unable to load selected photo. Please try again.'
-              : 'Unable to open your photo gallery. Please check app permissions in Settings.',
+              ? 'Could not load the photo. Please try again.'
+              : 'Could not open your photos. Check photo access in Settings.',
         );
       }
     } finally {
@@ -170,8 +170,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         AppFeedback.showError(
           context,
           kIsWeb
-              ? 'Unable to load selected photo. Please try again.'
-              : 'Unable to open your photo gallery. Please check app permissions in Settings.',
+              ? 'Could not load the photo. Please try again.'
+              : 'Could not open your photos. Check photo access in Settings.',
         );
       }
     } finally {
@@ -186,7 +186,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     if (posts.length <= 1) {
       AppFeedback.showInfo(
         context,
-        'At least one photo is required. Add another photo to replace this one.',
+        'Add another photo before removing this one.',
       );
       return;
     }
@@ -262,7 +262,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Your profile is now set up. Prepare to discover people AroundU!',
+                'Your profile is ready.',
                 style: dialogStyle.bodyTextStyle,
               ),
               const SizedBox(height: 22),
@@ -420,7 +420,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  "Setting up your account. Don't close this screen.",
+                  'Setting up your account...',
                   style: AppTheme.sora(
                     color: AppTheme.textSecondary,
                     fontSize: 13.5,
@@ -583,7 +583,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                       onTap: _pickDateOfBirth,
                       errorText: dobError,
                       helperText:
-                          'Your age is calculated from your date of birth. Once saved, it cannot be changed.',
+                          'Your age comes from your birth date and cannot be changed later.',
                     ),
                     if (displayAge != null) ...[
                       const SizedBox(height: 10),
@@ -658,7 +658,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'You must add a profile picture and at least one photo.',
+            'Add a profile picture and at least one photo.',
             style: AppTheme.sora(
               color: AppTheme.textSecondary,
               fontSize: 14,
@@ -782,8 +782,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           const SizedBox(height: 6),
           Text(
             state.posts.isEmpty
-                ? 'Add at least one photo it is required'
-                : 'Add at least one photo to showcase on your profile',
+                ? 'Add at least one photo'
+                : 'Add photos for your profile',
             style: AppTheme.sora(
               color: state.posts.isEmpty
                   ? AppTheme.errorRed

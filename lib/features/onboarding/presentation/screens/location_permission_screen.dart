@@ -170,7 +170,7 @@ class _LocationPermissionScreenState
       if (mounted) {
         AppFeedback.showError(
           context,
-          'Something went wrong while requesting location access. Please try again.',
+          'Could not get location access. Please try again.',
         );
       }
     } finally {
@@ -207,7 +207,7 @@ class _LocationPermissionScreenState
       title: 'Location Services Disabled',
       message: kIsWeb
           ? 'Location is off in your browser. Allow it in site settings, then tap Check Again.'
-          : 'Location Services are turned off on your device. Turn them on to continue.',
+          : 'Turn on Location to continue.',
       cancelLabel: 'Cancel',
       primaryLabel: kIsWeb ? 'Check Again' : 'Turn On Location',
       onPrimary: () async {
@@ -225,7 +225,7 @@ class _LocationPermissionScreenState
       title: 'Permission Permanently Denied',
       message: kIsWeb
           ? 'Location is blocked in your browser. Click the icon in your address bar to allow it, then tap Check Again.'
-          : 'Location access is off for AroundU. Allow Location in Settings to continue.',
+          : 'Allow Location in Settings to continue.',
       cancelLabel: 'Cancel',
       primaryLabel: kIsWeb ? 'Check Again' : 'Open App Settings',
       onPrimary: () async {
@@ -242,7 +242,7 @@ class _LocationPermissionScreenState
     _showPermissionStatusDialog(
       title: 'Location Access Required',
       message:
-          'AroundU needs your approximate location to show people nearby. Turn on Location in Settings.',
+          'Allow Location to see people nearby.',
       cancelLabel: kIsWeb ? 'Cancel' : 'Open Settings',
       primaryLabel: 'Try Again',
       onCancel: () async {
@@ -354,7 +354,7 @@ class _LocationPermissionScreenState
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'We use your general location to help you meet people nearby. Your exact spot is never shown, and you can turn on Undercover mode anytime.',
+                              'We use your approximate location to show people nearby. Your exact spot is never shown.',
                               textAlign: TextAlign.center,
                               style: AppTheme.sora(
                                 color: AppTheme.textSecondary,

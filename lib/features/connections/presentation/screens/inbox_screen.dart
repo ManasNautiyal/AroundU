@@ -11,17 +11,13 @@ import '../../../discovery/presentation/widgets/profile_detail_sheet.dart';
 import '../../data/models/interaction_model.dart';
 import '../../data/models/message_request_model.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
-import '../../../chat/presentation/screens/local_room_screen.dart';
 import '../../../chat/presentation/widgets/chat_common_widgets.dart';
 import '../../data/repositories/interaction_repository.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../discovery/presentation/controllers/user_providers.dart';
-import '../../../chat/data/models/proximity_room_model.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/input_sanitizer.dart';
 import '../../../chat/data/repositories/chat_repository.dart';
-import '../../../chat/presentation/controllers/proximity_rooms_controller.dart';
-import '../../../chat/presentation/widgets/create_room_sheet.dart';
 import '../../../chat/presentation/widgets/delete_chat_dialog.dart';
 import '../../../safety/data/repositories/block_service.dart';
 import '../controllers/chat_indicators_provider.dart';
@@ -64,12 +60,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
     with SingleTickerProviderStateMixin {
   bool _showReceivedLikes = true;
   bool _showReceivedRequests = true;
-  int _chatsSubTab = 0; // 0: Primary (1-on-1), 1: Chatrooms, 2: Requests
+  int _chatsSubTab = 0; // 0: Primary (1-on-1), 1: Requests
   String? _lastUserId;
-  final Set<String> _highlightedNewRoomIds = <String>{};
   String? _selectedMatchId;
   UserModel? _selectedTargetUser;
-  ProximityRoomModel? _selectedRoom;
   final TextEditingController _searchController = TextEditingController();
   late final FTabController _inboxTabController = FTabController(
     length: 2,
@@ -94,7 +88,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
           onChange: (val) =>
               setState(() => _searchQuery = val.text.trim().toLowerCase()),
         ),
-        hint: 'Search chats & rooms...',
+        hint: 'Search chats...',
         prefixBuilder: (ctx, style, variants) => FTextField.prefixIconBuilder(
           ctx,
           style,
@@ -235,13 +229,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
 
   Widget _buildChatsSegmentBar({
     required int primaryCount,
-    required int roomsCount,
     required int requestsCount,
     required bool hasUnreadPrimary,
-    required bool hasUnseenRooms,
     required bool hasIncomingRequests,
-    required List<ProximityRoomModel> proximityRooms,
-    required String currentUserId,
     required EdgeInsetsGeometry padding,
   }) {
     return Padding(
@@ -264,48 +254,17 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                 indicatorKey: const ValueKey('chats_indicator_primary'),
                 onTap: () => setState(() {
                   _chatsSubTab = 0;
-                  _highlightedNewRoomIds.clear();
                 }),
               ),
             ),
             Expanded(
               child: _buildSegmentButton(
-                label: 'Rooms ($roomsCount)',
-                isSelected: _chatsSubTab == 1,
-                showRedIndicator: hasUnseenRooms,
-                indicatorKey: const ValueKey('chats_indicator_rooms'),
-                onTap: () {
-                  final seenIds = currentUserId.isEmpty
-                      ? const <String>{}
-                      : ref.read(seenRoomsProvider(currentUserId));
-                  final newlyOpened = proximityRooms
-                      .where((r) =>
-                          r.creatorId != currentUserId &&
-                          !seenIds.contains(r.id))
-                      .map((r) => r.id);
-                  setState(() {
-                    _chatsSubTab = 1;
-                    _highlightedNewRoomIds.addAll(newlyOpened);
-                  });
-                  if (currentUserId.isNotEmpty) {
-                    unawaited(
-                      ref
-                          .read(seenRoomsProvider(currentUserId).notifier)
-                          .markRoomsSeen(proximityRooms.map((r) => r.id)),
-                    );
-                  }
-                },
-              ),
-            ),
-            Expanded(
-              child: _buildSegmentButton(
                 label: 'Requests ($requestsCount)',
-                isSelected: _chatsSubTab == 2,
+                isSelected: _chatsSubTab == 1,
                 showRedIndicator: hasIncomingRequests,
                 indicatorKey: const ValueKey('chats_indicator_requests'),
                 onTap: () => setState(() {
-                  _chatsSubTab = 2;
-                  _highlightedNewRoomIds.clear();
+                  _chatsSubTab = 1;
                 }),
               ),
             ),
@@ -331,7 +290,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
         ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
     if (_lastUserId != currentUserId) {
       _lastUserId = currentUserId;
-      _highlightedNewRoomIds.clear();
     }
     final activeConnectionsAsync = ref.watch(
       matchesStreamProvider(currentUserId: currentUserId),
@@ -367,21 +325,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
       }).toList();
     }
 
-    List<ProximityRoomModel> filterBlockedRooms(List<ProximityRoomModel> list) =>
-        filterUnblockedRooms(list, blockedUsers);
-
     // If split navigation overrides the view, render only the specific tab list
     if (widget.selectedTabOverride != null) {
       if (widget.selectedTabOverride == 0) {
         final requests = filterBlockedRequests(pendingRequestsAsync.valueOrNull ?? []);
         final connections = filterBlockedMatches(activeConnectionsAsync.valueOrNull ?? []);
         final primaryChats = connections.where(_hasChatStarted).toList();
-        final proximityRoomsAsync = ref.watch(proximityRoomsProvider);
-        final List<ProximityRoomModel> proximityRooms =
-            filterBlockedRooms(proximityRoomsAsync.valueOrNull ?? []);
-        final seenRoomIds = currentUserId.isEmpty
-            ? const <String>{}
-            : ref.watch(seenRoomsProvider(currentUserId));
         final hasUnreadPrimary = countUnreadPrimaryChats(
               connections,
               currentUserId,
@@ -400,24 +349,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
             }
           });
         }
-        if (_selectedRoom != null &&
-            blockedUsers.contains(_selectedRoom!.creatorId)) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              setState(() {
-                _selectedRoom = null;
-              });
-            }
-          });
-        }
         final hasIncomingRequests =
             countIncomingRequests(requests, currentUserId) > 0;
-        final hasUnseenRooms = countUnseenRooms(
-              proximityRooms,
-              currentUserId: currentUserId,
-              seenRoomIds: seenRoomIds,
-            ) >
-            0;
         final isDesktop = MediaQuery.sizeOf(context).width >= 768;
 
         if (isDesktop) {
@@ -447,29 +380,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                                   letterSpacing: -0.3,
                                 ),
                               ),
-                              const Spacer(),
-                              Tooltip(
-                                message: 'Create Chat Room',
-                                child: AroundUPressScale(
-                                  enableHaptics: true,
-                                  child: FButton.icon(
-                                    variant: .secondary,
-                                    size: .sm,
-                                    onPress: () {
-                                      showAroundUModalSheet(
-                                        context: context,
-                                        maxWidth: 480,
-                                        builder: (context) =>
-                                            const CreateRoomSheet(),
-                                      );
-                                    },
-                                    child: const Icon(
-                                      FLucideIcons.plus,
-                                      size: 16,
-                                    ),
-                                  ),
-                                ),
-                              ),
                             ],
                           ),
                         ),
@@ -484,13 +394,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                         // Segmented Tab Filter
                         _buildChatsSegmentBar(
                           primaryCount: primaryChats.length,
-                          roomsCount: proximityRooms.length,
                           requestsCount: requests.length,
                           hasUnreadPrimary: hasUnreadPrimary,
-                          hasUnseenRooms: hasUnseenRooms,
                           hasIncomingRequests: hasIncomingRequests,
-                          proximityRooms: proximityRooms,
-                          currentUserId: currentUserId,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16.0,
                             vertical: 4.0,
@@ -521,21 +427,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                                         currentUserId: currentUserId,
                                       ),
                                     ),
-                                  ),
-                                  loading: () => const AroundULoadingView(),
-                                )
-                              : _chatsSubTab == 1
-                              ? proximityRoomsAsync.when(
-                                  data: (roomsList) => _buildProximityRoomsList(
-                                    filterBlockedRooms(roomsList),
-                                    theme,
-                                    isDesktop: true,
-                                  ),
-                                  error: (err, _) => ChatStreamErrorView(
-                                    message:
-                                        'Couldn\'t load chat rooms right now.',
-                                    onRetry: () =>
-                                        ref.invalidate(proximityRoomsProvider),
                                   ),
                                   loading: () => const AroundULoadingView(),
                                 )
@@ -607,19 +498,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                     },
                   ),
                 ),
-                Tooltip(
-                  message: 'Create Chat Room',
-                  child: FHeaderAction(
-                    icon: const Icon(FLucideIcons.plus),
-                    onPress: () {
-                      showAroundUModalSheet(
-                        context: context,
-                        maxWidth: 480,
-                        builder: (context) => const CreateRoomSheet(),
-                      );
-                    },
-                  ),
-                ),
               ],
             ),
             child: Center(
@@ -634,13 +512,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                     // Segmented subtabs
                     _buildChatsSegmentBar(
                       primaryCount: primaryChats.length,
-                      roomsCount: proximityRooms.length,
                       requestsCount: requests.length,
                       hasUnreadPrimary: hasUnreadPrimary,
-                      hasUnseenRooms: hasUnseenRooms,
                       hasIncomingRequests: hasIncomingRequests,
-                      proximityRooms: proximityRooms,
-                      currentUserId: currentUserId,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16.0,
                         vertical: 8.0,
@@ -665,20 +539,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                                     currentUserId: currentUserId,
                                   ),
                                 ),
-                              ),
-                              loading: () => const AroundULoadingView(),
-                            )
-                          : _chatsSubTab == 1
-                          ? proximityRoomsAsync.when(
-                              data: (roomsList) => _buildProximityRoomsList(
-                                filterBlockedRooms(roomsList),
-                                theme,
-                              ),
-                              error: (err, _) => ChatStreamErrorView(
-                                message:
-                                    'Couldn\'t load chat rooms right now.',
-                                onRetry: () =>
-                                    ref.invalidate(proximityRoomsProvider),
                               ),
                               loading: () => const AroundULoadingView(),
                             )
@@ -913,25 +773,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
       );
     }
 
-    if (_selectedRoom != null) {
-      return LocalRoomScreen(
-        key: ValueKey(_selectedRoom!.id),
-        room: _selectedRoom!,
-        isEmbedded: true,
-        onClose: () {
-          setState(() {
-            _selectedRoom = null;
-          });
-        },
-      );
-    }
-
     return ColoredBox(
       color: AppTheme.scaffoldBackgroundColor(context),
       child: AroundUEmptyState(
         icon: FLucideIcons.messageSquare,
         title: 'Your Conversations',
-        description: 'Select a conversation on the left to start chatting.',
+        description: 'Select a chat to start talking.',
       ),
     );
   }
@@ -963,7 +810,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
           theme: theme,
           icon: FLucideIcons.searchX,
           title: 'No Matching Chats',
-          body: 'No conversations found matching "$_searchQuery".',
+          body: 'No chats found for "$_searchQuery".',
         );
       }
       return _buildEmptyState(
@@ -993,7 +840,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                   setState(() {
                     _selectedMatchId = connection.id;
                     _selectedTargetUser = user;
-                    _selectedRoom = null;
                   });
                 }
               : null,
@@ -1012,69 +858,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
     );
   }
 
-  Widget _buildProximityRoomsList(
-    List<ProximityRoomModel> proximityRooms,
-    ThemeData theme, {
-    bool isDesktop = false,
-  }) {
-    final filtered = _searchQuery.isEmpty
-        ? proximityRooms
-        : proximityRooms
-            .where((r) => r.name.toLowerCase().contains(_searchQuery))
-            .toList();
-
-    if (filtered.isEmpty) {
-      return _buildEmptyState(
-        theme: theme,
-        icon: FLucideIcons.messagesSquare,
-        title: _searchQuery.isEmpty
-            ? 'No Chat Rooms in Range'
-            : 'No Rooms Matching "$_searchQuery"',
-        body: _searchQuery.isEmpty
-            ? 'No rooms nearby right now. Start one below.'
-            : 'Try another search or start a new room.',
-        actionButtonText: 'Create Room',
-        onActionButtonPressed: () {
-          showAroundUModalSheet(
-            context: context,
-            maxWidth: 480,
-            builder: (context) => const CreateRoomSheet(),
-          );
-        },
-      );
-    }
-
-    final borderBg = theme.colorScheme.outline;
-    final subTextColor = theme.colorScheme.onSurface.withValues(alpha: 0.7);
-
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      itemCount: filtered.length,
-      separatorBuilder: (context, index) =>
-          Divider(color: borderBg, height: 1, thickness: 0.8),
-      itemBuilder: (context, index) {
-        final room = filtered[index];
-        return _buildProximityRoomTile(
-          context,
-          room,
-          theme,
-          borderBg,
-          subTextColor,
-          isSelected: isDesktop && _selectedRoom?.id == room.id,
-          onTap: isDesktop
-              ? () {
-                  setState(() {
-                    _selectedRoom = room;
-                    _selectedMatchId = null;
-                    _selectedTargetUser = null;
-                  });
-                }
-              : null,
-        );
-      },
-    );
-  }
-
   Widget _buildMessagesList(
     List<MatchModel> connections,
     String currentUserId,
@@ -1083,248 +866,32 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
     // Only show conversations where at least one message has been sent.
     final startedConnections = connections.where(_hasChatStarted).toList();
     final borderBg = theme.colorScheme.outline;
-    final subTextColor = theme.colorScheme.onSurface.withValues(alpha: 0.7);
-    final blockedUsers = ref
-            .watch(blockedUsersStreamProvider(currentUserId: currentUserId))
-            .valueOrNull ??
-        const <String>[];
-    final proximityRoomsAsync = ref.watch(proximityRoomsProvider);
-    final List<ProximityRoomModel> proximityRooms =
-        (proximityRoomsAsync.valueOrNull ?? [])
-            .where((r) => !blockedUsers.contains(r.creatorId))
-            .toList();
 
-    if (startedConnections.isEmpty && proximityRooms.isEmpty) {
+    if (startedConnections.isEmpty) {
       return _buildEmptyState(
         theme: theme,
         icon: FLucideIcons.messageSquare,
         title: 'No Chats Yet',
-        body: 'Your chats and nearby rooms will show up here.',
+        body: 'Your chats will show up here.',
       );
     }
 
-    final int totalCount = startedConnections.length + proximityRooms.length;
-
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      itemCount: totalCount,
+      itemCount: startedConnections.length,
       itemBuilder: (context, index) {
-        if (index < proximityRooms.length) {
-          final room = proximityRooms[index];
-          return Column(
-            children: [
-              _buildProximityRoomTile(context, room, theme, borderBg, subTextColor),
-              if (index < proximityRooms.length - 1 ||
-                  startedConnections.isNotEmpty)
-                Divider(color: borderBg, height: 1, thickness: 1.0),
-            ],
-          );
-        }
-
-        final int connectionIndex = index - proximityRooms.length;
         return Column(
           children: [
             MatchTile(
-              connection: startedConnections[connectionIndex],
+              connection: startedConnections[index],
               currentUserId: currentUserId,
               theme: theme,
             ),
-            if (connectionIndex < startedConnections.length - 1)
+            if (index < startedConnections.length - 1)
               Divider(color: borderBg, height: 1, thickness: 1.0),
           ],
         );
       },
-    );
-  }
-
-  Widget _buildProximityRoomTile(
-    BuildContext context,
-    ProximityRoomModel room,
-    ThemeData theme,
-    Color borderBg,
-    Color subTextColor, {
-    bool isSelected = false,
-    VoidCallback? onTap,
-  }) {
-    final currentUserId = ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
-    final seenRoomIds = currentUserId.isEmpty
-        ? const <String>{}
-        : ref.watch(seenRoomsProvider(currentUserId));
-    final isNewRoom = room.creatorId != currentUserId &&
-        (_highlightedNewRoomIds.contains(room.id) ||
-            !seenRoomIds.contains(room.id));
-    return AroundUPressScale(
-      enableHaptics: true,
-      pressedScale: 0.985,
-      onTap: () {
-        setState(() {
-          _highlightedNewRoomIds.remove(room.id);
-        });
-        if (currentUserId.isNotEmpty) {
-          unawaited(
-            ref
-                .read(seenRoomsProvider(currentUserId).notifier)
-                .markRoomsSeen([room.id]),
-          );
-        }
-        if (onTap != null) {
-          onTap();
-        } else {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => LocalRoomScreen(room: room),
-            ),
-          );
-        }
-      },
-      child: Container(
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.componentSurfaceColor(context) : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          border: isSelected
-              ? Border.all(color: AppTheme.borderColor(context), width: 0.9)
-              : null,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 8.0),
-          child: Row(
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppTheme.cardBackgroundColor(context),
-                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                      border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
-                    ),
-                    child: Icon(
-                      FLucideIcons.store,
-                      color: AppTheme.textSecondaryColor(context),
-                      size: 20,
-                    ),
-                  ),
-                  if (isNewRoom)
-                    Positioned(
-                      top: -2,
-                      right: -2,
-                      child: Container(
-                        key: ValueKey('room_unseen_dot_${room.id}'),
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: AppTheme.heartRed,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppTheme.scaffoldBackgroundColor(context),
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      room.name,
-                      style: AppTheme.sora(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textPrimaryColor(context),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Icon(
-                          FLucideIcons.mapPin,
-                          size: 12,
-                          color: AppTheme.textTertiaryColor(context),
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            'Proximity Room',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.sora(
-                              fontSize: 12,
-                              color: AppTheme.textSecondaryColor(context),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              // Trailing Proximity Badge
-              FBadge(
-                variant: .secondary,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      FLucideIcons.navigation,
-                      size: 10.5,
-                      color: AppTheme.textSecondaryColor(context),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Nearby',
-                      style: AppTheme.sora(
-                        color: AppTheme.textSecondaryColor(context),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (room.creatorId == currentUserId) ...[
-                const SizedBox(width: 6),
-                Tooltip(
-                  message: 'Delete Room',
-                  child: FButton.icon(
-                    variant: .ghost,
-                    size: .sm,
-                    onPress: () async {
-                      final confirm = await AppDialogs.showConfirmDialog(
-                        context: context,
-                        title: 'Delete Chat Zone?',
-                        content: 'Are you sure you want to delete "${room.name}"?',
-                        cancelText: 'Cancel',
-                        confirmText: 'Delete',
-                        isDestructive: true,
-                      );
-                      if (confirm == true) {
-                        await ref
-                            .read(chatRepositoryProvider)
-                            .deleteProximityRoom(room.id);
-                        ref.invalidate(proximityRoomsProvider);
-                      }
-                    },
-                    child: const Icon(
-                      FLucideIcons.trash2,
-                      size: 17,
-                      color: AppTheme.errorRed,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -2047,7 +1614,7 @@ class _MessageRequestTileState extends ConsumerState<MessageRequestTile> {
     try {
       final matchId = await repo.acceptConnectionRequest(widget.request);
       if (matchId.isEmpty) {
-        throw Exception('Failed to create match');
+        throw Exception('Could not connect.');
       }
 
       ref.invalidate(
@@ -2151,7 +1718,7 @@ class _MessageRequestTileState extends ConsumerState<MessageRequestTile> {
                                ),
                               Text(
                                 isOutgoing
-                                    ? 'Sent text request (Pending response)'
+                                    ? 'Message request sent'
                                     : 'Sent you a message request',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,

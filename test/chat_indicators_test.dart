@@ -8,10 +8,12 @@ import 'package:aroundu/core/theme/app_theme.dart';
 import 'package:aroundu/features/auth/data/repositories/auth_repository.dart';
 import 'package:aroundu/features/chat/data/models/proximity_room_model.dart';
 import 'package:aroundu/features/chat/presentation/controllers/proximity_rooms_controller.dart';
+import 'package:aroundu/features/chat/presentation/screens/chat_rooms_screen.dart';
 import 'package:aroundu/features/connections/data/models/interaction_model.dart';
 import 'package:aroundu/features/connections/data/models/message_request_model.dart';
 import 'package:aroundu/features/connections/data/repositories/interaction_repository.dart';
 import 'package:aroundu/features/connections/presentation/controllers/chat_indicators_provider.dart';
+import 'package:aroundu/features/connections/presentation/controllers/main_nav_controller.dart';
 import 'package:aroundu/features/connections/presentation/screens/inbox_screen.dart';
 import 'package:aroundu/features/discovery/data/models/nearby_user.dart';
 import 'package:aroundu/features/discovery/presentation/controllers/user_providers.dart';
@@ -152,7 +154,7 @@ void main() {
   });
 
   testWidgets(
-    'InboxScreen shows red indicators over Primary, Rooms, and Requests and clears Rooms dot when viewed',
+    'InboxScreen shows red indicators over Primary and Requests only (rooms moved to Group Chats)',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -209,26 +211,71 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Red indicators appear on Primary, Rooms, and Requests segments.
+      // Chats section has only Primary and Requests segments.
       expect(find.byKey(const ValueKey('chats_indicator_primary')), findsOneWidget);
-      expect(find.byKey(const ValueKey('chats_indicator_rooms')), findsOneWidget);
       expect(find.byKey(const ValueKey('chats_indicator_requests')), findsOneWidget);
-
-      // Tapping Rooms clears the Rooms tab indicator while keeping the room's NEW dot highlighted.
-      await tester.tap(find.text('Rooms (1)'));
-      await tester.pumpAndSettle();
-
       expect(find.byKey(const ValueKey('chats_indicator_rooms')), findsNothing);
-      expect(find.byKey(const ValueKey('room_unseen_dot_room-new')), findsOneWidget);
-
-      // Primary and Requests remain badged while still unread / unactioned.
-      expect(find.byKey(const ValueKey('chats_indicator_primary')), findsOneWidget);
-      expect(find.byKey(const ValueKey('chats_indicator_requests')), findsOneWidget);
+      expect(find.textContaining('Rooms ('), findsNothing);
 
       // Switching to Requests reveals Received red dot too.
       await tester.tap(find.text('Requests (1)'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('requests_indicator_received')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Group Chats screen lists nearby rooms, flags unseen ones, and marks them seen',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final newRoom = ProximityRoomModel(
+        id: 'room-new',
+        name: 'Roastery Lounge',
+        creatorId: 'u-peer',
+        location: const {'latitude': 12.97, 'longitude': 77.59},
+        radiusInMeters: 150,
+        createdAt: DateTime(2026, 1, 1),
+      );
+
+      late ProviderContainer container;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(_FakeAuthRepository(selfUser)),
+            blockedUsersStreamProvider(currentUserId: 'u-self')
+                .overrideWith((ref) => Stream.value(const <String>[])),
+            proximityRoomsProvider
+                .overrideWith((ref) => Stream.value([newRoom])),
+          ],
+          child: Consumer(
+            builder: (context, ref, _) {
+              container = ProviderScope.containerOf(context, listen: false);
+              return MaterialApp(
+                theme: AppTheme.darkTheme,
+                home: const ChatRoomsScreen(),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Group Chats'), findsWidgets);
+      expect(find.text('Roastery Lounge'), findsOneWidget);
+      expect(find.text('NEW'), findsOneWidget);
+      expect(find.byTooltip('Create Chat Room'), findsOneWidget);
+
+      // Opening the Group Chats tab clears the unseen badge by marking rooms seen.
+      container.read(mainNavTabProvider.notifier).setTab(2);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(seenRoomsProvider('u-self')),
+        contains('room-new'),
+      );
+      expect(find.text('NEW'), findsOneWidget);
     },
   );
 
@@ -291,7 +338,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('chats_indicator_primary')), findsNothing);
-      expect(find.byKey(const ValueKey('chats_indicator_rooms')), findsNothing);
       expect(find.byKey(const ValueKey('chats_indicator_requests')), findsNothing);
     },
   );

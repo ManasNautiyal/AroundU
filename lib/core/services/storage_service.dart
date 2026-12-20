@@ -284,7 +284,7 @@ class StorageService {
     final cleanPath = filePath.trim();
     if (cleanPath.startsWith('http://')) {
       throw const StorageUploadException(
-        'Insecure HTTP image URLs are not supported.',
+        'This photo link is not safe.',
       );
     }
     if (cleanPath.startsWith('https://')) {
@@ -305,7 +305,7 @@ class StorageService {
       final downloaded = await _downloadRasterBytes(cleanPath);
       if (downloaded == null) {
         throw const StorageUploadException(
-          'One of your existing photos could not be verified. Please pick a new photo for it.',
+          'Please pick this photo again.',
         );
       }
       return await _preparedUploadFromBytes(
@@ -317,7 +317,7 @@ class StorageService {
     if (cleanPath.startsWith('data:')) {
       if (!isSafeRasterDataUrl(cleanPath)) {
         throw const StorageUploadException(
-          'Only raster image data URLs are supported.',
+          'This photo format is not supported.',
         );
       }
       return (resolvedUrl: cleanPath, upload: null);
@@ -342,11 +342,11 @@ class StorageService {
           final res = await _httpClient.get(Uri.parse(cleanPath));
           bytes = res.bodyBytes;
         } catch (e) {
-          throw StorageUploadException('Unable to read selected image data: $e');
+          throw StorageUploadException('Could not read the photo. Please try again.');
         }
       } else {
         throw const StorageUploadException(
-          'Direct file path access is unsupported on Web. Pass fileBytes.',
+          'Could not read the photo. Please try again.',
         );
       }
       rawFileName = fileName ?? '${_uuid.v4()}_image.jpg';
@@ -369,7 +369,7 @@ class StorageService {
         );
         if (!await file.exists()) {
           throw StorageUploadException(
-            'Selected image file does not exist at $filePath',
+            'Could not find the photo. Please pick it again.',
           );
         }
         bytes = await file.readAsBytes();
@@ -718,7 +718,7 @@ class StorageService {
       if (inlineFallback != null) return inlineFallback;
 
       throw const StorageUploadException(
-        'Photo upload isn\'t available right now.',
+        'Photo upload is not available right now.',
       );
     }
 
@@ -857,7 +857,7 @@ class StorageService {
         );
         if (inline == null) {
           throw const StorageUploadException(
-            'Photo upload isn\'t available right now.',
+            'Photo upload is not available right now.',
           );
         }
         fallback[u.key] = inline;
