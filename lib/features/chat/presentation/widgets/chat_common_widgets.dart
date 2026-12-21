@@ -18,15 +18,12 @@ class ChatDateDivider extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),
-        child: FBadge(
-          variant: .secondary,
-          child: Text(
-            text,
-            style: AppTheme.sora(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: AppTheme.textSecondaryColor(context),
-            ),
+        child: Text(
+          text,
+          style: AppTheme.sora(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: AppTheme.textSecondaryColor(context),
           ),
         ),
       ),

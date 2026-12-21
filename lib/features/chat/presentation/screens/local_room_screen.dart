@@ -19,6 +19,7 @@ import '../controllers/chat_history_pager.dart';
 import '../controllers/proximity_room_chat_controller.dart';
 import '../controllers/proximity_rooms_controller.dart';
 import '../../../discovery/presentation/controllers/user_providers.dart';
+import '../../../discovery/presentation/widgets/profile_detail_sheet.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../discovery/data/models/nearby_user.dart';
@@ -134,8 +135,8 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       coords.lat,
       coords.lng,
     );
-    // 150m buffer prevents GPS jitter and indoor drift from kicking users out
-    return distance <= (widget.room.radiusInMeters + 150.0);
+    // Same radius + 350m rule the server uses for room access.
+    return distance <= widget.room.accessRangeMeters;
   }
 
   void _exitRoom(String feedbackMessage, {bool isSuccess = false}) {
@@ -485,13 +486,16 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                   color: AppTheme.textPrimaryColor(context),
                 ),
               ),
-              Text(
-                'Chat Room',
-                style: AppTheme.sora(
-                  fontSize: 12,
-                  color: theme.colorScheme.onSurfaceVariant,
+              if (widget.room.description.isNotEmpty)
+                Text(
+                  widget.room.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.sora(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
             ],
           ),
           suffixes: [
@@ -597,7 +601,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                       ),
                                       const SizedBox(height: 6),
                                       Text(
-                                        'Anyone within ${widget.room.radiusInMeters.round()}m can chat here.\nSay hello first.',
+                                        'Anyone nearby can chat here.\nSay hello first.',
                                         textAlign: TextAlign.center,
                                         style: AppTheme.sora(
                                           color: AppTheme.textSecondary,
@@ -780,7 +784,16 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       icon: FLucideIcons.mapPinOff,
       title: 'Out of Range',
       description:
-          'Move back within ${widget.room.radiusInMeters.round()}m to keep chatting.',
+          'Move back to keep chatting.',
+    );
+  }
+
+  void _openSenderProfile(UserModel user) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => ProfileDetailSheet(userModel: user),
     );
   }
 
@@ -949,6 +962,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                     AroundUAvatar(
                       imageUrl: avatarUrl,
                       size: 32,
+                      onTap: sender != null && !sender.isAccountDeleted
+                          ? () => _openSenderProfile(sender)
+                          : null,
                     )
                   else
                     const SizedBox(width: 32),

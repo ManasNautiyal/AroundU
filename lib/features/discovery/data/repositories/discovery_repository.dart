@@ -387,8 +387,8 @@ AsyncValue<List<NearbyUser>> nearbyUsers(
       return false;
     }
     if (blockedUserIds.contains(nearby.user.uid)) return false;
-    const fuzzTolerance = 150.0;
-    if (nearby.distanceInMeters > (rangeInMeters + fuzzTolerance)) {
+    // Show only people within the client-side visibility range (500 m).
+    if (nearby.distanceInMeters > rangeInMeters) {
       return false;
     }
     return true;

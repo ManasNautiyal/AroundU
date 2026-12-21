@@ -31,11 +31,11 @@ class RadarScreen extends ConsumerStatefulWidget {
 }
 
 class _RadarScreenState extends ConsumerState<RadarScreen>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with WidgetsBindingObserver {
   late final PageController _verticalPageController;
-  late final AnimationController _pulseController;
   int _currentProfileIndex = 0;
   bool _isGrantingPermission = false;
+  bool _isChecking = false;
   String? _cachedForUserId;
   List<NearbyUser>? _cachedNearbyUsers;
 
@@ -44,17 +44,12 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _verticalPageController = PageController();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _verticalPageController.dispose();
-    _pulseController.dispose();
     super.dispose();
   }
 
@@ -117,6 +112,10 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           _currentProfileIndex = 0;
         });
       }
+    }
+
+    if (mounted) {
+      setState(() => _isChecking = true);
     }
 
     // Fetch latest GPS; avoid invalidating healthy permission/position providers
@@ -197,6 +196,10 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
         ref.invalidate(userPositionProvider);
       }
       ref.invalidate(rawNearbyUsersProvider(currentUserId: currentUserId));
+    } finally {
+      if (mounted) {
+        setState(() => _isChecking = false);
+      }
     }
   }
 
@@ -238,11 +241,15 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     final nearbyUsersAsync = ref.watch(
       nearbyUsersProvider(currentUserId: currentUserId),
     );
+    final rawNearbyUsersAsync = ref.watch(
+      rawNearbyUsersProvider(currentUserId: currentUserId),
+    );
+    final isCheckingNearby = _isChecking || rawNearbyUsersAsync.isLoading;
     final isGhostMode = ref.watch(ghostModeControllerProvider);
 
     Widget buildProfileFeed(List<NearbyUser> users) {
       if (users.isEmpty) {
-        return _buildEmptyState(currentUserId);
+        return _buildEmptyState(currentUserId, isChecking: isCheckingNearby);
       }
 
       // Clamp current index if users left range or were blocked (M-08)
@@ -648,51 +655,14 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            width: 112,
-            height: 112,
-            child: AnimatedBuilder(
-              animation: _pulseController,
-              builder: (context, child) {
-                final t = _pulseController.value;
-                return Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Opacity(
-                      opacity: (1.0 - t).clamp(0.0, 1.0) * 0.45,
-                      child: Transform.scale(
-                        scale: 0.55 + t * 0.6,
-                        child: Container(
-                          width: 96,
-                          height: 96,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppTheme.borderColor(context).withValues(alpha: 0.5),
-                              width: 1.2,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    child!,
-                  ],
-                );
-              },
-              child: SizedBox(
-                width: 58,
-                height: 58,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    FCircularProgress(size: .lg),
-                    Icon(FLucideIcons.radar, color: AppTheme.textPrimaryColor(context), size: 18),
-                  ],
-                ),
-              ),
+          const SizedBox(
+            width: 52,
+            height: 52,
+            child: Center(
+              child: FCircularProgress(size: .lg),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Text(
             'Scanning for people nearby',
             style: AppTheme.sora(
@@ -716,7 +686,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
   // Empty State (No users in discovery range)
   // ─────────────────────────────────────────────────────────────────────────
 
-  Widget _buildEmptyState(String currentUserId) {
+  Widget _buildEmptyState(String currentUserId, {required bool isChecking}) {
     final nearbyRooms =
         ref.watch(proximityRoomsProvider).valueOrNull ?? const [];
 
@@ -730,18 +700,20 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
-                  width: 64,
-                  height: 64,
-                  child: Icon(
-                    FLucideIcons.radar,
-                    size: 30,
-                    color: AppTheme.textSecondaryColor(context),
+                if (isChecking) ...[
+                  const SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: Center(
+                      child: FCircularProgress(size: .md),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 18),
+                  const SizedBox(height: 14),
+                ],
                 Text(
-                  'No one in range right now',
+                  isChecking
+                      ? 'Checking for people nearby'
+                      : 'No one in range right now',
                   style: AppTheme.sora(
                     color: AppTheme.textPrimaryColor(context),
                     fontSize: 18,
@@ -752,7 +724,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'No one is nearby right now. Try again later.',
+                  isChecking
+                      ? 'Looking for people near you.'
+                      : 'No one is nearby right now. Try again later.',
                   textAlign: TextAlign.center,
                   style: AppTheme.sora(
                     color: AppTheme.textSecondaryColor(context),
@@ -782,16 +756,17 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                           child: Text('Browse Rooms (${nearbyRooms.length})'),
                         ),
                       ),
-                    AroundUPressScale(
-                      enableHaptics: true,
-                      child: FButton(
-                        variant: .secondary,
-                        mainAxisSize: .min,
-                        prefix: const Icon(FLucideIcons.refreshCw, size: 16),
-                        onPress: () => _refreshDiscovery(currentUserId),
-                        child: const Text('Scan Again'),
+                    if (!isChecking)
+                      AroundUPressScale(
+                        enableHaptics: true,
+                        child: FButton(
+                          variant: .secondary,
+                          mainAxisSize: .min,
+                          prefix: const Icon(FLucideIcons.refreshCw, size: 16),
+                          onPress: () => _refreshDiscovery(currentUserId),
+                          child: const Text('Scan Again'),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ],

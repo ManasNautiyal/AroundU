@@ -443,24 +443,29 @@ class ChatRepository {
   /// so the creator's exact real-world position is never exposed.
   Future<void> createProximityRoom({
     required String name,
+    required String description,
     required String creatorId,
     required double latitude,
     required double longitude,
-    double radiusInMeters = 100.0,
   }) async {
     final trimmed = name.trim();
     final sanitizedName = trimmed.length > 50
         ? trimmed.substring(0, 50)
         : (trimmed.isEmpty ? 'Chat Zone' : trimmed);
+    final sanitizedDescription = description.trim().length > 200
+        ? description.trim().substring(0, 200)
+        : description.trim();
+    final safeRadius = ProximityRoomModel.fixedRadiusMeters;
 
     final fuzzed = DiscoveryRepository.fuzzCoordinates(latitude, longitude);
     final pointWkt = 'SRID=4326;POINT(${fuzzed.longitude} ${fuzzed.latitude})';
 
     await _client.from('proximity_rooms').insert({
       'title': sanitizedName,
+      'topic': sanitizedDescription,
       'creator_id': creatorId,
       'location': pointWkt,
-      'radius_in_meters': radiusInMeters,
+      'radius_in_meters': safeRadius,
       'created_at': nowUtcIsoString(),
     });
     _notifyRoomsChanged();
@@ -494,11 +499,12 @@ class ChatRepository {
     required double latitude,
     required double longitude,
     String? currentUserId,
-    double radiusInMeters = 10000.0,
+    double radiusInMeters = ProximityRoomModel.visibilityRadiusMeters,
   }) {
     return lifecyclePollingStream<List<ProximityRoomModel>>(
       interval: const Duration(seconds: 45),
       refreshTrigger: _roomsChangedController.stream,
+      keepLastValueOnError: true,
       onErrorValue: () => const <ProximityRoomModel>[],
       fetch: () async {
         // Check authentication before making RPC call

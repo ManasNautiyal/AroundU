@@ -242,7 +242,7 @@ class _ChatRoomsScreenState extends ConsumerState<ChatRoomsScreen> {
                             ),
                           ),
                           Tooltip(
-                            message: 'Create Chat Room',
+                            message: 'Create',
                             child: AroundUPressScale(
                               enableHaptics: true,
                               child: FButton.icon(
@@ -316,7 +316,7 @@ class _ChatRoomsScreenState extends ConsumerState<ChatRoomsScreen> {
               ),
             ),
             Tooltip(
-              message: 'Create Chat Room',
+              message: 'Create',
               child: FHeaderAction(
                 icon: const Icon(FLucideIcons.plus),
                 onPress: _openCreateRoomSheet,
@@ -386,7 +386,7 @@ class _ChatRoomsScreenState extends ConsumerState<ChatRoomsScreen> {
             mainAxisSize: .min,
             prefix: const Icon(FLucideIcons.plus, size: 16),
             onPress: _openCreateRoomSheet,
-            child: const Text('Create Chat Room'),
+            child: const Text('Create'),
           ),
         ),
       );
@@ -571,7 +571,7 @@ class _RoomCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
-                              'Chat room · ${room.radiusInMeters.round()}m radius',
+                              'Chat room',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTheme.sora(
@@ -585,45 +585,8 @@ class _RoomCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.heartRed.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                    border: Border.all(
-                      color: AppTheme.heartRed.withValues(alpha: 0.28),
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          color: AppTheme.heartRed,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Live',
-                        style: AppTheme.sora(
-                          color: AppTheme.heartRed,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
                 if (onDelete != null) ...[
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 8),
                   Tooltip(
                     message: 'Delete Room',
                     child: FButton.icon(

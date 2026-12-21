@@ -80,6 +80,17 @@ class AppScrollBehavior extends MaterialScrollBehavior {
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
+/// Accessibility features for Forui with motion always enabled, so loading
+/// indicators and other Forui animations keep running on every device.
+FAccessibility foruiAccessibility() {
+  final features = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures;
+  return FAccessibility(
+    accessibleNavigation: features.accessibleNavigation,
+    motion: FAccessibilityMotion.all,
+    focusHighlight: FocusManager.instance.highlightMode == FocusHighlightMode.traditional,
+  );
+}
+
 class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
 
@@ -172,6 +183,9 @@ class _MyAppState extends ConsumerState<MyApp> {
           curve: Curves.easeInOut,
           child: FTheme(
             data: foruiTheme,
+            // Keep Forui motion enabled even when the OS reports reduced
+            // motion, otherwise FCircularProgress loading spinners freeze.
+            accessibility: foruiAccessibility(),
             child: FToaster(
               child: FTooltipGroup(
                 child: child ?? const SizedBox.shrink(),

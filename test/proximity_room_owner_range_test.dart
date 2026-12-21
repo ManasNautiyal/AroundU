@@ -161,12 +161,12 @@ void main() {
 
       expect(find.text('Welcome to Study Zone'), findsOneWidget);
       expect(
-        find.text('Anyone within 200m can chat here.\nSay hello first.'),
+        find.text('Anyone nearby can chat here.\nSay hello first.'),
         findsOneWidget,
       );
       expect(find.textContaining('in real time'), findsNothing);
 
-      // Move owner ~1.1 km north (well past 200m radius + 150m jitter buffer).
+      // Move owner ~1.1 km north (well past 500m radius + 350m buffer).
       harness.posController.add(_pos(12.9816, 77.5946));
       await tester.pumpAndSettle();
 

@@ -16,14 +16,15 @@ class CreateRoomSheet extends ConsumerStatefulWidget {
 
 class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
   final _nameController = TextEditingController();
+  final _descriptionController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  double _radius = 200.0;
   bool _isLoading = false;
   String? _errorMessage;
 
   @override
   void dispose() {
     _nameController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -49,10 +50,10 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
           .read(chatRepositoryProvider)
           .createProximityRoom(
             name: _nameController.text.trim(),
+            description: _descriptionController.text.trim(),
             creatorId: currentUserId,
             latitude: position.latitude,
             longitude: position.longitude,
-            radiusInMeters: _radius,
           );
 
       if (mounted) {
@@ -108,7 +109,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                         const SizedBox(width: 40),
                         Expanded(
                           child: Text(
-                            'Create Chat Room',
+                            'Create',
                             style: AppTheme.sora(
                               fontWeight: FontWeight.w700,
                               color: AppTheme.textPrimaryColor(context),
@@ -171,53 +172,26 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 22),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Active Radius',
-                              style: AppTheme.sora(
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.textPrimaryColor(context),
-                                fontSize: 14,
-                              ),
-                            ),
-                            FBadge(
-                              variant: .secondary,
-                              child: Text(
-                                '${_radius.toInt()} meters',
-                                style: AppTheme.sora(
-                                  color: AppTheme.textPrimaryColor(context),
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12.5,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                    const SizedBox(height: 10),
-                    FSlider(
-                      control: .liftedContinuous(
-                        value: FSliderValue(
-                          max: ((_radius - 50.0) / 950.0).clamp(0.0, 1.0),
-                        ),
-                        stepPercentage: 50.0 / 950.0,
-                        onChange: (val) {
-                          final meters = 50.0 + val.max * 950.0;
-                          final snapped = (meters / 50.0).round() * 50.0;
-                          setState(() {
-                            _radius = snapped.clamp(50.0, 1000.0);
-                          });
+                    FTextFormField(
+                      control: .managed(
+                        controller: _descriptionController,
+                        onChange: (_) {
+                          if (_errorMessage != null) {
+                            setState(() => _errorMessage = null);
+                          }
                         },
                       ),
-                      tooltipBuilder: (_, v) =>
-                          Text('${((50.0 + v * 950.0) / 50.0).round() * 50}m'),
-                      marks: const [
-                        FSliderMark(value: 0.0, label: Text('50m')),
-                        FSliderMark(value: 0.5, label: Text('525m')),
-                        FSliderMark(value: 1.0, label: Text('1km')),
-                      ],
+                      enabled: !_isLoading,
+                      maxLength: 200,
+                      label: const Text('Description (optional)'),
+                      hint: 'e.g. Study group for finals',
+                      prefixBuilder: (ctx, style, variants) =>
+                          FTextField.prefixIconBuilder(
+                        ctx,
+                        style,
+                        variants,
+                        const Icon(FLucideIcons.messageCircle, size: 17),
+                      ),
                     ),
                     if (_errorMessage != null) ...[
                       const SizedBox(height: 14),
@@ -238,7 +212,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                             ? const FCircularProgress(size: .sm)
                             : const Icon(FLucideIcons.plus, size: 17),
                         child: Text(
-                          _isLoading ? 'Creating...' : 'Create Room',
+                          _isLoading ? 'Creating...' : 'Create',
                         ),
                       ),
                     ),

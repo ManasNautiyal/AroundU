@@ -814,8 +814,9 @@ DROP FUNCTION IF EXISTS get_nearby_proximity_rooms(DOUBLE PRECISION, DOUBLE PREC
 CREATE OR REPLACE FUNCTION get_nearby_proximity_rooms(
   lat DOUBLE PRECISION,
   lng DOUBLE PRECISION,
-  radius_meters DOUBLE PRECISION DEFAULT 5000.0
-)
+    radius_meters DOUBLE PRECISION DEFAULT 500.0
+) 
+
 RETURNS TABLE (
   id UUID,
   creator_id UUID,
@@ -835,9 +836,7 @@ SET search_path = public, auth, extensions, private
 AS $$
 DECLARE
   v_uid UUID := (select auth.uid());
-  v_cap_m DOUBLE PRECISION := LEAST(GREATEST(COALESCE(radius_meters, 5000.0), 50.0), 5000.0);
-  v_req_point extensions.geography;
-  v_self_loc extensions.geography;
+  v_cap_m DOUBLE PRECISION := LEAST(GREATEST(COALESCE(radius_meters, 500.0), 50.0), 500.0);
   v_anchor extensions.geography;
 BEGIN
   IF v_uid IS NULL OR NOT private.is_active_user() THEN
@@ -848,18 +847,9 @@ BEGIN
     RAISE EXCEPTION 'Rate limit exceeded. Please wait before refreshing nearby rooms.';
   END IF;
 
-  v_req_point := extensions.ST_SetSRID(extensions.ST_MakePoint(lng, lat), 4326)::extensions.geography;
-
-  SELECT u.location INTO v_self_loc
-  FROM public.users u
-  WHERE u.id = v_uid
-  LIMIT 1;
-
-  IF v_self_loc IS NOT NULL AND extensions.ST_Distance(v_self_loc, v_req_point) > 2500.0 THEN
-    v_anchor := v_self_loc;
-  ELSE
-    v_anchor := v_req_point;
-  END IF;
+  -- Always anchor on the requested device position so the server result
+  -- matches the client-side visibility check.
+  v_anchor := extensions.ST_SetSRID(extensions.ST_MakePoint(lng, lat), 4326)::extensions.geography;
 
   RETURN QUERY
   SELECT
@@ -1498,10 +1488,14 @@ BEGIN
     RAISE EXCEPTION 'Room topic exceeds maximum length.';
   END IF;
 
-  IF (TG_OP = 'INSERT' OR NEW.radius_in_meters IS DISTINCT FROM OLD.radius_in_meters)
+  -- New rooms are fixed at exactly 500 m. Existing rooms keep their stored
+  -- radius (migrated rows already have 500 m or are grandfathered).
+  IF TG_OP = 'INSERT' THEN
+    NEW.radius_in_meters := 500.0;
+  ELSIF NEW.radius_in_meters IS DISTINCT FROM OLD.radius_in_meters
      AND NEW.radius_in_meters IS NOT NULL
-     AND (NEW.radius_in_meters < 50.0 OR NEW.radius_in_meters > 5000.0) THEN
-    RAISE EXCEPTION 'Room radius out of allowed range (50m-5000m).';
+     AND NEW.radius_in_meters <> 500.0 THEN
+    RAISE EXCEPTION 'Room radius must be fixed at 500 m.';
   END IF;
 
   RETURN NEW;
@@ -1533,7 +1527,7 @@ BEGIN
     AND NOT extensions.ST_DWithin(
       location,
       NEW.location,
-      COALESCE(radius_in_meters, 500.0) + 150.0
+      COALESCE(radius_in_meters, 500.0) + 350.0
     );
 
   RETURN NEW;

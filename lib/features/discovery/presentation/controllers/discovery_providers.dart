@@ -50,11 +50,11 @@ class GhostModeController extends _$GhostModeController {
   }
 }
 
-/// Holds the user's chosen discovery range in meters (fixed at 5 km, matching
-/// the default `users.discovery_radius` and the server-side RPC limit).
+/// Holds the visible discovery range in meters. The server still returns users
+/// within 5 km in one RPC call; the client filters that list to 500 m.
 @riverpod
 class DiscoveryRangeFilter extends _$DiscoveryRangeFilter {
-  static const double maxRangeMeters = 5000.0;
+  static const double maxRangeMeters = 500.0;
 
   @override
   double build() => maxRangeMeters;

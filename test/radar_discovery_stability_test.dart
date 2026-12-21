@@ -130,6 +130,61 @@ void main() {
     },
   );
 
+  test('PositionStabilizer ignores alternating distant fixes', () {
+    final a = _pos(12.9716, 77.5946);
+    final b = _pos(12.9875, 77.5946); // ~1.77 km away
+    final stabilizer = PositionStabilizer()..seed(a);
+
+    expect(stabilizer.add(b), isNull);
+    expect(stabilizer.add(a), isNotNull);
+    expect(stabilizer.add(b), isNull);
+    expect(stabilizer.add(a), isNotNull);
+    expect(
+      Geolocator.distanceBetween(
+        stabilizer.stablePosition!.latitude,
+        stabilizer.stablePosition!.longitude,
+        a.latitude,
+        a.longitude,
+      ),
+      lessThan(10),
+    );
+  });
+
+  test('PositionStabilizer accepts a repeated new position', () {
+    final a = _pos(12.9716, 77.5946);
+    final b = _pos(12.9875, 77.5946);
+    final stabilizer = PositionStabilizer()..seed(a);
+
+    expect(stabilizer.add(b), isNull);
+    expect(stabilizer.add(b), isNull);
+    expect(stabilizer.add(b), isNotNull);
+    expect(stabilizer.stablePosition!.latitude, closeTo(b.latitude, 0.00001));
+  });
+
+  test('PositionStabilizer accepts a clearly more accurate fix at once', () {
+    Position withAccuracy(double lat, double accuracy) => Position(
+      longitude: 77.5946,
+      latitude: lat,
+      timestamp: DateTime(2026, 1, 1),
+      accuracy: accuracy,
+      altitude: 0.0,
+      altitudeAccuracy: 1.0,
+      heading: 0.0,
+      headingAccuracy: 1.0,
+      speed: 0.0,
+      speedAccuracy: 1.0,
+    );
+    final coarse = withAccuracy(12.9716, 1200);
+    final precise = withAccuracy(12.9875, 30);
+    final stabilizer = PositionStabilizer()..seed(coarse);
+
+    expect(stabilizer.add(precise), isNotNull);
+    expect(
+      stabilizer.stablePosition!.latitude,
+      closeTo(precise.latitude, 0.00001),
+    );
+  });
+
   test(
     'userPositionProvider yields fast warm position before getCurrentPosition completes',
     () async {

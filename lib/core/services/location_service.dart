@@ -8,6 +8,96 @@ part 'location_service.g.dart';
 /// How long to wait before retrying the position stream after a failure.
 const _kStreamRetryDelay = Duration(seconds: 5);
 
+/// Filters unstable GPS fixes before they reach discovery, chat rooms, and
+/// location writes.
+///
+/// A fix farther than [acceptRadiusMeters] from the accepted position is
+/// treated as a jump. A jump is ignored unless it repeats at the same place
+/// ([confirmationsRequired] times in a row) or is clearly more accurate than
+/// the accepted fix. This stops a device or browser that alternates between
+/// two distant fixes (for example Wi-Fi and network location) from moving the
+/// search center and hiding nearby people and rooms.
+class PositionStabilizer {
+  static const double acceptRadiusMeters = 200.0;
+  static const double candidateRadiusMeters = 250.0;
+  static const int confirmationsRequired = 3;
+
+  Position? _stable;
+  Position? _candidate;
+  int _candidateCount = 0;
+
+  Position? get stablePosition => _stable;
+
+  /// Accepts [position] as the starting point without any filtering.
+  void seed(Position position) {
+    _stable = position;
+    _candidate = null;
+    _candidateCount = 0;
+  }
+
+  /// Returns [next] when it is accepted as the stable position, or `null` when
+  /// it is an unconfirmed jump that should be ignored.
+  Position? add(Position next) {
+    final stable = _stable;
+    if (stable == null) {
+      seed(next);
+      return next;
+    }
+
+    final distance = Geolocator.distanceBetween(
+      stable.latitude,
+      stable.longitude,
+      next.latitude,
+      next.longitude,
+    );
+    if (distance <= acceptRadiusMeters) {
+      _stable = next;
+      _candidate = null;
+      _candidateCount = 0;
+      return next;
+    }
+
+    // A much more accurate fix wins at once (for example a real GPS fix
+    // replacing a coarse network guess).
+    if (_isClearlyMoreAccurate(next, stable)) {
+      seed(next);
+      return next;
+    }
+
+    final candidate = _candidate;
+    final matchesCandidate = candidate != null &&
+        Geolocator.distanceBetween(
+              candidate.latitude,
+              candidate.longitude,
+              next.latitude,
+              next.longitude,
+            ) <=
+            candidateRadiusMeters;
+    if (matchesCandidate) {
+      _candidateCount++;
+      _candidate = next;
+    } else {
+      _candidate = next;
+      _candidateCount = 1;
+    }
+
+    if (_candidateCount >= confirmationsRequired) {
+      seed(next);
+      return next;
+    }
+    return null;
+  }
+
+  static bool _isClearlyMoreAccurate(Position candidate, Position current) {
+    final candidateAccuracy = candidate.accuracy;
+    final currentAccuracy = current.accuracy;
+    if (!candidateAccuracy.isFinite || candidateAccuracy <= 0) return false;
+    if (!currentAccuracy.isFinite || currentAccuracy <= 0) return false;
+    return candidateAccuracy + 50 <= currentAccuracy &&
+        candidateAccuracy <= currentAccuracy * 0.8;
+  }
+}
+
 class LocationService {
   /// Check if location services are enabled on the device.
   Future<bool> isLocationServiceEnabled() async {
@@ -261,6 +351,12 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
 
   // 3. Listen to position stream primary source of ongoing movement updates.
   //    Retry up to 3 times with a delay if the stream errors out.
+  //    The stabilizer ignores unstable jumps so discovery and room search
+  //    keep one steady center and do not make extra server calls.
+  final stabilizer = PositionStabilizer();
+  if (currentPos != null) {
+    stabilizer.seed(currentPos);
+  }
   int retries = 0;
   const maxRetries = 3;
 
@@ -270,9 +366,14 @@ Stream<Position> userPosition(UserPositionRef ref) async* {
       final stream = locService.getPositionStream();
       await for (final pos in stream) {
         if (isDisposed) return;
+        final stablePos = stabilizer.add(pos);
+        if (stablePos == null) {
+          appLog('LOCATION: Ignored unstable position jump');
+          continue;
+        }
         appLog('LOCATION: Stream emitted position update');
-        currentPos = pos;
-        yield pos;
+        currentPos = stablePos;
+        yield stablePos;
         retries = 0; // Reset retry count on successful emission
       }
       // Stream ended normally
