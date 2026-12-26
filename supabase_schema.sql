@@ -161,6 +161,9 @@ CREATE TABLE IF NOT EXISTS public.proximity_rooms (
 CREATE INDEX IF NOT EXISTS proximity_rooms_location_gist ON public.proximity_rooms USING GIST (location);
 CREATE INDEX IF NOT EXISTS idx_proximity_rooms_creator_id ON public.proximity_rooms(creator_id);
 CREATE INDEX IF NOT EXISTS idx_proximity_rooms_created_at ON public.proximity_rooms(created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_proximity_rooms_one_per_creator
+  ON public.proximity_rooms (creator_id)
+  WHERE COALESCE(is_global, FALSE) = FALSE;
 
 -- 9. Proximity Room Messages
 CREATE TABLE IF NOT EXISTS public.proximity_room_messages (
@@ -869,6 +872,7 @@ BEGIN
   FROM public.proximity_rooms r
   WHERE (
       r.is_global = TRUE
+      OR r.creator_id = v_uid
       OR (
         r.location IS NOT NULL
         AND extensions.ST_DWithin(
@@ -1476,6 +1480,22 @@ BEGIN
     NEW.location := public.fuzz_geography_point(NEW.location);
   END IF;
 
+  IF COALESCE(NEW.is_global, FALSE) = FALSE
+     AND (
+       TG_OP = 'INSERT'
+       OR NEW.creator_id IS DISTINCT FROM OLD.creator_id
+       OR COALESCE(OLD.is_global, FALSE) = TRUE
+     )
+     AND EXISTS (
+       SELECT 1
+       FROM public.proximity_rooms r
+       WHERE r.creator_id = NEW.creator_id
+         AND COALESCE(r.is_global, FALSE) = FALSE
+         AND r.id IS DISTINCT FROM NEW.id
+     ) THEN
+    RAISE EXCEPTION 'You can only create 1 chat room at a time. Delete your existing room first.';
+  END IF;
+
   IF TG_OP = 'INSERT' OR NEW.title IS DISTINCT FROM OLD.title THEN
     NEW.title := TRIM(COALESCE(NEW.title, ''));
     IF char_length(NEW.title) < 1 OR char_length(NEW.title) > 50 THEN
@@ -1509,39 +1529,10 @@ CREATE TRIGGER trg_validate_proximity_room_write
 
 REVOKE ALL ON FUNCTION public.validate_proximity_room_write() FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.delete_out_of_range_creator_rooms()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, extensions
-AS $$
-BEGIN
-  IF NEW.location IS NULL THEN
-    RETURN NEW;
-  END IF;
-
-  DELETE FROM public.proximity_rooms
-  WHERE creator_id = NEW.id
-    AND COALESCE(is_global, FALSE) = FALSE
-    AND location IS NOT NULL
-    AND NOT extensions.ST_DWithin(
-      location,
-      NEW.location,
-      COALESCE(radius_in_meters, 500.0) + 350.0
-    );
-
-  RETURN NEW;
-END;
-$$;
-
+-- Rooms stay active for their full 48-hour lifetime. Owner location updates
+-- must not delete rooms early; only manual delete or cleanup_stale_ephemeral_data removes them.
 DROP TRIGGER IF EXISTS trg_delete_out_of_range_creator_rooms ON public.users;
-CREATE TRIGGER trg_delete_out_of_range_creator_rooms
-  AFTER UPDATE OF location ON public.users
-  FOR EACH ROW
-  WHEN (NEW.location IS NOT NULL AND NEW.location IS DISTINCT FROM OLD.location)
-  EXECUTE FUNCTION public.delete_out_of_range_creator_rooms();
-
-REVOKE ALL ON FUNCTION public.delete_out_of_range_creator_rooms() FROM PUBLIC, anon, authenticated;
+DROP FUNCTION IF EXISTS public.delete_out_of_range_creator_rooms();
 
 CREATE OR REPLACE FUNCTION public.validate_direct_message_write()
 RETURNS trigger
@@ -1605,7 +1596,10 @@ BEGIN
   END IF;
 
   IF NEW.media_url IS NOT NULL AND TRIM(NEW.media_url) <> '' THEN
-    IF NOT public.is_valid_media_url(NEW.media_url, FALSE, 'chats', NEW.sender_id) THEN
+    -- `rooms/` is the room media folder. `chats/` stays accepted for older
+    -- room images uploaded before the folder split.
+    IF NOT public.is_valid_media_url(NEW.media_url, FALSE, 'rooms', NEW.sender_id)
+       AND NOT public.is_valid_media_url(NEW.media_url, FALSE, 'chats', NEW.sender_id) THEN
       RAISE EXCEPTION 'Invalid or unauthorized room message media_url.';
     END IF;
   END IF;
@@ -3434,10 +3428,9 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  DELETE FROM public.proximity_rooms
-  WHERE COALESCE(is_global, FALSE) = FALSE
-    AND created_at < (NOW() - INTERVAL '48 hours');
-
+  -- Expired proximity rooms are deleted by the r2-presign Edge Function
+  -- (`cleanup_expired_room_media`) only AFTER their R2 media is deleted.
+  -- Do not prune rooms here, or their R2 files become orphans.
   DELETE FROM public.connection_requests
   WHERE status <> 'pending'
     AND created_at < (NOW() - INTERVAL '30 days');
@@ -3454,9 +3447,6 @@ REVOKE ALL ON FUNCTION public.cleanup_stale_ephemeral_data() FROM PUBLIC, anon, 
 
 -- Automatically schedule ephemeral pruning every 6 hours if `pg_cron` is enabled
 -- in Supabase Dashboard -> Database -> Extensions -> pg_cron.
--- Tip: To also prune R2 objects from expired rooms/chats automatically, apply
--- `r2-lifecycle.json` to your Cloudflare R2 bucket or schedule an external cron
--- calling the `r2-presign` `cleanup_expired_room_media` action.
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
@@ -3472,6 +3462,87 @@ BEGIN
   END IF;
 EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'pg_cron scheduling skipped: %', SQLERRM;
+END $$;
+
+-- R2 room-media cleanup: call the `r2-presign` Edge Function action
+-- `cleanup_expired_room_media` with the `x-cron-secret` header through pg_net.
+-- One-time setup:
+--   1. Enable `pg_cron` and `pg_net` in Dashboard -> Database -> Extensions.
+--   2. Set the same secret in both places:
+--      supabase secrets set CRON_SECRET="<long-random-secret>"
+--      SELECT vault.create_secret('<same long-random-secret>', 'r2_cleanup_cron_secret');
+--   3. Optional: store a different function URL in Vault as
+--      `r2_cleanup_function_url` (defaults to the project's r2-presign URL).
+-- Then this job runs every 6 hours and deletes R2 room media before deleting the
+-- expired room rows. The DB-only job at minute 17 must NOT delete rooms first,
+-- or their R2 files become orphans. Apply `r2-lifecycle.json` to the bucket to
+-- expire orphaned `rooms/` media after 90 days.
+CREATE OR REPLACE FUNCTION private.invoke_r2_cleanup()
+RETURNS BIGINT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions, vault, net
+AS $$
+DECLARE
+  v_secret TEXT;
+  v_url TEXT;
+  v_request_id BIGINT;
+BEGIN
+  SELECT decrypted_secret INTO v_secret
+  FROM vault.decrypted_secrets
+  WHERE name = 'r2_cleanup_cron_secret'
+  LIMIT 1;
+
+  IF COALESCE(TRIM(v_secret), '') = '' THEN
+    RAISE NOTICE 'R2 cleanup skipped: vault secret r2_cleanup_cron_secret is missing.';
+    RETURN NULL;
+  END IF;
+
+  SELECT decrypted_secret INTO v_url
+  FROM vault.decrypted_secrets
+  WHERE name = 'r2_cleanup_function_url'
+  LIMIT 1;
+
+  v_url := COALESCE(
+    NULLIF(TRIM(v_url), ''),
+    'https://lmbilqgougwqazkdsxaq.supabase.co/functions/v1/r2-presign'
+  );
+
+  SELECT net.http_post(
+    url := v_url,
+    body := jsonb_build_object('action', 'cleanup_expired_room_media'),
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-cron-secret', TRIM(v_secret)
+    ),
+    timeout_milliseconds := 30000
+  ) INTO v_request_id;
+
+  RETURN v_request_id;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'R2 cleanup scheduling failed: %', SQLERRM;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.invoke_r2_cleanup() FROM PUBLIC, anon, authenticated;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron')
+     AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_net') THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM cron.job WHERE jobname = 'aroundu-cleanup-r2-room-media'
+    ) THEN
+      PERFORM cron.schedule(
+        'aroundu-cleanup-r2-room-media',
+        '43 */6 * * *',
+        'SELECT private.invoke_r2_cleanup();'
+      );
+    END IF;
+  END IF;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'pg_cron R2 cleanup scheduling skipped: %', SQLERRM;
 END $$;
 
 -- Drop deprecated `public` helper definitions once all policies and RPCs use `private.*`.

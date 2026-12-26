@@ -165,28 +165,18 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     }
   }
 
-  Future<void> _handleOutOfRange(bool isCreator) async {
+  Future<void> _handleOutOfRange() async {
     if (_isLeaving) return;
     _isLeaving = true;
-
-    final chatRepo = ref.read(chatRepositoryProvider);
 
     // If message send is in-flight, wait briefly for it to complete
     if (_isSending) {
       await Future.delayed(const Duration(milliseconds: 500));
     }
 
-    if (isCreator) {
-      await chatRepo.deleteProximityRoom(widget.room.id);
-      if (!mounted) return;
-      ref.invalidate(proximityRoomsProvider);
-    }
-
-    _exitRoom(
-      isCreator
-          ? 'You left the area, so "${widget.room.name}" closed.'
-          : 'You moved out of range for this room.',
-    );
+    // Leaving the range only exits the room screen. The room stays active for
+    // its full 48-hour lifetime unless the owner deletes it.
+    _exitRoom('You moved out of range for this room.');
   }
 
   void _handleRoomDeletedRemotely() {
@@ -195,9 +185,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.invalidate(proximityRoomsProvider);
-      _exitRoom(
-        '"${widget.room.name}" closed because its owner left the area.',
-      );
+      _exitRoom('"${widget.room.name}" was closed.');
     });
   }
 
@@ -308,7 +296,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
         filePath: picked.path,
         fileBytes: bytes,
         fileName: '${const Uuid().v4()}_$rawName',
-        folder: 'chats',
+        // Every room is temporary, so room media goes to `rooms/`, which is
+        // deleted by cleanup and by the 90-day lifecycle rule.
+        folder: 'rooms',
         target: StorageTarget.cloudflareR2,
       );
 
@@ -430,7 +420,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     ref.listen<AsyncValue<Position>>(userPositionProvider, (previous, next) {
       final position = next.valueOrNull;
       if (position != null && !_isPositionInRange(position)) {
-        _handleOutOfRange(isCreator);
+        _handleOutOfRange();
       }
     });
 
@@ -447,7 +437,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
     final isInRange = _isPositionInRange(positionAsync.valueOrNull);
     if (!isInRange && !_isLeaving) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _handleOutOfRange(isCreator);
+        _handleOutOfRange();
       });
     }
 

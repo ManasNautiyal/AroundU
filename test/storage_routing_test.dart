@@ -35,28 +35,33 @@ void main() {
   ]);
 
   group('Storage routing (All user media -> Cloudflare R2, legacy avatars cleanup)', () {
-    test('uploadImage with StorageTarget.supabase remains supported for explicit callers', () async {
+    test('uploadImage with legacy StorageTarget.supabase now uploads to Cloudflare R2', () async {
       final supabasePaths = <String>[];
       int presignCalls = 0;
 
       final supabaseHttp = _MockHttpClient((req, body) async {
         if (req.url.path.contains('/functions/v1/r2-presign')) {
           presignCalls++;
-          return http.Response('{"error":"should not be called"}', 500);
-        }
-        if (req.url.path.contains('/storage/v1/object/avatars/')) {
-          supabasePaths.add(req.url.path);
+          final decoded = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+          final key = decoded['key'] as String;
           return http.Response(
-            jsonEncode({'Key': 'avatars/profiles/guest/pfp.jpg'}),
+            jsonEncode({
+              'uploadUrl': 'https://acct.r2.cloudflarestorage.com/aroundu-media/$key?sig=1',
+              'publicUrl': 'https://pub-test.r2.dev/$key',
+            }),
             200,
             headers: {'content-type': 'application/json'},
           );
+        }
+        if (req.url.path.contains('/storage/v1/object/avatars/')) {
+          supabasePaths.add(req.url.path);
         }
         return http.Response('{}', 200);
       });
 
       final r2Http = _MockHttpClient((req, body) async {
-        fail('R2 HTTP client should never be called for PFP uploads');
+        if (req.method == 'PUT') return http.Response('', 200);
+        return http.Response('', 404);
       });
 
       final client = SupabaseClient(
@@ -75,18 +80,9 @@ void main() {
         target: StorageTarget.supabase,
       );
 
-      expect(presignCalls, equals(0));
-      expect(supabasePaths, hasLength(1));
-      expect(
-        supabasePaths.first,
-        contains('/storage/v1/object/avatars/profiles/guest/pfp.jpg'),
-      );
-      expect(
-        url,
-        equals(
-          'https://example.supabase.co/storage/v1/object/public/avatars/profiles/guest/pfp.jpg',
-        ),
-      );
+      expect(presignCalls, equals(1));
+      expect(supabasePaths, isEmpty);
+      expect(url, equals('https://pub-test.r2.dev/profiles/guest/pfp.jpg'));
       storage.dispose();
     });
 

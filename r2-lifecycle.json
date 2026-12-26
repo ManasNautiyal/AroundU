@@ -14,10 +14,10 @@
       }
     },
     {
-      "id": "expire-ephemeral-chat-media-90d",
+      "id": "expire-room-media-90d",
       "enabled": true,
       "conditions": {
-        "prefix": "chats/"
+        "prefix": "rooms/"
       },
       "deleteObjectsTransition": {
         "condition": {

@@ -14,6 +14,18 @@ import '../models/proximity_room_model.dart';
 
 part 'chat_repository.g.dart';
 
+class ChatRoomLimitReachedException implements Exception {
+  final String message;
+
+  const ChatRoomLimitReachedException([
+    this.message =
+        'You can only create 1 chat room at a time. Delete your existing room first.',
+  ]);
+
+  @override
+  String toString() => message;
+}
+
 class ChatRepository {
   final SupabaseClient _client;
   final StorageService _storageService;
@@ -439,11 +451,42 @@ class ChatRepository {
     });
   }
 
+  /// Returns the active non-global proximity room created by [creatorId], if any.
+  Future<ProximityRoomModel?> getActiveCreatedRoom(String creatorId) async {
+    final cleanId = creatorId.trim();
+    if (cleanId.isEmpty || !_isAuthenticated()) return null;
+    final row = await _client
+        .from('proximity_rooms')
+        .select(
+          'id, creator_id, title, topic, is_global, radius_in_meters, location, created_at',
+        )
+        .eq('creator_id', cleanId)
+        .eq('is_global', false)
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    if (row == null) return null;
+    return ProximityRoomModel.fromMap(
+      Map<String, dynamic>.from(row),
+      row['id']?.toString() ?? '',
+    );
+  }
+
+  static bool _isRoomLimitError(PostgrestException e) {
+    final msg = e.message.toLowerCase();
+    final details = (e.details?.toString() ?? '').toLowerCase();
+    return e.code == '23505' ||
+        msg.contains('idx_proximity_rooms_one_per_creator') ||
+        details.contains('idx_proximity_rooms_one_per_creator') ||
+        msg.contains('only create 1 chat room') ||
+        msg.contains('1 active chat room');
+  }
+
   /// Creates a dynamic proximity chat room using fuzzed coordinates (~150m grid)
   /// so the creator's exact real-world position is never exposed.
   Future<void> createProximityRoom({
     required String name,
-    required String description,
+    String description = '',
     required String creatorId,
     required double latitude,
     required double longitude,
@@ -460,15 +503,22 @@ class ChatRepository {
     final fuzzed = DiscoveryRepository.fuzzCoordinates(latitude, longitude);
     final pointWkt = 'SRID=4326;POINT(${fuzzed.longitude} ${fuzzed.latitude})';
 
-    await _client.from('proximity_rooms').insert({
-      'title': sanitizedName,
-      'topic': sanitizedDescription,
-      'creator_id': creatorId,
-      'location': pointWkt,
-      'radius_in_meters': safeRadius,
-      'created_at': nowUtcIsoString(),
-    });
-    _notifyRoomsChanged();
+    try {
+      await _client.from('proximity_rooms').insert({
+        'title': sanitizedName,
+        'topic': sanitizedDescription,
+        'creator_id': creatorId,
+        'location': pointWkt,
+        'radius_in_meters': safeRadius,
+        'created_at': nowUtcIsoString(),
+      });
+      _notifyRoomsChanged();
+    } on PostgrestException catch (e) {
+      if (_isRoomLimitError(e)) {
+        throw const ChatRoomLimitReachedException();
+      }
+      rethrow;
+    }
   }
 
   /// Deletes a proximity room after cleaning up any uploaded room media in R2.

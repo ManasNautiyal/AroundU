@@ -151,7 +151,7 @@ void main() {
   );
 
   testWidgets(
-    'Deletes proximity room automatically when owner moves out of range',
+    'Keeps proximity room open when owner moves out of range',
     (tester) async {
       final harness = await _pumpLocalRoom(
         tester,
@@ -170,10 +170,10 @@ void main() {
       harness.posController.add(_pos(12.9816, 77.5946));
       await tester.pumpAndSettle();
 
-      expect(harness.chatRepo.deletedRoomIds, equals(['room-1']));
+      expect(harness.chatRepo.deletedRoomIds, isEmpty);
       expect(find.text('Enter Room'), findsOneWidget);
       expect(
-        find.text('You left the area, so "Study Zone" closed.'),
+        find.text('You moved out of range for this room.'),
         findsOneWidget,
       );
     },
@@ -219,7 +219,7 @@ void main() {
 
       expect(find.text('Enter Room'), findsOneWidget);
       expect(
-        find.text('"Study Zone" closed because its owner left the area.'),
+        find.text('"Study Zone" was closed.'),
         findsOneWidget,
       );
     },

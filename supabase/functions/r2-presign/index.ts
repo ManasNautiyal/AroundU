@@ -5,10 +5,16 @@
 // Optional production CORS restriction (comma-separated origins, once deployed to a domain/host):
 //   supabase secrets set ALLOWED_ORIGINS=https://your-hosted-web-origin
 // When ALLOWED_ORIGINS is set, set ALLOW_LOCALHOST_CORS=true only for local web testing.
+// Scheduled cleanup: set CRON_SECRET to a long random value, store the same value
+// in Supabase Vault as `r2_cleanup_cron_secret`, and let the pg_cron job
+// `aroundu-cleanup-r2-room-media` call action `cleanup_expired_room_media`.
+// The caller sends the secret in the `x-cron-secret` header.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const ALLOWED_FOLDERS = new Set(['profiles', 'posts', 'chats']);
+// `rooms/` holds media from temporary proximity rooms (deleted when the room
+// expires). `chats/` holds direct-message media and older room media.
+const ALLOWED_FOLDERS = new Set(['profiles', 'posts', 'chats', 'rooms']);
 const ALLOWED_MIME_TYPES = new Set([
   'image/jpeg',
   'image/png',
@@ -23,6 +29,7 @@ const MIME_TO_EXTENSIONS: Record<string, string[]> = {
 };
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB hard cap per image
 const MAX_BATCH_UPLOAD_ITEMS = 10;
+const CLEANUP_ROOM_BATCH_SIZE = 50;
 const SAFE_FILENAME_REGEX = /^[a-zA-Z0-9._-]+$/;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -245,7 +252,8 @@ function extractOwnedChatKeyFromUrl(
     const decodedPath = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
     if (!isSafeStorageKey(decodedPath)) return null;
     const parts = decodedPath.split('/');
-    if (parts[0] !== 'chats' || parts[1] !== expectedSenderId) {
+    const folder = parts[0] ?? '';
+    if ((folder !== 'chats' && folder !== 'rooms') || parts[1] !== expectedSenderId) {
       return null;
     }
     return decodedPath;
@@ -494,6 +502,16 @@ Deno.serve(async (req) => {
       const authHeader = req.headers.get('Authorization') ?? '';
       const token = authHeader.replace(/^Bearer\s+/i, '').trim();
       if (!token) {
+        if (action === 'cleanup_expired_room_media') {
+          const reason =
+            cronSecret.length === 0
+              ? 'CRON_SECRET is not set on the server'
+              : providedCronSecret.length === 0
+                ? 'Missing x-cron-secret header'
+                : 'x-cron-secret does not match CRON_SECRET';
+          console.error(`[r2-presign] cleanup auth failed: ${reason}`);
+          return jsonResponse(req, { error: `Cron authorization failed: ${reason}` }, 401);
+        }
         return jsonResponse(req, { error: 'Missing Authorization header' }, 401);
       }
 
@@ -560,41 +578,86 @@ Deno.serve(async (req) => {
       }
       const adminClient = createClient(supabaseUrl, serviceRoleKey);
       const cutoffIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
-      const { data: expiredRooms } = await adminClient
-        .from('proximity_rooms')
-        .select('id')
-        .eq('is_global', false)
-        .lt('created_at', cutoffIso)
-        .limit(100);
-
-      const expiredRoomIds = (expiredRooms ?? [])
-        .map((r: { id?: string | null }) => String(r?.id ?? '').trim())
-        .filter((id: string) => UUID_REGEX.test(id));
-
+      const pageSize = 1000;
+      let expiredRooms = 0;
       let deletedCount = 0;
-      if (expiredRoomIds.length > 0) {
-        const { data: msgRows } = await adminClient
-          .from('proximity_room_messages')
-          .select('sender_id, media_url')
-          .in('room_id', expiredRoomIds)
-          .not('media_url', 'is', null)
-          .limit(1000);
-        const keysToDelete = collectChatKeysFromMessages(msgRows, publicDomain);
-        if (keysToDelete.length > 0) {
-          deletedCount = await deleteR2Keys({
-            accountId,
-            accessKeyId,
-            secretAccessKey,
-            bucket,
-            keys: keysToDelete,
-          });
+
+      // Delete R2 media first, then the room row. Keep a room when its media
+      // delete fails so the next run can retry. Do not prune rooms elsewhere
+      // before this step, or their R2 files become orphans.
+      while (true) {
+        const { data: expiredRoomRows, error: roomErr } = await adminClient
+          .from('proximity_rooms')
+          .select('id')
+          .lt('created_at', cutoffIso)
+          .order('created_at', { ascending: true })
+          .limit(CLEANUP_ROOM_BATCH_SIZE);
+        if (roomErr) {
+          console.error('[r2-presign] cleanup room query failed:', roomErr);
+          return jsonResponse(req, { error: 'Room cleanup failed' }, 500);
         }
+        const roomIds = (expiredRoomRows ?? [])
+          .map((r: { id?: string | null }) => String(r?.id ?? '').trim())
+          .filter((id: string) => UUID_REGEX.test(id));
+        if (roomIds.length === 0) break;
+
+        const keysToDelete = new Set<string>();
+        let msgFrom = 0;
+        while (true) {
+          const { data: msgRows, error: msgErr } = await adminClient
+            .from('proximity_room_messages')
+            .select('sender_id, media_url')
+            .in('room_id', roomIds)
+            .not('media_url', 'is', null)
+            .order('id', { ascending: true })
+            .range(msgFrom, msgFrom + pageSize - 1);
+          if (msgErr) {
+            console.error('[r2-presign] cleanup message query failed:', msgErr);
+            return jsonResponse(req, { error: 'Room cleanup failed' }, 500);
+          }
+          for (const key of collectChatKeysFromMessages(msgRows, publicDomain)) {
+            keysToDelete.add(key);
+          }
+          if (!msgRows || msgRows.length < pageSize) break;
+          msgFrom += pageSize;
+        }
+
+        const keys = Array.from(keysToDelete);
+        const deletedForBatch = keys.length > 0
+          ? await deleteR2Keys({
+              accountId,
+              accessKeyId,
+              secretAccessKey,
+              bucket,
+              keys,
+            })
+          : 0;
+        if (deletedForBatch < keys.length) {
+          console.error(
+            `[r2-presign] cleanup R2 delete incomplete (${deletedForBatch}/${keys.length}); rooms kept for retry.`,
+          );
+          return jsonResponse(req, { error: 'Room media cleanup incomplete; will retry' }, 502);
+        }
+        deletedCount += deletedForBatch;
+
+        // proximity_room_messages rows cascade-delete with their room.
+        const { error: deleteErr } = await adminClient
+          .from('proximity_rooms')
+          .delete()
+          .in('id', roomIds);
+        if (deleteErr) {
+          console.error('[r2-presign] cleanup room delete failed:', deleteErr);
+          return jsonResponse(req, { error: 'Room cleanup failed' }, 500);
+        }
+        expiredRooms += roomIds.length;
+        if (roomIds.length < CLEANUP_ROOM_BATCH_SIZE) break;
       }
 
+      // Prunes rate limits and old connection requests. Rooms were pruned above.
       await adminClient.rpc('cleanup_stale_ephemeral_data');
       return jsonResponse(
         req,
-        { cleaned: true, expiredRooms: expiredRoomIds.length, deletedMediaCount: deletedCount },
+        { cleaned: true, expiredRooms, deletedMediaCount: deletedCount },
         200,
       );
     }

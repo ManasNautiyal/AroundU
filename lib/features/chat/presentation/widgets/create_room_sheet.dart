@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
@@ -5,7 +7,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
+import '../../data/models/proximity_room_model.dart';
 import '../../data/repositories/chat_repository.dart';
+import '../controllers/proximity_rooms_controller.dart';
 
 class CreateRoomSheet extends ConsumerStatefulWidget {
   const CreateRoomSheet({super.key});
@@ -19,7 +23,19 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
   final _descriptionController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
+  bool _isDeletingExisting = false;
   String? _errorMessage;
+  ProximityRoomModel? _existingRoom;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(_checkExistingRoom());
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -28,7 +44,80 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
     super.dispose();
   }
 
+  ProximityRoomModel? _findOwnRoomInList(
+    List<ProximityRoomModel>? rooms,
+    String uid,
+  ) {
+    if (rooms == null || uid.isEmpty) return null;
+    for (final room in rooms) {
+      if (room.creatorId == uid && !room.isGlobal) {
+        return room;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _checkExistingRoom() async {
+    final currentUser = ref.read(authRepositoryProvider).currentUser;
+    final uid = currentUser?.uid ?? '';
+    if (uid.isEmpty) return;
+
+    final fromStream = _findOwnRoomInList(
+      ref.read(proximityRoomsProvider).valueOrNull,
+      uid,
+    );
+    if (fromStream != null) {
+      if (mounted) setState(() => _existingRoom = fromStream);
+      return;
+    }
+
+    try {
+      final fetched =
+          await ref.read(chatRepositoryProvider).getActiveCreatedRoom(uid);
+      if (mounted && fetched != null) {
+        setState(() => _existingRoom = fetched);
+      }
+    } catch (_) {
+      // Leave null on transient lookup errors; DB enforces limit on insert.
+    }
+  }
+
+  Future<void> _deleteExistingRoom(ProximityRoomModel room) async {
+    final confirm = await AppDialogs.showConfirmDialog(
+      context: context,
+      title: 'Delete Chat Room?',
+      content: 'Are you sure you want to delete "${room.name}"?',
+      cancelText: 'Cancel',
+      confirmText: 'Delete',
+      isDestructive: true,
+    );
+    if (confirm != true || !mounted) return;
+
+    setState(() => _isDeletingExisting = true);
+    try {
+      await ref.read(chatRepositoryProvider).deleteProximityRoom(room.id);
+      if (!mounted) return;
+      ref.invalidate(proximityRoomsProvider);
+      setState(() {
+        _existingRoom = null;
+        _errorMessage = null;
+      });
+      AppFeedback.showSuccess(context, '"${room.name}" deleted.');
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Could not delete your existing room. Please try again.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isDeletingExisting = false);
+      }
+    }
+  }
+
   Future<void> _createRoom() async {
+    if (_existingRoom != null) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
@@ -37,18 +126,37 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
     });
 
     try {
-      final currentUserId =
-          ref.read(authRepositoryProvider).currentUser?.uid ?? 'me';
-      final positionAsync = ref.read(userPositionProvider);
+      final currentUser = ref.read(authRepositoryProvider).currentUser;
+      final currentUserId = currentUser?.uid ?? 'me';
 
+      if (currentUser != null && currentUser.uid.isNotEmpty) {
+        try {
+          final existing = await ref
+              .read(chatRepositoryProvider)
+              .getActiveCreatedRoom(currentUser.uid);
+          if (existing != null) {
+            ref.invalidate(proximityRoomsProvider);
+            if (mounted) {
+              setState(() {
+                _existingRoom = existing;
+                _errorMessage =
+                    'You can only create 1 chat room at a time. Delete "${existing.name}" first.';
+              });
+            }
+            return;
+          }
+        } catch (_) {
+          // Proceed to insert; server trigger + unique index still enforce limit.
+        }
+      }
+
+      final positionAsync = ref.read(userPositionProvider);
       final position = positionAsync.valueOrNull;
       if (position == null) {
         throw Exception('Finding your location. Try again in a moment.');
       }
 
-      await ref
-          .read(chatRepositoryProvider)
-          .createProximityRoom(
+      await ref.read(chatRepositoryProvider).createProximityRoom(
             name: _nameController.text.trim(),
             description: _descriptionController.text.trim(),
             creatorId: currentUserId,
@@ -62,6 +170,14 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
           context,
           '"${_nameController.text.trim()}" room created.',
         );
+      }
+    } on ChatRoomLimitReachedException catch (e) {
+      if (mounted) {
+        ref.invalidate(proximityRoomsProvider);
+        setState(() {
+          _errorMessage = e.message;
+        });
+        unawaited(_checkExistingRoom());
       }
     } catch (e) {
       if (mounted) {
@@ -83,6 +199,15 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
   @override
   Widget build(BuildContext context) {
     final isNarrow = MediaQuery.sizeOf(context).width < 720;
+    final uid = ref.watch(authRepositoryProvider).currentUser?.uid ?? '';
+    final streamedOwnRoom = _findOwnRoomInList(
+      ref.watch(proximityRoomsProvider).valueOrNull,
+      uid,
+    );
+    final activeExistingRoom = _existingRoom ?? streamedOwnRoom;
+    final isBlockedByLimit = activeExistingRoom != null;
+    final isBusy = _isLoading || _isDeletingExisting;
+
     return AppTheme.ensureForuiTheme(
       context,
       Material(
@@ -124,7 +249,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                             variant: .ghost,
                             size: .sm,
                             onPress:
-                                _isLoading ? null : () => Navigator.pop(context),
+                                isBusy ? null : () => Navigator.pop(context),
                             child: const Icon(
                               FLucideIcons.x,
                               color: AppTheme.textSecondary,
@@ -143,6 +268,33 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                       ),
                       textAlign: TextAlign.center,
                     ),
+                    if (isBlockedByLimit) ...[
+                      const SizedBox(height: 16),
+                      FAlert(
+                        variant: .destructive,
+                        icon: const Icon(FLucideIcons.triangleAlert, size: 16),
+                        title: const Text('Room limit reached'),
+                        subtitle: Text(
+                          'You can only create 1 chat room at a time. Delete "${activeExistingRoom.name}" first.',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FButton(
+                        variant: .destructive,
+                        size: .md,
+                        onPress: isBusy
+                            ? null
+                            : () => _deleteExistingRoom(activeExistingRoom),
+                        prefix: _isDeletingExisting
+                            ? const FCircularProgress(size: .sm)
+                            : const Icon(FLucideIcons.trash2, size: 16),
+                        child: Text(
+                          _isDeletingExisting
+                              ? 'Deleting...'
+                              : 'Delete "${activeExistingRoom.name}"',
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 20),
                     FTextFormField(
                       control: .managed(
@@ -153,8 +305,8 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                           }
                         },
                       ),
-                      autofocus: true,
-                      enabled: !_isLoading,
+                      autofocus: !isBlockedByLimit,
+                      enabled: !isBusy && !isBlockedByLimit,
                       maxLength: 50,
                       label: const Text('Room Name'),
                       hint: 'e.g. Study Table',
@@ -172,6 +324,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                         return null;
                       },
                     ),
+                    const SizedBox(height: 16),
                     FTextFormField(
                       control: .managed(
                         controller: _descriptionController,
@@ -181,7 +334,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                           }
                         },
                       ),
-                      enabled: !_isLoading,
+                      enabled: !isBusy && !isBlockedByLimit,
                       maxLength: 200,
                       label: const Text('Description (optional)'),
                       hint: 'e.g. Study group for finals',
@@ -193,7 +346,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                         const Icon(FLucideIcons.messageCircle, size: 17),
                       ),
                     ),
-                    if (_errorMessage != null) ...[
+                    if (_errorMessage != null && !isBlockedByLimit) ...[
                       const SizedBox(height: 14),
                       FAlert(
                         variant: .destructive,
@@ -207,7 +360,8 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                       child: FButton(
                         variant: .primary,
                         size: .lg,
-                        onPress: _isLoading ? null : _createRoom,
+                        onPress:
+                            (isBusy || isBlockedByLimit) ? null : _createRoom,
                         prefix: _isLoading
                             ? const FCircularProgress(size: .sm)
                             : const Icon(FLucideIcons.plus, size: 17),
@@ -226,5 +380,3 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
     );
   }
 }
-
-

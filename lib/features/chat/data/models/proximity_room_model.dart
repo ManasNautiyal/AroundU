@@ -27,7 +27,7 @@ class ProximityRoomModel {
   ProximityRoomModel({
     required this.id,
     required this.name,
-    required this.description,
+    this.description = '',
     required this.creatorId,
     required this.location,
     required this.radiusInMeters,

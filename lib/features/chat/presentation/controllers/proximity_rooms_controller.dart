@@ -16,8 +16,9 @@ bool isRoomVisibleToUser(
   ProximityRoomModel room, {
   required double latitude,
   required double longitude,
+  bool isOwner = false,
 }) {
-  if (room.isGlobal) return true;
+  if (room.isGlobal || isOwner) return true;
   final lat = (room.location['latitude'] as num?)?.toDouble();
   final lng = (room.location['longitude'] as num?)?.toDouble();
   if (lat == null || lng == null) return false;
@@ -49,6 +50,7 @@ Stream<List<ProximityRoomModel>> proximityRooms(ProximityRoomsRef ref) {
                 room,
                 latitude: queryCenter.latitude,
                 longitude: queryCenter.longitude,
+                isOwner: room.creatorId == currentUserId,
               ),
             )
             .toList(growable: false),

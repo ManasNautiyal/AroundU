@@ -74,7 +74,27 @@ class _ChatRoomsScreenState extends ConsumerState<ChatRoomsScreen> {
     );
   }
 
-  void _openCreateRoomSheet() {
+  ProximityRoomModel? _findOwnActiveRoom(
+    List<ProximityRoomModel> rooms,
+    String currentUserId,
+  ) {
+    if (currentUserId.isEmpty) return null;
+    for (final room in rooms) {
+      if (room.creatorId == currentUserId && !room.isGlobal) {
+        return room;
+      }
+    }
+    return null;
+  }
+
+  void _openCreateRoomSheet(ProximityRoomModel? ownRoom) {
+    if (ownRoom != null) {
+      AppFeedback.showInfo(
+        context,
+        'You can only create 1 chat room at a time. Delete "${ownRoom.name}" first.',
+      );
+      return;
+    }
     showAroundUModalSheet(
       context: context,
       maxWidth: 480,
@@ -175,6 +195,7 @@ class _ChatRoomsScreenState extends ConsumerState<ChatRoomsScreen> {
       }
     }
 
+    final ownRoom = _findOwnActiveRoom(rooms, currentUserId);
     final filteredRooms = _searchQuery.isEmpty
         ? rooms
         : rooms
@@ -188,6 +209,7 @@ class _ChatRoomsScreenState extends ConsumerState<ChatRoomsScreen> {
         data: (_) => _buildRoomsList(
           filteredRooms,
           currentUserId,
+          ownRoom,
           theme,
           isDesktop: isDesktop,
         ),
@@ -248,7 +270,7 @@ class _ChatRoomsScreenState extends ConsumerState<ChatRoomsScreen> {
                               child: FButton.icon(
                                 variant: .secondary,
                                 size: .sm,
-                                onPress: _openCreateRoomSheet,
+                                onPress: () => _openCreateRoomSheet(ownRoom),
                                 child: const Icon(FLucideIcons.plus, size: 16),
                               ),
                             ),
@@ -319,7 +341,7 @@ class _ChatRoomsScreenState extends ConsumerState<ChatRoomsScreen> {
               message: 'Create',
               child: FHeaderAction(
                 icon: const Icon(FLucideIcons.plus),
-                onPress: _openCreateRoomSheet,
+                onPress: () => _openCreateRoomSheet(ownRoom),
               ),
             ),
           ],
@@ -367,6 +389,7 @@ class _ChatRoomsScreenState extends ConsumerState<ChatRoomsScreen> {
   Widget _buildRoomsList(
     List<ProximityRoomModel> rooms,
     String currentUserId,
+    ProximityRoomModel? ownRoom,
     ThemeData theme, {
     bool isDesktop = false,
   }) {
@@ -385,7 +408,7 @@ class _ChatRoomsScreenState extends ConsumerState<ChatRoomsScreen> {
             variant: .primary,
             mainAxisSize: .min,
             prefix: const Icon(FLucideIcons.plus, size: 16),
-            onPress: _openCreateRoomSheet,
+            onPress: () => _openCreateRoomSheet(ownRoom),
             child: const Text('Create'),
           ),
         ),
@@ -448,6 +471,7 @@ class _RoomCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = AppTheme.textPrimaryColor(context);
     final secondary = AppTheme.textSecondaryColor(context);
+    final description = room.description.trim();
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -560,28 +584,18 @@ class _RoomCard extends StatelessWidget {
                           ],
                         ],
                       ),
-                      const SizedBox(height: 5),
-                      Row(
-                        children: [
-                          Icon(
-                            FLucideIcons.mapPin,
-                            size: 12.5,
+                      if (description.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.sora(
+                            fontSize: 12.5,
                             color: secondary,
                           ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              'Chat room',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.sora(
-                                fontSize: 12.5,
-                                color: secondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

@@ -33,15 +33,19 @@ class _PreparedUpload {
 
 /// Target object storage backend for an uploaded media asset.
 ///
-/// Only the primary profile picture (`pfp`) is stored in Supabase Object Storage
-/// (`avatars` bucket). All other pictures (profile gallery posts and chat images)
-/// are stored in Cloudflare R2.
+/// All media (profile pictures, gallery posts and chat images) is uploaded to
+/// Cloudflare R2.
+///
+/// [supabase] is kept only for source compatibility with older callers. It is
+/// deprecated and now uploads to Cloudflare R2 too. Legacy Supabase Storage
+/// (`avatars` bucket) URLs stay readable and are cleaned up when replaced or
+/// on account deletion.
 enum StorageTarget {
   supabase,
   cloudflareR2,
 }
 
-/// Result of uploading profile media across Supabase Storage (PFP) and R2 (posts).
+/// Result of uploading profile media (profile picture and posts) to Cloudflare R2.
 class UploadedProfileMedia {
   final String? profilePictureUrl;
   final List<String> postUrls;
@@ -429,13 +433,13 @@ class StorageService {
     );
   }
 
-  /// Uploads a local image file or bytes to the designated [target] storage
-  /// backend and returns its public URL.
+  /// Uploads a local image file or bytes to Cloudflare R2 and returns its
+  /// public URL.
   ///
-  /// - [StorageTarget.supabase]: Strictly uploads to Supabase Storage (`avatars`).
-  ///   Reserved exclusively for user profile pictures (PFPs).
-  /// - [StorageTarget.cloudflareR2] (default): Strictly uploads to Cloudflare R2
-  ///   via presigned URL without falling back to Supabase Storage.
+  /// Every upload goes to Cloudflare R2 via presigned URL. There is no upload
+  /// fallback to Supabase Storage. [target] is ignored and kept only for
+  /// source compatibility with older callers; [StorageTarget.supabase] is
+  /// deprecated.
   Future<String> uploadImage({
     required String filePath,
     String folder = 'posts',
@@ -453,14 +457,6 @@ class StorageService {
       return prepared.resolvedUrl!;
     }
     final payload = prepared.upload!;
-
-    if (target == StorageTarget.supabase) {
-      return _uploadProfilePictureToSupabase(
-        key: payload.key,
-        bytes: payload.bytes,
-        contentType: payload.contentType,
-      );
-    }
 
     return _uploadOtherPictureToR2(
       key: payload.key,
@@ -648,54 +644,6 @@ class StorageService {
       profilePictureUrl: uploadedProfilePic,
       postUrls: uploadedPosts,
       allPictures: finalPictures,
-    );
-  }
-
-  Future<String> _uploadProfilePictureToSupabase({
-    required String key,
-    required Uint8List bytes,
-    required String contentType,
-  }) async {
-    try {
-      if (_overrideClient != null || SupabaseConfig.isConfigured) {
-        final bucket = _client.storage.from('avatars');
-        final typedOptions = FileOptions(
-          contentType: contentType,
-          cacheControl: _immutableCacheControl,
-          upsert: true,
-        );
-        try {
-          await bucket.uploadBinary(key, bytes, fileOptions: typedOptions);
-        } on StorageException catch (se) {
-          if (se.message.toLowerCase().contains('not found') ||
-              se.statusCode == '404') {
-            await _client.storage.createBucket(
-              'avatars',
-              const BucketOptions(public: true),
-            );
-            await bucket.uploadBinary(key, bytes, fileOptions: typedOptions);
-          } else {
-            rethrow;
-          }
-        }
-        final downloadUrl = bucket.getPublicUrl(key);
-        appLog(
-          '[StorageService] Uploaded PFP to Supabase Storage: $downloadUrl',
-        );
-        return downloadUrl;
-      }
-    } catch (e) {
-      appLog('[StorageService] Supabase Storage PFP upload error ($e).');
-    }
-
-    final inlineFallback = _tryInlineDataUrlFallback(
-      bytes: bytes,
-      contentType: contentType,
-    );
-    if (inlineFallback != null) return inlineFallback;
-
-    throw const StorageUploadException(
-      'Couldn\'t upload your photo. Try a smaller one or check your connection.',
     );
   }
 
