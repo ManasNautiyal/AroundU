@@ -3,14 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import 'aroundu_ui.dart';
 
-/// Theme-aware shadow color that works in both light and dark modes
-Color _shadowColor(BuildContext context) {
-  final isLight = Theme.of(context).brightness == Brightness.light;
-  return isLight
-      ? AppTheme.black.withValues(alpha: 0.1)
-      : AppTheme.black.withValues(alpha: 0.32);
-}
-
 /// Standardized button variants for consistent UI across the app
 enum AroundUButtonVariant {
   /// Primary action - filled with brand color
@@ -54,8 +46,8 @@ class _ButtonDimensions {
   static const _ButtonDimensions sm = _ButtonDimensions(
     height: 32,
     horizontalPadding: 12,
-    fontSize: 12.5,
-    iconSize: 15,
+    fontSize: 12,
+    iconSize: 16,
     borderRadius: 8,
   );
 
@@ -63,14 +55,14 @@ class _ButtonDimensions {
     height: 40,
     horizontalPadding: 16,
     fontSize: 13.5,
-    iconSize: 17,
+    iconSize: 16,
     borderRadius: 10,
   );
 
   static const _ButtonDimensions lg = _ButtonDimensions(
     height: 48,
     horizontalPadding: 22,
-    fontSize: 14.5,
+    fontSize: 14,
     iconSize: 18,
     borderRadius: 12,
   );
@@ -295,7 +287,6 @@ class AroundUButton extends StatelessWidget {
 
     final btn = AroundUPressScale(
       enableHaptics: enableHaptics && !isDisabled,
-      pressedScale: 0.97,
       onTap: isDisabled ? null : onPress,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
@@ -339,11 +330,11 @@ class AroundUButton extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.sora(
                     fontSize: dimensions.fontSize,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: isDisabled
                         ? (isLight ? AppTheme.lightTextTertiary : AppTheme.textTertiary)
                         : foregroundColor,
-                    letterSpacing: -0.1,
+                    letterSpacing: 0,
                   ),
                 ),
               ),
@@ -362,20 +353,7 @@ class AroundUButton extends StatelessWidget {
 
     final wrapped = MouseRegion(
       cursor: isDisabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(dimensions.borderRadius),
-          color: isDisabled
-              ? Colors.transparent
-              : (() {
-                  // We can't easily detect hover state here without a StatefulWidget
-                  // The AroundUPressScale handles pressed state
-                  return Colors.transparent;
-                })(),
-        ),
-        child: btn,
-      ),
+      child: btn,
     );
 
     if (tooltip != null && tooltip!.isNotEmpty) {
@@ -441,7 +419,6 @@ class AroundUIconButton extends StatelessWidget {
 
     final btn = AroundUPressScale(
       enableHaptics: enableHaptics && !isDisabled,
-      pressedScale: 0.92,
       onTap: isDisabled ? null : onPress,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
@@ -523,7 +500,6 @@ class AroundUPillButton extends StatelessWidget {
 
     final btn = AroundUPressScale(
       enableHaptics: !isDisabled,
-      pressedScale: 0.98,
       onTap: isDisabled ? null : onPress,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
@@ -536,13 +512,6 @@ class AroundUPillButton extends StatelessWidget {
               : backgroundColor,
           borderRadius: BorderRadius.circular(AppTheme.radiusFull),
           border: borderSide != null ? Border.fromBorderSide(borderSide) : null,
-          boxShadow: [
-            BoxShadow(
-              color: _shadowColor(context),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -571,11 +540,11 @@ class AroundUPillButton extends StatelessWidget {
                   maxLines: 1,
                   style: AppTheme.sora(
                     fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: isDisabled
                         ? (isLight ? AppTheme.lightTextTertiary : AppTheme.textTertiary)
                         : foregroundColor,
-                    letterSpacing: -0.1,
+                    letterSpacing: 0,
                   ),
                 ),
               ),

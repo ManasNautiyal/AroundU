@@ -734,7 +734,7 @@ void main() {
 
         expect(find.byType(AdminUserProfileSheet), findsOneWidget);
         expect(find.text('Remove Verification'), findsOneWidget);
-        expect(find.text('UNDERCOVER'), findsOneWidget);
+        expect(find.text('Undercover'), findsOneWidget);
         expect(find.text('GHOST MODE'), findsNothing);
       },
     );
@@ -845,7 +845,7 @@ void main() {
           (reportId: 'rep-keep-2', status: 'dismissed'),
         ]);
         expect(find.text('Abusive chat messages'), findsNothing);
-        expect(find.text('All clear!'), findsOneWidget);
+        expect(find.text('All clear'), findsOneWidget);
       },
     );
   });

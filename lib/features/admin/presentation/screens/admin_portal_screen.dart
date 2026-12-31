@@ -101,9 +101,8 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.sora(
                         fontSize: 18,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.textPrimaryColor(context),
-                        letterSpacing: -0.3,
                       ),
                     ),
                   ),
@@ -229,7 +228,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             'Platform Metrics',
             style: AppTheme.sora(
               fontSize: 20,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: AppTheme.textPrimaryColor(context),
             ),
           ),
@@ -311,7 +310,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         child: Text(
                           'Admin Guidance & Guidelines',
                           style: AppTheme.sora(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.textPrimaryColor(context),
                             fontSize: 16,
                           ),
@@ -399,9 +398,9 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             value,
             style: AppTheme.sora(
               fontSize: 28,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: AppTheme.textPrimaryColor(context),
-              letterSpacing: -0.5,
+              letterSpacing: -0.4,
             ),
           ),
         ],
@@ -427,7 +426,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                 });
               },
             ),
-            hint: 'Search users by name, email, or UID...',
+            hint: 'Search by name, email, or UID',
             prefixBuilder: (ctx, style, variants) =>
                 FTextField.prefixIconBuilder(
               ctx,
@@ -503,7 +502,6 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
 
                   return AroundUPressScale(
                     enableHaptics: true,
-                    pressedScale: 0.99,
                     onTap: () => showAdminUserProfileSheet(
                       context,
                       userId: uid,
@@ -551,13 +549,13 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                                     if (isBanned) ...[
                                       const SizedBox(width: 8),
                                       _buildInlineBadge(
-                                        'BANNED',
+                                        'Banned',
                                         AppTheme.heartRed,
                                       ),
                                     ] else if (isDeleted) ...[
                                       const SizedBox(width: 8),
                                       _buildInlineBadge(
-                                        'DELETED',
+                                        'Deleted',
                                         AppTheme.textSecondaryColor(context),
                                       ),
                                     ],
@@ -745,7 +743,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         if (allDocs.isEmpty) {
           return const AroundUEmptyState(
             icon: FLucideIcons.circleCheck,
-            title: 'All clear!',
+            title: 'All clear',
             description: 'There are no reports pending review.',
           );
         }
@@ -869,7 +867,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                         ? AppTheme.textPrimaryColor(context)
                         : AppTheme.textSecondaryColor(context),
                     fontSize: 12.5,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),
               ),
@@ -1002,12 +1000,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           ),
           const SizedBox(height: 14),
           Text(
-            'REASON',
+            'Reason',
             style: AppTheme.sora(
               color: AppTheme.textTertiaryColor(context),
               fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 4),
@@ -1015,7 +1012,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
             parsed.reason,
             style: AppTheme.sora(
               color: AppTheme.textPrimaryColor(context),
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               fontSize: 15,
             ),
           ),
@@ -1032,12 +1029,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'EXPLANATION / DETAILS',
+                  'Explanation / details',
                   style: AppTheme.sora(
                     color: AppTheme.textTertiaryColor(context),
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1056,7 +1052,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                     style: AppTheme.sora(
                       color: AppTheme.textTertiaryColor(context),
                       fontSize: 12.5,
-                    ).copyWith(fontStyle: FontStyle.italic),
+                    ),
                   ),
                 if (parsed.matchId != null) ...[
                   const SizedBox(height: 8),
@@ -1157,7 +1153,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       'reviewed',
                       'Report marked as reviewed',
                     ),
-                    child: const Text('Mark Reviewed'),
+                    child: const Text('Mark reviewed'),
                   ),
                 if (isActionable)
                   FButton(
@@ -1181,7 +1177,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       'resolved_banned',
                       'Report resolved (user already banned)',
                     ),
-                    child: const Text('Mark Resolved'),
+                    child: const Text('Mark resolved'),
                   )
                 else if (canBanReportedUser)
                   FButton(
@@ -1224,7 +1220,6 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
 
     return AroundUPressScale(
       enableHaptics: canOpenProfile,
-      pressedScale: 0.985,
       onTap: canOpenProfile
           ? () => showAdminUserProfileSheet(
                 context,
@@ -1263,19 +1258,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        roleLabel.toUpperCase(),
+                        roleLabel,
                         style: AppTheme.sora(
                           color: accentColor,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       if (profile?.isBanned == true)
-                        _buildInlineBadge('BANNED', AppTheme.heartRed)
+                        _buildInlineBadge('Banned', AppTheme.heartRed)
                       else if (profile?.isDeleted == true)
                         _buildInlineBadge(
-                            'DELETED', AppTheme.textSecondaryColor(context)),
+                            'Deleted', AppTheme.textSecondaryColor(context)),
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -1401,15 +1395,15 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   ({String label, Color color}) _reportStatusStyle(String status) {
     switch (status) {
       case 'dismissed':
-        return (label: 'DISMISSED', color: AppTheme.textSecondaryColor(context));
+        return (label: 'Dismissed', color: AppTheme.textSecondaryColor(context));
       case 'resolved':
-        return (label: 'RESOLVED', color: AppTheme.textPrimaryColor(context));
+        return (label: 'Resolved', color: AppTheme.textPrimaryColor(context));
       case 'resolved_banned':
-        return (label: 'RESOLVED • BANNED', color: AppTheme.textPrimaryColor(context));
+        return (label: 'Resolved • Banned', color: AppTheme.textPrimaryColor(context));
       case 'reviewed':
-        return (label: 'REVIEWED', color: AppTheme.infoBlue);
+        return (label: 'Reviewed', color: AppTheme.infoBlue);
       default:
-        return (label: status.toUpperCase(), color: AppTheme.heartRed);
+        return (label: status, color: AppTheme.heartRed);
     }
   }
 
@@ -1441,7 +1435,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         style: AppTheme.sora(
           color: color,
           fontSize: 10,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
@@ -1613,5 +1607,4 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     );
   }
 }
-
 

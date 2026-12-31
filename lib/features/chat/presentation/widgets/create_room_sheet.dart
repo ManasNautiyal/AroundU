@@ -236,7 +236,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                           child: Text(
                             'Create',
                             style: AppTheme.sora(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.textPrimaryColor(context),
                               fontSize: 18,
                             ),
@@ -290,7 +290,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                             : const Icon(FLucideIcons.trash2, size: 16),
                         child: Text(
                           _isDeletingExisting
-                              ? 'Deleting...'
+                              ? 'Deleting'
                               : 'Delete "${activeExistingRoom.name}"',
                         ),
                       ),
@@ -308,7 +308,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                       autofocus: !isBlockedByLimit,
                       enabled: !isBusy && !isBlockedByLimit,
                       maxLength: 50,
-                      label: const Text('Room Name'),
+                      label: const Text('Room name'),
                       hint: 'e.g. Study Table',
                       prefixBuilder: (ctx, style, variants) =>
                           FTextField.prefixIconBuilder(
@@ -366,7 +366,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                             ? const FCircularProgress(size: .sm)
                             : const Icon(FLucideIcons.plus, size: 17),
                         child: Text(
-                          _isLoading ? 'Creating...' : 'Create',
+                          _isLoading ? 'Creating' : 'Create',
                         ),
                       ),
                     ),

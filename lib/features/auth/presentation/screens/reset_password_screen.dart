@@ -106,27 +106,18 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Center(
-                        child: Icon(
-                          FLucideIcons.keyRound,
-                          color: AppTheme.white,
-                          size: 34,
-                        ),
-                      ),
-                      const SizedBox(height: 22),
                       Text(
                         widget.isFromRecovery
-                            ? 'Set New Password'
-                            : 'Change Password',
+                            ? 'Set new password'
+                            : 'Change password',
                         style: AppTheme.sora(
                           color: AppTheme.textPrimary,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           fontSize: 22,
                           letterSpacing: -0.4,
                         ),
-                        textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       Text(
                         widget.isFromRecovery
                             ? 'Use at least 6 characters with a capital letter, a lowercase letter, and a number.'
@@ -136,9 +127,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                           fontSize: 13.5,
                           height: 1.45,
                         ),
-                        textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 26),
+                      const SizedBox(height: 24),
                       if (_errorMessage != null) ...[
                         FAlert(
                           variant: .destructive,
@@ -159,8 +149,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                                   control: .managed(
                                     controller: _currentPasswordController,
                                   ),
-                                  label: const Text('Current Password'),
-                                  hint: 'Enter current password',
+                                  label: const Text('Current password'),
                                   textInputAction: TextInputAction.next,
                                   validator: (val) {
                                     if (val == null || val.trim().isEmpty) {
@@ -177,8 +166,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                                   controller: _passwordController,
                                   onChange: (_) => setState(() {}),
                                 ),
-                                label: const Text('New Password'),
-                                hint: 'Enter new password',
+                                label: const Text('New password'),
                                 textInputAction: TextInputAction.next,
                                 validator: (val) {
                                   final complexityError =
@@ -202,8 +190,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                                 control: .managed(
                                   controller: _confirmPasswordController,
                                 ),
-                                label: const Text('Confirm New Password'),
-                                hint: 'Confirm new password',
+                                label: const Text('Confirm new password'),
                                 textInputAction: TextInputAction.done,
                                 onSubmit: (_) =>
                                     _isLoading ? null : _handleUpdatePassword(),
@@ -228,7 +215,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                                 child: Text(
                                   _isLoading
                                       ? 'Updating...'
-                                      : 'Update Password',
+                                      : 'Update password',
                                 ),
                               ),
                             ],

@@ -243,7 +243,7 @@ final interactionObserverProvider = Provider.family<void, String>((ref, uid) {
         if (like.timestamp.isAfter(startTime) && notifiedLikeIds.add(like.id)) {
           NotificationService.showNotification(
             id: like.id.hashCode,
-            title: 'New Like!',
+            title: 'New like',
             body: 'Someone liked your profile.',
           );
         }

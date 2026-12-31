@@ -270,8 +270,8 @@ void main() {
         find.byKey(const ValueKey('signin_password')),
         'Password123',
       );
-      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign In'));
-      await tester.tap(find.widgetWithText(FButton, 'Sign In'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign in'));
+      await tester.tap(find.widgetWithText(FButton, 'Sign in'));
 
       for (int i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -333,8 +333,8 @@ void main() {
         find.byKey(const ValueKey('signin_password')),
         'Password123',
       );
-      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign In'));
-      await tester.tap(find.widgetWithText(FButton, 'Sign In'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign in'));
+      await tester.tap(find.widgetWithText(FButton, 'Sign in'));
 
       for (int i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -395,8 +395,8 @@ void main() {
         find.byKey(const ValueKey('signin_password')),
         'Password123',
       );
-      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign In'));
-      await tester.tap(find.widgetWithText(FButton, 'Sign In'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign in'));
+      await tester.tap(find.widgetWithText(FButton, 'Sign in'));
 
       for (int i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -446,8 +446,8 @@ void main() {
         find.byKey(const ValueKey('signin_password')),
         'Password123',
       );
-      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign In'));
-      await tester.tap(find.widgetWithText(FButton, 'Sign In'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign in'));
+      await tester.tap(find.widgetWithText(FButton, 'Sign in'));
 
       for (int i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -544,8 +544,8 @@ void main() {
         find.byKey(const ValueKey('signin_password')),
         'Password123',
       );
-      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign In'));
-      await tester.tap(find.widgetWithText(FButton, 'Sign In'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign in'));
+      await tester.tap(find.widgetWithText(FButton, 'Sign in'));
 
       for (int i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -647,8 +647,8 @@ void main() {
         find.byKey(const ValueKey('signin_password')),
         'Password123',
       );
-      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign In'));
-      await tester.tap(find.widgetWithText(FButton, 'Sign In'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign in'));
+      await tester.tap(find.widgetWithText(FButton, 'Sign in'));
 
       for (int i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 200));

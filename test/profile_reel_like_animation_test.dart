@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:forui/forui.dart' show FLucideIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -91,7 +92,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
 
       Finder heartBurstFinder() => find.byWidgetPredicate(
-            (w) => w is Icon && w.icon == Icons.favorite_rounded && w.size == 108,
+            (w) =>
+                w is Icon &&
+                w.icon == FLucideIcons.heart &&
+                w.size == 108,
           );
 
       expect(heartBurstFinder(), findsOneWidget);

@@ -202,13 +202,13 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                           if (mutual) {
                             AppFeedback.showLike(
                               context,
-                              'You and ${user.name} matched!',
+                              'You and ${user.name} matched',
                             );
                             Navigator.of(context).pop();
                           } else {
                             AppFeedback.showLike(
                               context,
-                              'Liked ${user.name}!',
+                              'Liked ${user.name}',
                             );
                           }
                         }

@@ -293,36 +293,17 @@ class _EmailVerificationScreenState
                   constraints: const BoxConstraints(maxWidth: 440),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Status icon
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
-                        child: _isVerified
-                            ? const Icon(
-                                FLucideIcons.circleCheck,
-                                key: ValueKey('verified'),
-                                color: AppTheme.activeGreen,
-                                size: 70,
-                              )
-                            : const Icon(
-                                key: ValueKey('pending'),
-                                FLucideIcons.mailOpen,
-                                color: AppTheme.white,
-                                size: 56,
-                              ),
-                      ),
-                      const SizedBox(height: 24),
-
                       // Title
                       Text(
-                        _isVerified ? 'Email Verified' : 'Check your inbox',
+                        _isVerified ? 'Email verified' : 'Check your inbox',
                         style: AppTheme.sora(
                           color: AppTheme.textPrimary,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           fontSize: 22,
                           letterSpacing: -0.4,
                         ),
-                        textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 12),
 
@@ -338,7 +319,6 @@ class _EmailVerificationScreenState
                                   fontSize: 14,
                                   height: 1.5,
                                 ),
-                                textAlign: TextAlign.center,
                               )
                             : Text(
                                 'We sent a verification link to\n${widget.email}\n\nOpen it to confirm your account.',
@@ -348,7 +328,6 @@ class _EmailVerificationScreenState
                                   fontSize: 14,
                                   height: 1.5,
                                 ),
-                                textAlign: TextAlign.center,
                               ),
                       ),
                       const SizedBox(height: 24),
@@ -388,8 +367,8 @@ class _EmailVerificationScreenState
                           child: Flexible(
                             child: Text(
                               hasSession
-                                  ? "I've Verified My Email"
-                                  : "I've Verified, Sign In",
+                                  ? "I've verified my email"
+                                  : "I've verified, sign in",
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -409,17 +388,17 @@ class _EmailVerificationScreenState
                           child: Flexible(
                             child: Text(
                               _resendCount >= _maxResendsPerSession
-                                  ? 'Resend Limit Reached'
+                                  ? 'Resend limit reached'
                                   : (_resendCooldown > 0
                                       ? 'Resend in ${_resendCooldown}s'
-                                      : 'Resend Verification Email'),
+                                      : 'Resend email'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ),
                         if (_resendCount >= _maxResendsPerSession) ...[
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           Text(
                             'Check Spam or Junk, or change your email below.',
                             textAlign: TextAlign.center,
@@ -450,14 +429,14 @@ class _EmailVerificationScreenState
                             ],
                           ),
                         ],
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 16),
                         FButton(
                           variant: .ghost,
                           mainAxisSize: .min,
                           onPress: _handleSignOutAndBack,
                           child: const Flexible(
                             child: Text(
-                              'Wrong email? Go back',
+                              'Use a different email',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),

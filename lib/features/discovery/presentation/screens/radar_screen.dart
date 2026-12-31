@@ -350,14 +350,12 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                 children: [
                   Row(
                     children: [
-                      const SizedBox(width: 1),
                       Text(
                         'Discover',
                         style: AppTheme.sora(
                           color: AppTheme.textPrimaryColor(context),
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.4,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -382,7 +380,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                    ),
                                    border: Border.all(
                                      color: AppTheme.warningAmber.withValues(
-                                       alpha: 0.48,
+                                       alpha: 0.3,
                                      ),
                                      width: 0.9,
                                    ),
@@ -396,24 +394,24 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                        const Icon(
                                          FLucideIcons.eyeOff,
                                          color: AppTheme.warningAmber,
-                                         size: 13,
+                                         size: 14,
                                        ),
-                                       const SizedBox(width: 5),
+                                       const SizedBox(width: 6),
                                        Text(
                                          'Undercover',
                                          maxLines: 1,
                                          style: AppTheme.sora(
                                            color: AppTheme.textPrimaryColor(context),
                                            fontSize: 11,
-                                           fontWeight: FontWeight.w600,
+                                           fontWeight: FontWeight.w500,
                                          ),
                                        ),
                                        Container(
                                          margin: const EdgeInsets.symmetric(
-                                           horizontal: 7,
+                                           horizontal: 8,
                                          ),
                                          width: 1,
-                                         height: 11,
+                                         height: 12,
                                          color: AppTheme.borderColor(context),
                                        ),
                                        AroundUPressScale(
@@ -452,7 +450,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                                    ? const Color(0xFFB45309) // darker amber for light theme
                                                    : AppTheme.warningAmber,
                                                fontSize: 11,
-                                               fontWeight: FontWeight.w700,
+                                               fontWeight: FontWeight.w600,
                                              ),
                                            ),
                                          ),
@@ -551,13 +549,6 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                               color: AppTheme.borderColor(context),
                               width: 0.9,
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppTheme.scrimColor(context),
-                                blurRadius: 20,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: stackContent,
@@ -573,7 +564,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                         children: [
                           if (hasPreviousProfile)
                             Tooltip(
-                              message: 'Previous Profile',
+                              message: 'Previous profile',
                               child: AroundUPressScale(
                                 enableHaptics: true,
                                 child: FButton.icon(
@@ -600,7 +591,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                             const SizedBox(height: 14),
                           if (hasNextProfile)
                             Tooltip(
-                              message: 'Next Profile',
+                              message: 'Next profile',
                               child: AroundUPressScale(
                                 enableHaptics: true,
                                 child: FButton.icon(
@@ -651,30 +642,73 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
   // ─────────────────────────────────────────────────────────────────────────
 
   Widget _buildLoadingState() {
+    final focusColor = AppTheme.textPrimaryColor(context);
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(
-            width: 52,
-            height: 52,
-            child: Center(
-              child: FCircularProgress(size: .lg),
+          SizedBox(
+            width: 96,
+            height: 96,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: focusColor.withValues(alpha: 0.08),
+                      width: 1,
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: focusColor.withValues(alpha: 0.14),
+                      width: 1,
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppTheme.borderColor(context),
+                      width: 1,
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: focusColor,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           Text(
             'Scanning for people nearby',
             style: AppTheme.sora(
               color: AppTheme.textPrimaryColor(context),
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              letterSpacing: -0.2,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Finding people nearby',
+            'Using your approximate location',
             style: AppTheme.sora(color: AppTheme.textSecondaryColor(context), fontSize: 13),
           ),
         ],
@@ -692,7 +726,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
           child: Padding(
@@ -717,8 +751,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                   style: AppTheme.sora(
                     color: AppTheme.textPrimaryColor(context),
                     fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
+                    fontWeight: FontWeight.w600,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -764,7 +797,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                           mainAxisSize: .min,
                           prefix: const Icon(FLucideIcons.refreshCw, size: 16),
                           onPress: () => _refreshDiscovery(currentUserId),
-                          child: const Text('Scan Again'),
+                          child: const Text('Scan again'),
                         ),
                       ),
                   ],
@@ -799,7 +832,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       iconData = FLucideIcons.shieldAlert;
       title = 'Location Access Required';
       description = 'Allow Location to see people nearby.';
-      primaryBtnLabel = 'Grant Permission';
+      primaryBtnLabel = 'Grant permission';
       primaryBtnAction = () async {
         if (_isGrantingPermission) return;
         setState(() => _isGrantingPermission = true);
@@ -859,7 +892,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
           }
         },
         child: Text(
-          'Open App Settings',
+          'Open app settings',
           style: AppTheme.sora(
             color: AppTheme.textSecondaryColor(context),
             fontWeight: FontWeight.w500,
@@ -870,7 +903,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       iconData = FLucideIcons.locateOff;
       title = 'Location Services Disabled';
       description = 'Turn on Location to see people nearby.';
-      primaryBtnLabel = 'Open Location Settings';
+      primaryBtnLabel = 'Open location settings';
       primaryBtnAction = () async {
         if (_isGrantingPermission) return;
         setState(() => _isGrantingPermission = true);
@@ -891,7 +924,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -910,10 +943,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                   title,
                   textAlign: TextAlign.center,
                   style: AppTheme.sora(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: AppTheme.textPrimaryColor(context),
                     fontSize: 18,
-                    letterSpacing: -0.2,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -936,7 +968,7 @@ style: AppTheme.sora(
                         ? const FCircularProgress(size: .sm)
                         : null,
                     child: Text(
-                      _isGrantingPermission ? 'Checking...' : primaryBtnLabel,
+                      _isGrantingPermission ? 'Checking' : primaryBtnLabel,
                     ),
                   ),
                 ),
@@ -952,5 +984,4 @@ style: AppTheme.sora(
     );
   }
 }
-
 

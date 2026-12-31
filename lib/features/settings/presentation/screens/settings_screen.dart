@@ -81,7 +81,7 @@ class SettingsScreen extends ConsumerWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTheme.sora(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: textPrimary,
                               fontSize: 16,
                             ),
@@ -140,7 +140,7 @@ class SettingsScreen extends ConsumerWidget {
                           child: Text(
                             'Settings',
                             style: AppTheme.sora(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: textPrimary,
                               fontSize: 18,
                             ),
@@ -382,7 +382,7 @@ class _SettingsBody extends ConsumerWidget {
                             child: Text(
                               isGhostMode ? 'Hidden' : 'Visible',
                               style: AppTheme.sora(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: isGhostMode
                                     ? AppTheme.warningAmber
@@ -857,8 +857,8 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
 
     final stepTitles = [
       'Delete Account?',
-      'Before You Go',
-      'Final Verification',
+      'Before you go',
+      'Final verification',
     ];
 
     return FDialog(
@@ -894,10 +894,9 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                         Text(
                           stepTitles[_step],
                           style: AppTheme.sora(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.errorRed,
                             fontSize: 17,
-                            letterSpacing: -0.2,
                           ),
                         ),
                         Text(
@@ -998,13 +997,13 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                                 duration: const Duration(milliseconds: 140),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
-                                  vertical: 7,
+                                  vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
                                   color: selected
                                       ? AppTheme.textPrimaryColor(dialogCtx)
                                       : AppTheme.componentSurfaceColor(dialogCtx),
-                                  borderRadius: BorderRadius.circular(20),
+                                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                                   border: Border.all(
                                     color: selected
                                         ? AppTheme.textPrimaryColor(dialogCtx)
@@ -1103,8 +1102,8 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                           FTextField.password(
                             key: const ValueKey('delete_account_password'),
                             control: .managed(controller: _passwordController),
-                            label: const Text('Enter your account password'),
-                            hint: 'Enter password',
+                            label: const Text('Account password'),
+                            hint: 'Password',
                             textInputAction: .done,
                             prefixBuilder: (ctx, style, _, variants) =>
                                 FTextField.prefixIconBuilder(
@@ -1277,7 +1276,7 @@ class _SettingsMenuItemState extends State<_SettingsMenuItem> {
     final chevronDefaultColor = AppTheme.textTertiaryColor(context);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
+      margin: const EdgeInsets.only(bottom: 4),
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _isHovered = true),
@@ -1287,10 +1286,10 @@ class _SettingsMenuItemState extends State<_SettingsMenuItem> {
           onTap: widget.onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: _isHovered ? hoverBg : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2),
               border: Border.all(
                 color: _isHovered ? hoverBorder : Colors.transparent,
                 width: 0.9,
@@ -1303,7 +1302,7 @@ class _SettingsMenuItemState extends State<_SettingsMenuItem> {
                   color: _isHovered ? iconHoverColor : iconDefaultColor,
                   size: 18,
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     widget.label,

@@ -50,9 +50,8 @@ class UserProfileView extends StatelessWidget {
     return Text(
       title,
       style: AppTheme.sora(
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         fontSize: 16,
-        letterSpacing: -0.2,
         color: AppTheme.textPrimaryColor(context),
       ),
     );
@@ -77,11 +76,11 @@ class UserProfileView extends StatelessWidget {
         Container(
           decoration: BoxDecoration(
             color: AppTheme.cardBackgroundColor(context),
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXl),
             border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(23.5),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXl - 0.5),
             child: AspectRatio(
               aspectRatio: kProfileMediaAspectRatio,
               child: Tooltip(
@@ -120,10 +119,10 @@ class UserProfileView extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTheme.sora(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   fontSize: 22,
                   color: AppTheme.textPrimaryColor(context),
-                  letterSpacing: -0.5,
+                  letterSpacing: -0.4,
                 ),
               ),
             ),
@@ -200,7 +199,6 @@ class UserProfileView extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 16),
               child: AroundUPressScale(
                 enableHaptics: true,
-                pressedScale: 0.985,
                 onTap: () => showFullScreenPhotoViewer(
                   context,
                   posts,
@@ -209,14 +207,14 @@ class UserProfileView extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     color: AppTheme.cardBackgroundColor(context),
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXl),
                     border: Border.all(
                       color: AppTheme.borderColor(context),
                       width: 0.9,
                     ),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(23.5),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXl - 0.5),
                     child: AspectRatio(
                       aspectRatio: kProfileMediaAspectRatio,
                       child: Tooltip(

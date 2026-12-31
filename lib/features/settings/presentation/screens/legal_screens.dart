@@ -20,7 +20,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           title: Text(
             'Privacy Policy',
             style: AppTheme.sora(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: AppTheme.textPrimaryColor(context),
               fontSize: 19,
             ),
@@ -42,7 +42,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                         Text(
                           'Privacy Policy',
                           style: AppTheme.sora(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.textPrimaryColor(context),
                             fontSize: 22,
                           ),
@@ -87,7 +87,7 @@ class TermsOfServiceScreen extends StatelessWidget {
           title: Text(
             'Terms of Service',
             style: AppTheme.sora(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: AppTheme.textPrimaryColor(context),
               fontSize: 19,
             ),
@@ -109,7 +109,7 @@ class TermsOfServiceScreen extends StatelessWidget {
                         Text(
                           'Terms of Service',
                           style: AppTheme.sora(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.textPrimaryColor(context),
                             fontSize: 22,
                           ),

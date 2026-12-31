@@ -75,7 +75,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
         tween: Tween<double>(
           begin: 0.0,
           end: 1.35,
-        ).chain(CurveTween(curve: Curves.easeOutBack)),
+        ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 9,
       ),
       TweenSequenceItem(
@@ -453,30 +453,10 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                             ),
                           );
                         },
-                        child: Container(
-                          padding: const EdgeInsets.all(26),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppTheme.heartRed.withValues(
-                                  alpha: 0.60,
-                                ),
-                                blurRadius: 55,
-                                spreadRadius: 14,
-                              ),
-                              BoxShadow(
-                                color: AppTheme.white.withValues(alpha: 0.25),
-                                blurRadius: 25,
-                                spreadRadius: 3,
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.favorite_rounded,
-                            color: AppTheme.heartRed,
-                            size: 108,
-                          ),
+                        child: const Icon(
+                          FLucideIcons.heart,
+                          color: AppTheme.heartRed,
+                          size: 108,
                         ),
                       ),
                     ),
@@ -749,7 +729,6 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
       waitDuration: const Duration(milliseconds: 500),
       child: AroundUPressScale(
         enableHaptics: true,
-        pressedScale: 0.9,
         onTap: isLoading ? null : onTap,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -775,7 +754,6 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
                 color: AppTheme.textPrimaryColor(context),
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
-                letterSpacing: 0.1,
               ),
             ),
           ],
@@ -824,9 +802,9 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
         );
         if (mounted) {
           if (mutual) {
-            AppFeedback.showLike(context, 'You and ${user.name} matched!');
+            AppFeedback.showLike(context, 'You and ${user.name} matched');
           } else {
-            AppFeedback.showLike(context, 'Liked ${user.name}!');
+            AppFeedback.showLike(context, 'Liked ${user.name}');
           }
         }
       }
@@ -1024,5 +1002,4 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
     );
   }
 }
-
 

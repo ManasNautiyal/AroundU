@@ -20,7 +20,7 @@ class AroundUPressScale extends StatefulWidget {
     required this.child,
     this.onTap,
     this.onLongPress,
-    this.pressedScale = 0.96,
+    this.pressedScale = 0.97,
     this.enableHaptics = false,
   });
 
@@ -62,7 +62,7 @@ class _AroundUPressScaleState extends State<AroundUPressScale> {
         child: AnimatedScale(
           scale: _isPressed ? widget.pressedScale : 1.0,
           duration: const Duration(milliseconds: 140),
-          curve: _isPressed ? Curves.easeOut : Curves.easeOutBack,
+          curve: Curves.easeOut,
           child: AnimatedOpacity(
             opacity: _isPressed ? 0.9 : 1.0,
             duration: const Duration(milliseconds: 120),
@@ -168,7 +168,7 @@ class AroundUStatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final fg = accentColor ?? AppTheme.textPrimaryColor(context);
     final pill = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: backgroundColor ??
             (accentColor != null
@@ -187,8 +187,8 @@ class AroundUStatusPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 13.5, color: fg),
-            const SizedBox(width: 6),
+            Icon(icon, size: 16, color: fg),
+            const SizedBox(width: 8),
           ],
           Flexible(
             child: Text(
@@ -197,9 +197,8 @@ class AroundUStatusPill extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: AppTheme.sora(
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: fg,
-                letterSpacing: -0.1,
               ),
             ),
           ),
@@ -274,11 +273,11 @@ class AroundUEmptyState extends StatelessWidget {
       context,
       Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+              padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -291,15 +290,14 @@ class AroundUEmptyState extends StatelessWidget {
                       color: iconColor ?? AppTheme.textSecondaryColor(context),
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
                   Text(
                     title,
                     textAlign: TextAlign.center,
                     style: AppTheme.sora(
                       color: AppTheme.textPrimaryColor(context),
                       fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -428,17 +426,16 @@ class AroundUProfileStat extends StatelessWidget {
         Text(
           '$value',
           style: AppTheme.sora(
-            fontWeight: FontWeight.w700,
-            fontSize: 15.5,
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
             color: AppTheme.textPrimaryColor(context),
-            letterSpacing: -0.2,
-          ),
+          ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
         ),
         const SizedBox(width: 6),
         Text(
           label,
           style: AppTheme.sora(
-            fontSize: 14.5,
+            fontSize: 14,
             fontWeight: FontWeight.w400,
             color: AppTheme.textSecondaryColor(context),
           ),
@@ -447,14 +444,13 @@ class AroundUProfileStat extends StatelessWidget {
     );
 
     final padded = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
       child: row,
     );
 
     final interactive = onTap != null
         ? AroundUPressScale(
             enableHaptics: true,
-            pressedScale: 0.96,
             onTap: onTap,
             child: padded,
           )
@@ -488,7 +484,6 @@ class AroundUProfilePillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final btn = AroundUPressScale(
       enableHaptics: onPress != null,
-      pressedScale: 0.98,
       child: FButton(
         variant: isPrimary ? .primary : .outline,
         size: .lg,
@@ -501,13 +496,6 @@ class AroundUProfilePillButton extends StatelessWidget {
                     ? null
                     : Border.all(color: AppTheme.borderColor(context), width: 0.9),
                 borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.scrimColor(context),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
               ),
             ),
             .exact(
@@ -527,10 +515,9 @@ class AroundUProfilePillButton extends StatelessWidget {
               label,
               maxLines: 1,
               style: AppTheme.sora(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
                 color: isPrimary ? AppTheme.black : AppTheme.textPrimaryColor(context),
-                letterSpacing: -0.1,
               ),
             ),
           ),
@@ -582,7 +569,6 @@ class AroundUHorizontalScrollButton extends StatelessWidget {
         label: tooltip,
         child: AroundUPressScale(
           enableHaptics: true,
-          pressedScale: 0.92,
           onTap: onPress,
           child: Container(
             width: 30,

@@ -307,7 +307,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                   onTap: () => ref.read(mainNavTabProvider.notifier).setTab(0),
                   iconBuilder: (selected) => Icon(
                     FLucideIcons.compass,
-                    size: 22,
+                    size: 20,
                     color: selected ? AppTheme.white : const Color(0xFFD4D4D8),
                   ),
                 ),
@@ -318,7 +318,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                   iconBuilder: (selected) => _ChatNavIconWithBadge(
                     icon: FLucideIcons.messageCircle,
                     count: chatBadgeCount,
-                    size: 22,
+                    size: 20,
                     color: selected ? AppTheme.white : const Color(0xFFD4D4D8),
                   ),
                 ),
@@ -329,7 +329,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                   iconBuilder: (selected) => _ChatNavIconWithBadge(
                     icon: FLucideIcons.messagesSquare,
                     count: roomsBadgeCount,
-                    size: 22,
+                    size: 20,
                     color: selected ? AppTheme.white : const Color(0xFFD4D4D8),
                   ),
                 ),
@@ -339,7 +339,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                   onTap: () => ref.read(mainNavTabProvider.notifier).setTab(3),
                   iconBuilder: (selected) => Icon(
                     FLucideIcons.heart,
-                    size: 22,
+                    size: 20,
                     color: selected ? AppTheme.white : const Color(0xFFD4D4D8),
                   ),
                 ),
@@ -362,7 +362,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                         ref.read(mainNavTabProvider.notifier).setTab(5),
                     iconBuilder: (selected) => Icon(
                       FLucideIcons.shieldCheck,
-                      size: 22,
+                      size: 20,
                       color: selected
                           ? AppTheme.white
                           : const Color(0xFFD4D4D8),
@@ -436,7 +436,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 24, 12, 26),
+      padding: const EdgeInsets.fromLTRB(12, 24, 12, 24),
       child: Center(
         child: AroundUPressScale(
           onTap: () => ref.read(mainNavTabProvider.notifier).setTab(0),
@@ -500,7 +500,7 @@ class _ChatNavIconWithBadge extends StatelessWidget {
             right: -9,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-              constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
               decoration: BoxDecoration(
                 color: AppTheme.heartRed,
                 borderRadius: BorderRadius.circular(AppTheme.radiusFull),
@@ -511,8 +511,8 @@ class _ChatNavIconWithBadge extends StatelessWidget {
                   count > 99 ? '99+' : '$count',
                   style: AppTheme.sora(
                     color: AppTheme.white,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                     height: 1.1,
                   ),
                 ),
@@ -551,26 +551,31 @@ class _SidebarNavRowState extends State<_SidebarNavRow> {
       button: true,
       selected: widget.selected,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
           child: AroundUPressScale(
             onTap: widget.onTap,
-            pressedScale: 0.97,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 140),
-              height: 46,
+              height: 44,
               decoration: BoxDecoration(
                 color: _hovered
                     ? AppTheme.darkGray
                     : (widget.selected
                           ? AppTheme.textPrimaryColor(
                               context,
-                            ).withValues(alpha: 0.05)
+                            ).withValues(alpha: 0.06)
                           : Colors.transparent),
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: widget.selected
+                      ? AppTheme.textPrimaryColor(context).withValues(alpha: 0.08)
+                      : Colors.transparent,
+                  width: 0.8,
+                ),
               ),
               child: Center(child: widget.iconBuilder(widget.selected)),
             ),
@@ -692,7 +697,7 @@ class _SidebarMoreMenu extends ConsumerWidget {
           onTap: controller.toggle,
           iconBuilder: (_) => Icon(
             FLucideIcons.menu,
-            size: 22,
+            size: 20,
             color: AppTheme.textSecondaryColor(btnCtx),
           ),
         ),
@@ -825,7 +830,6 @@ class _MobileNavItem extends StatelessWidget {
       selected: isSelected,
       child: AroundUPressScale(
         onTap: onTap,
-        pressedScale: 0.95,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Center(
@@ -835,19 +839,19 @@ class _MobileNavItem extends StatelessWidget {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Icon(item.icon, size: 24, color: color),
+                  Icon(item.icon, size: 20, color: color),
                   if (showBadge)
                     Positioned(
                       top: -6,
-                      right: -8,
+                      right: -10,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 5,
                           vertical: 1,
                         ),
                         constraints: const BoxConstraints(
-                          minWidth: 16,
-                          minHeight: 16,
+                          minWidth: 18,
+                          minHeight: 18,
                         ),
                         decoration: BoxDecoration(
                           color: AppTheme.heartRed,
@@ -863,8 +867,8 @@ class _MobileNavItem extends StatelessWidget {
                                 : '${item.badgeCount!}',
                             style: AppTheme.sora(
                               color: AppTheme.white,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
                               height: 1.1,
                             ),
                           ),

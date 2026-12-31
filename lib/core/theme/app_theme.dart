@@ -320,13 +320,6 @@ static TextStyle sora({
               borderRadius: _foruiBorderRadius.xl,
             ),
             color: offBlack,
-            shadows: const [
-              BoxShadow(
-                color: Color(0x88000000),
-                blurRadius: 32,
-                offset: Offset(0, 14),
-              ),
-            ],
           ),
         ),
         insetPadding: EdgeInsetsGeometryDelta.value(
@@ -336,8 +329,7 @@ static TextStyle sora({
           sora(
             color: textPrimary,
             fontSize: 17,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
+            fontWeight: FontWeight.w600,
             height: 1.25,
           ),
         ),
@@ -451,13 +443,6 @@ static TextStyle sora({
               borderRadius: _foruiBorderRadius.xl,
             ),
             color: lightSurface,
-            shadows: const [
-              BoxShadow(
-                color: Color(0x44000000),
-                blurRadius: 32,
-                offset: Offset(0, 14),
-              ),
-            ],
           ),
         ),
         insetPadding: EdgeInsetsGeometryDelta.value(
@@ -467,8 +452,7 @@ static TextStyle sora({
           sora(
             color: lightTextPrimary,
             fontSize: 17,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
+            fontWeight: FontWeight.w600,
             height: 1.25,
           ),
         ),
@@ -667,28 +651,28 @@ static TextStyle sora({
     return TextTheme(
       displayLarge: sora(
         fontSize: 30,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         letterSpacing: -0.9,
         height: 1.2,
         color: textPrimary,
       ),
       displayMedium: sora(
         fontSize: 26,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         letterSpacing: -0.7,
         height: 1.25,
         color: textPrimary,
       ),
       displaySmall: sora(
         fontSize: 22,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         letterSpacing: -0.5,
         height: 1.3,
         color: textPrimary,
       ),
       headlineLarge: sora(
         fontSize: 20,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         letterSpacing: -0.4,
         height: 1.3,
         color: textPrimary,
@@ -696,27 +680,23 @@ static TextStyle sora({
       headlineMedium: sora(
         fontSize: 18,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.3,
         height: 1.35,
         color: textPrimary,
       ),
       headlineSmall: sora(
         fontSize: 16,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
         height: 1.4,
         color: textPrimary,
       ),
       titleLarge: sora(
         fontSize: 16,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
         color: textPrimary,
       ),
       titleMedium: sora(
         fontSize: 14,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.1,
         color: textPrimary,
       ),
       titleSmall: sora(
@@ -729,7 +709,6 @@ static TextStyle sora({
         fontSize: 15,
         fontWeight: FontWeight.w400,
         height: 1.5,
-        letterSpacing: -0.1,
         color: textPrimary,
       ),
       bodyMedium: sora(
@@ -747,19 +726,19 @@ static TextStyle sora({
       labelLarge: sora(
         fontSize: 13.5,
         fontWeight: FontWeight.w600,
-        letterSpacing: 0.1,
+        letterSpacing: 0,
         color: textPrimary,
       ),
       labelMedium: sora(
         fontSize: 12,
         fontWeight: FontWeight.w500,
-        letterSpacing: 0.1,
+        letterSpacing: 0,
         color: textSecondary,
       ),
       labelSmall: sora(
         fontSize: 11,
         fontWeight: FontWeight.w500,
-        letterSpacing: 0.2,
+        letterSpacing: 0,
         color: textSecondary,
       ),
     );
@@ -783,8 +762,7 @@ static TextStyle sora({
         titleTextStyle: sora(
           color: white,
           fontSize: 17,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
+          fontWeight: FontWeight.w600,
         ),
       ),
       cardTheme: CardThemeData(
@@ -817,14 +795,14 @@ static TextStyle sora({
               fontSize: 11,
               fontWeight: FontWeight.w600,
               color: white,
-              letterSpacing: 0.1,
+              letterSpacing: 0,
             );
           }
           return sora(
             fontSize: 11,
             fontWeight: FontWeight.w500,
             color: textSecondary,
-            letterSpacing: 0.1,
+            letterSpacing: 0,
           );
         }),
       ),
@@ -840,7 +818,6 @@ static TextStyle sora({
           textStyle: sora(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            letterSpacing: -0.1,
           ),
         ),
       ),
@@ -856,7 +833,6 @@ static TextStyle sora({
           textStyle: sora(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            letterSpacing: -0.1,
           ),
         ),
       ),
@@ -872,7 +848,6 @@ static TextStyle sora({
           textStyle: sora(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            letterSpacing: -0.1,
           ),
         ),
       ),
@@ -940,8 +915,7 @@ static TextStyle sora({
         titleTextStyle: sora(
           color: white,
           fontSize: 17,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.2,
+          fontWeight: FontWeight.w600,
         ),
         contentTextStyle: sora(
           color: textSecondary,
@@ -1067,28 +1041,28 @@ static TextStyle sora({
     return TextTheme(
       displayLarge: sora(
         fontSize: 30,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         letterSpacing: -0.9,
         height: 1.2,
         color: lightTextPrimary,
       ),
       displayMedium: sora(
         fontSize: 26,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         letterSpacing: -0.7,
         height: 1.25,
         color: lightTextPrimary,
       ),
       displaySmall: sora(
         fontSize: 22,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         letterSpacing: -0.5,
         height: 1.3,
         color: lightTextPrimary,
       ),
       headlineLarge: sora(
         fontSize: 20,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         letterSpacing: -0.4,
         height: 1.3,
         color: lightTextPrimary,
@@ -1096,27 +1070,23 @@ static TextStyle sora({
       headlineMedium: sora(
         fontSize: 18,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.3,
         height: 1.35,
         color: lightTextPrimary,
       ),
       headlineSmall: sora(
         fontSize: 16,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
         height: 1.4,
         color: lightTextPrimary,
       ),
       titleLarge: sora(
         fontSize: 16,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
         color: lightTextPrimary,
       ),
       titleMedium: sora(
         fontSize: 14,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.1,
         color: lightTextPrimary,
       ),
       titleSmall: sora(
@@ -1129,7 +1099,6 @@ static TextStyle sora({
         fontSize: 15,
         fontWeight: FontWeight.w400,
         height: 1.5,
-        letterSpacing: -0.1,
         color: lightTextPrimary,
       ),
       bodyMedium: sora(
@@ -1147,19 +1116,19 @@ static TextStyle sora({
       labelLarge: sora(
         fontSize: 13.5,
         fontWeight: FontWeight.w600,
-        letterSpacing: 0.1,
+        letterSpacing: 0,
         color: lightTextPrimary,
       ),
       labelMedium: sora(
         fontSize: 12,
         fontWeight: FontWeight.w500,
-        letterSpacing: 0.1,
+        letterSpacing: 0,
         color: lightTextSecondary,
       ),
       labelSmall: sora(
         fontSize: 11,
         fontWeight: FontWeight.w500,
-        letterSpacing: 0.2,
+        letterSpacing: 0,
         color: lightTextSecondary,
       ),
     );
@@ -1183,8 +1152,7 @@ static TextStyle sora({
         titleTextStyle: sora(
           color: lightTextPrimary,
           fontSize: 17,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
+          fontWeight: FontWeight.w600,
         ),
       ),
       cardTheme: CardThemeData(
@@ -1217,14 +1185,14 @@ static TextStyle sora({
               fontSize: 11,
               fontWeight: FontWeight.w600,
               color: lightSurface,
-              letterSpacing: 0.1,
+              letterSpacing: 0,
             );
           }
           return sora(
             fontSize: 11,
             fontWeight: FontWeight.w500,
             color: lightTextSecondary,
-            letterSpacing: 0.1,
+            letterSpacing: 0,
           );
         }),
       ),
@@ -1240,7 +1208,6 @@ static TextStyle sora({
           textStyle: sora(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            letterSpacing: -0.1,
           ),
         ),
       ),
@@ -1256,7 +1223,6 @@ static TextStyle sora({
           textStyle: sora(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            letterSpacing: -0.1,
           ),
         ),
       ),
@@ -1272,7 +1238,6 @@ static TextStyle sora({
           textStyle: sora(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            letterSpacing: -0.1,
           ),
         ),
       ),
@@ -1340,8 +1305,7 @@ static TextStyle sora({
         titleTextStyle: sora(
           color: lightTextPrimary,
           fontSize: 17,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.2,
+          fontWeight: FontWeight.w600,
         ),
         contentTextStyle: sora(
           color: lightTextSecondary,
@@ -1618,7 +1582,7 @@ class AppDecorations {
   /// Standard drag handle for bottom sheets
   static Widget dragHandle(BuildContext context) => Center(
         child: Container(
-          margin: const EdgeInsets.only(top: 10, bottom: 18),
+          margin: const EdgeInsets.only(top: 12, bottom: 16),
           height: 4,
           width: 36,
           decoration: BoxDecoration(
@@ -1839,7 +1803,7 @@ class AppDialogs {
     BuildContext context, {
     required String title,
     required String message,
-    String buttonText = 'Got It',
+    String buttonText = 'Got it',
     IconData? icon,
     Color? iconColor,
     bool barrierDismissible = true,
@@ -2046,13 +2010,6 @@ class AppFeedback {
                 borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
               color: AppTheme.elevatedSurfaceColor(toastTarget),
-              shadows: const [
-                BoxShadow(
-                  color: Color(0x66000000),
-                  blurRadius: 20,
-                  offset: Offset(0, 8),
-                ),
-              ],
             ),
           ),
         ),
@@ -2100,6 +2057,5 @@ class AppFeedback {
     );
   }
 }
-
 
 

@@ -261,14 +261,13 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                     ),
                   ),
                   child: Text(
-                    widget.roleLabel!.toUpperCase(),
+                    widget.roleLabel!,
                     style: AppTheme.sora(
                       color: widget.isReportedRole
                           ? AppTheme.heartRed
                           : AppTheme.infoBlue,
                       fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 )
@@ -278,7 +277,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                   style: AppTheme.sora(
                     color: AppTheme.textPrimaryColor(context),
                     fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               const Spacer(),
@@ -337,7 +336,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                 style: AppTheme.sora(
                   color: AppTheme.textPrimaryColor(context),
                   fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 6),
@@ -569,10 +568,9 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                 TextSpan(
                   text: profile.displayName,
                   style: AppTheme.sora(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     fontSize: fontSize,
                     color: AppTheme.textPrimaryColor(context),
-                    letterSpacing: -0.3,
                   ),
                 ),
                 if (profile.age != null)
@@ -597,22 +595,22 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
   Widget _buildStatusChips(AdminUserProfile profile) {
     final badges = <Widget>[];
     if (profile.isBanned) {
-      badges.add(_statusChip('BANNED', AppTheme.heartRed));
+      badges.add(_statusChip('Banned', AppTheme.heartRed));
     }
     if (profile.isDeleted) {
-      badges.add(_statusChip('DELETED', AppTheme.textSecondary));
+      badges.add(_statusChip('Deleted', AppTheme.textSecondary));
     }
     if (profile.isAdmin) {
-      badges.add(_statusChip('ADMIN', AppTheme.textPrimaryColor(context)));
+      badges.add(_statusChip('Admin', AppTheme.textPrimaryColor(context)));
     }
     if (profile.isEmailVerified) {
-      badges.add(_statusChip('VERIFIED', AppTheme.textPrimaryColor(context)));
+      badges.add(_statusChip('Verified', AppTheme.textPrimaryColor(context)));
     }
     if (profile.isGhostMode) {
-      badges.add(_statusChip('UNDERCOVER', AppTheme.warningAmber));
+      badges.add(_statusChip('Undercover', AppTheme.warningAmber));
     }
     if (!profile.isProfileCompleted) {
-      badges.add(_statusChip('INCOMPLETE PROFILE', AppTheme.textTertiary));
+      badges.add(_statusChip('Incomplete profile', AppTheme.textTertiary));
     }
     if (badges.isEmpty) {
       return const SizedBox.shrink();
@@ -641,8 +639,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
         style: AppTheme.sora(
           color: color,
           fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.4,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
@@ -685,7 +682,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                     value,
                     style: AppTheme.sora(
                       color: AppTheme.textPrimaryColor(context),
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       fontSize: 16,
                     ),
                   ),
@@ -738,7 +735,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                   style: AppTheme.sora(
                     color: AppTheme.textTertiary,
                     fontSize: 13,
-                  ).copyWith(fontStyle: FontStyle.italic),
+                  ),
                 ),
             ],
           ),
@@ -852,7 +849,7 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
             style: AppTheme.sora(
               color: AppTheme.textPrimaryColor(context),
               fontSize: 15,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 12),
@@ -869,7 +866,6 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
             itemBuilder: (context, index) {
               return AroundUPressScale(
                 enableHaptics: true,
-                pressedScale: 0.98,
                 onTap: () => showFullScreenPhotoViewer(
                   context,
                   allPhotos,
@@ -981,5 +977,4 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
     return trimmed[0].toUpperCase() + trimmed.substring(1);
   }
 }
-
 

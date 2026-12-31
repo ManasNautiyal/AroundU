@@ -318,7 +318,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Bio heading and text
-      expect(find.text('BIO'), findsOneWidget);
+      expect(find.text('Bio'), findsOneWidget);
       expect(find.textContaining('Coffee nearby and always up for a walk'), findsOneWidget);
 
       expect(find.byIcon(FLucideIcons.sparkles), findsNothing);

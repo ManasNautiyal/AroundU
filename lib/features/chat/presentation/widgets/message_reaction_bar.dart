@@ -108,7 +108,6 @@ class MessageReactionBar extends StatelessWidget {
                           : message.reactions.containsValue(emoji);
                       return AroundUPressScale(
                         enableHaptics: true,
-                        pressedScale: 0.85,
                         onTap: () {
                           Navigator.pop(context);
                           onReactionSelected(emoji);
@@ -264,13 +263,6 @@ class MessageReactionDisplay extends StatelessWidget {
           color: theme.colorScheme.outline.withValues(alpha: 0.3),
           width: 1.0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.scrimColor(context).withValues(alpha: 0.1),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -282,7 +274,7 @@ class MessageReactionDisplay extends StatelessWidget {
               '${reactions.length}',
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 10,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],

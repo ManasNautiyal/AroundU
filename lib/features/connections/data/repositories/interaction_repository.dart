@@ -568,7 +568,7 @@ class InteractionRepository {
   }) async {
     final introText = request.introMessage.trim().isNotEmpty
         ? request.introMessage.trim()
-        : 'Connected!';
+        : 'Connected';
 
     try {
       // 1. First, attempt atomic RPC execution if installed on backend

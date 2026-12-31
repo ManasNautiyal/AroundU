@@ -54,7 +54,7 @@ class QuotedMessageInputPreview extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: primaryColor,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -133,7 +133,7 @@ class QuotedMessageBubbleCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelSmall?.copyWith(
               color: accentColor,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 2),
@@ -149,7 +149,6 @@ class QuotedMessageBubbleCard extends StatelessWidget {
 
     if (onTap == null) return card;
     return AroundUPressScale(
-      pressedScale: 0.98,
       onTap: onTap,
       child: card,
     );

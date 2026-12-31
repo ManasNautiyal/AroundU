@@ -65,9 +65,8 @@ Future<bool> showConnectionIntroSheet(
                                     overflow: TextOverflow.ellipsis,
                                     style: AppTheme.sora(
                                       color: AppTheme.textPrimaryColor(builderContext),
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 17,
-                                      letterSpacing: -0.2,
                                     ),
                                   ),
                                   Text(
@@ -114,7 +113,7 @@ Future<bool> showConnectionIntroSheet(
                         maxLength: 500,
                         textCapitalization: .sentences,
                         label: const Text('Message'),
-                        hint: 'Write a short message...',
+                        hint: 'Write a short message',
                       ),
                       if (errorText != null) ...[
                         const SizedBox(height: 8),
@@ -247,7 +246,7 @@ Future<bool> showConnectionIntroSheet(
   if (sent == true && context.mounted) {
     AppFeedback.showSuccess(
       context,
-      'Chat request sent to ${targetUser.name}!',
+      'Chat request sent to ${targetUser.name}',
     );
     return true;
   }
@@ -302,7 +301,7 @@ Future<void> showIncomingConnectionRequestSheet(
                                   style: AppTheme.sora(
                                     color: AppTheme.textPrimaryColor(builderContext),
                                     fontSize: 18,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 Text(
@@ -342,7 +341,7 @@ Future<void> showIncomingConnectionRequestSheet(
                               color: AppTheme.textPrimaryColor(builderContext),
                               fontSize: 14,
                               height: 1.45,
-                            ).copyWith(fontStyle: FontStyle.italic),
+                            ),
                           ),
                         ),
                       ),

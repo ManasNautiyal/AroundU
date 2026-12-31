@@ -869,8 +869,8 @@ void main() {
         'Password123',
       );
 
-      await tester.ensureVisible(find.widgetWithText(FButton, 'Sign Up'));
-      await tester.tap(find.widgetWithText(FButton, 'Sign Up'));
+      await tester.ensureVisible(find.widgetWithText(FButton, 'Create account'));
+      await tester.tap(find.widgetWithText(FButton, 'Create account'));
       await tester.pumpAndSettle();
 
       // Verify EmailVerificationScreen is displayed with link-only guidance and NO OTP/code field.
@@ -881,18 +881,18 @@ void main() {
       expect(find.text('Check your inbox'), findsOneWidget);
       expect(find.textContaining('alice@gmail.com'), findsOneWidget);
       expect(find.textContaining('no code needed'), findsOneWidget);
-      expect(find.text("I've Verified, Sign In"), findsOneWidget);
+      expect(find.text("I've verified, sign in"), findsOneWidget);
       expect(find.textContaining('Resend in '), findsOneWidget);
 
-      // Tapping "I've Verified, Sign In" returns to LoginScreen in Sign In mode.
-      await tester.ensureVisible(find.text("I've Verified, Sign In"));
-      await tester.tap(find.text("I've Verified, Sign In"));
+      // Tapping "I've verified, sign in" returns to LoginScreen in Sign In mode.
+      await tester.ensureVisible(find.text("I've verified, sign in"));
+      await tester.tap(find.text("I've verified, sign in"));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
       expect(find.byType(EmailVerificationScreen), findsNothing);
-      expect(find.text('Sign in to AroundU'), findsOneWidget);
-      expect(find.widgetWithText(FButton, 'Sign In'), findsOneWidget);
+      expect(find.text('See who is nearby'), findsOneWidget);
+      expect(find.widgetWithText(FButton, 'Sign in'), findsOneWidget);
     },
   );
 
@@ -1030,13 +1030,13 @@ void main() {
       }
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Creating your profile...'), findsOneWidget);
+      expect(find.text('Creating your profile'), findsOneWidget);
       expect(find.text('Saving your profile...'), findsOneWidget);
       expect(find.textContaining('Setting up your account.'), findsOneWidget);
 
       createCompleter.complete();
       await tester.pumpAndSettle();
-      expect(find.text('Profile Created!'), findsOneWidget);
+      expect(find.text('Profile created'), findsOneWidget);
     },
   );
 
@@ -1060,7 +1060,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Change Password'), findsOneWidget);
+      expect(find.text('Change password'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('change_password_current')),
         findsOneWidget,
@@ -1075,8 +1075,8 @@ void main() {
         find.byKey(const ValueKey('change_password_confirm')),
         'NewPass123',
       );
-      await tester.ensureVisible(find.text('Update Password'));
-      await tester.tap(find.text('Update Password'));
+      await tester.ensureVisible(find.text('Update password'));
+      await tester.tap(find.text('Update password'));
       await tester.pumpAndSettle();
       expect(find.text('Please enter your current password'), findsOneWidget);
 
@@ -1085,8 +1085,8 @@ void main() {
         find.byKey(const ValueKey('change_password_current')),
         'WrongPass123',
       );
-      await tester.ensureVisible(find.text('Update Password'));
-      await tester.tap(find.text('Update Password'));
+      await tester.ensureVisible(find.text('Update password'));
+      await tester.tap(find.text('Update password'));
       await tester.pumpAndSettle();
       expect(
         find.text('Current password is incorrect. Please try again.'),
@@ -1112,8 +1112,8 @@ void main() {
         find.byKey(const ValueKey('change_password_confirm')),
         'OldPassword123',
       );
-      await tester.ensureVisible(find.text('Update Password'));
-      await tester.tap(find.text('Update Password'));
+      await tester.ensureVisible(find.text('Update password'));
+      await tester.tap(find.text('Update password'));
       await tester.pumpAndSettle();
       expect(
         find.text('New password must be different from your current password.'),
@@ -1129,8 +1129,8 @@ void main() {
         find.byKey(const ValueKey('change_password_confirm')),
         'FreshPass123',
       );
-      await tester.ensureVisible(find.text('Update Password'));
-      await tester.tap(find.text('Update Password'));
+      await tester.ensureVisible(find.text('Update password'));
+      await tester.tap(find.text('Update password'));
       await tester.pumpAndSettle();
       expect(fakeAuth.lastCurrentPassword, equals('OldPassword123'));
       expect(fakeAuth.lastUpdatedPassword, equals('FreshPass123'));
@@ -1150,7 +1150,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Set New Password'), findsOneWidget);
+      expect(find.text('Set new password'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('change_password_current')),
         findsNothing,
@@ -1163,8 +1163,8 @@ void main() {
         find.byKey(const ValueKey('change_password_confirm')),
         'RecoveredPass123',
       );
-      await tester.ensureVisible(find.text('Update Password'));
-      await tester.tap(find.text('Update Password'));
+      await tester.ensureVisible(find.text('Update password'));
+      await tester.tap(find.text('Update password'));
       await tester.pumpAndSettle();
       expect(fakeRecoveryAuth.lastCurrentPassword, isNull);
       expect(fakeRecoveryAuth.lastUpdatedPassword, equals('RecoveredPass123'));
@@ -1191,12 +1191,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // 1. Open Forgot Password sheet, focus text field, simulate keyboard inset, and dismiss by tapping scrim.
-      await tester.tap(find.text('Reset password'));
+      await tester.tap(find.text('Forgot password'));
       await tester.pumpAndSettle();
-      expect(find.text('Reset Password'), findsOneWidget);
+      expect(find.text('Reset password'), findsOneWidget);
 
       await tester.enterText(
-        find.widgetWithText(FTextFormField, 'Email Address').last,
+        find.widgetWithText(FTextFormField, 'Email address').last,
         'alice@gmail.com',
       );
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
@@ -1206,34 +1206,34 @@ void main() {
       tester.view.viewInsets = FakeViewPadding.zero;
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Reset Password'), findsNothing);
+      expect(find.text('Reset password'), findsNothing);
 
       // 2. Re-open Forgot Password sheet, test failure error, then submit valid email successfully.
       fakeAuth.resetPasswordShouldFail = true;
-      await tester.tap(find.text('Reset password'));
+      await tester.tap(find.text('Forgot password'));
       await tester.pumpAndSettle();
 
       await tester.enterText(
-        find.widgetWithText(FTextFormField, 'Email Address').last,
+        find.widgetWithText(FTextFormField, 'Email address').last,
         'alice@gmail.com',
       );
-      await tester.tap(find.text('Send Reset Link'));
+      await tester.tap(find.text('Send reset link'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Reset Password'), findsOneWidget);
+      expect(find.text('Reset password'), findsOneWidget);
       expect(
         find.text('No account found with this email address.'),
         findsOneWidget,
       );
 
       fakeAuth.resetPasswordShouldFail = false;
-      await tester.tap(find.text('Send Reset Link'));
+      await tester.tap(find.text('Send reset link'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(fakeAuth.lastResetEmail, equals('alice@gmail.com'));
-      expect(find.text('Reset Password'), findsNothing);
+      expect(find.text('Reset password'), findsNothing);
       expect(
-        find.text('Password reset link sent to alice@gmail.com!'),
+        find.text('Password reset link sent to alice@gmail.com'),
         findsOneWidget,
       );
       await tester.pump(const Duration(seconds: 3));

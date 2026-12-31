@@ -34,7 +34,7 @@ class BlockedUsersScreen extends ConsumerWidget {
           title: Text(
             'Blocked Users',
             style: AppTheme.sora(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               fontSize: 18,
               color: AppTheme.textPrimaryColor(context),
             ),

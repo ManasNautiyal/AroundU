@@ -162,7 +162,7 @@ void main() {
 
       expect(interactionRepo.lastIntroMessage, 'Hey, grab a coffee?');
       expect(find.text('Text Maya'), findsNothing);
-      expect(find.text('Chat request sent to Maya!'), findsOneWidget);
+      expect(find.text('Chat request sent to Maya'), findsOneWidget);
 
       // Advance past deferred controller disposal timer cleanly.
       await tester.pump(const Duration(milliseconds: 350));

@@ -254,7 +254,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Profile Created!',
+                      'Profile created',
                       style: dialogStyle.titleTextStyle,
                     ),
                   ),
@@ -278,7 +278,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                     Navigator.of(context).pop();
                   }
                 },
-                child: const Text("Let's Go"),
+                child: const Text('Continue'),
               ),
             ],
           ),
@@ -312,7 +312,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         child: FScaffold(
           childPad: false,
           header: FHeader.nested(
-            title: const Text('Create Profile'),
+            title: const Text('Create profile'),
             prefixes: [
               if (!state.isLoading && state.currentPage > 0)
                 FHeaderAction.back(onPress: _previousPage),
@@ -374,7 +374,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   }
 
   Widget _buildCreatingProfileLoading(OnboardingState state) {
-    final statusText = state.loadingMessage ?? 'Saving your profile details...';
+    final statusText = state.loadingMessage ?? 'Saving your profile details';
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
@@ -395,11 +395,11 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 ),
                 const SizedBox(height: 22),
                 Text(
-                  'Creating your profile...',
+                  'Creating your profile',
                   style: AppTheme.sora(
                     color: AppTheme.textPrimary,
                     fontSize: 19,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     letterSpacing: -0.3,
                   ),
                   textAlign: TextAlign.center,
@@ -437,7 +437,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   }
 
   Widget _buildProgressIndicator(int currentPage) {
-    const labels = ['Basic Info', 'Profile Pictures'];
+    const labels = ['Basic info', 'Profile pictures'];
     return Padding(
       padding: const EdgeInsets.fromLTRB(24.0, 12.0, 24.0, 8.0),
       child: Column(
@@ -518,7 +518,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             Text(
               'Tell us about yourself',
               style: AppTheme.sora(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: AppTheme.textPrimary,
                 fontSize: 22,
                 letterSpacing: -0.4,
@@ -549,7 +549,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                             .updateName(val.text),
                       ),
                       label: const Text('Name *'),
-                      hint: 'What should we call you?',
+                      hint: 'Your name',
                       textCapitalization: TextCapitalization.words,
                       prefixBuilder: (ctx, style, variants) =>
                           FTextField.prefixIconBuilder(
@@ -571,7 +571,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                             .updateBio(val.text),
                       ),
                       label: const Text('Bio'),
-                      hint: 'Share a little about yourself (optional)',
+                      hint: 'Tell people about yourself',
                       textCapitalization: TextCapitalization.sentences,
                       minLines: 3,
                       maxLines: 4,
@@ -650,10 +650,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           Text(
             'Add your best photos',
             style: AppTheme.sora(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: AppTheme.textPrimary,
               fontSize: 23,
-              letterSpacing: -0.5,
             ),
           ),
           const SizedBox(height: 8),
@@ -672,7 +671,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             child: Column(
               children: [
                 Text(
-                  'Profile Picture *',
+                  'Profile picture *',
                   style: AppTheme.sora(
                     fontWeight: FontWeight.w600,
                     color: AppTheme.textPrimary,
@@ -699,17 +698,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                                   : AppTheme.borderGray,
                               width: 2.0,
                             ),
-                            boxShadow: state.profilePicture != null
-                                ? [
-                                    BoxShadow(
-                                      color: AppTheme.white.withValues(
-                                        alpha: 0.08,
-                                      ),
-                                      blurRadius: 24,
-                                      spreadRadius: 2,
-                                    ),
-                                  ]
-                                : [],
                           ),
                           child: ClipOval(
                             child: state.profilePicture != null
@@ -771,7 +759,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               Text(
                 'Posts',
                 style: AppTheme.sora(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: AppTheme.textPrimary,
                   fontSize: 17,
                 ),
@@ -891,7 +879,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Add Post',
+                          'Add post',
                           style: AppTheme.sora(
                             color: AppTheme.textSecondary,
                             fontSize: 12,
@@ -919,4 +907,3 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     );
   }
 }
-

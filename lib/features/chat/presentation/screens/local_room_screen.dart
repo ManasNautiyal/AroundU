@@ -471,7 +471,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTheme.sora(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   fontSize: 16,
                   color: AppTheme.textPrimaryColor(context),
                 ),
@@ -586,7 +586,6 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                           fontWeight: FontWeight.w600,
                                           fontSize: 17,
                                           color: AppTheme.textPrimaryColor(context),
-                                          letterSpacing: -0.2,
                                         ),
                                       ),
                                       const SizedBox(height: 6),
@@ -608,10 +607,10 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                           mainAxisSize: .min,
                                           onPress: () {
                                             _messageController.text =
-                                                'Hey everyone!';
+                                                'Hey everyone';
                                           },
                                           child: Text(
-                                            'Hey everyone!',
+                                            'Hey everyone',
                                           style: AppTheme.sora(
                                             fontSize: 12.5,
                                             color: AppTheme.textPrimaryColor(context),
@@ -974,7 +973,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                           child: Text(
                             isMe ? 'You' : (sender?.name ?? 'Member'),
                             style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w600,
                               fontSize: 11,
                               color: theme.colorScheme.primary,
                             ),
@@ -1031,7 +1030,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                                 style: AppTheme.sora(
                                   color: textColor.withValues(alpha: 0.6),
                                   fontSize: 13.5,
-                                ).copyWith(fontStyle: FontStyle.italic),
+                                ),
                               )
                             else if (message.type == MessageType.image &&
                                 message.mediaUrl != null)
@@ -1197,7 +1196,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
                             height: 1.4,
                           ),
                           decoration: InputDecoration(
-                            hintText: 'Share something with the room...',
+                            hintText: 'Share with the room',
                             hintStyle: AppTheme.sora(
                               color: AppTheme.textTertiaryColor(context),
                               fontSize: 14,

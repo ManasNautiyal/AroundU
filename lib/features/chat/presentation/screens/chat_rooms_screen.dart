@@ -246,10 +246,9 @@ class _ChatRoomsScreenState extends ConsumerState<ChatRoomsScreen> {
                                 Text(
                                   'Group Chats',
                                   style: AppTheme.sora(
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                     fontSize: 20,
                                     color: AppTheme.textPrimaryColor(context),
-                                    letterSpacing: -0.3,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -314,7 +313,7 @@ class _ChatRoomsScreenState extends ConsumerState<ChatRoomsScreen> {
           title: Text(
             'Group Chats',
             style: AppTheme.sora(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               fontSize: 20,
               color: AppTheme.textPrimaryColor(context),
             ),
@@ -477,7 +476,6 @@ class _RoomCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: AroundUPressScale(
         enableHaptics: true,
-        pressedScale: 0.985,
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
@@ -492,15 +490,6 @@ class _RoomCard extends StatelessWidget {
                   : AppTheme.borderColor(context),
               width: isSelected ? 1.1 : 0.8,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: theme.brightness == Brightness.dark ? 0.22 : 0.05,
-                ),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -561,7 +550,6 @@ class _RoomCard extends StatelessWidget {
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
                                 color: primary,
-                                letterSpacing: -0.2,
                               ),
                             ),
                           ),
@@ -570,14 +558,13 @@ class _RoomCard extends StatelessWidget {
                             FBadge(
                               variant: .primary,
                               child: Text(
-                                'NEW',
+                                'New',
                                 style: AppTheme.sora(
                                   color: AppTheme.scaffoldBackgroundColor(
                                     context,
                                   ),
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.5,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
@@ -602,7 +589,7 @@ class _RoomCard extends StatelessWidget {
                 if (onDelete != null) ...[
                   const SizedBox(width: 8),
                   Tooltip(
-                    message: 'Delete Room',
+                    message: 'Delete room',
                     child: FButton.icon(
                       variant: .ghost,
                       size: .sm,

@@ -130,7 +130,6 @@ Future<bool> showReportUserDialog(
                             final isSelected = selectedReason == reason;
                             return AroundUPressScale(
                               enableHaptics: true,
-                              pressedScale: 0.985,
                               onTap: isSubmitting
                                   ? null
                                   : () => setDialogState(() {
@@ -198,7 +197,7 @@ Future<bool> showReportUserDialog(
                             maxLength: 300,
                             textCapitalization: .sentences,
                             label: const Text('Additional details (optional)'),
-                            hint: 'Tell us what happened...',
+                            hint: 'Tell us what happened',
                           ),
                           if (blockAfterReport) ...[
                             const SizedBox(height: 8),

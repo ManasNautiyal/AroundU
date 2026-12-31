@@ -265,7 +265,7 @@ void main() {
 
       expect(find.text('Group Chats'), findsWidgets);
       expect(find.text('Roastery Lounge'), findsOneWidget);
-      expect(find.text('NEW'), findsOneWidget);
+      expect(find.text('New'), findsOneWidget);
       expect(find.byTooltip('Create'), findsOneWidget);
 
       // Opening the Group Chats tab clears the unseen badge by marking rooms seen.
@@ -275,7 +275,7 @@ void main() {
         container.read(seenRoomsProvider('u-self')),
         contains('room-new'),
       );
-      expect(find.text('NEW'), findsOneWidget);
+      expect(find.text('New'), findsOneWidget);
     },
   );
 

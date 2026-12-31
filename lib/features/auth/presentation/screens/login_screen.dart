@@ -129,7 +129,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           _ForgotPasswordSheet(initialEmail: _emailController.text.trim()),
     );
     if (sentEmail != null && mounted) {
-      _showSnack('Password reset link sent to $sentEmail!');
+      _showSnack('Password reset link sent to $sentEmail');
     }
   }
 
@@ -196,8 +196,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
       _showSnack(
         _authMode == AuthMode.signUp
-            ? 'Account created! Welcome to AroundU.'
-            : 'Welcome back!',
+            ? 'Account created'
+            : 'Signed in',
       );
     } on EmailNotConfirmedException catch (e) {
       _showSnack(e.message, isError: true);
@@ -271,9 +271,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     return Text(
       text,
       style: AppTheme.sora(
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.7,
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
         color: AppTheme.textSecondary,
       ),
     );
@@ -298,57 +297,58 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Minimal top-left logo only
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.asset(
-                          'assets/logo/app_icon.png',
-                          width: 36,
-                          height: 36,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: Icon(
-                              FLucideIcons.radar,
-                              color: AppTheme.white,
-                              size: 18,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
                     Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 380),
-                        child: AnimatedBuilder(
-                          animation: _shakeAnimation,
-                          builder: (context, child) => Transform.translate(
-                            offset: Offset(_shakeAnimation.value, 0.0),
-                            child: child,
-                          ),
-                          child: Form(
-                            key: _formKey,
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 240),
-                              switchInCurve: Curves.easeOutCubic,
-                              switchOutCurve: Curves.easeInCubic,
-                              transitionBuilder: (child, animation) =>
-                                  FadeTransition(
-                                    opacity: animation,
-                                    child: child,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.asset(
+                                'assets/logo/app_icon.png',
+                                width: 36,
+                                height: 36,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const SizedBox(
+                                  width: 36,
+                                  height: 36,
+                                  child: Icon(
+                                    FLucideIcons.radar,
+                                    color: AppTheme.white,
+                                    size: 18,
                                   ),
-                              child: KeyedSubtree(
-                                key: ValueKey<AuthMode>(_authMode),
-                                child: _authMode == AuthMode.signUp
-                                    ? _buildSignUpContent()
-                                    : _buildSignInContent(),
+                                ),
                               ),
                             ),
-                          ),
+                            const SizedBox(height: 24),
+                            AnimatedBuilder(
+                              animation: _shakeAnimation,
+                              builder: (context, child) => Transform.translate(
+                                offset: Offset(_shakeAnimation.value, 0.0),
+                                child: child,
+                              ),
+                              child: Form(
+                                key: _formKey,
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 240),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                        opacity: animation,
+                                        child: child,
+                                      ),
+                                  child: KeyedSubtree(
+                                    key: ValueKey<AuthMode>(_authMode),
+                                    child: _authMode == AuthMode.signUp
+                                        ? _buildSignUpContent()
+                                        : _buildSignInContent(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -365,7 +365,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   Widget _buildGoogleButton() {
     return AroundUPressScale(
       enableHaptics: true,
-      pressedScale: 0.985,
       child: FButton(
         variant: .outline,
         size: .lg,
@@ -405,43 +404,48 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Sign in to AroundU',
-          textAlign: TextAlign.center,
+          'Sign in',
           style: AppTheme.sora(
             color: AppTheme.textPrimary,
             fontSize: 24,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             letterSpacing: -0.6,
           ),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 4),
+        Text(
+          'See who is nearby',
+          style: AppTheme.sora(
+            color: AppTheme.textSecondary,
+            fontSize: 14,
+          ),
+        ),
+        const SizedBox(height: 24),
 
         // Google Sign-In on top
         _buildGoogleButton(),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
 
         _buildOrSeparator(),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
 
         // Email Field
         FTextFormField.email(
           key: const ValueKey('signin_email'),
           control: .managed(controller: _emailController),
-          label: _buildFieldLabel('EMAIL'),
-          hint: 'Enter your email',
+          label: _buildFieldLabel('Email'),
           validator: (value) => EmailValidator.validateFormat(
             value,
             checkTyposAndDisposable: false,
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
 
         // Password Field
         FTextFormField.password(
           key: const ValueKey('signin_password'),
           control: .managed(controller: _passwordController),
-          label: _buildFieldLabel('PASSWORD'),
-          hint: 'Enter your password',
+          label: _buildFieldLabel('Password'),
           textInputAction: TextInputAction.done,
           onSubmit: (_) => _handleLogin(),
           validator: (value) {
@@ -454,17 +458,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             return null;
           },
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 24),
 
         // Primary CTA
         AroundUPressScale(
           enableHaptics: true,
-          pressedScale: 0.985,
           child: FButton(
             size: .lg,
             onPress: _isLoading ? null : _handleLogin,
             prefix: _isLoading ? const FCircularProgress(size: .sm) : null,
-            child: Text(_isLoading ? 'Signing in...' : 'Sign In'),
+            child: Text(_isLoading ? 'Signing in...' : 'Sign in'),
           ),
         ),
         const SizedBox(height: 20),
@@ -475,9 +478,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             behavior: HitTestBehavior.opaque,
             onTap: _showForgotPasswordSheet,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
               child: Text(
-                'Reset password',
+                'Forgot password',
                 style: AppTheme.sora(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w500,
@@ -525,30 +528,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Create your AroundU account',
-          textAlign: TextAlign.center,
+          'Create an account',
           style: AppTheme.sora(
             color: AppTheme.textPrimary,
             fontSize: 23,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             letterSpacing: -0.6,
           ),
         ),
-        const SizedBox(height: 26),
+        const SizedBox(height: 24),
 
         // Google Sign-In on top
         _buildGoogleButton(),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
 
         _buildOrSeparator(),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
 
         // Full Name Field
         FTextFormField(
           key: const ValueKey('signup_name'),
           control: .managed(controller: _nameController),
-          label: _buildFieldLabel('FULL NAME'),
-          hint: 'Your name',
+          label: _buildFieldLabel('Full name'),
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
           validator: (value) {
@@ -567,11 +568,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         FTextFormField.email(
           key: const ValueKey('signup_email'),
           control: .managed(controller: _emailController),
-          label: _buildFieldLabel('EMAIL'),
-          hint: 'Enter your email',
+          label: _buildFieldLabel('Email'),
           validator: (value) => EmailValidator.validateFormat(value),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
 
         // Password Field
         FTextFormField.password(
@@ -580,13 +580,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             controller: _passwordController,
             onChange: (_) => setState(() {}),
           ),
-          label: _buildFieldLabel('PASSWORD'),
-          hint: 'Create a strong password',
+          label: _buildFieldLabel('Password'),
           textInputAction: TextInputAction.next,
           validator: AuthRepository.validatePassword,
         ),
 
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Wrap(
           spacing: 14,
           runSpacing: 6,
@@ -637,14 +636,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             ],
           ),
         ],
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
 
         // Confirm Password Field
         FTextFormField.password(
           key: const ValueKey('signup_confirmpassword'),
           control: .managed(controller: _confirmPasswordController),
-          label: _buildFieldLabel('CONFIRM PASSWORD'),
-          hint: 'Re-enter your password',
+          label: _buildFieldLabel('Confirm password'),
           textInputAction: TextInputAction.done,
           onSubmit: (_) => _handleLogin(),
           validator: (value) {
@@ -661,12 +659,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
         AroundUPressScale(
           enableHaptics: true,
-          pressedScale: 0.985,
           child: FButton(
             size: .lg,
             onPress: _isLoading ? null : _handleLogin,
             prefix: _isLoading ? const FCircularProgress(size: .sm) : null,
-            child: Text(_isLoading ? 'Creating account...' : 'Sign Up'),
+            child: Text(_isLoading ? 'Creating account...' : 'Create account'),
           ),
         ),
         const SizedBox(height: 14),
@@ -906,12 +903,11 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
             children: [
               AppDecorations.dragHandle(context),
               Text(
-                'Reset Password',
+                'Reset password',
                 style: AppTheme.sora(
                   color: AppTheme.textPrimary,
                   fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.3,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 8),
@@ -934,8 +930,8 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
               const SizedBox(height: 20),
               FTextFormField.email(
                 control: .managed(controller: _emailController),
-                label: const Text('Email Address'),
-                hint: 'Enter your email',
+                label: const Text('Email address'),
+                hint: 'Email address',
                 textInputAction: TextInputAction.done,
                 onSubmit: (_) => _submitReset(),
                 prefixBuilder: (ctx, style, variants) =>
@@ -951,7 +947,7 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
               FButton(
                 onPress: _isLoading ? null : _submitReset,
                 prefix: _isLoading ? const FCircularProgress(size: .sm) : null,
-                child: Text(_isLoading ? 'Sending...' : 'Send Reset Link'),
+                child: Text(_isLoading ? 'Sending...' : 'Send reset link'),
               ),
             ],
           ),

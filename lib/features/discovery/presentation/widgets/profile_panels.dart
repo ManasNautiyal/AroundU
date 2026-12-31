@@ -98,8 +98,8 @@ class ProfileDeckHeader extends StatelessWidget {
             style: AppTheme.sora(
               color: AppTheme.textPrimaryColor(context),
               fontSize: 27,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.6,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.5,
             ),
           ),
           if (user.age != null)
@@ -152,7 +152,7 @@ class ProfileDeckHeader extends StatelessWidget {
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOutCubic,
                     margin: EdgeInsets.only(
-                      right: i < panels.length - 1 ? 5 : 0,
+                      right: i < panels.length - 1 ? 4 : 0,
                     ),
                     height: isActive ? 5 : 3,
                     decoration: BoxDecoration(
@@ -201,9 +201,9 @@ class _ProfilePanelEntranceState extends State<ProfilePanelEntrance>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 460),
+      duration: const Duration(milliseconds: 300),
     );
-    _t = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+    _t = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
     if (widget.isActive) {
       _playWithStagger();
     } else {
@@ -243,8 +243,8 @@ class _ProfilePanelEntranceState extends State<ProfilePanelEntrance>
         return Opacity(
           opacity: t.clamp(0.0, 1.0),
           child: Transform.translate(
-            offset: Offset(0, (1 - t) * 16),
-            child: Transform.scale(scale: 0.985 + 0.015 * t, child: child),
+            offset: Offset(0, (1 - t) * 8),
+            child: child,
           ),
         );
       },
@@ -300,11 +300,11 @@ class _PanelCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.cardBackgroundColor(context),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(23.5),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl - 0.5),
         child: child,
       ),
     );
@@ -321,9 +321,8 @@ Widget _panelHeading(BuildContext context, String title) {
           overflow: TextOverflow.ellipsis,
           style: AppTheme.sora(
             color: AppTheme.textPrimaryColor(context),
-            fontSize: 19,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -335,12 +334,11 @@ Widget _panelHeading(BuildContext context, String title) {
 /// on the panel is identifiable at a glance. Text only -- no icons.
 Widget _sectionHeading(BuildContext context, String label) {
   return Text(
-    label.toUpperCase(),
+    label,
     style: AppTheme.sora(
       color: AppTheme.textSecondaryColor(context),
-      fontSize: 11,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0.7,
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
     ),
   );
 }
@@ -388,13 +386,13 @@ class ProfilePhotoPanel extends StatelessWidget {
             ),
             if (tagline != null && tagline!.trim().isNotEmpty)
               Positioned(
-                left: 14,
-                right: 14,
-                bottom: 14,
+                left: 16,
+                right: 16,
+                bottom: 16,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
-                    vertical: 11,
+                    vertical: 12,
                   ),
                   decoration: BoxDecoration(
                     color: Theme.of(context).brightness == Brightness.light
@@ -451,25 +449,24 @@ class ProfilePromptCard extends StatelessWidget {
     final answerText = answer.trim();
     final hasAnswer = answerText.isNotEmpty;
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
       decoration: BoxDecoration(
         color: AppTheme.cardBackgroundColor(context),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            hasAnswer ? promptText.toUpperCase() : promptText,
+            promptText,
             style: AppTheme.sora(
               color: hasAnswer
                   ? AppTheme.textSecondaryColor(context)
                   : AppTheme.textPrimaryColor(context),
-              fontSize: hasAnswer ? 11 : 16.5,
+              fontSize: hasAnswer ? 12 : 16.5,
               height: 1.4,
-              fontWeight: FontWeight.w600,
-              letterSpacing: hasAnswer ? 0.7 : -0.1,
+              fontWeight: hasAnswer ? FontWeight.w500 : FontWeight.w600,
             ),
           ),
           if (hasAnswer) ...[
@@ -481,7 +478,6 @@ class ProfilePromptCard extends StatelessWidget {
                 fontSize: 17,
                 height: 1.4,
                 fontWeight: FontWeight.w600,
-                letterSpacing: -0.2,
               ),
             ),
           ],
@@ -535,7 +531,6 @@ class ProfileAboutPanel extends StatelessWidget {
                         fontSize: 18,
                         height: 1.45,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: -0.2,
                       ),
                     ),
                   ],

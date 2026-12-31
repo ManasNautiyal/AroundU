@@ -804,7 +804,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                            maxLines: 1,
                            overflow: TextOverflow.ellipsis,
 style: AppTheme.sora(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               fontSize: 15,
                               color: isDeleted
                                   ? AppTheme.textSecondaryColor(context)
@@ -1575,7 +1575,7 @@ child: FButton.icon(
                               style: AppTheme.sora(
                                 color: textColor.withValues(alpha: 0.6),
                                 fontSize: 13.5,
-                              ).copyWith(fontStyle: FontStyle.italic),
+                              ),
                             ),
                           ],
                         )
@@ -1969,7 +1969,6 @@ child: FButton.icon(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
                 color: AppTheme.textPrimaryColor(context),
-                letterSpacing: -0.2,
               ),
             ),
             const SizedBox(height: 8),
@@ -1991,9 +1990,9 @@ child: FButton.icon(
               runSpacing: 8,
               alignment: WrapAlignment.center,
               children: [
-                _buildIcebreakerChip('Hey! How is your day going?'),
-                _buildIcebreakerChip('Hi there! Great to connect.'),
-                _buildIcebreakerChip('Hey! What brings you around here?'),
+                _buildIcebreakerChip('Hey, how is your day going?'),
+                _buildIcebreakerChip('Hi there, great to connect.'),
+                _buildIcebreakerChip('What brings you around here?'),
               ],
             ),
           ],
@@ -2028,5 +2027,4 @@ child: FButton.icon(
     );
   }
 }
-
 

@@ -223,7 +223,7 @@ void main() {
       await tester.tap(find.text('Like Back'));
       await tester.pumpAndSettle();
 
-      expect(find.text('You and Aarav matched!'), findsOneWidget);
+      expect(find.text('You and Aarav matched'), findsOneWidget);
       expect(find.text("Couldn't like Aarav. Please try again."), findsNothing);
     });
   });

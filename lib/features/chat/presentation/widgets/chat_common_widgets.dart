@@ -50,19 +50,12 @@ class ChatScrollToBottomButton extends StatelessWidget {
       child: Container(
         padding: EdgeInsets.symmetric(
           horizontal: unseenCount > 0 ? 12 : 10,
-          vertical: 9,
+          vertical: 8,
         ),
         decoration: BoxDecoration(
           color: AppTheme.cardBackgroundColor(context),
           borderRadius: BorderRadius.circular(AppTheme.radiusFull),
           border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.scrimColor(context),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -77,7 +70,7 @@ class ChatScrollToBottomButton extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 6,
-                  vertical: 1.5,
+                  vertical: 2,
                 ),
                 decoration: BoxDecoration(
                   color: AppTheme.heartRed,
@@ -87,8 +80,8 @@ class ChatScrollToBottomButton extends StatelessWidget {
                   unseenCount > 99 ? '99+' : '$unseenCount',
                   style: AppTheme.sora(
                     color: AppTheme.white,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -269,7 +262,7 @@ Widget buildChatMessageTextWidget({
           style: style.copyWith(
             backgroundColor: AppTheme.warningAmber.withValues(alpha: isMe ? 0.45 : 0.35),
             color: isMe ? AppTheme.black : AppTheme.white,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
         ),
       );
@@ -321,7 +314,7 @@ Future<ImageSource?> showChatImageSourceSheet(BuildContext context) {
                         size: 18,
                       ),
                       title: Text(
-                        'Photo Library',
+                        'Photo library',
                         style: AppTheme.sora(
                           color: AppTheme.textPrimaryColor(ctx),
                           fontWeight: FontWeight.w600,
@@ -337,7 +330,7 @@ Future<ImageSource?> showChatImageSourceSheet(BuildContext context) {
                         size: 18,
                       ),
                       title: Text(
-                        'Take Photo',
+                        'Take photo',
                         style: AppTheme.sora(
                           color: AppTheme.textPrimaryColor(ctx),
                           fontWeight: FontWeight.w600,
@@ -401,13 +394,13 @@ Future<({bool send, String caption})?> showChatPhotoPreviewSheet(
                         child: Text(
                           recipientLabel != null && recipientLabel.isNotEmpty
                               ? 'Send to $recipientLabel'
-                              : 'Send Photo',
+                              : 'Send photo',
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTheme.sora(
                             color: AppTheme.textPrimaryColor(ctx),
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             fontSize: 16,
                           ),
                         ),
@@ -434,7 +427,7 @@ Future<({bool send, String caption})?> showChatPhotoPreviewSheet(
                           control: .managed(controller: captionController),
                           textCapitalization: .sentences,
                           maxLength: 500,
-                          hint: 'Add a caption...',
+                          hint: 'Add a caption',
                         ),
                       ),
                       const SizedBox(width: 10),

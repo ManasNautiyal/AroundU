@@ -342,7 +342,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               title: Text(
                 'Edit Profile',
                 style: AppTheme.sora(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: AppTheme.textPrimaryColor(context),
                   fontSize: 19,
                 ),
@@ -403,7 +403,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         child: Text(
                           'Save',
                           style: AppTheme.sora(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.textPrimaryColor(context),
                             fontSize: 14,
                           ),
@@ -434,10 +434,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                   Text(
                                     'Profile Picture *',
                                     style: AppTheme.sora(
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w600,
                                       color: AppTheme.textPrimaryColor(context),
                                       fontSize: 16,
-                                      letterSpacing: -0.2,
                                     ),
                                   ),
                                   const SizedBox(height: 16),
@@ -525,7 +524,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                 Text(
                                   'Posts',
                                   style: AppTheme.sora(
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     color: AppTheme.textPrimaryColor(context),
                                     fontSize: 21,
                                   ),
@@ -777,10 +776,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             Text(
                               'About You',
                               style: AppTheme.sora(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: AppTheme.textPrimaryColor(context),
                                 fontSize: 16,
-                                letterSpacing: -0.2,
                               ),
                             ),
                             const SizedBox(height: 14),
@@ -814,7 +812,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                               minLines: 2,
                               maxLength: 150,
                               label: const Text('Bio'),
-                              hint: 'Tell people nearby what you\'re into...',
+                              hint: 'Tell people nearby what you are into',
                               textCapitalization: TextCapitalization.sentences,
                               validator: (value) {
                                 if (value != null &&
@@ -972,4 +970,3 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     return getUserImageWidget(path, fit: BoxFit.cover);
   }
 }
-

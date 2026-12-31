@@ -107,15 +107,9 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> {
                                 color: AppTheme.darkGray,
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: AppTheme.heartRed.withValues(alpha: 0.45),
+                                  color: AppTheme.heartRed.withValues(alpha: 0.35),
                                   width: 1.0,
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppTheme.heartRed.withValues(alpha: 0.25),
-                                    blurRadius: 22,
-                                  ),
-                                ],
                               ),
                               child: const Icon(
                                 FLucideIcons.heart,
@@ -131,7 +125,7 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> {
                                textAlign: TextAlign.center,
                                style: AppTheme.sora(
                                  color: AppTheme.textPrimaryColor(context),
-                                 fontWeight: FontWeight.w700,
+                                 fontWeight: FontWeight.w600,
                                  fontSize: 27,
                                  letterSpacing: -0.6,
                                ),
@@ -195,7 +189,7 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> {
                                   Navigator.pop(context);
                                   widget.onSendMessage();
                                 },
-                                child: const Text('Send a Message'),
+                                child: const Text('Send a message'),
                               ),
                             ),
 
@@ -211,7 +205,7 @@ class _MatchOverlayState extends ConsumerState<MatchOverlay> {
                                   Navigator.pop(context);
                                   widget.onKeepLooking();
                                 },
-                                child: const Text('Keep Exploring'),
+                                child: const Text('Keep looking'),
                               ),
                             ),
                           ],

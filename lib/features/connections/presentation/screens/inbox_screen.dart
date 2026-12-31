@@ -88,7 +88,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
           onChange: (val) =>
               setState(() => _searchQuery = val.text.trim().toLowerCase()),
         ),
-        hint: 'Search chats...',
+        hint: 'Search chats',
         prefixBuilder: (ctx, style, variants) => FTextField.prefixIconBuilder(
           ctx,
           style,
@@ -159,7 +159,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
     Key? indicatorKey,
   }) {
     return AroundUPressScale(
-      pressedScale: 0.97,
       onTap: onTap,
       child: Stack(
         fit: StackFit.expand,
@@ -374,10 +373,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
                               Text(
                                 'Chats',
                                 style: AppTheme.sora(
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 20,
                                   color: AppTheme.textPrimaryColor(context),
-                                  letterSpacing: -0.3,
                                 ),
                               ),
                             ],
@@ -473,7 +471,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
               title: Text(
                 'Chats',
                 style: AppTheme.sora(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   fontSize: 20,
                   color: AppTheme.textPrimaryColor(context),
                 ),
@@ -579,7 +577,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
               title: Text(
                 'Likes',
                 style: AppTheme.sora(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   fontSize: 20,
                   color: AppTheme.textPrimaryColor(context),
                 ),
@@ -689,7 +687,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
           title: Text(
             'Inbox',
             style: AppTheme.sora(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               fontSize: 20,
               color: AppTheme.textPrimaryColor(context),
             ),
@@ -1286,7 +1284,6 @@ class MatchTile extends ConsumerWidget {
         confirmDismiss: (_) => handleDeleteChat(),
         child: AroundUPressScale(
           enableHaptics: true,
-          pressedScale: 0.985,
           onTap: () {
             if (onTap != null) {
               onTap!(effectiveUser);
@@ -1414,8 +1411,7 @@ class MatchTile extends ConsumerWidget {
                                    style: AppTheme.sora(
                                      color: AppTheme.scaffoldBackgroundColor(context),
                                      fontSize: 9,
-                                     fontWeight: FontWeight.w800,
-                                     letterSpacing: 0.5,
+                                     fontWeight: FontWeight.w600,
                                    ),
                                  ),
                                ),
@@ -1627,7 +1623,7 @@ class _MessageRequestTileState extends ConsumerState<MessageRequestTile> {
 
       if (mounted) {
         if (!openChatOnFallback) {
-          AppFeedback.showSuccess(context, 'Connected with ${user.name}!');
+          AppFeedback.showSuccess(context, 'Connected with ${user.name}');
           widget.onAccepted?.call(matchId, user);
         } else if (widget.onAccepted != null) {
           widget.onAccepted!(matchId, user);
@@ -1712,7 +1708,7 @@ class _MessageRequestTileState extends ConsumerState<MessageRequestTile> {
                                  overflow: TextOverflow.ellipsis,
                                  style: AppTheme.sora(
                                    fontSize: 15.5,
-                                   fontWeight: FontWeight.w700,
+                                   fontWeight: FontWeight.w600,
                                    color: AppTheme.textPrimaryColor(context),
                                  ),
                                ),
@@ -1778,7 +1774,7 @@ class _MessageRequestTileState extends ConsumerState<MessageRequestTile> {
                                     currentUserId: currentUserId,
                                     isOutgoing: true,
                                   ),
-                            child: const Text('Cancel Request'),
+                            child: const Text('Cancel request'),
                           ),
                         ),
                       ] else ...[
@@ -2040,7 +2036,7 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                              overflow: TextOverflow.ellipsis,
                              style: AppTheme.sora(
                                fontSize: 15.5,
-                               fontWeight: FontWeight.w700,
+                               fontWeight: FontWeight.w600,
                                color: AppTheme.textPrimaryColor(context),
                              ),
                            ),
@@ -2084,12 +2080,12 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                                     if (mutual) {
                                       AppFeedback.showLike(
                                         context,
-                                        'You and ${sender.name} matched!',
+                                        'You and ${sender.name} matched',
                                       );
                                     } else {
                                       AppFeedback.showLike(
                                         context,
-                                        'Liked ${sender.name} back!',
+                                        'Liked ${sender.name} back',
                                       );
                                     }
                                   }
@@ -2247,7 +2243,7 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
                              overflow: TextOverflow.ellipsis,
                              style: AppTheme.sora(
                                fontSize: 15.5,
-                               fontWeight: FontWeight.w700,
+                               fontWeight: FontWeight.w600,
                                color: AppTheme.textPrimaryColor(context),
                              ),
                            ),
@@ -2393,5 +2389,4 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
     );
   }
 }
-
 

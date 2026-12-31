@@ -411,7 +411,7 @@ class ProfileLoadErrorScreen extends ConsumerWidget {
                         style: AppTheme.sora(
                           color: AppTheme.textPrimary,
                           fontSize: 21,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           letterSpacing: -0.4,
                         ),
                         textAlign: TextAlign.center,
@@ -502,7 +502,7 @@ class AccountRestrictedScreen extends StatelessWidget {
                       style: AppTheme.sora(
                         color: AppTheme.textPrimary,
                         fontSize: 21,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         letterSpacing: -0.4,
                       ),
                       textAlign: TextAlign.center,

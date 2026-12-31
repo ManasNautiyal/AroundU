@@ -24,8 +24,7 @@ class LocationPermissionScreen extends ConsumerStatefulWidget {
 
 class _LocationPermissionScreenState
     extends ConsumerState<LocationPermissionScreen>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late AnimationController _pulseController;
+    with WidgetsBindingObserver {
   bool _isRequesting = false;
   bool _isAdvancing = false;
   Timer? _pollingTimer;
@@ -34,10 +33,6 @@ class _LocationPermissionScreenState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat();
     _startPolling();
   }
 
@@ -52,7 +47,6 @@ class _LocationPermissionScreenState
   void dispose() {
     _pollingTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    _pulseController.dispose();
     super.dispose();
   }
 
@@ -280,7 +274,7 @@ class _LocationPermissionScreenState
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             const Spacer(),
-                            // Pulsing Radar Graphic
+                            // Proximity radar rings
                             Center(
                               child: SizedBox(
                                 height: 184,
@@ -288,74 +282,67 @@ class _LocationPermissionScreenState
                                 child: Stack(
                                   alignment: Alignment.center,
                                   children: [
-                                    AnimatedBuilder(
-                                      animation: _pulseController,
-                                      builder: (context, child) {
-                                        return Container(
-                                          height: 184 * _pulseController.value,
-                                          width: 184 * _pulseController.value,
-                                           decoration: BoxDecoration(
-                                             shape: BoxShape.circle,
-                                             border: Border.all(
-                                               color: AppTheme.white.withValues(
-                                                 alpha: 0.16 *
-                                                     (1 - _pulseController.value),
-                                               ),
-                                               width: 1,
-                                             ),
-                                           ),
-                                        );
-                                      },
-                                    ),
-                                    AnimatedBuilder(
-                                      animation: _pulseController,
-                                       builder: (context, child) {
-                                         final val =
-                                             (_pulseController.value + 0.5) % 1.0;
-                                         return Container(
-                                           height: 184 * val,
-                                           width: 184 * val,
-                                           decoration: const BoxDecoration(
-                                             shape: BoxShape.circle,
-                                           ),
-                                         );
-                                       },
-                                    ),
                                     Container(
-                                      height: 76,
-                                      width: 76,
+                                      width: 184,
+                                      height: 184,
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
                                         border: Border.all(
-                                          color: AppTheme.borderLight,
+                                          color: AppTheme.textPrimaryColor(context)
+                                              .withValues(alpha: 0.08),
+                                          width: 1,
+                                        ),
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 128,
+                                      height: 128,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: AppTheme.textPrimaryColor(context)
+                                              .withValues(alpha: 0.14),
+                                          width: 1,
+                                        ),
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 76,
+                                      height: 76,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: AppTheme.borderColor(context),
                                           width: 1.0,
                                         ),
                                       ),
-                                      child: const Icon(
-                                        FLucideIcons.navigation,
-                                        size: 32,
-                                        color: AppTheme.white,
+                                      alignment: Alignment.center,
+                                      child: Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: AppTheme.textPrimaryColor(context),
+                                        ),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 28),
+                            const SizedBox(height: 24),
                             Text(
-                              'Enable Location',
-                              textAlign: TextAlign.center,
+                              'Enable location',
                               style: AppTheme.sora(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: AppTheme.textPrimary,
-                                fontSize: 23,
-                                letterSpacing: -0.5,
+                                fontSize: 24,
+                                letterSpacing: -0.4,
                               ),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 8),
                             Text(
                               'We use your approximate location to show people nearby. Your exact spot is never shown.',
-                              textAlign: TextAlign.center,
                               style: AppTheme.sora(
                                 color: AppTheme.textSecondary,
                                 fontSize: 14,
@@ -373,11 +360,11 @@ class _LocationPermissionScreenState
                                   : const Icon(FLucideIcons.mapPin, size: 18),
                               child: Text(
                                 _isRequesting
-                                    ? 'Checking Location...'
-                                    : 'Enable Location',
+                                    ? 'Checking location'
+                                    : 'Allow location',
                               ),
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 8),
                             FButton(
                               variant: .ghost,
                               onPress: () async {
@@ -391,7 +378,7 @@ class _LocationPermissionScreenState
                                 size: 17,
                               ),
                               child: Text(
-                                'Sign Out / Go to Login',
+                                'Sign out',
                                 style: AppTheme.sora(
                                   color: AppTheme.errorRed,
                                   fontWeight: FontWeight.w500,
