@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 
@@ -114,6 +115,9 @@ Future<bool> showReportUserDialog(
                   const SizedBox(height: 12),
                   Flexible(
                     child: SingleChildScrollView(
+                      padding: EdgeInsets.only(
+                        bottom: BottomPadding.of(context, minimum: 16),
+                      ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,

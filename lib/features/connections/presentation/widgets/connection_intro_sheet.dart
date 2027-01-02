@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -40,7 +41,13 @@ Future<bool> showConnectionIntroSheet(
                   bottom: MediaQuery.viewInsetsOf(builderContext).bottom,
                 ),
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    12,
+                    20,
+                    BottomPadding.of(context, minimum: 24),
+                  ),
                   child: SafeArea(
                     top: false,
                     child: Column(

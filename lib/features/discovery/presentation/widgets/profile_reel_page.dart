@@ -601,6 +601,7 @@ class _ProfileReelPageState extends ConsumerState<ProfileReelPage>
   }
 
   void _openProfileDetail(BuildContext context, UserModel user) {
+    FocusManager.instance.primaryFocus?.unfocus();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

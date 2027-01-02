@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
 
 import '../../../../core/config/supabase_config.dart';
@@ -266,7 +267,7 @@ class _EmailVerificationScreenState
   @override
   Widget build(BuildContext context) {
     final hasSession = _hasActiveSession;
-    return AppTheme.ensureForuiTheme(
+    return Title(title: 'Verify Email · AroundU', color: AppTheme.black, child: AppTheme.ensureForuiTheme(
       context,
       PopScope(
         canPop: false,
@@ -285,9 +286,11 @@ class _EmailVerificationScreenState
             top: false,
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 28.0,
-                  vertical: 20.0,
+                padding: EdgeInsets.only(
+                  left: 28.0,
+                  right: 28.0,
+                  top: 20.0,
+                  bottom: BottomPadding.of(context, minimum: 20.0),
                 ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 440),
@@ -452,7 +455,7 @@ class _EmailVerificationScreenState
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

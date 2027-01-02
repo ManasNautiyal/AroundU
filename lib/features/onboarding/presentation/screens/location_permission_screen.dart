@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 
 import '../../../../core/services/app_observers.dart';
 import '../../../../core/services/location_service.dart';
@@ -252,13 +253,16 @@ class _LocationPermissionScreenState
 
   @override
   Widget build(BuildContext context) {
-    return AppTheme.ensureForuiTheme(
+    return Title(title: 'Location · AroundU', color: AppTheme.black, child: AppTheme.ensureForuiTheme(
       context,
       FScaffold(
         childPad: false,
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) => SingleChildScrollView(
+              padding: EdgeInsets.only(
+                bottom: BottomPadding.of(context, minimum: 16),
+              ),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: Center(
@@ -397,7 +401,7 @@ class _LocationPermissionScreenState
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

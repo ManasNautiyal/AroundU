@@ -5,6 +5,7 @@ import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../data/models/nearby_user.dart';
 import 'profile_panels.dart' show kProfileMediaAspectRatio;
+import '../../../../core/utils/string_extensions.dart';
 
 /// The one profile layout shared by your own profile (Profile tab) and by
 /// viewing someone else's profile (detail sheet from Discover, Inbox, or
@@ -115,7 +116,7 @@ class UserProfileView extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                user.name,
+                user.name.orPlaceholder(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTheme.sora(
@@ -137,10 +138,10 @@ class UserProfileView extends StatelessWidget {
         ),
 
         // Bio
-        if (user.bio.isNotEmpty) ...[
+        if (user.bio.isUsable) ...[
           const SizedBox(height: 12),
           Text(
-            user.bio,
+            user.bio.orPlaceholder(),
             maxLines: 5,
             overflow: TextOverflow.ellipsis,
             style: AppTheme.sora(

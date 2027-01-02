@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:forui/forui.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -371,7 +372,12 @@ Future<({bool send, String caption})?> showChatPhotoPreviewSheet(
           child: SafeArea(
             top: false,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                BottomPadding.of(context, minimum: 20),
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,

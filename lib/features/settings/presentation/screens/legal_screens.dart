@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:forui/forui.dart';
 import '../../../../core/theme/app_theme.dart';
 
@@ -7,7 +8,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppTheme.ensureForuiTheme(
+    return Title(title: 'Terms of Service · AroundU', color: AppTheme.black, child: AppTheme.ensureForuiTheme(
       context,
       FScaffold(
         scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
@@ -32,7 +33,12 @@ class PrivacyPolicyScreen extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 32.0),
+                padding: EdgeInsets.fromLTRB(
+                  16.0,
+                  16.0,
+                  16.0,
+                  BottomPadding.of(context, minimum: 32.0),
+                ),
                 child: FCard(
                   child: Padding(
                     padding: const EdgeInsets.all(20),
@@ -65,7 +71,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -74,7 +80,7 @@ class TermsOfServiceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppTheme.ensureForuiTheme(
+    return Title(title: 'Privacy Policy · AroundU', color: AppTheme.black, child: AppTheme.ensureForuiTheme(
       context,
       FScaffold(
         scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
@@ -99,7 +105,12 @@ class TermsOfServiceScreen extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 32.0),
+                padding: EdgeInsets.fromLTRB(
+                  16.0,
+                  16.0,
+                  16.0,
+                  BottomPadding.of(context, minimum: 32.0),
+                ),
                 child: FCard(
                   child: Padding(
                     padding: const EdgeInsets.all(20),
@@ -132,7 +143,7 @@ class TermsOfServiceScreen extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

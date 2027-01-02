@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import 'image_helper.dart';
+import '../utils/number_format_utils.dart';
 export 'aroundu_buttons.dart';
 
 /// Tactile press-scale wrapper giving interactive cards, chips, and buttons
@@ -424,7 +425,7 @@ class AroundUProfileStat extends StatelessWidget {
       textBaseline: TextBaseline.alphabetic,
       children: [
         Text(
-          '$value',
+          value.humanizedCount(),
           style: AppTheme.sora(
             fontWeight: FontWeight.w600,
             fontSize: 16,

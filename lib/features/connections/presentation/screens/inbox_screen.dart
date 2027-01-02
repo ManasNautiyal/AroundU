@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:forui/forui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/supabase_config.dart';
@@ -21,6 +22,7 @@ import '../../../chat/data/repositories/chat_repository.dart';
 import '../../../chat/presentation/widgets/delete_chat_dialog.dart';
 import '../../../safety/data/repositories/block_service.dart';
 import '../controllers/chat_indicators_provider.dart';
+import '../../../../core/utils/string_extensions.dart';
 
 /// Checks if a match with null `last_message` has at least one message in its
 /// conversation (e.g., legacy matches created prior to `last_message` denormalization).
@@ -274,6 +276,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
   }
 
   void _showProfileDetail(BuildContext context, UserModel user) {
+    FocusManager.instance.primaryFocus?.unfocus();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -822,7 +825,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
     final borderBg = theme.colorScheme.outline;
 
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.only(
+        left: 12,
+        right: 12,
+        top: 10,
+        bottom: BottomPadding.of(context, minimum: 10),
+      ),
       itemCount: filteredConnections.length,
       separatorBuilder: (context, index) =>
           Divider(color: borderBg, height: 1, thickness: 0.8),
@@ -875,7 +884,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 10,
+        bottom: BottomPadding.of(context, minimum: 10),
+      ),
       itemCount: startedConnections.length,
       itemBuilder: (context, index) {
         return Column(
@@ -965,7 +980,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 10,
+        bottom: BottomPadding.of(context, minimum: 10),
+      ),
       itemCount: requests.length,
       separatorBuilder: (context, index) =>
           Divider(color: theme.colorScheme.outline, height: 1, thickness: 1.0),
@@ -994,7 +1015,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 10,
+        bottom: BottomPadding.of(context, minimum: 10),
+      ),
       itemCount: requests.length,
       separatorBuilder: (context, index) =>
           Divider(color: theme.colorScheme.outline, height: 1, thickness: 1.0),
@@ -1051,7 +1078,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 10,
+        bottom: BottomPadding.of(context, minimum: 10),
+      ),
       itemCount: likes.length,
       itemBuilder: (context, index) {
         final like = likes[index];
@@ -1081,7 +1114,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 10,
+        bottom: BottomPadding.of(context, minimum: 10),
+      ),
       itemCount: likes.length,
       itemBuilder: (context, index) {
         final like = likes[index];
@@ -1698,12 +1737,13 @@ class _MessageRequestTileState extends ConsumerState<MessageRequestTile> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () => onShowProfile(context, user),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                                Text(
-                                 user.name,
+                                 user.name.orPlaceholder(),
                                  maxLines: 1,
                                  overflow: TextOverflow.ellipsis,
                                  style: AppTheme.sora(
@@ -2026,12 +2066,13 @@ class _ReceivedLikeTileState extends ConsumerState<ReceivedLikeTile> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () => widget.onShowProfile(context, sender),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                            Text(
-                             sender.name,
+                             sender.name.orPlaceholder(),
                              maxLines: 1,
                              overflow: TextOverflow.ellipsis,
                              style: AppTheme.sora(
@@ -2233,12 +2274,13 @@ class _SentLikeTileState extends ConsumerState<SentLikeTile> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () => widget.onShowProfile(context, receiver),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                            Text(
-                             receiver.name,
+                             receiver.name.orPlaceholder(),
                              maxLines: 1,
                              overflow: TextOverflow.ellipsis,
                              style: AppTheme.sora(

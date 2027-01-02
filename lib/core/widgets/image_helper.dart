@@ -70,6 +70,28 @@ void precacheUserImages(BuildContext context, Iterable<String> urls) {
   }
 }
 
+Future<void> precacheAssetImages(
+  BuildContext context,
+  List<String> paths,
+) async {
+  await Future.wait(<Future<void>>[
+    for (final String path in paths) precacheImage(AssetImage(path), context),
+  ]);
+}
+
+/// Preloads the bundled logos the user sees first. Waits for these; the rest
+/// of the assets load in the background.
+Future<void> preloadStartupAssets(BuildContext context) async {
+  await precacheAssetImages(context, const <String>[
+    'assets/logo/app_icon.png',
+    'assets/logo/app_logo.png',
+  ]);
+  if (!context.mounted) return;
+  precacheAssetImages(context, const <String>[
+    'assets/logo/app_icon_foreground.png',
+  ]);
+}
+
 /// 1x1 transparent PNG used when there is no (valid) user photo to show.
 ///
 /// AroundU profiles always have a real, user-chosen profile picture and at

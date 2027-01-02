@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -421,9 +422,12 @@ class _ChatRoomsScreenState extends ConsumerState<ChatRoomsScreen> {
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(proximityRoomsProvider),
       child: ListView.builder(
-        padding: EdgeInsets.symmetric(
-          horizontal: isDesktop ? 12 : 16,
-          vertical: 12,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.only(
+          left: isDesktop ? 12 : 16,
+          right: isDesktop ? 12 : 16,
+          top: 12,
+          bottom: BottomPadding.of(context, minimum: 12),
         ),
         itemCount: rooms.length,
         itemBuilder: (context, index) {

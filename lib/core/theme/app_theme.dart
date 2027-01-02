@@ -3,6 +3,43 @@ import 'package:flutter/services.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Page transitions: native push on phones, instant swap on web and desktop.
+const PageTransitionsTheme appPageTransitionsTheme = PageTransitionsTheme(
+  builders: {
+    TargetPlatform.android: kIsWeb
+        ? _NoPageTransitionsBuilder()
+        : ZoomPageTransitionsBuilder(),
+    TargetPlatform.iOS: kIsWeb
+        ? _NoPageTransitionsBuilder()
+        : ZoomPageTransitionsBuilder(),
+    TargetPlatform.macOS: _NoPageTransitionsBuilder(),
+    TargetPlatform.windows: _NoPageTransitionsBuilder(),
+    TargetPlatform.linux: _NoPageTransitionsBuilder(),
+    TargetPlatform.fuchsia: _NoPageTransitionsBuilder(),
+  },
+);
+
+class _NoPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return child;
+  }
+}
+
 /// AroundU Design System Obsidian Zinc + Forui Component Foundation
 ///
 /// Built on a disciplined obsidian/zinc dark surface hierarchy with crisp hairline
@@ -611,7 +648,9 @@ static TextStyle sora({
     bool? withToaster,
     Brightness? brightness,
   }) {
-    final isScreen = child is FScaffold;
+    final isScreen =
+        child is FScaffold ||
+        (child is PrimaryScrollController && child.child is FScaffold);
     final needToaster = withToaster ?? isScreen;
     final hasAccessibility =
         context.findAncestorWidgetOfExactType<FAccessibilityScope>() != null;
@@ -753,6 +792,12 @@ static TextStyle sora({
       textTheme: _textTheme,
       scaffoldBackgroundColor: black,
       splashFactory: NoSplash.splashFactory,
+      pageTransitionsTheme: appPageTransitionsTheme,
+      textSelectionTheme: TextSelectionThemeData(
+        selectionColor: heartRed.withValues(alpha: 0.35),
+        selectionHandleColor: heartRed,
+        cursorColor: heartRed,
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -1143,6 +1188,12 @@ static TextStyle sora({
       textTheme: _lightTextTheme,
       scaffoldBackgroundColor: lightBackground,
       splashFactory: NoSplash.splashFactory,
+      pageTransitionsTheme: appPageTransitionsTheme,
+      textSelectionTheme: TextSelectionThemeData(
+        selectionColor: heartRed.withValues(alpha: 0.35),
+        selectionHandleColor: heartRed,
+        cursorColor: heartRed,
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,

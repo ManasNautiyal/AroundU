@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../data/repositories/auth_repository.dart';
@@ -82,7 +83,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AppTheme.ensureForuiTheme(
+    return Title(title: 'Reset Password · AroundU', color: AppTheme.black, child: AppTheme.ensureForuiTheme(
       context,
       FScaffold(
         childPad: false,
@@ -95,9 +96,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           top: false,
           child: Center(
             child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               physics: const ClampingScrollPhysics(),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+              padding: EdgeInsets.only(
+                left: 24.0,
+                right: 24.0,
+                top: 20.0,
+                bottom: BottomPadding.of(context, minimum: 20.0),
+              ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: Form(
@@ -230,7 +236,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

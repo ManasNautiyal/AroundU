@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/email_validator.dart';
@@ -280,7 +281,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
-    return AppTheme.ensureForuiTheme(
+    return Title(title: 'Sign In · AroundU', color: AppTheme.black, child: AppTheme.ensureForuiTheme(
       context,
       FScaffold(
         childPad: false,
@@ -288,7 +289,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           // The page scrolls, so a small or short screen never overflows.
           child: LayoutBuilder(
             builder: (context, constraints) => SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.only(
+                left: 24,
+                right: 24,
+                top: 16,
+                bottom: BottomPadding.of(context, minimum: 16),
+              ),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: math.max(0, constraints.maxHeight - 32),
@@ -359,7 +366,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildGoogleButton() {
@@ -684,6 +691,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   ),
                 ),
                 GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: () {
                     Navigator.push(
                       context,
@@ -710,6 +718,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   ),
                 ),
                 GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: () {
                     Navigator.push(
                       context,
@@ -895,6 +904,8 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
         top: 8,
       ),
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.only(bottom: BottomPadding.of(context, minimum: 16)),
         child: Form(
           key: _formKey,
           child: Column(

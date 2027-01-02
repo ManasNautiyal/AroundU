@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:forui/forui.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -502,7 +503,12 @@ class ProfileAboutPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return _PanelCard(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          BottomPadding.of(context, minimum: 24),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

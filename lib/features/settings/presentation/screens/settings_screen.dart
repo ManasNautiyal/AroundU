@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import 'package:geolocator/geolocator.dart';
@@ -105,7 +106,10 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   Flexible(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(20),
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.all(20).copyWith(
+                        bottom: BottomPadding.of(context, minimum: 20),
+                      ),
                       child: _SettingsBody(
                         parentContext: context,
                         modalContext: modalContext,
@@ -165,6 +169,10 @@ class SettingsScreen extends ConsumerWidget {
                     const SizedBox(height: 14),
                     Flexible(
                       child: SingleChildScrollView(
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: EdgeInsets.only(
+                          bottom: BottomPadding.of(context, minimum: 16),
+                        ),
                         child: _SettingsBody(
                           parentContext: context,
                           modalContext: modalContext,
@@ -236,11 +244,12 @@ class SettingsScreen extends ConsumerWidget {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 640),
                     child: SingleChildScrollView(
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: EdgeInsets.fromLTRB(
                         20,
                         MediaQuery.paddingOf(context).top + 56,
                         20,
-                        48,
+                        BottomPadding.of(context, minimum: 48),
                       ),
                       child: UserProfileView(
                         user: user,
@@ -917,6 +926,10 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
               const SizedBox(height: 16),
               Flexible(
                 child: SingleChildScrollView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.only(
+                    bottom: BottomPadding.of(context, minimum: 16),
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,

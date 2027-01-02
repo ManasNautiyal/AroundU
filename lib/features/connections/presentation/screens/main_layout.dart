@@ -53,6 +53,19 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     SettingsScreen(),
   ];
 
+  late final List<ScrollController> _tabScrollControllers = List.generate(
+    _baseTabs.length,
+    (_) => ScrollController(),
+  );
+
+  @override
+  void dispose() {
+    for (final ScrollController controller in _tabScrollControllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -244,7 +257,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
       const sidebarWidth = 76.0;
       final photoUrl = _resolveCurrentAvatarUrl(ref, currentUser);
 
-      return AppTheme.ensureForuiTheme(
+      return Title(title: '${_tabTitle(activeIndex)} · AroundU', color: AppTheme.black, child: AppTheme.ensureForuiTheme(
         context,
         Focus(
           autofocus: true,
@@ -373,14 +386,14 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
             child: IndexedStack(index: activeIndex, children: allTabs),
           ),
         ),
-      );
+      ));
     }
 
     // ─────────────────────────────────────────────────────────────────────────
     // MOBILE LAYOUT (Custom bottom nav with icons + labels)
     // ─────────────────────────────────────────────────────────────────────────
     final mobileIndex = currentTabIndex.clamp(0, _baseTabs.length - 1);
-    return AppTheme.ensureForuiTheme(
+    return Title(title: '${_tabTitle(mobileIndex)} · AroundU', color: AppTheme.black, child: AppTheme.ensureForuiTheme(
       context,
       FScaffold(
         childPad: false,
@@ -394,7 +407,16 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 top: false,
                 left: false,
                 right: false,
-                child: IndexedStack(index: mobileIndex, children: _baseTabs),
+                child: IndexedStack(
+                  index: mobileIndex,
+                  children: [
+                    for (var i = 0; i < _baseTabs.length; i++)
+                      PrimaryScrollController(
+                        controller: _tabScrollControllers[i],
+                        child: _baseTabs[i],
+                      ),
+                  ],
+                ),
               ),
             ),
             _MobileBottomNavBar(
@@ -403,13 +425,37 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
               roomsBadgeCount: roomsBadgeCount,
               onTap: (index) {
                 HapticFeedback.selectionClick();
+                if (index == mobileIndex) {
+                  final ScrollController controller =
+                      _tabScrollControllers[index];
+                  if (controller.hasClients && controller.offset > 0) {
+                    controller.animateTo(
+                      0,
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeOutCubic,
+                    );
+                  }
+                  return;
+                }
                 ref.read(mainNavTabProvider.notifier).setTab(index);
               },
             ),
           ],
         ),
       ),
-    );
+    ));
+  }
+
+  String _tabTitle(int index) {
+    const List<String> titles = <String>[
+      'Discover',
+      'Chats',
+      'Group Chats',
+      'Likes',
+      'Profile',
+      'Admin',
+    ];
+    return index >= 0 && index < titles.length ? titles[index] : 'AroundU';
   }
 
   String _resolveCurrentAvatarUrl(WidgetRef ref, User? currentUser) {
@@ -767,7 +813,7 @@ class _MobileBottomNavBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 56,
+          height: 62,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -831,53 +877,70 @@ class _MobileNavItem extends StatelessWidget {
       child: AroundUPressScale(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Center(
-            child: SizedBox(
-              width: 24,
-              height: 24,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Icon(item.icon, size: 20, color: color),
-                  if (showBadge)
-                    Positioned(
-                      top: -6,
-                      right: -10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 1,
-                        ),
-                        constraints: const BoxConstraints(
-                          minWidth: 18,
-                          minHeight: 18,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.heartRed,
-                          borderRadius: BorderRadius.circular(
-                            AppTheme.radiusFull,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(item.icon, size: 20, color: color),
+                    if (showBadge)
+                      Positioned(
+                        top: -6,
+                        right: -10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1,
                           ),
-                          border: Border.all(color: AppTheme.white, width: 1.5),
-                        ),
-                        child: Center(
-                          child: Text(
-                            item.badgeCount! > 99
-                                ? '99+'
-                                : '${item.badgeCount!}',
-                            style: AppTheme.sora(
-                              color: AppTheme.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              height: 1.1,
+                          constraints: const BoxConstraints(
+                            minWidth: 18,
+                            minHeight: 18,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.heartRed,
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusFull,
+                            ),
+                            border:
+                                Border.all(color: AppTheme.white, width: 1.5),
+                          ),
+                          child: Center(
+                            child: Text(
+                              item.badgeCount! > 99
+                                  ? '99+'
+                                  : '${item.badgeCount!}',
+                              style: AppTheme.sora(
+                                color: AppTheme.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                height: 1.1,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(height: 3),
+              Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTheme.sora(
+                  fontSize: 10.5,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: color,
+                  height: 1.1,
+                ),
+              ),
+            ],
           ),
         ),
       ),

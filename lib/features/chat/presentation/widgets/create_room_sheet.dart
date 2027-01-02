@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -222,6 +223,10 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
           child: SafeArea(
             top: false,
             child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.only(
+                bottom: BottomPadding.of(context, minimum: 16),
+              ),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -306,6 +311,7 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                         },
                       ),
                       autofocus: !isBlockedByLimit,
+                      textInputAction: TextInputAction.next,
                       enabled: !isBusy && !isBlockedByLimit,
                       maxLength: 50,
                       label: const Text('Room name'),
@@ -335,6 +341,12 @@ class _CreateRoomSheetState extends ConsumerState<CreateRoomSheet> {
                         },
                       ),
                       enabled: !isBusy && !isBlockedByLimit,
+                      textInputAction: TextInputAction.done,
+                      onEditingComplete: () {
+                        if (!isBusy && !isBlockedByLimit) {
+                          _createRoom();
+                        }
+                      },
                       maxLength: 200,
                       label: const Text('Description (optional)'),
                       hint: 'e.g. Study group for finals',

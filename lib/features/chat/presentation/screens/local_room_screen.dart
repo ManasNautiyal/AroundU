@@ -446,9 +446,9 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
       proximityRoomMessagesProvider(roomId: widget.room.id),
     );
 
-    return AppTheme.ensureForuiTheme(
+    return Title(title: 'Room · AroundU', color: AppTheme.black, child: AppTheme.ensureForuiTheme(
       context,
-      FScaffold(
+      PrimaryScrollController(controller: _scrollController, child: FScaffold(
         scaffoldStyle: .delta(backgroundColor: AppTheme.black),
         childPad: false,
         header: FHeader.nested(
@@ -764,8 +764,8 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
             ),
           ),
         ),
-      ),
-    );
+      )),
+    ));
   }
 
   Widget _buildLeftZoneState(ThemeData theme) {
@@ -778,6 +778,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
   }
 
   void _openSenderProfile(UserModel user) {
+    FocusManager.instance.primaryFocus?.unfocus();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -865,6 +866,7 @@ class _LocalRoomScreenState extends ConsumerState<LocalRoomScreen> {
               ),
             ),
             child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onLongPress: openSheet,
               onSecondaryTapUp: (_) => openSheet(),
               onDoubleTap: message.isDeleted

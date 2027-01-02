@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
@@ -29,6 +30,7 @@ import '../widgets/delete_chat_dialog.dart';
 import '../widgets/message_reaction_bar.dart';
 import '../widgets/quoted_message_preview.dart';
 import '../widgets/voice_note_widget.dart';
+import '../../../../core/utils/string_extensions.dart';
 
 class _PendingOutgoingMessage {
   final String localId;
@@ -753,12 +755,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         typingStatusAsync.valueOrNull?[targetUser.uid] ?? false;
 
     final isDeleted = targetUser.isAccountDeleted;
-    final displayName = isDeleted ? 'Deleted User' : targetUser.displayName;
+    final displayName = isDeleted
+        ? 'Deleted User'
+        : targetUser.displayName.orPlaceholder('Deleted User');
     final avatarUrl = isDeleted ? '' : targetUser.profilePicture;
 
-    return AppTheme.ensureForuiTheme(
+    return Title(title: 'Chat · AroundU', color: AppTheme.black, child: AppTheme.ensureForuiTheme(
       context,
-      FScaffold(
+      PrimaryScrollController(controller: _scrollController, child: FScaffold(
         scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
         childPad: false,
         header: FHeader.nested(
@@ -777,8 +781,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ? SystemMouseCursors.basic
                 : SystemMouseCursors.click,
             child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () {
                 if (isDeleted) return;
+                FocusManager.instance.primaryFocus?.unfocus();
                 showModalBottomSheet(
                   context: context,
                   isScrollControlled: true,
@@ -874,6 +880,7 @@ else if (isTargetTyping)
                         ),
                         onPress: () {
                           controller.hide();
+                          FocusManager.instance.primaryFocus?.unfocus();
                           showModalBottomSheet(
                             context: context,
                             isScrollControlled: true,
@@ -1176,8 +1183,8 @@ else if (isTargetTyping)
             ),
           ),
         ),
-      ),
-    );
+      )),
+    ));
   }
 
   Widget _buildSearchBar(
@@ -1353,6 +1360,7 @@ else if (isTargetTyping)
             }
           : null,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onLongPress: isPending
             ? null
             : () => _openReactionSheet(message, isMe, isDeletedChat),
@@ -1657,6 +1665,7 @@ child: FButton.icon(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () => _retryPendingMessage(failedPending),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1680,6 +1689,7 @@ child: FButton.icon(
                         ),
                         const SizedBox(width: 8),
                         GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () => _removePendingMessage(failedPending),
                           child: Text(
                             'Dismiss',
@@ -1951,7 +1961,12 @@ child: FButton.icon(
     final targetUser = _effectiveTargetUser(watch: true);
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        padding: EdgeInsets.only(
+          left: 24,
+          right: 24,
+          top: 32,
+          bottom: BottomPadding.of(context, minimum: 32),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
@@ -9,6 +10,8 @@ import '../../../../core/widgets/aroundu_ui.dart';
 import '../../data/repositories/admin_repository.dart';
 import '../controllers/admin_controller.dart';
 import '../widgets/admin_user_profile_sheet.dart';
+import '../../../../core/utils/string_extensions.dart';
+import '../../../../core/utils/number_format_utils.dart';
 
 class AdminPortalScreen extends ConsumerStatefulWidget {
   const AdminPortalScreen({super.key});
@@ -24,6 +27,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
   String _userSearchQuery = '';
   String _reportStatusFilter = 'all';
   final Set<String> _dismissedReportIds = <String>{};
+  final Map<String, GlobalKey> _reportFilterKeys = <String, GlobalKey>{
+    'all': GlobalKey(),
+    'pending': GlobalKey(),
+    'resolved': GlobalKey(),
+  };
 
   @override
   void initState() {
@@ -220,7 +228,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     final statsAsync = ref.watch(adminStatsProvider);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.all(24).copyWith(
+        bottom: BottomPadding.of(context, minimum: 24),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -258,23 +269,23 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                     children: [
                       _buildMetricCard(
                         title: 'Total Users',
-                        value: stats.totalUsers.toString(),
+                        value: stats.totalUsers.humanizedCount(),
                         icon: FLucideIcons.users,
                       ),
                       _buildMetricCard(
                         title: 'Pending Reports',
-                        value: stats.totalReports.toString(),
+                        value: stats.totalReports.humanizedCount(),
                         icon: FLucideIcons.shieldAlert,
                         isAlert: stats.totalReports > 0,
                       ),
                       _buildMetricCard(
                         title: 'Chat Rooms',
-                        value: stats.activeProximityRooms.toString(),
+                        value: stats.activeProximityRooms.humanizedCount(),
                         icon: FLucideIcons.messagesSquare,
                       ),
                       _buildMetricCard(
                         title: 'Total Matches',
-                        value: stats.totalMatches.toString(),
+                        value: stats.totalMatches.humanizedCount(),
                         icon: FLucideIcons.heart,
                       ),
                     ],
@@ -481,9 +492,12 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
               }
 
               return ListView.separated(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.only(
+                  left: 16,
+                  right: 16,
+                  top: 8,
+                  bottom: BottomPadding.of(context, minimum: 8),
                 ),
                 itemCount: docs.length,
                 separatorBuilder: (_, index) => const SizedBox(height: 10),
@@ -495,7 +509,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                   );
                   final uid = profile.uid.isNotEmpty ? profile.uid : doc.id;
                   final name = profile.displayName;
-                  final email = profile.email ?? 'No email';
+                  final email = profile.email.orPlaceholder('No email');
                   final isBanned = profile.isBanned;
                   final isDeleted = profile.isDeleted;
                   final isVerified = profile.isEmailVerified;
@@ -787,7 +801,13 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
                       ),
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        4,
+                        16,
+                        BottomPadding.of(context, minimum: 20),
+                      ),
                       itemCount: filteredDocs.length,
                       separatorBuilder: (_, index) =>
                           const SizedBox(height: 12),
@@ -822,12 +842,27 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
     required int resolvedCount,
   }) {
     final filters = [
-      (key: 'all', label: 'All ($totalCount)'),
-      (key: 'pending', label: 'Pending ($pendingCount)'),
-      (key: 'resolved', label: 'Resolved ($resolvedCount)'),
+      (key: 'all', label: 'All (${totalCount.humanizedCount()})'),
+      (key: 'pending', label: 'Pending (${pendingCount.humanizedCount()})'),
+      (key: 'resolved', label: 'Resolved (${resolvedCount.humanizedCount()})'),
     ];
 
-    return SingleChildScrollView(
+    return ShaderMask(
+      shaderCallback: (Rect bounds) {
+        return const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: <Color>[
+            Color(0xFFFFFFFF),
+            Color(0xFFFFFFFF),
+            Color(0xFFFFFFFF),
+            Color(0x00FFFFFF),
+          ],
+          stops: <double>[0.0, 0.78, 0.9, 1.0],
+        ).createShader(bounds);
+      },
+      blendMode: BlendMode.dstIn,
+      child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       child: Row(
@@ -836,10 +871,22 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           return Padding(
             padding: const EdgeInsets.only(right: 8),
             child: AroundUPressScale(
+              key: _reportFilterKeys[item.key],
               enableHaptics: true,
               onTap: () {
                 setState(() {
                   _reportStatusFilter = item.key;
+                });
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  final BuildContext? chipContext =
+                      _reportFilterKeys[item.key]?.currentContext;
+                  if (chipContext == null) return;
+                  Scrollable.ensureVisible(
+                    chipContext,
+                    alignment: 0.5,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeInOut,
+                  );
                 });
               },
               child: AnimatedContainer(
@@ -875,6 +922,7 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
           );
         }).toList(),
       ),
+    ),
     );
   }
 
@@ -1462,7 +1510,10 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen>
         }
 
         return ListView.separated(
-          padding: const EdgeInsets.all(16),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.all(16).copyWith(
+            bottom: BottomPadding.of(context, minimum: 16),
+          ),
           itemCount: docs.length,
           separatorBuilder: (_, index) => const SizedBox(height: 10),
           itemBuilder: (context, index) {

@@ -14,6 +14,8 @@ import 'core/theme/app_theme.dart';
 import 'core/utils/input_sanitizer.dart';
 import 'core/utils/web_url_strategy.dart';
 import 'core/widgets/aroundu_ui.dart';
+import 'core/widgets/friendly_error_view.dart';
+import 'core/widgets/image_helper.dart';
 import 'features/admin/presentation/controllers/admin_controller.dart';
 import 'features/auth/data/repositories/auth_repository.dart';
 import 'features/auth/presentation/screens/email_verification_screen.dart';
@@ -36,6 +38,7 @@ void main() {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+      ErrorWidget.builder = (details) => FriendlyErrorView(details: details);
       PlatformDispatcher.instance.onError = (error, stack) {
         appLog('[AroundU] Unhandled async error: $error');
         return true;
@@ -76,6 +79,25 @@ class AppScrollBehavior extends MaterialScrollBehavior {
         PointerDeviceKind.mouse,
         PointerDeviceKind.trackpad,
       };
+
+  // Shows a slim scrollbar on every vertical scrollable, including phones
+  // where Flutter's automatic scrollbar does not appear. Horizontal lists
+  // keep their default behavior.
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    final bool isVertical =
+        details.direction == AxisDirection.up ||
+        details.direction == AxisDirection.down;
+    if (!isVertical) return child;
+    return Scrollbar(
+      controller: details.controller,
+      child: child,
+    );
+  }
 }
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -177,25 +199,63 @@ class _MyAppState extends ConsumerState<MyApp> {
           context,
           brightness: Brightness.dark,
         );
-        return AnimatedTheme(
-          data: AppTheme.darkTheme,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-          child: FTheme(
-            data: foruiTheme,
-            // Keep Forui motion enabled even when the OS reports reduced
-            // motion, otherwise FCircularProgress loading spinners freeze.
-            accessibility: foruiAccessibility(),
-            child: FToaster(
-              child: FTooltipGroup(
-                child: child ?? const SizedBox.shrink(),
+        final MediaQueryData mediaQueryData = MediaQuery.of(context);
+        return MediaQuery(
+          // Cap large system text sizes so rows, buttons, and cards do not
+          // overflow; modest increases still apply.
+          data: mediaQueryData.copyWith(
+            textScaler: mediaQueryData.textScaler.clamp(maxScaleFactor: 1.1),
+          ),
+          child: _StartupPrecache(
+            child: AnimatedTheme(
+            data: AppTheme.darkTheme,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
+            child: FTheme(
+              data: foruiTheme,
+              // Keep Forui motion enabled even when the OS reports reduced
+              // motion, otherwise FCircularProgress loading spinners freeze.
+              accessibility: foruiAccessibility(),
+              child: FToaster(
+                child: FTooltipGroup(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
+          ),
           ),
         );
       },
       home: const OnboardingRouter(),
     );
+  }
+}
+
+class _StartupPrecache extends StatefulWidget {
+  const _StartupPrecache({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_StartupPrecache> createState() => _StartupPrecacheState();
+}
+
+class _StartupPrecacheState extends State<_StartupPrecache> {
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    // Start decoding the bundled logos before the first screen paints. The
+    // screen renders immediately; the images are ready when they are asked for.
+    preloadStartupAssets(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return widget.child;
   }
 }
 

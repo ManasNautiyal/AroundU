@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 
 import '../../../../core/services/storage_service.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -300,7 +301,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       }
     });
 
-    return AppTheme.ensureForuiTheme(
+    return Title(title: 'Create Profile · AroundU', color: AppTheme.black, child: AppTheme.ensureForuiTheme(
       context,
       PopScope(
         canPop: !state.isLoading && state.currentPage == 0,
@@ -370,14 +371,20 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildCreatingProfileLoading(OnboardingState state) {
     final statusText = state.loadingMessage ?? 'Saving your profile details';
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.only(
+          left: 28.0,
+          right: 28.0,
+          top: 24.0,
+          bottom: BottomPadding.of(context, minimum: 24.0),
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Padding(
@@ -508,7 +515,13 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         : null;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(
+        24,
+        14,
+        24,
+        BottomPadding.of(context, minimum: 24),
+      ),
       child: Form(
         key: _step1FormKey,
         autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -643,7 +656,13 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
 
   Widget _buildStep2Pictures(OnboardingState state) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(
+        24,
+        14,
+        24,
+        BottomPadding.of(context, minimum: 24),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

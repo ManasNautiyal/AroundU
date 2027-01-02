@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
@@ -303,7 +304,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final cardBg = AppTheme.componentSurfaceColor(context);
     final borderBg = AppTheme.borderColor(context);
 
-    return AppTheme.ensureForuiTheme(
+    return Title(title: 'Edit Profile · AroundU', color: AppTheme.black, child: AppTheme.ensureForuiTheme(
       context,
       PopScope(
         canPop: !_isSaving,
@@ -374,6 +375,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           ..._posts,
                         ],
                       );
+                      FocusManager.instance.primaryFocus?.unfocus();
                       showModalBottomSheet(
                         context: context,
                         isScrollControlled: true,
@@ -421,7 +423,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 680),
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(24.0),
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.all(24.0).copyWith(
+                        bottom: BottomPadding.of(context, minimum: 24.0),
+                      ),
                       child: Form(
                         key: _formKey,
                         child: Column(
@@ -963,7 +968,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildImageWidget(String path) {

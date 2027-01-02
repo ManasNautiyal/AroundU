@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -21,7 +22,7 @@ class BlockedUsersScreen extends ConsumerWidget {
       blockedUsersStreamProvider(currentUserId: currentUserId),
     );
 
-    return AppTheme.ensureForuiTheme(
+    return Title(title: 'Blocked Users · AroundU', color: AppTheme.black, child: AppTheme.ensureForuiTheme(
       context,
       FScaffold(
         scaffoldStyle: .delta(backgroundColor: AppTheme.scaffoldBackgroundColor(context)),
@@ -60,9 +61,11 @@ class BlockedUsersScreen extends ConsumerWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 680),
                 child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+                  padding: EdgeInsets.only(
+                    left: 16,
+                    right: 16,
+                    top: 12,
+                    bottom: BottomPadding.of(context, minimum: 12),
                   ),
                   itemCount: blockedIds.length,
                   separatorBuilder: (context, index) => Divider(
@@ -84,7 +87,7 @@ class BlockedUsersScreen extends ConsumerWidget {
           },
         ),
       ),
-    );
+    ));
   }
 }
 

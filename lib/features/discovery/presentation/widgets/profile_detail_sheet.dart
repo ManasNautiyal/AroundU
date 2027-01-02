@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -346,7 +347,12 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet> {
                 decoration: AppDecorations.bottomSheet(context),
                 child: ListView(
                   controller: scrollController,
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    8,
+                    20,
+                    BottomPadding.of(context, minimum: 36),
+                  ),
                   children: [
                     Row(
                       children: [

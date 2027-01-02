@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/bottom_padding.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
@@ -9,6 +10,7 @@ import '../../../../core/widgets/aroundu_ui.dart';
 import '../../../../core/widgets/image_helper.dart';
 import '../../data/repositories/admin_repository.dart';
 import '../controllers/admin_controller.dart';
+import '../../../../core/utils/string_extensions.dart';
 
 /// Opens a modal bottom sheet displaying the full profile and moderation
 /// details of [userId] for platform administrators.
@@ -19,6 +21,7 @@ Future<void> showAdminUserProfileSheet(
   String? roleLabel,
   bool isReportedRole = false,
 }) {
+  FocusManager.instance.primaryFocus?.unfocus();
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -190,7 +193,10 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
       children: [
         ListView(
           controller: scrollController,
-          padding: EdgeInsets.only(bottom: showModerationBar ? 104 : 32),
+          padding: EdgeInsets.only(
+            bottom: (showModerationBar ? 104 : 32) +
+                BottomPadding.of(context, minimum: 0),
+          ),
           children: [
             _buildHeaderBar(),
             if (_isLoading && profile == null)
@@ -720,9 +726,9 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              if (profile.bio.isNotEmpty)
+              if (profile.bio.isUsable)
                 SelectableText(
-                  profile.bio,
+                  profile.bio.orPlaceholder(),
                   style: AppTheme.sora(
                     color: AppTheme.textPrimaryColor(context),
                     fontSize: 13.5,
@@ -764,8 +770,8 @@ class _AdminUserProfileSheetState extends ConsumerState<AdminUserProfileSheet> {
               const SizedBox(height: 10),
               _metadataRow(
                 label: 'Email',
-                value: profile.email ?? 'Not available',
-                onCopy: profile.email != null
+                value: profile.email.orPlaceholder('Not available'),
+                onCopy: profile.email.isUsable
                     ? () => _copyText('Email', profile.email!)
                     : null,
               ),
